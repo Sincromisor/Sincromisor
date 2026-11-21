@@ -1,6 +1,7 @@
 // Package client は、既存 Python audio pipeline service への1接続単位のWebSocket I/Oを提供する。
 //
-// 各 client は同期送信、1 reader、typed result/event channel、決定的な shutdown だけを所有する。
+// 各clientは同期送信、1つの受信処理、結果とイベントのチャネル、終了処理を所有する。
+// 文章処理接続はフレームを読める間の生存監視も担う。
 // reconnect、backoff、generation、4接続の一括 health 判定は上位 coordinator の責務である。
 package client
 
@@ -123,6 +124,7 @@ type baseClient struct {
 	path      string
 	query     url.Values
 	readLimit int64
+	keepalive *processorKeepalive
 
 	mu          sync.Mutex
 	state       lifecycleState

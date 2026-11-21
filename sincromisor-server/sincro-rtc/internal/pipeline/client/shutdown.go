@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -13,22 +14,29 @@ import (
 // 最初のeventをbufferへ置いてからlifetimeをcancelするため、finalizeによるchannel closeが通知を追い越さない。
 func (c *baseClient) terminal(operation string, kind EventKind, err error) {
 	c.mu.Lock()
+	cancel := c.markTerminal(operation, kind, err)
+	c.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
+// markTerminal は呼び出し元がmuを保持したまま、状態と最初のイベントを確定する。
+// 返されたcancelはmuを解放してから呼び、接続の終了処理を起こす。
+func (c *baseClient) markTerminal(operation string, kind EventKind, err error) context.CancelFunc {
 	if c.state == stateClosed || c.intentional {
-		c.mu.Unlock()
-		return
+		return nil
 	}
 	c.state = stateClosed
-	cancel := c.cancel
 	c.eventOnce.Do(func() {
 		c.events <- Event{Service: c.service, Kind: kind, Operation: operation, Err: err}
 	})
-	c.mu.Unlock()
-	cancel()
+	return c.cancel
 }
 
 // Close は接続を再利用不能にし、明示終了のイベントを送らずに全処理の終了を待つ。
 // 接続前や重複した呼び出しでも使用できる。接続確立中は探索と接続を中断する。
-// 終了応答が設定時間を超えた場合はソケットを直接閉じ、受信処理、結果、イベントの順で回収する。
+// 終了応答が設定時間を超えた場合はソケットを直接閉じる。受信と生存監視を回収してから結果、イベントを閉じる。
 func (c *baseClient) Close() error {
 	c.mu.Lock()
 	switch c.state {
@@ -103,7 +111,7 @@ func closeHandshake(conn *websocket.Conn, rawConn net.Conn, timeout time.Duratio
 	}
 }
 
-// finalizeWhenCanceled は親の中断または接続失敗を受けてソケットを閉じ、受信処理の終了を待つ。
+// finalizeWhenCanceled は親の中断または接続失敗を受けてソケットを閉じ、受信と生存監視の終了を待つ。
 // その後のfinalizeがdoneを閉じるまで、Closeは終了完了を返さない。
 func (c *baseClient) finalizeWhenCanceled() {
 	<-c.lifetimeCtx.Done()

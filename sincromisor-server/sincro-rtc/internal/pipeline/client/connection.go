@@ -64,13 +64,17 @@ func (c *baseClient) connect(ctx context.Context, initialize func() ([]byte, err
 	c.state = stateOpen
 	c.wg.Add(1)
 	c.goWorker("read", true, c.readLoop)
+	if c.keepalive != nil {
+		c.wg.Add(1)
+		c.goWorker("keepalive", true, c.keepaliveLoop)
+	}
 	c.goWorker("finalize", false, c.finalizeWhenCanceled)
 	c.mu.Unlock()
 	return nil
 }
 
 // goWorker は接続に属する処理を開始し、panicを接続失敗として通知する。
-// 受信処理は呼び出し前にwgへ予約し、終了処理は受信処理を待ってdoneを閉じることで完了を知らせる。
+// 受信と生存監視は呼び出し前にwgへ予約し、終了処理は両者を待ってからdoneを閉じる。
 func (c *baseClient) goWorker(stage string, counted bool, run func()) {
 	go func() {
 		if counted {
