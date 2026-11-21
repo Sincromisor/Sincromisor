@@ -1,6 +1,5 @@
 """RTCの結果受信が再生待ちで止まっても、文章処理接続を誤切断しないことを確認する。"""
 
-import ast
 import asyncio
 from pathlib import Path
 
@@ -12,31 +11,11 @@ from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
 
-def process_ping_timeout():
-    """Consulを起動せず、本番入口がuvicorn.runへ渡す値で通信試験を組み立てる。"""
-    path = Path(__file__).parents[1] / "TextProcessorProcess.py"
-    tree = ast.parse(path.read_text())
-    call = next(
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == "uvicorn"
-        and node.func.attr == "run"
-    )
-    return next(
-        (
-            ast.literal_eval(arg.value)
-            for arg in call.keywords
-            if arg.arg == "ws_ping_timeout"
-        ),
-        20,
-    )
-
-
 @pytest.mark.parametrize("corrected", [False, True])
-def test_delayed_pong_resumes_without_closing(corrected):
+def test_delayed_pong_resumes_without_closing(corrected, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
+    from TextProcessorProcess import WS_PING_TIMEOUT
+
     async def run():
         observed = asyncio.Event()
         pong = asyncio.Event()
@@ -76,7 +55,7 @@ def test_delayed_pong_resumes_without_closing(corrected):
             except WebSocketDisconnect:
                 pass  # 比較用の旧設定ではPong期限による切断を正常な検証結果として扱う。
 
-        timeout = process_ping_timeout() if corrected else 0.05
+        timeout = WS_PING_TIMEOUT if corrected else 0.05
         if corrected:
             assert timeout is None
         server = Server(

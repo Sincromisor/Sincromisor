@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 34 件）
+## タスク一覧（自動生成 / 全 35 件）
 
-### done（完了） — 34 件
+### done（完了） — 35 件
 
 | タスク                                                                                                                         | タイトル                                                         | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -42,5 +42,6 @@
 | [task-261108061918-recognizer-input-resource-bounds](./task-261108061918-recognizer-input-resource-bounds/task.md)             | 音声認識の入力検証と保持量の上限を設ける                         | ✅ PASS | —                                                                                    |
 | [task-261121231807-synthesis-test-lifespan](./task-261121231807-synthesis-test-lifespan/task.md)                               | 音声合成の接続診断テストで保存スレッドを終了する                 | ✅ PASS | —                                                                                    |
 | [task-261121231808-consul-deregister-once](./task-261121231808-consul-deregister-once/task.md)                                 | PythonサービスのConsul登録解除をサービスIDごとに一度だけ予約する | ✅ PASS | —                                                                                    |
+| [task-261121231808-text-processor-app-entry](./task-261121231808-text-processor-app-entry/task.md)                             | 文章処理のコマンド起動とアプリ生成を分ける                       | ✅ PASS | —                                                                                    |
 
 <!-- AUTOGEN:tasks END -->

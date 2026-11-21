@@ -1,6 +1,7 @@
 """全サービスの実入口をモデルの代役で動かし、接続と主原因の対応を確認する。"""
 
 import asyncio
+import importlib
 import logging
 import logging.config
 import runpy
@@ -31,28 +32,6 @@ def test_service_entry_diagnostics(
     monkeypatch, caplog, service, process, route, scenario
 ):
     caplog.set_level(logging.INFO)
-    monkeypatch.setattr(logging.config, "dictConfig", lambda _: None)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "test",
-            "--consul-agent-host",
-            "unused",
-            "--consul-agent-port",
-            "8500",
-            "--public-bind-host",
-            "127.0.0.1",
-        ],
-    )
-    monkeypatch.setattr(ServiceDiscoveryReporter, "start", lambda _: None)
-    monkeypatch.setattr(
-        ServiceDiscoveryReferrer,
-        "get_random_worker",
-        lambda *args, **kwargs: SimpleNamespace(
-            service_address="unused", service_port=1
-        ),
-    )
 
     class Worker:
         def __init__(self, *args, **kwargs):
@@ -83,54 +62,6 @@ def test_service_entry_diagnostics(
 
         async def recognize(self, **kwargs):
             return SimpleNamespace(to_msgpack=lambda: b"secret-audio")
-
-    # モデルのimport時初期化も避け、実入口だけを対象にする。
-    stubs = {
-        "speech_extractor.SpeechExtractor": SimpleNamespace(
-            SpeechExtractorWorker=Worker
-        ),
-        "speech_recognizer_nemo.SpeechRecognizerNemo": SimpleNamespace(
-            SpeechRecognizerNemoWorker=Worker
-        ),
-        "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerS3Client": SimpleNamespace(
-            SpeechRecognizerS3Client=Worker
-        ),
-        "speech_recognizer_nemo.recognizer_execution": SimpleNamespace(
-            RecognizerExecution=Worker
-        ),
-        "text_processor.TextProcessor": SimpleNamespace(
-            TextProcessorWorker=Worker, PokeTextProcessorWorker=Worker
-        ),
-        "text_processor.mastra_worker": SimpleNamespace(
-            MastraTextProcessorWorker=Worker
-        ),
-        "voice_synthesizer.VoiceSynthesizer": SimpleNamespace(
-            VoiceSynthesizerWorker=Worker
-        ),
-    }
-    for module, stub in stubs.items():
-        monkeypatch.setitem(sys.modules, module, stub)
-
-    if service == "voice-synthesizer":
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [*sys.argv, "--s3-access-key", "fixture", "--s3-secret-key", "fixture"],
-        )
-    namespace = runpy.run_path(
-        str(Path(__file__).parents[2] / service / f"{process}Process.py")
-    )
-    process_class = namespace[f"{process}Process"]
-    globals_ = process_class.start.__globals__
-    for key in [
-        "SpeechExtractorWorker",
-        "RecognizerExecution",
-        "SpeechRecognizerS3Client",
-        "PokeTextProcessorWorker",
-        "VoiceSynthesizerWorker",
-    ]:
-        if key in globals_:
-            monkeypatch.setitem(globals_, key, Worker)
 
     class Socket:
         client_state = WebSocketState.CONNECTED
@@ -194,8 +125,87 @@ def test_service_entry_diagnostics(
 
         asyncio.run(connections())
 
-    monkeypatch.setattr("uvicorn.run", run)
-    process_class(namespace["args"]).start()
+    if service == "text-processor":
+        monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / service))
+        entry = importlib.import_module(f"{process}Process")
+        app = entry.TextProcessorProcess(SimpleNamespace(mastra_token=None)).create_app(
+            Worker, Worker
+        )
+        run(app)
+    else:
+        monkeypatch.setattr(logging.config, "dictConfig", lambda _: None)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "test",
+                "--consul-agent-host",
+                "unused",
+                "--consul-agent-port",
+                "8500",
+                "--public-bind-host",
+                "127.0.0.1",
+            ],
+        )
+        monkeypatch.setattr(ServiceDiscoveryReporter, "start", lambda _: None)
+        monkeypatch.setattr(
+            ServiceDiscoveryReferrer,
+            "get_random_worker",
+            lambda *args, **kwargs: SimpleNamespace(
+                service_address="unused", service_port=1
+            ),
+        )
+
+        # モデルのimport時初期化も避け、実入口だけを対象にする。
+        stubs = {
+            "speech_extractor.SpeechExtractor": SimpleNamespace(
+                SpeechExtractorWorker=Worker
+            ),
+            "speech_recognizer_nemo.SpeechRecognizerNemo": SimpleNamespace(
+                SpeechRecognizerNemoWorker=Worker
+            ),
+            "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerS3Client": SimpleNamespace(
+                SpeechRecognizerS3Client=Worker
+            ),
+            "speech_recognizer_nemo.recognizer_execution": SimpleNamespace(
+                RecognizerExecution=Worker
+            ),
+            "text_processor.TextProcessor": SimpleNamespace(
+                TextProcessorWorker=Worker, PokeTextProcessorWorker=Worker
+            ),
+            "text_processor.mastra_worker": SimpleNamespace(
+                MastraTextProcessorWorker=Worker
+            ),
+            "voice_synthesizer.VoiceSynthesizer": SimpleNamespace(
+                VoiceSynthesizerWorker=Worker
+            ),
+        }
+        for module, stub in stubs.items():
+            monkeypatch.setitem(sys.modules, module, stub)
+
+        if service == "voice-synthesizer":
+            monkeypatch.setattr(
+                sys,
+                "argv",
+                [*sys.argv, "--s3-access-key", "fixture", "--s3-secret-key", "fixture"],
+            )
+        namespace = runpy.run_path(
+            str(Path(__file__).parents[2] / service / f"{process}Process.py")
+        )
+        process_class = namespace[f"{process}Process"]
+        globals_ = process_class.start.__globals__
+        for key in [
+            "SpeechExtractorWorker",
+            "RecognizerExecution",
+            "SpeechRecognizerS3Client",
+            "PokeTextProcessorWorker",
+            "VoiceSynthesizerWorker",
+        ]:
+            if key in globals_:
+                monkeypatch.setitem(globals_, key, Worker)
+
+        monkeypatch.setattr("uvicorn.run", run)
+        process_class(namespace["args"]).start()
     records = [r for r in caplog.records if isinstance(r.msg, dict)]
     starts = [r.msg for r in records if r.msg.get("event") == "websocket_started"]
     ends = [r.msg for r in records if r.msg.get("event") == "websocket_finished"]

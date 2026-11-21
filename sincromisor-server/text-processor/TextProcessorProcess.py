@@ -4,7 +4,7 @@ import asyncio
 import logging
 import logging.config
 from logging import Logger
-from threading import Event
+from typing import TYPE_CHECKING
 
 import uvicorn
 from fastapi import FastAPI, WebSocket
@@ -13,19 +13,18 @@ from setproctitle import setproctitle
 from sincro_config import ServiceDiscoveryReporter, SincromisorLoggerConfig
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from starlette.websockets import WebSocketState
-from text_processor.mastra_worker import MastraTextProcessorWorker
 from text_processor.models import TextProcessorProcessArgument
-from text_processor.TextProcessor import (
-    PokeTextProcessorWorker,
-    TextProcessorWorker,
-)
 
-setproctitle("TextProcessor")
+# RTCの再生待ちでPongが遅れるため、Pingは送り続け、応答期限だけを外す。
+WS_PING_TIMEOUT = None
 
-args: TextProcessorProcessArgument = TextProcessorProcessArgument.argparse()
-logging.config.dictConfig(
-    SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
-)
+
+if TYPE_CHECKING:
+    from text_processor.mastra_worker import MastraTextProcessorWorker
+    from text_processor.TextProcessor import (
+        PokeTextProcessorWorker,
+        TextProcessorWorker,
+    )
 
 
 class TextProcessorProcess:
@@ -40,13 +39,17 @@ class TextProcessorProcess:
 
     def start(self) -> None:
         """Consulへ登録して、chatとsincroのWebSocket入口を開始する。"""
+        from text_processor.mastra_worker import MastraTextProcessorWorker
+        from text_processor.TextProcessor import (
+            PokeTextProcessorWorker,
+        )
+
         if not self.__args.consul_agent_host or not self.__args.consul_agent_port:
             raise RuntimeError(
                 "Consul agent is not set. Service discovery will not be available.",
             )
 
-        app: FastAPI = FastAPI()
-        event: Event = Event()
+        app = self.create_app(PokeTextProcessorWorker, MastraTextProcessorWorker)
         self.sd_reporter: ServiceDiscoveryReporter = ServiceDiscoveryReporter(
             worker_type="TextProcessor",
             consul_host=self.__args.consul_agent_host,
@@ -55,6 +58,25 @@ class TextProcessorProcess:
             public_bind_port=self.__args.public_bind_port,
         )
         self.sd_reporter.start()
+
+        try:
+            uvicorn.run(
+                app,
+                host=self.__args.host,
+                port=self.__args.port,
+                log_config=None,
+                ws_ping_timeout=WS_PING_TIMEOUT,
+            )
+        except KeyboardInterrupt:
+            pass
+
+    def create_app(
+        self,
+        sincro_worker: type[PokeTextProcessorWorker],
+        chat_worker: type[MastraTextProcessorWorker],
+    ) -> FastAPI:
+        """接続ごとに指定のワーカーを生成する経路を組み立てる。登録と待受はstartが担う。"""
+        app = FastAPI()
 
         @app.get("/api/v1/TextProcessor/statuses")
         async def get_status() -> JSONResponse:
@@ -75,7 +97,7 @@ class TextProcessorProcess:
                     await ws.accept()
                 # sincro単独の起動を維持するため、Mastra設定はchat接続時だけ拒否する。
                 if self.__args.mastra_token:
-                    text_worker = MastraTextProcessorWorker(
+                    text_worker = chat_worker(
                         base_url=self.__args.mastra_url,
                         api_key=self.__args.mastra_token,
                         agent_id=self.__args.mastra_agent_id,
@@ -114,7 +136,7 @@ class TextProcessorProcess:
                 text_worker: TextProcessorWorker
                 with diagnostic.operation("accept"):
                     await ws.accept()
-                text_worker = PokeTextProcessorWorker()
+                text_worker = sincro_worker()
                 await text_worker.communicate(ws=ws, diagnostic=diagnostic)
             except asyncio.CancelledError as error:
                 diagnostic.finish(error)
@@ -135,20 +157,19 @@ class TextProcessorProcess:
                     except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
                         diagnostic.cleanup_failed(error)
 
-        try:
-            # RTCは再生待ち中に結果受信とPongを遅らせるため、Pingは維持し期限だけ外す。
-            uvicorn.run(
-                app,
-                host=self.__args.host,
-                port=self.__args.port,
-                log_config=None,
-                ws_ping_timeout=None,
-            )
-        except KeyboardInterrupt:
-            pass
-        finally:
-            event.set()
+        return app
+
+
+def main() -> None:
+    """コマンドから起動するときだけプロセス名・引数・ログを設定する。"""
+    setproctitle("TextProcessor")
+
+    args: TextProcessorProcessArgument = TextProcessorProcessArgument.argparse()
+    logging.config.dictConfig(
+        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+    )
+    TextProcessorProcess(args=args).start()
 
 
 if __name__ == "__main__":
-    TextProcessorProcess(args=args).start()
+    main()
