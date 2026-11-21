@@ -47,7 +47,7 @@ install_system() {
     sudo add-apt-repository -y universe
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends \
-        git build-essential pkg-config nodejs npm golang-go python3-venv \
+        git build-essential pkg-config golang-go python3-venv \
         ffmpeg opus-tools libopus-dev libsndfile1 libgl1 libglib2.0-0t64 \
         libsentencepiece-dev libprotobuf-dev protobuf-compiler unzip ripgrep shellcheck
 
@@ -95,7 +95,6 @@ install_project() {
     fi
     uv python install "$(cat .python-version)"
     uv sync --locked --group dev --group full
-    node scripts/check-node-version.mjs
     npm ci
     npm run assets:prepare
     (cd sincromisor-server/sincro-rtc && GOTOOLCHAIN=auto go mod download && GOTOOLCHAIN=auto go version)
@@ -123,6 +122,12 @@ main() {
     check_host
     cd "$(dirname "${BASH_SOURCE[0]}")/../.."
     [[ -f uv.lock && -f package-lock.json ]] || fail 'リポジトリ一式が必要です。'
+    # 初回は版検査に必要なコマンドだけを先に用意する。
+    if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
+        sudo apt-get update
+        sudo apt-get install -y nodejs npm
+    fi
+    node scripts/check-node-version.mjs
     sudo -v
     setup_tmp=$(mktemp -d)
     trap 'rm -rf "$setup_tmp"' EXIT

@@ -22,6 +22,19 @@ sudo apt-get update
 sudo apt-get install -y git
 git clone https://github.com/Sincromisor/Sincromisor.git ~/Sincromisor
 cd ~/Sincromisor
+```
+
+新しいWSL環境では、まず `sudo apt-get install -y nodejs npm` で版の確認に必要なコマンドを用意する。リポジトリのルートで `npm pkg get engines` を実行し、必要なNode.jsとnpmの版を確認する。公式配布または普段使っているバージョン管理ツールでその版を選ぶ。例えばnvmを導入済みなら、同じシェルで次を実行する。
+
+```sh
+nvm install "$(node -p 'require("./package.json").engines.node')"
+npm install --global "npm@$(node -p 'require("./package.json").engines.npm')"
+```
+
+版検査が通ったら、同じシェルで導入を開始する。
+
+```sh
+node scripts/check-node-version.mjs
 bash utils/setup-devenv/setup.sh
 export PATH="$HOME/.local/bin:$PATH"
 ```
@@ -34,9 +47,9 @@ export PATH="$HOME/.local/bin:$PATH"
 | `--without-gpu` | Toolkit 導入と GPU 確認を省く。GPU のない環境で静的検査・単体テストなどを行う場合に使う。Python 全サービス依存は導入する |
 | `--browser`     | Google Chromeとブラウザー用OS依存を追加する。Playwright CLIはリポジトリの固定済み依存を使う。ほかの指定と併用できる      |
 
-Ubuntu 標準の Node.js / npm、Go、C/C++ ビルドツール、FFmpeg、Opus、音声処理ライブラリ、Git、ripgrep、ShellCheck を導入する。Python は uv で `.python-version` の 3.14 を用意し、`uv sync --locked --group dev --group full` を実行する。Go の必要バージョンは `go.mod` と標準の自動ツールチェーン取得に従う。
+Ubuntu 標準の Go、C/C++ ビルドツール、FFmpeg、Opus、音声処理ライブラリ、Git、ripgrep、ShellCheck を導入する。Python は uv で `.python-version` の 3.14 を用意し、`uv sync --locked --group dev --group full` を実行する。Go の必要バージョンは `go.mod` と標準の自動ツールチェーン取得に従う。
 
-指定版のNode.js/npmへ切り替え、ルートで `npm ci` を一度実行し、共通の `assets:prepare`でMediaPipeのWASMをインストール済みパッケージへ同期する。生成先の古い素材とリンクは交換する。`.env` とモデルキャッシュ用ディレクトリは存在しない場合だけ作る。再実行できるが、`node_modules` と Python 仮想環境はロックに同期され、Docker の GPU 設定時はデーモンを再起動する。APT リポジトリは `sincromisor-*` 名で登録する。既存環境への移植・他方式との混在は対象外とする。
+スクリプトは冒頭でNode.jsとnpmの版を確認する。ルートで `npm ci` を一度実行し、共通の `assets:prepare`でMediaPipeのWASMをインストール済みパッケージへ同期する。生成先の古い素材とリンクは交換する。`.env` とモデルキャッシュ用ディレクトリは存在しない場合だけ作る。再実行できるが、`node_modules` と Python 仮想環境はロックに同期され、Docker の GPU 設定時はデーモンを再起動する。APT リポジトリは `sincromisor-*` 名で登録する。既存環境への移植・他方式との混在は対象外とする。
 
 Docker グループへの自動追加は行わない。以降の Docker 操作には `sudo docker` を使う。Compose のサービス、認識モデル、AgentServer、LLM、VRM 素材はこのスクリプトでは起動・取得しない。
 
@@ -65,7 +78,7 @@ HTTP が開けても WebRTC の UDP が到達するとは限らない。既定�
 
 2026-09-13 に公式手順を確認した。採用範囲は次のとおり。
 
-- [Ubuntu の Node.js](https://packages.ubuntu.com/resolute/nodejs): 標準パッケージ導入後、`package.json`のNode.js 26.12.1 / npm 11.21.1へ公式配布または既存のバージョン管理ツールで切り替える。セットアップは不一致時に停止する。
+- [Ubuntu の Node.js](https://packages.ubuntu.com/resolute/nodejs): 標準パッケージ導入後、`package.json` の `engines` に指定した版へ公式配布または既存のバージョン管理ツールで切り替える。セットアップは不一致時に停止する。
 - [Docker Engine](https://docs.docker.com/engine/install/ubuntu/): Ubuntu 26.04 向け公式 APT、Compose、Buildx を導入する。
 - [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html): 安定版 APT と Docker ランタイム設定を利用する。
 - [CUDA on WSL](https://docs.nvidia.com/cuda/wsl-user-guide/index.html): Windows ドライバーを利用し、Linux ドライバーを追加しない。
