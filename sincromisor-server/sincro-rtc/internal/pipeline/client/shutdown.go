@@ -10,7 +10,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-// terminal はreader/sync writerの競合をclosedへの1回のstate transitionへ集約する。
+// terminal は受信・同期送信・生存監視から競合して届く失敗を、一度の接続終了へ集約する。
 // 最初のeventをbufferへ置いてからlifetimeをcancelするため、finalizeによるchannel closeが通知を追い越さない。
 func (c *baseClient) terminal(operation string, kind EventKind, err error) {
 	c.mu.Lock()

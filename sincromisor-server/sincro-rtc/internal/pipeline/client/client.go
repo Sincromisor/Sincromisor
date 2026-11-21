@@ -39,7 +39,7 @@ type EventKind string
 const (
 	// EventRemoteClose は peer が close frame を送ったことを表す。
 	EventRemoteClose EventKind = "remote_close"
-	// EventReadFailed は binary 以外または一般 read failure を表す。
+	// EventReadFailed は非バイナリの受信、読み取り失敗、文章処理の生存監視失敗を表す。
 	EventReadFailed EventKind = "read_failed"
 	// EventWriteFailed は同期 send の write failure を表す。
 	EventWriteFailed EventKind = "write_failed"

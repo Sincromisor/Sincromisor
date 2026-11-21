@@ -16,7 +16,7 @@ import (
 )
 
 // Connect は初期化メッセージが不要なサービスの探索と接続を一度だけ行う。
-// 受信処理はctxの中断またはCloseで停止する。再接続はせず、重複呼び出しには
+// 受信処理と文章処理の生存監視はctxの中断またはCloseで停止する。重複呼び出しには
 // ErrAlreadyConnected、終了済みの接続にはErrClosedを返す。
 func (c *baseClient) Connect(ctx context.Context) error {
 	return c.connect(ctx, nil)
