@@ -7,3 +7,7 @@
 ## 完了条件と確認
 
 PythonとAgentServerの現行の期限を照合し、設定元への案内に直す。
+
+## 確認結果
+
+AgentServerの設定スキーマとPythonの無受信期限を照合し、Prettierで確認した。
