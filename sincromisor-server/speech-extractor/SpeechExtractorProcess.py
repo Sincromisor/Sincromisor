@@ -4,6 +4,7 @@ import asyncio
 import logging
 import logging.config
 from logging import Logger
+from typing import TYPE_CHECKING
 
 import uvicorn
 from fastapi import FastAPI, WebSocket
@@ -13,15 +14,10 @@ from sincro_config import ServiceDiscoveryReporter, SincromisorLoggerConfig
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from sincro_models import SpeechExtractorInitializeRequest
 from speech_extractor.models import SpeechExtractorProcessArgument
-from speech_extractor.SpeechExtractor import SpeechExtractorWorker
 from starlette.websockets import WebSocketState
 
-setproctitle("SPExtractor")
-
-args: SpeechExtractorProcessArgument = SpeechExtractorProcessArgument.argparse()
-logging.config.dictConfig(
-    SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
-)
+if TYPE_CHECKING:
+    from speech_extractor.SpeechExtractor import SpeechExtractorWorker
 
 
 class SpeechExtractorProcess:
@@ -36,7 +32,8 @@ class SpeechExtractorProcess:
 
     def start(self) -> None:
         """発見登録後にAPIを起動し、Uvicornでも共通ログ設定を維持する。"""
-        app: FastAPI = FastAPI()
+        from speech_extractor.SpeechExtractor import SpeechExtractorWorker
+
         if not self.__args.consul_agent_host or not self.__args.consul_agent_port:
             raise RuntimeError(
                 "Consul agent is not set. Service discovery will not be available.",
@@ -48,6 +45,24 @@ class SpeechExtractorProcess:
             public_bind_host=self.__args.public_bind_host,
             public_bind_port=self.__args.public_bind_port,
         )
+
+        SpeechExtractorWorker.setup_model()
+        try:
+            self.sd_reporter.start()
+            uvicorn.run(
+                self.create_app(SpeechExtractorWorker),
+                host=self.__args.host,
+                port=self.__args.port,
+                log_config=None,
+            )
+        except KeyboardInterrupt:
+            pass
+        finally:
+            SpeechExtractorWorker.close_model()
+
+    def create_app(self, worker: type[SpeechExtractorWorker]) -> FastAPI:
+        """モデルを準備済みのワーカーで抽出経路を作る。モデルの生存期間はstartが管理する。"""
+        app = FastAPI()
 
         @app.get("/api/v1/SpeechExtractor/statuses")
         async def get_status() -> JSONResponse:
@@ -76,7 +91,7 @@ class SpeechExtractorProcess:
                 if speRequest.voice_sample_bytes != 2:
                     raise ValueError("Extractor requires signed 16-bit PCM")
                 diagnostic.ids = {"session_id": speRequest.session_id}
-                speechExtractor = SpeechExtractorWorker(
+                speechExtractor = worker(
                     session_id=speRequest.session_id,
                     voice_channels=speRequest.voice_channels,
                     voice_sampling_rate=speRequest.voice_sampling_rate,
@@ -103,17 +118,19 @@ class SpeechExtractorProcess:
                     except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
                         diagnostic.cleanup_failed(error)
 
-        SpeechExtractorWorker.setup_model()
-        try:
-            self.sd_reporter.start()
-            uvicorn.run(
-                app, host=self.__args.host, port=self.__args.port, log_config=None
-            )
-        except KeyboardInterrupt:
-            pass
-        finally:
-            SpeechExtractorWorker.close_model()
+        return app
+
+
+def main() -> None:
+    """コマンドから起動するときだけプロセス名・引数・ログを設定する。"""
+    setproctitle("SPExtractor")
+
+    args: SpeechExtractorProcessArgument = SpeechExtractorProcessArgument.argparse()
+    logging.config.dictConfig(
+        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+    )
+    SpeechExtractorProcess(args=args).start()
 
 
 if __name__ == "__main__":
-    SpeechExtractorProcess(args=args).start()
+    main()
