@@ -1,6 +1,7 @@
 // Package client は、既存 Python audio pipeline service への1接続単位のWebSocket I/Oを提供する。
 //
-// 各 client は同期送信、1 reader、typed result/event channel、決定的な shutdown だけを所有する。
+// 各clientは同期送信、1つの受信処理、結果とイベントのチャネル、終了処理を所有する。
+// 文章処理接続はフレームを読める間の生存監視も担う。
 // reconnect、backoff、generation、4接続の一括 health 判定は上位 coordinator の責務である。
 package client
 
@@ -38,7 +39,7 @@ type EventKind string
 const (
 	// EventRemoteClose は peer が close frame を送ったことを表す。
 	EventRemoteClose EventKind = "remote_close"
-	// EventReadFailed は binary 以外または一般 read failure を表す。
+	// EventReadFailed は非バイナリの受信、読み取り失敗、文章処理の生存監視失敗を表す。
 	EventReadFailed EventKind = "read_failed"
 	// EventWriteFailed は同期 send の write failure を表す。
 	EventWriteFailed EventKind = "write_failed"
@@ -123,6 +124,7 @@ type baseClient struct {
 	path      string
 	query     url.Values
 	readLimit int64
+	keepalive *processorKeepalive
 
 	mu          sync.Mutex
 	state       lifecycleState

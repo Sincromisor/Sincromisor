@@ -42,8 +42,17 @@ func websocketServer(
 	handler func(context.Context, *websocket.Conn, *http.Request),
 ) (*httptest.Server, discovery.Endpoint) {
 	t.Helper()
+	return websocketServerWithOptions(t, nil, handler)
+}
+
+func websocketServerWithOptions(
+	t *testing.T,
+	options *websocket.AcceptOptions,
+	handler func(context.Context, *websocket.Conn, *http.Request),
+) (*httptest.Server, discovery.Endpoint) {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		conn, err := websocket.Accept(writer, request, nil)
+		conn, err := websocket.Accept(writer, request, options)
 		if err != nil {
 			t.Errorf("Accept() error = %v", err)
 			return

@@ -16,7 +16,7 @@ import (
 )
 
 // Connect は初期化メッセージが不要なサービスの探索と接続を一度だけ行う。
-// 受信処理はctxの中断またはCloseで停止する。再接続はせず、重複呼び出しには
+// 受信処理と文章処理の生存監視はctxの中断またはCloseで停止する。重複呼び出しには
 // ErrAlreadyConnected、終了済みの接続にはErrClosedを返す。
 func (c *baseClient) Connect(ctx context.Context) error {
 	return c.connect(ctx, nil)
@@ -64,13 +64,17 @@ func (c *baseClient) connect(ctx context.Context, initialize func() ([]byte, err
 	c.state = stateOpen
 	c.wg.Add(1)
 	c.goWorker("read", true, c.readLoop)
+	if c.keepalive != nil {
+		c.wg.Add(1)
+		c.goWorker("keepalive", true, c.keepaliveLoop)
+	}
 	c.goWorker("finalize", false, c.finalizeWhenCanceled)
 	c.mu.Unlock()
 	return nil
 }
 
 // goWorker は接続に属する処理を開始し、panicを接続失敗として通知する。
-// 受信処理は呼び出し前にwgへ予約し、終了処理は受信処理を待ってdoneを閉じることで完了を知らせる。
+// 受信と生存監視は呼び出し前にwgへ予約し、終了処理は両者を待ってからdoneを閉じる。
 func (c *baseClient) goWorker(stage string, counted bool, run func()) {
 	go func() {
 		if counted {

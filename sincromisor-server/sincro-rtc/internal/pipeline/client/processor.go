@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/discovery"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
@@ -11,8 +12,14 @@ import (
 
 const processorReadLimit int64 = 2 << 20
 
+// 文章処理のPing間隔と応答期限は、同じ接続を監視していたUvicornの既定値に合わせる。
+const (
+	processorPingInterval = 20 * time.Second
+	processorPingTimeout  = 20 * time.Second
+)
+
 // Processor は認識結果をchatまたはsincroの応答へ変換する接続を所有する。
-// 会話モードは構築時に接続先へ固定する。会話履歴の管理は上位のCoordinatorが担当する。
+// 会話モードは構築時に接続先へ固定し、受信可能な間にPingで相手を監視する。会話履歴は上位のCoordinatorが管理する。
 type Processor struct {
 	*baseClient
 	results chan protocol.ProcessorResult
@@ -34,6 +41,7 @@ func NewProcessor(cfg Config, resolver discovery.Resolver, logger *slog.Logger) 
 	if err != nil {
 		return nil, err
 	}
+	base.keepalive = &processorKeepalive{interval: processorPingInterval, timeout: processorPingTimeout}
 	return &Processor{baseClient: base, results: results}, nil
 }
 

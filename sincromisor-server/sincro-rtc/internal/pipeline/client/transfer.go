@@ -82,7 +82,7 @@ func (c *baseClient) finishWrite(done chan struct{}) {
 // readLoop はbinary responseをdecodeし、remote closeやprotocol違反を最初のterminal eventへ集約する。
 func (c *baseClient) readLoop() {
 	for {
-		messageType, payload, err := c.conn.Read(c.lifetimeCtx)
+		messageType, payload, err := c.readMessage()
 		if err != nil {
 			c.mu.Lock()
 			writeDone := c.writeDone

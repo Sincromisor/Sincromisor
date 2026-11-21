@@ -15,7 +15,7 @@ from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from starlette.websockets import WebSocketState
 from text_processor.models import TextProcessorProcessArgument
 
-# RTCの再生待ちでPongが遅れるため、Pingは送り続け、応答期限だけを外す。
+# RTCがフレームを読める間の応答期限はGo側で管理する。Pythonは再生待ちで遅れるPongを許容する。
 WS_PING_TIMEOUT = None
 
 
