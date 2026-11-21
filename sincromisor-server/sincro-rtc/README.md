@@ -61,34 +61,39 @@ ffmpeg -version
 
 ## コンテナイメージ
 
-リポジトリのルートからPion バイナリとフロントエンド静的成果物を同時にビルドする。実行用イメージはルート以外のユーザーで
-`/opt/sincromisor/frontend`と`/usr/bin/ffmpeg`を既定値として起動する。後続のDocker Compose サービスは
-次の死活確認コマンドで`/health/ready`を監視する。起動時の依存関係検証完了かつ非`draining`時の
-HTTP 200だけを成功とする。
-
-```sh
-CMD curl --fail --silent --show-error http://127.0.0.1:8001/health/ready
-```
+リポジトリのルートで、RTC実行ファイルとフロントエンドを含むイメージをビルドする。
 
 ```sh
 docker build -f Docker/sincro-rtc/Dockerfile -t sincro-rtc:local .
-docker run --rm --entrypoint curl sincro-rtc:local --version
-docker run --rm -p 8080:8080 sincro-rtc:local
 ```
 
-別の端末から起動を確認する。
+次の例は同じホストのブラウザーから接続する場合の設定である。`public_ipv4` にはブラウザーからメディアUDPポートへ到達できるホストのIPv4を指定する。
+`media_interface` はコンテナ内でIPv4を1つ持つインターフェースの名前に合わせる。HTTP用のTCPとメディア用のUDPを別々に公開し、UDPは広告するポート番号とホスト側の番号をそろえる。
 
 ```sh
-curl --fail http://127.0.0.1:8080/health/live
-curl --fail http://127.0.0.1:8080/health/ready
+public_ipv4=127.0.0.1
+media_interface=eth0
+media_port=23478
+run_rtc() {
+    docker run --rm -p 127.0.0.1:18080:8080/tcp -p "$public_ipv4:$media_port:$media_port/udp" sincro-rtc:local \
+        --http 0.0.0.0:8080 --frontend-dir /opt/sincromisor/frontend \
+        --media-udp-port "$media_port" --public-ipv4 "$public_ipv4" --interface "$media_interface" \
+        --ffmpeg "$1"
+}
+run_rtc /usr/bin/ffmpeg
 ```
 
-FFmpegを利用できない構成は待受処理を開かず非0で終了する。イメージの起動契約は、例えば次で確認できる。
+別の端末で、次の両方がHTTP 200を返すことを確認する。
 
 ```sh
-docker run --rm --entrypoint /opt/sincromisor/sincro-rtc sincro-rtc:local \
-  --frontend-dir /opt/sincromisor/frontend \
-  --ffmpeg /missing/ffmpeg
+curl --fail -w '%{http_code}\n' http://127.0.0.1:18080/health/live
+curl --fail -w '%{http_code}\n' http://127.0.0.1:18080/health/ready
+```
+
+起動した端末で `Ctrl-C` を押して停止し、FFmpegのパスだけを変える。起動時の検証に失敗し、HTTPを待ち受ける前に非0で終了する。
+
+```sh
+run_rtc /missing/ffmpeg
 ```
 
 VoiceSynthesizerから受け取る`audio/wav`、`audio/aac`、パラメータなしの`audio/ogg`、
