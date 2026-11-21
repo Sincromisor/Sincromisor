@@ -66,9 +66,11 @@ uv run --group dev --group full pytest
 (cd sincromisor-server/sincro-rtc && GOTOOLCHAIN=auto go test ./...)
 ```
 
-会話の確認では、[起動手順](../../README.md#ローカル環境でサーバーを動かす)に従って `.env` の広告 IPv4 などを編集し、`sudo docker compose pull`（ソースから作る場合は `sudo docker compose build`）、`sudo docker compose up -d` を実行する。Windows 側のブラウザーで `http://localhost:8086` を開き、マイク・カメラを許可する。AgentServerを起動しない場合は開始前に `sincro` モードを選ぶ。
+会話の確認では、[起動手順](../../README.md#ローカル環境でサーバーを動かす)に従って `.env` の広告 IPv4 などを編集し、`sudo docker compose pull`（ソースから作る場合は `sudo docker compose build`）、`sudo docker compose up -d` を実行する。AgentServerを起動しない構成では「キャラクターになる」を選ぶ。
 
-HTTP が開けても WebRTC の UDP が到達するとは限らない。既定の WSL NAT では Windows から到達できる WSL の IPv4 を広告し、再起動で変わった場合は `.env` を更新する。LAN の別端末から確認する場合は、Windows 11 の WSL ミラーネットワーク、Windows / Hyper-V ファイアウォール、HTTPS を別途設定し、TCP 8001 と `.env` のメディア UDP ポートへの到達性を確認する。TCP 用の `netsh interface portproxy` だけでは UDP を中継できない。スクリプトはネットワークやファイアウォールを変更しない。
+1. 同じPCのWindows側からは、ブラウザーで `http://localhost:8086` を開く。標準構成ではフロントエンドのCaddyがページを配信し、同じオリジンへのシグナリング要求をRTCへ転送する。
+2. LANの別端末では、管理者が用意したHTTPSのURLを開く。[別端末からの利用ガイド](../../documents/guides/network-deployment.md#サーバー1台を別端末から使う)に従い、証明書とページ・APIの転送を確認する。ページが表示されたら、マイク・カメラを許可して開始する。
+3. ページは表示できても音声が通らない場合は、`.env` の `SINCRO_PION_PUBLIC_IPV4` がブラウザーから届くIPv4か、そのアドレスの `SINCRO_PION_MEDIA_UDP_PORT` にUDPが届くかを確認する。WSLの再起動で広告先が変わった場合は設定を更新してRTCを再作成する。LANから利用する場合はWSLのネットワーク方式とWindows・Hyper-Vのファイアウォールも確認する。`netsh interface portproxy` はTCP専用で、音声用UDPは転送しない。
 
 `--browser` を指定した場合は `npm run browser -- -s=sincromisor open http://localhost:8086 --browser=chrome --profile="$HOME/.local/share/PlaywrightProfiles/sincromisor"` で画面を確認し、`npm run browser -- -s=sincromisor close` で終了する。実マイク・カメラの会話確認は Windows 側のブラウザーで行う。
 
