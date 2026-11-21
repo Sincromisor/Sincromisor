@@ -32,11 +32,15 @@
 
 ## 開発時の起動とビルド
 
-リポジトリのルートから次を実行する。開発サーバーの `/`でトップページを確認できる。
+画面を編集するときは、リポジトリのルートから次を実行する。Viteの `/` でトップページ、`/simple-vrm/` で会話ページを確認できる。
 
 ```sh
 npm --prefix sincromisor-frontend run dev
 ```
+
+会話ページは同じオリジンの `/api/v1/RTCSignalingServer/config.json` から接続設定を取得する。Vite単体ではRTCのAPIを提供・転送しないため、この要求は404になる。
+
+マイクの音声を往復させるときは、[RTCのローカルChrome動作確認](../../../sincromisor-server/sincro-rtc/README.md#ローカルchrome動作確認)に従い、ビルドしたフロントエンドをRTCから配信する。「入力音声を折り返す」を選ぶと、Consulや下流の音声サービスを起動せずに確認できる。
 
 `npm run dev`と `npm run build`は前処理で `assets:prepare`を実行し、インストール済みの `@mediapipe/tasks-vision/wasm`から `public/mediapipe-wasm`を同期する。この配信先は生成物専用とし、手動の素材を置かない。コピーを一時領域で完了してから生成先を交換するため、古い素材・壊れたリンクを残さず、コピー元が不在なら既存の配信素材を保持して失敗する。開発環境のセットアップとDockerビルドも同じスクリプトを使う。単独で準備する場合は `npm --prefix sincromisor-frontend run assets:prepare`を実行する。
 
