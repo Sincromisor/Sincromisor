@@ -1,15 +1,13 @@
 """実WebSocket受信処理へ固定MessagePackを渡し、累積音声の有効範囲と所有を確認する。"""
 
 import asyncio
-import runpy
-import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
-from sincro_config import ServiceDiscoveryReferrer, ServiceDiscoveryReporter
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
-from speech_recognizer_nemo import recognizer_execution
 from starlette.websockets import WebSocketState
 
 
@@ -37,9 +35,6 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
     received, sent, backing = [], [], []
 
     class Execution:
-        def __init__(self, factory, storage):
-            pass
-
         async def recognize(self, spe_result):
             voice = spe_result.voice
             assert voice.flags.writeable
@@ -57,9 +52,6 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
                 confirmed=spe_result.confirmed,
                 result=[("認識", 1.0)],
             )
-
-        def close(self):
-            pass
 
     class Socket:
         client_state = WebSocketState.CONNECTED
@@ -86,34 +78,12 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
         async def close(self):
             pass
 
-    def run(app, **kwargs):
-        assert kwargs["ws_max_size"] == 1 << 20
-        route = next(route for route in app.routes if route.path.endswith("/recognize"))
-        asyncio.run(route.endpoint(Socket()))
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
+    from SpeechRecognizerNemoProcess import SpeechRecognizerNemoProcess
 
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [
-            "test",
-            "--consul-agent-host",
-            "unused",
-            "--consul-agent-port",
-            "8500",
-            "--public-bind-host",
-            "127.0.0.1",
-        ],
-    )
-    monkeypatch.setattr(ServiceDiscoveryReporter, "start", lambda self: None)
-    monkeypatch.setattr(
-        ServiceDiscoveryReferrer, "get_random_worker", lambda *args, **kwargs: None
-    )
-    monkeypatch.setattr(recognizer_execution, "RecognizerExecution", Execution)
-    monkeypatch.setattr("uvicorn.run", run)
-    runpy.run_path(
-        str(Path(__file__).parents[1] / "SpeechRecognizerNemoProcess.py"),
-        run_name="__main__",
-    )
+    app = SpeechRecognizerNemoProcess(SimpleNamespace()).create_app(Execution())
+    route = next(route for route in app.routes if route.path.endswith("/recognize"))
+    asyncio.run(route.endpoint(Socket()))
     expected = np.empty(0, dtype=np.int16)
     previous_speech = -1
     for request, voice, response in zip(requests, received, sent, strict=True):
@@ -133,3 +103,44 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
         assert backing[1] is backing[2]
         assert backing[2] is not backing[3]
         assert backing[3] is not backing[4]
+
+
+@pytest.mark.parametrize("initialization_fails", [False, True])
+def test_recognizer_start_and_cleanup(monkeypatch, initialization_fails):
+    import speech_recognizer_nemo.recognition_storage as storage_module
+    import speech_recognizer_nemo.recognizer_execution as execution_module
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
+    import SpeechRecognizerNemoProcess as entry
+
+    events = []
+    settings = Mock()
+    monkeypatch.setattr(entry, "ServiceDiscoveryReporter", Mock())
+    monkeypatch.setattr(entry, "ServiceDiscoveryReferrer", Mock())
+    monkeypatch.setattr(
+        storage_module,
+        "RecognitionStorage",
+        lambda _: SimpleNamespace(close=lambda: events.append("storage_close")),
+    )
+
+    def create_execution(*_args, **_kwargs):
+        if initialization_fails:
+            raise RuntimeError("model initialization")
+        return SimpleNamespace(close=lambda: events.append("recognizer_close"))
+
+    monkeypatch.setattr(execution_module, "RecognizerExecution", create_execution)
+
+    def serve(app, **kwargs):
+        assert kwargs["ws_max_size"] == 1 << 20
+        assert any(route.path.endswith("/recognize") for route in app.routes)
+        events.append("serve")
+
+    monkeypatch.setattr(entry.uvicorn, "run", serve)
+    process = entry.SpeechRecognizerNemoProcess(settings)
+    if initialization_fails:
+        with pytest.raises(RuntimeError, match="model initialization"):
+            process.start()
+        assert events == ["storage_close"]
+    else:
+        process.start()
+        assert events == ["serve", "recognizer_close", "storage_close"]

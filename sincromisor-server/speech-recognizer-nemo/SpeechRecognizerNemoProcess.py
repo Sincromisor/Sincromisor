@@ -5,7 +5,7 @@ import logging
 import logging.config
 from functools import partial
 from logging import Logger
-from threading import Event
+from typing import TYPE_CHECKING
 
 import uvicorn
 from fastapi import FastAPI, WebSocket
@@ -19,23 +19,14 @@ from sincro_config import (
 )
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from speech_recognizer_nemo.models import SpeechRecognizerNemoProcessArgument
-from speech_recognizer_nemo.recognition_connection import recognize_connection
-from speech_recognizer_nemo.recognition_storage import RecognitionStorage
-from speech_recognizer_nemo.recognition_storage_writer import RecognitionStorageWriter
-from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
-from speech_recognizer_nemo.SpeechRecognizerNemo import SpeechRecognizerNemoWorker
-from speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerS3Client import (
-    SpeechRecognizerS3Client,
+from speech_recognizer_nemo.recognition_connection import (
+    MAX_REQUEST_BYTES,
+    recognize_connection,
 )
-from starlette.websockets import WebSocketState
 
-setproctitle("SPRecognizer")
-args: SpeechRecognizerNemoProcessArgument = (
-    SpeechRecognizerNemoProcessArgument.argparse()
-)
-logging.config.dictConfig(
-    SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
-)
+if TYPE_CHECKING:
+    from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
+from starlette.websockets import WebSocketState
 
 
 class SpeechRecognizerNemoProcess:
@@ -50,6 +41,18 @@ class SpeechRecognizerNemoProcess:
 
     def start(self) -> None:
         """発見登録後にAPIを起動し、Uvicornでも共通ログ設定を維持する。"""
+        from speech_recognizer_nemo.recognition_storage import RecognitionStorage
+        from speech_recognizer_nemo.recognition_storage_writer import (
+            RecognitionStorageWriter,
+        )
+        from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
+        from speech_recognizer_nemo.SpeechRecognizerNemo import (
+            SpeechRecognizerNemoWorker,
+        )
+        from speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerS3Client import (
+            SpeechRecognizerS3Client,
+        )
+
         if not self.__args.consul_agent_host or not self.__args.consul_agent_port:
             raise RuntimeError(
                 "Consul agent is not set. Service discovery will not be available.",
@@ -59,8 +62,6 @@ class SpeechRecognizerNemoProcess:
             consul_agent_host=self.__args.consul_agent_host,
             consul_agent_port=self.__args.consul_agent_port,
         )
-        app: FastAPI = FastAPI()
-        event: Event = Event()
         self.sd_reporter: ServiceDiscoveryReporter = ServiceDiscoveryReporter(
             worker_type="SpeechRecognizer",
             consul_host=self.__args.consul_agent_host,
@@ -69,43 +70,6 @@ class SpeechRecognizerNemoProcess:
             public_bind_port=self.__args.public_bind_port,
         )
         self.sd_reporter.start()
-
-        @app.get("/api/v1/SpeechRecognizer/statuses")
-        async def get_status() -> JSONResponse:
-            """監視へ処理種別と現在の接続数だけを返す。"""
-            return JSONResponse(
-                {"worker_type": "SpeechRecognizer", "sessions": self.__sessions}
-            )
-
-        @app.websocket("/api/v1/SpeechRecognizer/recognize")
-        async def websocket_chat_endpoint(ws: WebSocket) -> None:
-            """接続単位の診断と後始末を所有し、要求処理の主原因を保持する。"""
-            # 本文を持つ要求の処理はワーカーへ委ね、ここでは接続の生存期間を管理する。
-            diagnostic = WebSocketDiagnostics(self.__logger)
-            diagnostic.start()
-            self.__sessions += 1
-            try:
-                with diagnostic.operation("accept"):
-                    await ws.accept()
-                await recognize_connection(ws, speech_recognizer, diagnostic)
-            except asyncio.CancelledError as error:
-                diagnostic.finish(error)
-                raise
-            except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
-                diagnostic.finish(error)
-            else:
-                diagnostic.finish()
-            finally:
-                self.__sessions -= 1
-                # 切断済みの接続は再度closeせず、後始末の失敗も主原因と別に記録する。
-                if (
-                    ws.client_state != WebSocketState.DISCONNECTED
-                    and ws.application_state != WebSocketState.DISCONNECTED
-                ):
-                    try:
-                        await ws.close()
-                    except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
-                        diagnostic.cleanup_failed(error)
 
         def create_s3() -> SpeechRecognizerS3Client | None:
             """保存専用スレッドから発見し、接続と独立したHTTPプールを生成する。"""
@@ -146,21 +110,75 @@ class SpeechRecognizerNemoProcess:
             raise
         try:
             uvicorn.run(
-                app,
+                self.create_app(speech_recognizer),
                 host=self.__args.host,
                 port=self.__args.port,
                 log_config=None,
-                ws_max_size=1 << 20,
+                ws_max_size=MAX_REQUEST_BYTES,
             )
         except KeyboardInterrupt:
             pass
         finally:
-            event.set()
             try:
                 speech_recognizer.close()
             finally:
                 storage.close()
 
+    def create_app(self, speech_recognizer: RecognizerExecution) -> FastAPI:
+        """準備済みの認識器を各接続に渡す。認識器と保存処理はstartが順に閉じる。"""
+        app = FastAPI()
+
+        @app.get("/api/v1/SpeechRecognizer/statuses")
+        async def get_status() -> JSONResponse:
+            """監視へ処理種別と現在の接続数だけを返す。"""
+            return JSONResponse(
+                {"worker_type": "SpeechRecognizer", "sessions": self.__sessions}
+            )
+
+        @app.websocket("/api/v1/SpeechRecognizer/recognize")
+        async def websocket_chat_endpoint(ws: WebSocket) -> None:
+            """接続単位の診断と後始末を所有し、要求処理の主原因を保持する。"""
+            # 本文を持つ要求の処理はワーカーへ委ね、ここでは接続の生存期間を管理する。
+            diagnostic = WebSocketDiagnostics(self.__logger)
+            diagnostic.start()
+            self.__sessions += 1
+            try:
+                with diagnostic.operation("accept"):
+                    await ws.accept()
+                await recognize_connection(ws, speech_recognizer, diagnostic)
+            except asyncio.CancelledError as error:
+                diagnostic.finish(error)
+                raise
+            except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
+                diagnostic.finish(error)
+            else:
+                diagnostic.finish()
+            finally:
+                self.__sessions -= 1
+                # 切断済みの接続は再度closeせず、後始末の失敗も主原因と別に記録する。
+                if (
+                    ws.client_state != WebSocketState.DISCONNECTED
+                    and ws.application_state != WebSocketState.DISCONNECTED
+                ):
+                    try:
+                        await ws.close()
+                    except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
+                        diagnostic.cleanup_failed(error)
+
+        return app
+
+
+def main() -> None:
+    """コマンドから起動するときだけプロセス名・引数・ログを設定する。"""
+    setproctitle("SPRecognizer")
+    args: SpeechRecognizerNemoProcessArgument = (
+        SpeechRecognizerNemoProcessArgument.argparse()
+    )
+    logging.config.dictConfig(
+        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+    )
+    SpeechRecognizerNemoProcess(args=args).start()
+
 
 if __name__ == "__main__":
-    SpeechRecognizerNemoProcess(args=args).start()
+    main()

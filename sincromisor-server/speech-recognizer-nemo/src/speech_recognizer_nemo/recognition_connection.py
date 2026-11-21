@@ -1,13 +1,16 @@
 """受信と認識を同じ接続に所属させ、切断で未開始推論を取り消す。"""
 
 import asyncio
+from typing import TYPE_CHECKING
 
 from fastapi import WebSocket
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from sincro_models import SpeechExtractorResult
 
 from .recognition_input import RecognitionInput
-from .recognizer_execution import RecognizerExecution
+
+if TYPE_CHECKING:
+    from .recognizer_execution import RecognizerExecution
 
 # Goの要求上限とExtractorの送信期限へ合わせる。超過は本文なしで接続異常を記録する。
 MAX_REQUEST_BYTES = 1 << 20

@@ -125,15 +125,19 @@ def test_service_entry_diagnostics(
 
         asyncio.run(connections())
 
-    if service in ("text-processor", "speech-extractor"):
+    if service != "voice-synthesizer":
         monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / service))
         entry = importlib.import_module(f"{process}Process")
         if service == "text-processor":
             app = entry.TextProcessorProcess(
                 SimpleNamespace(mastra_token=None)
             ).create_app(Worker, Worker)
-        else:
+        elif service == "speech-extractor":
             app = entry.SpeechExtractorProcess(SimpleNamespace()).create_app(Worker)
+        else:
+            app = entry.SpeechRecognizerNemoProcess(SimpleNamespace()).create_app(
+                Worker()
+            )
         run(app)
     else:
         monkeypatch.setattr(logging.config, "dictConfig", lambda _: None)
