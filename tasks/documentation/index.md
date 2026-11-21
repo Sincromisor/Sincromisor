@@ -4,9 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 42 件）
+## タスク一覧（自動生成 / 全 43 件）
 
-### done（完了） — 42 件
+### done（完了） — 43 件
 
 | タスク                                                                                                                         | タイトル                                                            | 判定    | 依存                                     |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------- | ---------------------------------------- |
@@ -52,5 +52,6 @@
 | [task-261025052500-proper-noun-dictionary-user-guide](./task-261025052500-proper-noun-dictionary-user-guide/task.md)           | 音声認識の固有名詞辞書の追加ガイドを作成する                        | ✅ PASS | —                                        |
 | [task-261025052501-network-deployment-user-guide](./task-261025052501-network-deployment-user-guide/task.md)                   | 別端末からの利用と分散配置の案内をガイドにまとめる                  | ✅ PASS | —                                        |
 | [task-261103204742-public-documentation-boundaries](./task-261103204742-public-documentation-boundaries/task.md)               | 公開文書の対象読者と記録範囲を整理する                              | ✅ PASS | —                                        |
+| [task-261121233913-first-conversation-navigation](./task-261121233913-first-conversation-navigation/task.md)                   | 初回の会話開始手順を現在の画面表示に合わせる                        | ✅ PASS | —                                        |
 
 <!-- AUTOGEN:tasks END -->
