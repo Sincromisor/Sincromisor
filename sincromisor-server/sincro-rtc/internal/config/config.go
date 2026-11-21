@@ -3,9 +3,7 @@ package config
 
 import (
 	"errors"
-	"flag"
 	"fmt"
-	"io"
 	"net"
 	"net/url"
 	"os"
@@ -61,90 +59,68 @@ type Config struct {
 // ある場合はerrorを返す。FFmpegはexec.LookPathでabsolute pathへ確定するが、version probeと
 // processの終了判断はmainに委ねる。
 func Load(args []string) (Config, error) {
-	flags := flag.NewFlagSet("sincro-rtc", flag.ContinueOnError)
-	// 生の不正引数と複数行のusageをstderrへ出さず、失敗はmainのJSONLへ集約する。
-	flags.SetOutput(io.Discard)
 	var cfg Config
-	flags.StringVar(&cfg.HTTPAddress, "http", "127.0.0.1:8080", "HTTP listen address")
-	flags.StringVar(&cfg.FrontendDir, "frontend-dir", "", "built frontend directory")
-	flags.StringVar(&cfg.STUNURL, "stun", "", "optional STUN URL")
-	flags.UintVar(&cfg.MediaUDPPort, "media-udp-port", 0, "UDP4 port for the shared ICE mux")
-	flags.StringVar(&cfg.PublicIPv4, "public-ipv4", "", "advertised IPv4 host candidate")
-	flags.StringVar(&cfg.Interface, "interface", "", "network interface used for ICE candidates")
-	flags.DurationVar(&cfg.GatherTimeout, "gather-timeout", defaultGatherTimeout, "ICE gathering timeout")
-	flags.IntVar(&cfg.MaxSessions, "max-sessions", DefaultMaxSessions, "active session limit")
-	flags.IntVar(&cfg.OfferCacheCapacity, "offer-cache-capacity", DefaultOfferCacheCapacity, "initial Offer registry limit")
-	flags.DurationVar(&cfg.OfferCacheTTL, "offer-cache-ttl", DefaultOfferCacheTTL, "completed initial Offer lifetime")
-	flags.StringVar(&cfg.ConsulAgentHost, "consul-agent-host", "", "Consul agent host")
-	flags.UintVar(&cfg.ConsulAgentPort, "consul-agent-port", 0, "Consul agent port")
-	flags.StringVar(&cfg.FallbackHost, "fallback-host", "", "Caddy fallback host for pipeline services")
-	flags.UintVar(&cfg.FallbackPort, "fallback-port", 0, "Caddy fallback port for pipeline services")
-	flags.StringVar(&cfg.ServiceBindHost, "service-bind-host", "", "container IPv4 registered for the HTTP service")
-	flags.StringVar(&cfg.FFmpegPath, "ffmpeg", "ffmpeg", "FFmpeg executable path")
-	if err := flags.Parse(args); err != nil {
-		return Config{}, fmt.Errorf("parse flags: %w", err)
-	}
-	if flags.NArg() != 0 {
-		return Config{}, fmt.Errorf("unexpected positional arguments: %v", flags.Args())
+	if err := parseFlags(&cfg, args); err != nil {
+		return Config{}, err
 	}
 	httpAddress, err := net.ResolveTCPAddr("tcp", cfg.HTTPAddress)
 	if err != nil {
-		return Config{}, fmt.Errorf("invalid http address: %w", err)
+		return Config{}, &FlagError{"http", fmt.Errorf("invalid http address: %w", err)}
 	}
 	if err := validateDiscoveryConfig(&cfg, httpAddress.Port); err != nil {
 		return Config{}, err
 	}
 	if cfg.MediaUDPPort < 1 || cfg.MediaUDPPort > 65535 {
-		return Config{}, errors.New("media-udp-port must be between 1 and 65535")
+		return Config{}, &FlagError{"media-udp-port", errors.New("media-udp-port must be between 1 and 65535")}
 	}
 	mediaIPv4, err := selectMediaIPv4(cfg.Interface)
 	if err != nil {
-		return Config{}, err
+		return Config{}, &FlagError{"interface", err}
 	}
 	cfg.MediaIPv4 = mediaIPv4.String()
 	if ip := net.ParseIP(cfg.PublicIPv4); ip == nil || ip.To4() == nil || ip.IsUnspecified() {
-		return Config{}, errors.New("public-ipv4 must be a non-unspecified IPv4 address")
+		return Config{}, &FlagError{"public-ipv4", errors.New("public-ipv4 must be a non-unspecified IPv4 address")}
 	}
 	if cfg.GatherTimeout <= 0 {
-		return Config{}, errors.New("gather-timeout must be positive")
+		return Config{}, &FlagError{"gather-timeout", errors.New("gather-timeout must be positive")}
 	}
 	if cfg.MaxSessions < 1 || cfg.MaxSessions > DefaultMaxSessions {
-		return Config{}, fmt.Errorf("max-sessions must be between 1 and %d", DefaultMaxSessions)
+		return Config{}, &FlagError{"max-sessions", fmt.Errorf("max-sessions must be between 1 and %d", DefaultMaxSessions)}
 	}
 	if cfg.OfferCacheCapacity < 1 || cfg.OfferCacheCapacity > DefaultOfferCacheCapacity {
-		return Config{}, fmt.Errorf("offer-cache-capacity must be between 1 and %d", DefaultOfferCacheCapacity)
+		return Config{}, &FlagError{"offer-cache-capacity", fmt.Errorf("offer-cache-capacity must be between 1 and %d", DefaultOfferCacheCapacity)}
 	}
 	if cfg.OfferCacheTTL < minOfferCacheTTL || cfg.OfferCacheTTL > DefaultOfferCacheTTL {
-		return Config{}, fmt.Errorf("offer-cache-ttl must be between %s and %s", minOfferCacheTTL, DefaultOfferCacheTTL)
+		return Config{}, &FlagError{"offer-cache-ttl", fmt.Errorf("offer-cache-ttl must be between %s and %s", minOfferCacheTTL, DefaultOfferCacheTTL)}
 	}
 	if cfg.FrontendDir == "" {
-		return Config{}, errors.New("frontend-dir is required")
+		return Config{}, &FlagError{"frontend-dir", errors.New("frontend-dir is required")}
 	}
 	absoluteDir, err := filepath.Abs(cfg.FrontendDir)
 	if err != nil {
-		return Config{}, fmt.Errorf("resolve frontend-dir: %w", err)
+		return Config{}, &FlagError{"frontend-dir", fmt.Errorf("resolve frontend-dir: %w", err)}
 	}
 	info, err := os.Stat(absoluteDir)
 	if err != nil {
-		return Config{}, fmt.Errorf("inspect frontend-dir: %w", err)
+		return Config{}, &FlagError{"frontend-dir", fmt.Errorf("inspect frontend-dir: %w", err)}
 	}
 	if !info.IsDir() {
-		return Config{}, errors.New("frontend-dir must be a directory")
+		return Config{}, &FlagError{"frontend-dir", errors.New("frontend-dir must be a directory")}
 	}
 	cfg.FrontendDir = absoluteDir
 	if cfg.STUNURL != "" {
 		parsed, parseErr := url.Parse(cfg.STUNURL)
 		if parseErr != nil || parsed.Scheme != "stun" || (parsed.Host == "" && parsed.Opaque == "") {
-			return Config{}, errors.New("stun must be a valid stun: URL")
+			return Config{}, &FlagError{"stun", errors.New("stun must be a valid stun: URL")}
 		}
 	}
 	ffmpegPath, err := exec.LookPath(cfg.FFmpegPath)
 	if err != nil {
-		return Config{}, fmt.Errorf("resolve ffmpeg executable: %w", err)
+		return Config{}, &FlagError{"ffmpeg", fmt.Errorf("resolve ffmpeg executable: %w", err)}
 	}
 	cfg.FFmpegPath, err = filepath.Abs(ffmpegPath)
 	if err != nil {
-		return Config{}, fmt.Errorf("resolve ffmpeg absolute path: %w", err)
+		return Config{}, &FlagError{"ffmpeg", fmt.Errorf("resolve ffmpeg absolute path: %w", err)}
 	}
 	return cfg, nil
 }
@@ -152,34 +128,40 @@ func Load(args []string) (Config, error) {
 func validateDiscoveryConfig(cfg *Config, httpPort int) error {
 	consulConfigured := cfg.ConsulAgentHost != "" || cfg.ConsulAgentPort != 0
 	if consulConfigured && (cfg.ConsulAgentHost == "" || cfg.ConsulAgentPort == 0) {
-		return errors.New("consul-agent-host and consul-agent-port must be set together")
+		if cfg.ConsulAgentHost == "" {
+			return &FlagError{"consul-agent-host", errors.New("consul-agent-host and consul-agent-port must be set together")}
+		}
+		return &FlagError{"consul-agent-port", errors.New("consul-agent-host and consul-agent-port must be set together")}
 	}
 	if cfg.ConsulAgentPort > 65535 {
-		return errors.New("consul-agent-port must be between 1 and 65535")
+		return &FlagError{"consul-agent-port", errors.New("consul-agent-port must be between 1 and 65535")}
 	}
 	fallbackConfigured := cfg.FallbackHost != "" || cfg.FallbackPort != 0
 	if fallbackConfigured && (cfg.FallbackHost == "" || cfg.FallbackPort == 0) {
-		return errors.New("fallback-host and fallback-port must be set together")
+		if cfg.FallbackHost == "" {
+			return &FlagError{"fallback-host", errors.New("fallback-host and fallback-port must be set together")}
+		}
+		return &FlagError{"fallback-port", errors.New("fallback-host and fallback-port must be set together")}
 	}
 	if cfg.FallbackPort > 65535 {
-		return errors.New("fallback-port must be between 1 and 65535")
+		return &FlagError{"fallback-port", errors.New("fallback-port must be between 1 and 65535")}
 	}
 	if consulConfigured {
 		if err := validateHost(cfg.ConsulAgentHost); err != nil {
-			return fmt.Errorf("invalid consul-agent-host: %w", err)
+			return &FlagError{"consul-agent-host", fmt.Errorf("invalid consul-agent-host: %w", err)}
 		}
 		if httpPort < 1 || httpPort > 65535 {
-			return errors.New("http port must be between 1 and 65535 when Consul is configured")
+			return &FlagError{"http", errors.New("http port must be between 1 and 65535 when Consul is configured")}
 		}
 		resolved, err := resolveSingleIPv4(cfg.ServiceBindHost)
 		if err != nil {
-			return fmt.Errorf("invalid service-bind-host: %w", err)
+			return &FlagError{"service-bind-host", fmt.Errorf("invalid service-bind-host: %w", err)}
 		}
 		cfg.ServiceBindIPv4 = resolved
 	}
 	if fallbackConfigured {
 		if err := validateHost(cfg.FallbackHost); err != nil {
-			return fmt.Errorf("invalid fallback-host: %w", err)
+			return &FlagError{"fallback-host", fmt.Errorf("invalid fallback-host: %w", err)}
 		}
 	}
 	return nil

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -246,4 +247,24 @@ func configureTestInterface(t *testing.T) {
 		return []net.Addr{&net.IPNet{IP: net.ParseIP(testInterfaceIPv4)}}, nil
 	}
 	t.Cleanup(func() { interfaceByName, interfaceAddrs = originalByName, originalAddrs })
+}
+
+func TestFlagDiagnostics(t *testing.T) {
+	for _, test := range []struct {
+		args []string
+		name string
+	}{
+		{nil, "media-udp-port"},
+		{[]string{"--media-udp-port=private-value"}, "media-udp-port"},
+		{[]string{"--gather-timeout", "private-value"}, "gather-timeout"},
+		{[]string{"--interface"}, "interface"},
+		{[]string{"--private-name"}, ""},
+		{[]string{"private-positional"}, ""},
+	} {
+		_, err := Load(test.args)
+		var named *FlagError
+		if err == nil || errors.As(err, &named) != (test.name != "") || (named != nil && named.Name != test.name) {
+			t.Errorf("Load(%v) = %v; want flag %q", test.args, err, test.name)
+		}
+	}
 }

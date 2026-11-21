@@ -1,0 +1,90 @@
+package config
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+)
+
+// FlagError は入力値やパスを含み得る原因から、ログに出せる定義済みの引数名を分ける。
+type FlagError struct {
+	Name string
+	Err  error
+}
+
+// Error は呼出元向けの詳細を返す。公開ログにはNameのみを使う。
+func (e *FlagError) Error() string { return e.Name + ": " + e.Err.Error() }
+
+// Unwrap は元の失敗分類を維持する。
+func (e *FlagError) Unwrap() error { return e.Err }
+
+// PrintHelp は起動時と同じ定義から用途と既定値を表示する。外部資源は取得しない。
+func PrintHelp(out io.Writer) {
+	flags := newFlags(&Config{})
+	flags.SetOutput(out)
+	flags.PrintDefaults()
+}
+
+func newFlags(cfg *Config) *flag.FlagSet {
+	flags := flag.NewFlagSet("sincro-rtc", flag.ContinueOnError)
+	// 生の不正引数と複数行のusageをstderrへ出さず、失敗はmainのJSONLへ集約する。
+	flags.SetOutput(io.Discard)
+	flags.StringVar(&cfg.HTTPAddress, "http", "127.0.0.1:8080", "HTTP listen address")
+	flags.StringVar(&cfg.FrontendDir, "frontend-dir", "", "required: built frontend directory")
+	flags.StringVar(&cfg.STUNURL, "stun", "", "optional STUN URL")
+	flags.UintVar(&cfg.MediaUDPPort, "media-udp-port", 0, "required: UDP4 port for the shared ICE mux")
+	flags.StringVar(&cfg.PublicIPv4, "public-ipv4", "", "required: advertised IPv4 host candidate")
+	flags.StringVar(&cfg.Interface, "interface", "", "required: network interface used for ICE candidates")
+	flags.DurationVar(&cfg.GatherTimeout, "gather-timeout", defaultGatherTimeout, "ICE gathering timeout")
+	flags.IntVar(&cfg.MaxSessions, "max-sessions", DefaultMaxSessions, "active session limit")
+	flags.IntVar(&cfg.OfferCacheCapacity, "offer-cache-capacity", DefaultOfferCacheCapacity, "initial Offer registry limit")
+	flags.DurationVar(&cfg.OfferCacheTTL, "offer-cache-ttl", DefaultOfferCacheTTL, "completed initial Offer lifetime")
+	flags.StringVar(&cfg.ConsulAgentHost, "consul-agent-host", "", "Consul agent host")
+	flags.UintVar(&cfg.ConsulAgentPort, "consul-agent-port", 0, "Consul agent port")
+	flags.StringVar(&cfg.FallbackHost, "fallback-host", "", "Caddy fallback host for pipeline services")
+	flags.UintVar(&cfg.FallbackPort, "fallback-port", 0, "Caddy fallback port for pipeline services")
+	flags.StringVar(&cfg.ServiceBindHost, "service-bind-host", "", "container IPv4 registered for the HTTP service")
+	flags.StringVar(&cfg.FFmpegPath, "ffmpeg", "ffmpeg", "FFmpeg executable path")
+	return flags
+}
+
+// 値変換は標準のflagに委ね、失敗したときだけ登録済みの名前を記憶する。
+type checkedValue struct {
+	flag.Value
+	name    string
+	invalid *string
+}
+
+func (v checkedValue) Set(raw string) error {
+	err := v.Value.Set(raw)
+	if err != nil {
+		*v.invalid = v.name
+	}
+	return err
+}
+
+func parseFlags(cfg *Config, args []string) error {
+	flags := newFlags(cfg)
+	flags.Usage = func() {} // ヘルプはmainが標準出力へ一度だけ書く。
+	var invalid string
+	flags.VisitAll(func(f *flag.Flag) {
+		f.Value = checkedValue{f.Value, f.Name, &invalid}
+	})
+	if err := flags.Parse(args); err != nil {
+		cause := fmt.Errorf("parse flags: %w", err)
+		if invalid != "" {
+			return &FlagError{invalid, cause}
+		}
+		// 値自体が省略された場合、Setには届かない。既知の名前だけを採用する。
+		if name, ok := strings.CutPrefix(err.Error(), "flag needs an argument: -"); ok && flags.Lookup(name) != nil {
+			return &FlagError{name, cause}
+		}
+		return cause
+	}
+	if flags.NArg() != 0 {
+		return errors.New("unexpected positional arguments")
+	}
+	return nil
+}

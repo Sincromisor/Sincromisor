@@ -56,7 +56,7 @@ func runWithBoundaries(
 	defer cancelProcess()
 	synthDecoder, err := newSynthDecoder(processCtx, cfg.FFmpegPath, runner)
 	if err != nil {
-		return err
+		return &config.FlagError{Name: "ffmpeg", Err: err}
 	}
 	playbackSource, err := playback.NewLoader(filepath.Join("assets", "playback", "default"), synthDecoder)
 	if err != nil {
