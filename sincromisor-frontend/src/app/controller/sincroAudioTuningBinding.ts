@@ -17,6 +17,7 @@ export class SincroAudioTuningBinding {
         const { debug, media } = params;
         debug.setLocalAudioFilterChangeCallback((config) => {
             media.setAudioFilterConfig(config);
+            debug.setLocalAudioFilterConfig(media.getAudioFilterConfig());
             const cleared = this.clearVenuePreset();
             this.persistence?.saveAudioTuning({
                 ...(cleared
@@ -28,11 +29,13 @@ export class SincroAudioTuningBinding {
         });
         debug.setLocalVadThresholdModeChangeCallback((mode) => {
             media.setVadThresholdMode(mode);
+            debug.setLocalVadThresholdMode(media.getVadThresholdMode());
             debug.setLocalVadRmsThreshold(media.getVadThresholds().rmsThreshold);
             this.persistence?.saveAudioTuning({ vadThresholdMode: mode });
         });
         debug.setLocalLearnedVadPerformanceModeChangeCallback((mode) => {
             media.setLearnedVadPerformanceMode(mode);
+            debug.setLocalLearnedVadPerformanceMode(mode);
             debug.setLocalLearnedVadTuning(media.getLearnedVadTuning());
             this.persistence?.saveAudioTuning({
                 learnedVadPerformanceMode: mode,
@@ -47,14 +50,16 @@ export class SincroAudioTuningBinding {
         });
         debug.setLocalLearnedVadStrictModeChangeCallback((enabled) => {
             media.setLearnedVadStrictMode(enabled);
+            debug.setLocalLearnedVadStrictMode(media.getLearnedVadStrictMode());
             this.persistence?.saveAudioTuning({ learnedVadStrictMode: enabled });
         });
         debug.setLocalVadRmsThresholdChangeCallback((threshold) => {
             media.setVadThresholds({ rmsThreshold: threshold });
+            debug.setLocalVadRmsThreshold(media.getManualVadThresholds().rmsThreshold);
             const cleared = this.clearVenuePreset();
             this.persistence?.saveAudioTuning({
                 ...(cleared ? { filterConfig: media.getAudioFilterConfig() } : {}),
-                vadRmsThreshold: threshold,
+                vadRmsThreshold: media.getManualVadThresholds().rmsThreshold,
                 peakThreshold: media.getManualVadThresholds().peakThreshold,
             });
         });

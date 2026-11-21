@@ -61,7 +61,7 @@ ICE・Signalingは `RTC`、顔座標・注視は `Gaze`、VAD状態・確率は 
 
 実行時処理はモデルの更新窓口へ観測結果を渡す。モデルは更新後のスナップショットを公開し、Reactが購読する。RTC・メディア・キャラクター実行時からReactデバッグ部品へ直接依存しない。
 
-利用者の調整は `applyLocal…`、`applyCharacterGazeTrackingTuning`、`applySincroPoseRetargetConfig`などの窓口を経由する。モデルの値更新と登録済みコールバックにより実行時処理へ反映する。コールバック未接続時に表示値が変わっても、実行時の適用成功を意味しない。
+利用者の調整は `applyLocal…`、`applyCharacterGazeTrackingTuning`、`applySincroPoseRetargetConfig`などの窓口を経由する。音声と姿勢の操作は設定の所有者へ渡し、所有者から受け取った値を表示する。視線調整は接続時に保存済みの値を追跡処理へ渡す。
 
 音声補正のオン・オフは一般設定が持ち、診断側は適用結果を表示する。会場向け設定を変更するとフィルターとVAD閾値も変わるため、実行時の値を診断側へ同期する。無関係な一般設定の変更で診断側の調整を上書きしないよう、音声側は差分を適用する。
 

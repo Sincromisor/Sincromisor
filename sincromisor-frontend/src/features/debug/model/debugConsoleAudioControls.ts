@@ -28,8 +28,7 @@ type DebugConsoleAudioControlsParams = {
     emitEvent: (event: DebugConsoleManagerEvent) => void;
 };
 
-// DebugConsoleManager の音声診断操作をまとめる facade。
-// manager 本体は既存 public API の入口に残し、callback 状態と snapshot 更新の詳細をここへ寄せる。
+/** 操作を音声処理へ渡し、処理側が通知した設定値を診断表示へ反映する。 */
 export class DebugConsoleAudioControls {
     private readonly localAudioConstraintApplyState: Partial<
         Record<RuntimeAudioConstraintKey, RuntimeAudioConstraintApplyStatus>
@@ -38,13 +37,12 @@ export class DebugConsoleAudioControls {
         updateSnapshot: (updater) => this.params.updateSnapshot(updater),
         updateLocalVadState: (isSpeech) => this.updateLocalVadState(isSpeech),
     });
-    private onLocalAudioFilterChange: (config: AudioFilterControlConfig) => void = () => {};
-    private onLocalLearnedVadTuningChange: (config: LearnedVadTuningUiConfig) => void = () => {};
-    private onLocalLearnedVadPerformanceModeChange: (mode: LearnedVadPerformanceMode) => void =
-        () => {};
-    private onLocalLearnedVadStrictModeChange: (enabled: boolean) => void = () => {};
-    private onLocalVadThresholdModeChange: (mode: VadThresholdMode) => void = () => {};
-    private onLocalVadRmsThresholdChange: (threshold: number) => void = () => {};
+    private onLocalAudioFilterChange?: (config: AudioFilterControlConfig) => void;
+    private onLocalLearnedVadTuningChange?: (config: LearnedVadTuningUiConfig) => void;
+    private onLocalLearnedVadPerformanceModeChange?: (mode: LearnedVadPerformanceMode) => void;
+    private onLocalLearnedVadStrictModeChange?: (enabled: boolean) => void;
+    private onLocalVadThresholdModeChange?: (mode: VadThresholdMode) => void;
+    private onLocalVadRmsThresholdChange?: (threshold: number) => void;
 
     constructor(private readonly params: DebugConsoleAudioControlsParams) {
         this.renderLocalAudioConstraintApplyStatus();
@@ -59,8 +57,7 @@ export class DebugConsoleAudioControls {
     }
 
     applyLocalVadThresholdMode(mode: VadThresholdMode): void {
-        this.setLocalVadThresholdMode(mode);
-        this.onLocalVadThresholdModeChange(mode);
+        this.onLocalVadThresholdModeChange?.(mode);
     }
 
     setLocalLearnedVadTuningChangeCallback(
@@ -74,8 +71,7 @@ export class DebugConsoleAudioControls {
     }
 
     applyLocalLearnedVadTuning(config: LearnedVadTuningUiConfig): void {
-        this.setLocalLearnedVadTuning(config);
-        this.onLocalLearnedVadTuningChange(config);
+        this.onLocalLearnedVadTuningChange?.(config);
     }
 
     setLocalLearnedVadPerformanceMode(mode: LearnedVadPerformanceMode): void {
@@ -91,8 +87,7 @@ export class DebugConsoleAudioControls {
     }
 
     applyLocalLearnedVadPerformanceMode(mode: LearnedVadPerformanceMode): void {
-        this.setLocalLearnedVadPerformanceMode(mode);
-        this.onLocalLearnedVadPerformanceModeChange(mode);
+        this.onLocalLearnedVadPerformanceModeChange?.(mode);
     }
 
     setLocalLearnedVadStrictMode(enabled: boolean): void {
@@ -106,8 +101,7 @@ export class DebugConsoleAudioControls {
     }
 
     applyLocalLearnedVadStrictMode(enabled: boolean): void {
-        this.setLocalLearnedVadStrictMode(enabled);
-        this.onLocalLearnedVadStrictModeChange(enabled);
+        this.onLocalLearnedVadStrictModeChange?.(enabled);
     }
 
     setLocalAudioFilterConfig(config: AudioFilterControlConfig): void {
@@ -119,8 +113,9 @@ export class DebugConsoleAudioControls {
     }
 
     applyLocalAudioFilterConfig(config: AudioFilterControlConfig): void {
-        this.setLocalAudioFilterConfig(config);
-        this.onLocalAudioFilterChange(this.params.readSnapshot().audio.filterConfig);
+        this.onLocalAudioFilterChange?.(
+            updateAudioFilterConfig(this.params.readSnapshot(), config).audio.filterConfig,
+        );
     }
 
     setLocalVadRmsThreshold(value: number): void {
@@ -132,8 +127,9 @@ export class DebugConsoleAudioControls {
     }
 
     applyLocalVadRmsThreshold(value: number): void {
-        this.setLocalVadRmsThreshold(value);
-        this.onLocalVadRmsThresholdChange(this.params.readSnapshot().audio.vadRmsThreshold);
+        this.onLocalVadRmsThresholdChange?.(
+            updateAudioVadRmsThreshold(this.params.readSnapshot(), value).audio.vadRmsThreshold,
+        );
     }
 
     updateLocalVadState(isSpeech: boolean): void {
