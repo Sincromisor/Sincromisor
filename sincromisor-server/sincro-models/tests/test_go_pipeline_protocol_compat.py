@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -25,12 +24,9 @@ def test_go_payloads_decode_with_existing_pydantic_models() -> None:
     """固定 module cwd で Go helper を実行し、3 producer 方向を production decoder で読む。"""
     with tempfile.TemporaryDirectory(prefix="sincro-go-payloads-") as temporary:
         output_dir = Path(temporary)
-        environment = os.environ.copy()
-        environment["GOCACHE"] = str(output_dir / "go-build-cache")
         subprocess.run(
             ["go", "run", GO_HELPER, "--output-dir", str(output_dir)],
             cwd=GO_MODULE,
-            env=environment,
             check=True,
         )
 
