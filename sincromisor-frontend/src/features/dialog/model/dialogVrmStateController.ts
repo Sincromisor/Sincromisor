@@ -34,20 +34,23 @@ export class DialogVrmStateController {
     applySelectedVrmFile(file: File): void {
         if (this.stateStore.getDialogVrmUiState().isSelectionPending) return;
         // 同期購読から開始が要求されても、通知より先に確立した共有待機へ接続する。
-        this.pendingSelection = Promise.resolve()
-            .then(() => this.applySelection(file))
-            .finally(() => {
-                this.pendingSelection = undefined;
-                this.setPending(false);
-            });
+        // 選択した時点の保存世代を記録してから、購読に処理中の状態を通知する。
+        const selection = this.vrmWorkflowService.applySelectedVrmFile(file);
+        this.pendingSelection = this.applySelection(file, selection).finally(() => {
+            this.pendingSelection = undefined;
+            this.setPending(false);
+        });
         this.setPending(true);
         this.setStatusText("開始準備中: VRMファイルを保存しています");
         this.eventHub.emitVrmSelectionChange();
     }
 
-    private async applySelection(file: File): Promise<void> {
+    private async applySelection(
+        file: File,
+        selection: ReturnType<DialogVrmWorkflowService["applySelectedVrmFile"]>,
+    ): Promise<void> {
         try {
-            const result = await this.vrmWorkflowService.applySelectedVrmFile(file);
+            const result = await selection;
             if (!result.ok) {
                 this.setStatusText(result.statusText);
                 this.notificationService.writeError(result.popError);

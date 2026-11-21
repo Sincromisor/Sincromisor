@@ -23,8 +23,8 @@ export class SincroVRM360Initializer extends SincroVRMInitializer {
             loadSignal: signal,
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: true,
-            onThumbnailLoaded: (thumbnailImage, isCurrent) => {
-                this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent);
+            onThumbnailLoaded: (thumbnailImage, isCurrent, modelUrl) => {
+                this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent, modelUrl);
             },
         });
         // VRM1.0系から Looking Glass を起動する入口。Babylon legacy を経由しない。

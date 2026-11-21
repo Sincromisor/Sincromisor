@@ -32,6 +32,7 @@ export class SincroVrmThumbnailController {
 
     /** 現在世代の画像だけを表示・保存する。サムネイルなしのモデルは既定アイコンへ戻す。 */
     update(image: HTMLImageElement | undefined, modelIsCurrent: () => boolean): void {
+        if (!modelIsCurrent()) return;
         const generation = ++this.generation;
         const isCurrent = () => this.isCurrent(generation) && modelIsCurrent();
         if (!image) {

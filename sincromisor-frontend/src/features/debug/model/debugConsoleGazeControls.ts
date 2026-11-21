@@ -69,13 +69,14 @@ export class DebugConsoleGazeControls {
         callback(this.params.readSnapshot().gaze.tuning);
     }
 
-    /** 視線調整を反映し、利用者操作だけを保存用イベントへ通知する。syncは復元・接続時に使う。 */
+    /** 視線調整を現行値に重ね、利用者が編集した項目だけを保存へ渡す。syncは復元に使う。 */
     applyCharacterGazeTrackingTuning(
-        config: CharacterGazeTrackingTuningUiConfig,
+        config: Partial<CharacterGazeTrackingTuningUiConfig>,
         source: "user" | "sync" = "user",
     ): void {
-        this.setCharacterGazeTrackingTuning(config);
-        this.onCharacterGazeTrackingTuningChange(config);
+        const applied = { ...this.params.readSnapshot().gaze.tuning, ...config };
+        this.setCharacterGazeTrackingTuning(applied);
+        this.onCharacterGazeTrackingTuningChange(applied);
         if (source === "user") this.params.emitEvent({ type: "gaze_tuning_edit", config });
     }
 }

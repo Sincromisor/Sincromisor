@@ -127,6 +127,23 @@ it("実音声コールバックでプリセットと手動調整を復元し、�
     expect(app.media.getVadThresholdMode()).toBe("auto");
     app.debug.applyLocalVadThresholdMode("manual");
     expect(app.media.getVadThresholds()).toEqual({ rmsThreshold: 0.05, peakThreshold: 0.12 });
+
+    app.debug.applyLocalAudioFilterConfig({ lowpassHz: 7300 });
+    app.debug.applyLocalLearnedVadTuning({ onThreshold: 0.92 });
+    const key = "sincromisor:settings:simple-vrm";
+    data.delete(key);
+    data.set("sincromisor:reset-generation", "別タブの初期化");
+    app.debug.applyLocalAudioFilterConfig({ highpassHz: 245 });
+    app.debug.applyLocalLearnedVadTuning({ hangoverMs: 400 });
+    expect(app.debug.getSnapshot().audio.filterConfig.lowpassHz).toBe(7300);
+    app = await boot();
+    expect(app.media.getAudioFilterConfig()).toEqual({
+        highpassHz: 245,
+        lowpassEnabled: false,
+        lowpassHz: 4200,
+    });
+    expect(app.media.getLearnedVadTuning()).toMatchObject({ onThreshold: 0.5, hangoverMs: 400 });
+    expect(app.dialog.getSetting("enableVenueNoiseMode")).toBe(false);
 });
 
 it("不正な音声項目だけを既定へ戻し、プリセットの精度と有効な項目を維持する", async () => {

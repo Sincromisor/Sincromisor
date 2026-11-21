@@ -1,4 +1,6 @@
 import { DialogVrmFileService } from "../../features/dialog/model/dialogVrmFileService";
+import { frontendLogger } from "../../shared/logging/appLogger";
+import { userStorageResetKey, withUserStorageLock } from "../../shared/storage/userStorageReset";
 import {
     SincroAppSettingsPersistence,
     sincroSettingsPages,
@@ -25,10 +27,20 @@ export async function resetSincroAppSettings(): Promise<void> {
         return;
     const url = buildResetSettingsUrl(window.location.href);
     SincroAppSettingsPersistence.stopSaving();
-    // VRM保存停止は最初のawaitより前に行う。後から完了する選択・画像変換も保存できなくなる。
-    await DialogVrmFileService.clearSavedSelection();
-    for (const page of sincroSettingsPages) {
-        window.localStorage.removeItem(sincroSettingsStorageKey(page));
+    DialogVrmFileService.stopSaving();
+    try {
+        if (!window.navigator?.locks) throw new Error("Web Locks are unavailable.");
+        await withUserStorageLock(async () => {
+            for (const page of sincroSettingsPages) {
+                window.localStorage.removeItem(sincroSettingsStorageKey(page));
+            }
+            // 空き容量を確保してから世代を進め、他タブの保留中の操作を無効にする。
+            window.localStorage.setItem(userStorageResetKey, crypto.randomUUID());
+            await DialogVrmFileService.clearSavedSelection();
+        });
+    } catch (error) {
+        frontendLogger.warn("Failed to reset saved settings and VRM.", { error });
+        throw error;
     }
     window.history.replaceState(window.history.state, "", url);
     window.location.reload();

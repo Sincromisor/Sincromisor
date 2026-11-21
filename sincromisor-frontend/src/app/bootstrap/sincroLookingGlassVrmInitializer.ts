@@ -22,8 +22,8 @@ export class SincroLookingGlassVRMInitializer extends SincroVRMInitializer {
             loadSignal: signal,
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: true,
-            onThumbnailLoaded: (thumbnailImage, isCurrent) => {
-                this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent);
+            onThumbnailLoaded: (thumbnailImage, isCurrent, modelUrl) => {
+                this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent, modelUrl);
             },
         });
         vrmScene.enableLookingGlassStartButton();

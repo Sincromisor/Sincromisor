@@ -62,6 +62,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
     const replaceState = vi.fn();
     vi.stubGlobal("window", {
         confirm,
+        navigator: { locks: navigator.locks },
         localStorage,
         location: { href, origin: "https://example.test", reload },
         history: { state: null, replaceState },
@@ -76,7 +77,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
     await putStarted.promise;
     confirm.mockReturnValue(true);
     const resetting = resetSincroAppSettings();
-    await files.saveVrmFile(new File(["late"], "late.vrm"));
+    await expect(files.saveVrmFile(new File(["late"], "late.vrm"))).rejects.toThrow("cancelled");
     new SincroAppSettingsPersistence("simple-vrm").save({ titleText: "late" });
     expect(cache.put).toHaveBeenCalledOnce();
     expect(localStorage.setItem).not.toHaveBeenCalled();
@@ -84,7 +85,8 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
     waiting.resolve();
     await writing;
     await resetting;
-    expect([...data]).toEqual([["unrelated", "keep"]]);
+    expect([...data.keys()].sort()).toEqual(["sincromisor:reset-generation", "unrelated"]);
+    expect(data.get("unrelated")).toBe("keep");
     expect([...cacheData.keys()]).toEqual([
         "https://example.test/other/sincroVrmFile",
         "https://example.test/unrelated",

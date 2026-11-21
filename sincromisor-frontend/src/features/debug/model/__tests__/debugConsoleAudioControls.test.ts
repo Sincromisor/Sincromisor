@@ -12,12 +12,13 @@ it("音声処理が受理した値だけを診断表示に反映する", () => {
         emitEvent: () => {},
     });
     const original = snapshot.audio.filterConfig;
-    const requested = { ...original, highpassHz: 280 };
+    const requested = { highpassHz: 280 };
     controls.applyLocalAudioFilterConfig(requested);
     expect(snapshot.audio.filterConfig).toEqual(original);
     controls.setLocalAudioFilterChangeCallback((config) => {
         expect(snapshot.audio.filterConfig).toEqual(original);
-        controls.setLocalAudioFilterConfig({ ...config, highpassHz: 200 });
+        expect(config).toEqual(requested);
+        controls.setLocalAudioFilterConfig({ ...original, highpassHz: 200 });
     });
     controls.applyLocalAudioFilterConfig(requested);
     expect(snapshot.audio.filterConfig.highpassHz).toBe(200);

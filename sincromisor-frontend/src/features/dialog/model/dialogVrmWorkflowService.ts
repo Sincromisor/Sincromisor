@@ -38,7 +38,6 @@ export class DialogVrmWorkflowService {
 
         // サムネイルはモデル差し替え後に再生成されるため先にクリアしておく。
         // 保存成功後にBlobを選択所有者へ返すため、保存失敗時にはURLを生成しない。
-        await this.fileService.clearVrmThumbnailCache();
         await this.fileService.saveVrmFile(file);
 
         return {

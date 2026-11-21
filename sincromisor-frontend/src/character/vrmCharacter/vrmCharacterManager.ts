@@ -46,9 +46,11 @@ export type VRMCharacterManagerOptions = {
     vrmUrl: string;
     /** 読込終端で呼ぶ冪等な終了通知を返す。外部URLの場合は省略できる。 */
     retainVrmUrl?: (url: string) => () => void;
+    /** 読込元URLと、画像が現在の描画モデルに属するかを判定する関数を通知する。 */
     onThumbnailLoaded?: (
         thumbnailImage: HTMLImageElement | undefined,
         isCurrent: () => boolean,
+        modelUrl: string,
     ) => void;
     loadSignal?: AbortSignal;
     enableInitialUpperBodyFraming?: boolean;
@@ -123,7 +125,7 @@ export class VRMCharacterManager {
         try {
             gltf = await loadVrmModel(url);
             if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
-            this.attachLoadedVrm(gltf, isCurrent);
+            this.attachLoadedVrm(gltf, isCurrent, url);
             this.activeUrl = url;
             adopted = true;
             frontendLogger.diagnostic("model", "ready");
@@ -136,7 +138,7 @@ export class VRMCharacterManager {
         }
     }
 
-    private attachLoadedVrm(gltf: GLTF, isCurrent: () => boolean): void {
+    private attachLoadedVrm(gltf: GLTF, isCurrent: () => boolean, modelUrl: string): void {
         const candidate: unknown = gltf.userData.vrm;
         if (!isLoadedVrm(candidate))
             throw new Error("Loaded GLTF does not contain a VRM instance.");
@@ -167,7 +169,7 @@ export class VRMCharacterManager {
         let adopted = false;
         // 採用後の画像は要求世代ではなく表示中モデルへ結び、同一モデル再開始でも有効に保つ。
         const thumbnailIsCurrent = () => (adopted ? this.vrm === candidate : isCurrent());
-        this.onThumbnailLoaded?.(thumbnail, thumbnailIsCurrent);
+        this.onThumbnailLoaded?.(thumbnail, thumbnailIsCurrent, modelUrl);
         if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
         if (this.enableInitialUpperBodyFraming)
             applyInitialUpperBodyFraming(candidate, this.vrmCamera);

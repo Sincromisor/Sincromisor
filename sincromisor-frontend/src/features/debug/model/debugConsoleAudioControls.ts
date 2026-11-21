@@ -37,8 +37,8 @@ export class DebugConsoleAudioControls {
         updateSnapshot: (updater) => this.params.updateSnapshot(updater),
         updateLocalVadState: (isSpeech) => this.updateLocalVadState(isSpeech),
     });
-    private onLocalAudioFilterChange?: (config: AudioFilterControlConfig) => void;
-    private onLocalLearnedVadTuningChange?: (config: LearnedVadTuningUiConfig) => void;
+    private onLocalAudioFilterChange?: (config: Partial<AudioFilterControlConfig>) => void;
+    private onLocalLearnedVadTuningChange?: (config: Partial<LearnedVadTuningUiConfig>) => void;
     private onLocalLearnedVadPerformanceModeChange?: (mode: LearnedVadPerformanceMode) => void;
     private onLocalLearnedVadStrictModeChange?: (enabled: boolean) => void;
     private onLocalVadThresholdModeChange?: (mode: VadThresholdMode) => void;
@@ -61,7 +61,7 @@ export class DebugConsoleAudioControls {
     }
 
     setLocalLearnedVadTuningChangeCallback(
-        callback: (config: LearnedVadTuningUiConfig) => void,
+        callback: (config: Partial<LearnedVadTuningUiConfig>) => void,
     ): void {
         this.onLocalLearnedVadTuningChange = callback;
     }
@@ -70,7 +70,7 @@ export class DebugConsoleAudioControls {
         this.params.updateSnapshot((snapshot) => updateAudioLearnedVadTuning(snapshot, config));
     }
 
-    applyLocalLearnedVadTuning(config: LearnedVadTuningUiConfig): void {
+    applyLocalLearnedVadTuning(config: Partial<LearnedVadTuningUiConfig>): void {
         this.onLocalLearnedVadTuningChange?.(config);
     }
 
@@ -108,14 +108,14 @@ export class DebugConsoleAudioControls {
         this.params.updateSnapshot((snapshot) => updateAudioFilterConfig(snapshot, config));
     }
 
-    setLocalAudioFilterChangeCallback(callback: (config: AudioFilterControlConfig) => void): void {
+    setLocalAudioFilterChangeCallback(
+        callback: (config: Partial<AudioFilterControlConfig>) => void,
+    ): void {
         this.onLocalAudioFilterChange = callback;
     }
 
-    applyLocalAudioFilterConfig(config: AudioFilterControlConfig): void {
-        this.onLocalAudioFilterChange?.(
-            updateAudioFilterConfig(this.params.readSnapshot(), config).audio.filterConfig,
-        );
+    applyLocalAudioFilterConfig(config: Partial<AudioFilterControlConfig>): void {
+        this.onLocalAudioFilterChange?.(config);
     }
 
     setLocalVadRmsThreshold(value: number): void {

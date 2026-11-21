@@ -32,10 +32,7 @@ export function AudioPanelVadControls({ audio, manager }: AudioPanelVadControlsP
         );
     }
     const updateLearnedVadTuning = (patch: Partial<LearnedVadTuningUiConfig>): void => {
-        manager.applyLocalLearnedVadTuning({
-            ...audio.learnedVadTuning,
-            ...patch,
-        });
+        manager.applyLocalLearnedVadTuning(patch);
     };
 
     return (

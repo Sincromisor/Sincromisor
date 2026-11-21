@@ -1,12 +1,24 @@
-import { z } from "zod";
+import type { z } from "zod";
 import { frontendLogger } from "../../shared/logging/appLogger";
+import {
+    readUserStorageResetGeneration,
+    type UserStorageResetGeneration,
+    userStorageResetKey,
+    withUserStorageLock,
+} from "../../shared/storage/userStorageReset";
 import type { SincroAppSettingsSnapshot } from "../controller/sincroAppTypes";
 import {
-    type SincroAppNumericSettingKey,
-    sincroAppNumericSettingConstraints,
-} from "./sincroAppSettingsDefaults";
-import { type SincroAudioTuning, sincroAudioTuningSchema } from "./sincroAudioTuningSchema";
-import { sincroGazeTuningSchema, sincroPoseTuningSchema } from "./sincroTrackingTuningSchema";
+    type AudioTuningChanges,
+    applySettingsChanges,
+    documentSchema,
+    gazePatchSchema,
+    mergeSettingsChanges,
+    type SettingsChanges,
+    type SettingsDocument,
+    settingsSchema,
+} from "./sincroAppSettingsDocument";
+import type { SincroAudioTuning } from "./sincroAudioTuningSchema";
+import { sincroPoseTuningSchema } from "./sincroTrackingTuningSchema";
 
 /** URL表記に依存しない、共通枠組みを使うページの保存単位。 */
 export type SincroSettingsPage = "simple-vrm" | "vrm360" | "looking-glass-vrm";
@@ -21,98 +33,70 @@ export function sincroSettingsStorageKey(page: SincroSettingsPage): string {
     return `sincromisor:settings:${page}`;
 }
 
-// 項目ごとに不正値を捨て、残りの利用者設定を活用する。刻みは入力用であり保存値は丸めない。
-const flag = z.boolean().optional().catch(undefined);
-function numeric(key: SincroAppNumericSettingKey) {
-    const { min, max, step } = sincroAppNumericSettingConstraints[key];
-    const schema = z.number().min(min).max(max);
-    return (step === 1 ? schema.int() : schema).optional().catch(undefined);
+/** 壊れたJSONと未対応の版は空の文書として復元し、ストレージ拒否は呼び出し元へ返す。 */
+function readDocument(page: SincroSettingsPage): SettingsDocument {
+    const raw = window.localStorage.getItem(sincroSettingsStorageKey(page));
+    try {
+        const parsed = documentSchema.safeParse(raw === null ? undefined : JSON.parse(raw));
+        return parsed.success ? parsed.data : { version: 1, settings: {} };
+    } catch (error) {
+        frontendLogger.warn("Failed to parse stored settings.", { error });
+        return { version: 1, settings: {} };
+    }
 }
-const settingsSchema = z.object({
-    talkMode: z.enum(["chat", "sincro", "echo", "playback"]).optional().catch(undefined),
-    titleText: z.string().optional().catch(undefined),
-    audioInputDeviceId: z.string().nullable().optional().catch(undefined),
-    videoInputDeviceId: z.string().nullable().optional().catch(undefined),
-    enableCharacter: flag,
-    enableCharacterGaze: flag,
-    enableSincroPoseTracking: flag,
-    forceSincroPoseTracking: flag,
-    enableAutoMute: flag,
-    enableNoiseSuppression: flag,
-    enableEchoCancellation: flag,
-    enableAutoGainControl: flag,
-    enableVadGate: flag,
-    enableVenueNoiseMode: flag,
-    characterMotionScale: numeric("characterMotionScale"),
-    sincroPoseRetargetScale: numeric("sincroPoseRetargetScale"),
-    characterEyeTrackingScale: numeric("characterEyeTrackingScale"),
-    lgTileHeight: numeric("lgTileHeight"),
-    lgNumViews: numeric("lgNumViews"),
-    lgTargetY: numeric("lgTargetY"),
-    lgTargetZ: numeric("lgTargetZ"),
-    lgTargetDiam: numeric("lgTargetDiam"),
-    lgDepthiness: numeric("lgDepthiness"),
-    lgFovyDeg: numeric("lgFovyDeg"),
-});
-const documentSchema = z.object({
-    version: z.literal(1),
-    settings: settingsSchema,
-    audio: sincroAudioTuningSchema.optional().catch(undefined),
-    gaze: sincroGazeTuningSchema.optional().catch(undefined),
-    pose: sincroPoseTuningSchema.optional().catch(undefined),
-});
 
-/** 小さなページ別JSONを保持する。初期化・環境通知は書き込まず、利用者操作の差分だけを保存する。 */
+/** 復元用の設定と未保存の操作を保持し、最新の保存文書へ操作だけを反映する。 */
 export class SincroAppSettingsPersistence {
     private static writesStopped = false;
     private static readonly stopListeners = new Set<() => void>();
     private readonly listeners = new Set<() => void>();
     private failed = false;
+    private restored: SettingsDocument = { version: 1, settings: {} };
+    private generation: UserStorageResetGeneration = null;
+    private restoredGeneration: UserStorageResetGeneration = null;
+    // 入力の連打や保存失敗でも、項目ごとの最新の差分だけを保持する。
+    private pending?: { generation: UserStorageResetGeneration; changes: SettingsChanges };
 
-    /** 全設定初期化後は、既存の通知や古いアプリ参照からの再保存も再読込まで受け付けない。 */
+    constructor(private readonly page: SincroSettingsPage) {}
+
+    /** 初期化を操作したタブでは再読込まで保存を止め、未保存の表示も解除する。 */
     static stopSaving(): void {
         SincroAppSettingsPersistence.writesStopped = true;
         for (const listener of SincroAppSettingsPersistence.stopListeners) listener();
     }
 
-    /** 適用済み文書が未保存かを返す。初期化で保存を停止した文書は再試行させない。 */
+    /** 適用済みの利用者操作を保存できなかったかを返す。 */
     hasUnsavedChanges = (): boolean => !SincroAppSettingsPersistence.writesStopped && this.failed;
 
-    /** 書き込み結果と初期化停止を購読し、解除時は全体の停止通知からも取り外す。 */
+    /** 書込み結果と別タブの初期化を購読し、古い世代の未保存入力を再試行から外す。 */
     subscribe = (listener: () => void): (() => void) => {
+        if (!this.listeners.size) window.addEventListener?.("storage", this.onStorageReset);
         this.listeners.add(listener);
         SincroAppSettingsPersistence.stopListeners.add(listener);
         return () => {
             this.listeners.delete(listener);
             SincroAppSettingsPersistence.stopListeners.delete(listener);
+            if (!this.listeners.size) window.removeEventListener?.("storage", this.onStorageReset);
         };
     };
 
-    /** 失敗後に保持した最新の共有文書を再保存する。停止済みの保存は再開しない。 */
+    /** 失敗した操作を最新の保存文書に重ね直す。 */
     retry(): void {
-        if (this.hasUnsavedChanges()) this.write();
+        if (this.hasUnsavedChanges()) this.flush();
     }
-
-    private gaze?: z.infer<typeof sincroGazeTuningSchema>;
-    private pose: z.infer<typeof sincroPoseTuningSchema> = {};
-    private audio: SincroAudioTuning = {};
-    private settings: z.infer<typeof settingsSchema> = {};
-    constructor(private readonly page: SincroSettingsPage) {}
 
     /** 読み取り失敗は起動を妨げず、共通・ページ既定値へ戻す。 */
     load(): Partial<SincroAppSettingsSnapshot> {
         try {
-            const raw = window.localStorage.getItem(sincroSettingsStorageKey(this.page));
-            const parsed = documentSchema.safeParse(raw === null ? undefined : JSON.parse(raw));
-            this.settings = parsed.success ? parsed.data.settings : {};
-            this.audio = parsed.success ? (parsed.data.audio ?? {}) : {};
-            this.gaze = parsed.success ? parsed.data.gaze : undefined;
-            this.pose = parsed.success ? (parsed.data.pose ?? {}) : {};
+            this.generation = readUserStorageResetGeneration();
+            this.restoredGeneration = this.generation;
+            this.restored = readDocument(this.page);
         } catch (error) {
+            this.restored = { version: 1, settings: {} };
             frontendLogger.warn("Failed to load settings.", { error });
         }
         // 未指定とブラウザー既定への明示復帰を区別するため、保存形式だけnullを使う。
-        const { audioInputDeviceId, videoInputDeviceId, ...remaining } = this.settings;
+        const { audioInputDeviceId, videoInputDeviceId, ...remaining } = this.restored.settings;
         return {
             ...Object.fromEntries(
                 Object.entries(remaining).filter(([, value]) => value !== undefined),
@@ -126,9 +110,8 @@ export class SincroAppSettingsPersistence {
         };
     }
 
-    /** 適用済みの利用者入力だけをマージする。保存できなくても現在の設定は使い続ける。 */
+    /** 編集した通常設定を保存する。機器のブラウザー既定だけはnullに変換する。 */
     save(partial: Partial<SincroAppSettingsSnapshot>): void {
-        if (SincroAppSettingsPersistence.writesStopped) return;
         const encoded = {
             ...partial,
             ...("audioInputDeviceId" in partial
@@ -139,83 +122,142 @@ export class SincroAppSettingsPersistence {
                 : {}),
         };
         const valid = settingsSchema.parse(encoded);
-        Object.assign(
-            this.settings,
-            Object.fromEntries(Object.entries(valid).filter(([, value]) => value !== undefined)),
-        );
-        this.write();
+        this.change({
+            settings: Object.fromEntries(
+                Object.entries(valid).filter(([, value]) => value !== undefined),
+            ),
+        });
     }
 
     /** 通常設定の復元後に音声コールバックから使用する。診断通知のスナップショットは保存しない。 */
     getAudioTuning(): SincroAudioTuning {
-        return this.audio;
+        return this.restored.audio ?? {};
     }
 
-    saveAudioTuning(partial: SincroAudioTuning): void {
-        if (SincroAppSettingsPersistence.writesStopped) return;
-        this.audio = { ...this.audio, ...sincroAudioTuningSchema.parse(partial) };
-        this.write();
+    /** 編集項目に加え、同じ初期化世代で操作に伴って調整した値だけを保存する。 */
+    saveAudioTuning(partial: AudioTuningChanges, inherited?: AudioTuningChanges): void {
+        this.change({ audio: partial }, inherited ? { audio: inherited } : undefined);
     }
 
     /** 会場プリセットの明示切替では、そのプリセットが所有する個別調整だけを解除する。 */
     clearVenueAudioTuning(): void {
-        delete this.audio.filterConfig;
-        delete this.audio.vadRmsThreshold;
-        delete this.audio.peakThreshold;
-        this.write();
+        this.change({
+            audio: {
+                filterConfig: undefined,
+                vadRmsThreshold: undefined,
+                peakThreshold: undefined,
+            },
+        });
     }
 
-    /** シーン生成前にそれぞれの所有モデルへ適用できる、検証済みの視線・姿勢調整を返す。 */
+    /** シーン生成前に所有モデルへ渡す、検証済みの視線調整を返す。 */
     getGazeTuning() {
-        return this.gaze;
+        return this.restored.gaze;
     }
 
+    /** 省略された値を除いて、シーン生成前に所有モデルへ渡す姿勢調整を返す。 */
     getPoseTuning(): z.infer<typeof sincroPoseTuningSchema> {
         return Object.fromEntries(
-            Object.entries(this.pose).filter(([, value]) => value !== undefined),
+            Object.entries(this.restored.pose ?? {}).filter(([, value]) => value !== undefined),
         );
     }
 
-    saveGazeTuning(config: z.infer<typeof sincroGazeTuningSchema>): void {
-        if (SincroAppSettingsPersistence.writesStopped) return;
-        this.gaze = sincroGazeTuningSchema.parse(config);
-        this.write();
+    /** 操作した視線項目を合成し、未指定の項目には保存済み値または既定値を使う。 */
+    saveGazeTuning(config: z.infer<typeof gazePatchSchema>): void {
+        this.change({ gaze: gazePatchSchema.parse(config) });
     }
 
     /** 入力された項目だけを保存し、他の診断操作で通常設定の強度を複製しない。 */
     savePoseTuning(partial: z.infer<typeof sincroPoseTuningSchema>): void {
-        if (SincroAppSettingsPersistence.writesStopped) return;
         const valid = sincroPoseTuningSchema.parse(partial);
-        Object.assign(
-            this.pose,
-            Object.fromEntries(Object.entries(valid).filter(([, value]) => value !== undefined)),
-        );
-        this.write();
+        this.change({
+            pose: Object.fromEntries(
+                Object.entries(valid).filter(([, value]) => value !== undefined),
+            ),
+        });
     }
 
+    /** 通常強度を利用者が操作した際に、診断側の強度の上書きだけを解除する。 */
     clearPoseIntensity(): void {
-        delete this.pose.intensityScale;
-        this.write();
+        this.change({ pose: { intensityScale: undefined } });
     }
 
-    private write(): void {
+    /** 操作開始時の初期化世代を記録し、ロック待ちの間に初期化された操作を見分ける。 */
+    private change(edit: SettingsChanges, inherited?: SettingsChanges): void {
         if (SincroAppSettingsPersistence.writesStopped) return;
         try {
-            window.localStorage.setItem(
-                sincroSettingsStorageKey(this.page),
-                JSON.stringify({
-                    version: 1,
-                    settings: this.settings,
-                    audio: this.audio,
-                    gaze: this.gaze,
-                    pose: this.pose,
-                }),
-            );
-            this.failed = false;
+            this.generation = readUserStorageResetGeneration();
         } catch (error) {
-            this.failed = true;
-            frontendLogger.warn("Failed to save settings.", { error });
+            // 読み取りが回復したときに、最後に確認した世代が続いていれば保存を再試行できる。
+            frontendLogger.warn("Failed to read settings reset generation.", { error });
         }
+        // 操作時と書込み時の世代を照合し、旧画面から引き継いだ値は保存に混ぜない。
+        const changes =
+            inherited && this.restoredGeneration === this.generation
+                ? mergeSettingsChanges(inherited, edit)
+                : edit;
+        this.restored = applySettingsChanges(
+            this.restored,
+            inherited ? mergeSettingsChanges(inherited, edit) : edit,
+        );
+        const pending = this.pending?.generation === this.generation ? this.pending.changes : {};
+        this.pending = {
+            generation: this.generation,
+            changes: mergeSettingsChanges(pending, changes),
+        };
+        this.flush();
+    }
+
+    /** ロック内で保存済み文書を読んでから差分を重ね、初期化前のスナップショットを持ち越さない。 */
+    private flush(): void {
+        const fail = (error: unknown) => {
+            frontendLogger.warn("Failed to save settings.", { error });
+            this.failed = this.pending !== undefined;
+            this.notify();
+        };
+        try {
+            const writing = withUserStorageLock(() => {
+                if (SincroAppSettingsPersistence.writesStopped) return;
+                this.discardEarlierChanges(readUserStorageResetGeneration());
+                if (this.pending) {
+                    const document = applySettingsChanges(
+                        readDocument(this.page),
+                        this.pending.changes,
+                    );
+                    window.localStorage.setItem(
+                        sincroSettingsStorageKey(this.page),
+                        JSON.stringify(document),
+                    );
+                    this.pending = undefined;
+                }
+                this.failed = false;
+                this.notify();
+            });
+            void writing?.catch(fail);
+        } catch (error) {
+            fail(error);
+        }
+    }
+
+    private readonly onStorageReset = (event: StorageEvent): void => {
+        if (event.key !== userStorageResetKey) return;
+        try {
+            this.discardEarlierChanges(readUserStorageResetGeneration());
+        } catch (error) {
+            frontendLogger.warn("Failed to observe settings reset.", { error });
+        }
+        if (!this.pending && this.failed) {
+            this.failed = false;
+            this.notify();
+        }
+    };
+
+    private discardEarlierChanges(generation: UserStorageResetGeneration): void {
+        this.generation = generation;
+        if (this.pending?.generation !== generation) this.pending = undefined;
+    }
+
+    private notify(): void {
         for (const listener of this.listeners) listener();
     }
 }
