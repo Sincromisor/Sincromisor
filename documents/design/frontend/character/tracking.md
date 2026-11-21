@@ -67,7 +67,7 @@
     - `SincroRoiObservation`は `side`、`source`、`rect`、`confidence`、任意 `referencePoint`、`warnings`を持つJSON保存可能な通常のオブジェクトとする。
     - `referencePoint`と変換対象点は `readonly [number, number]`のタプルに固定し、`{ x, y }`オブジェクト、画素座標、MediaPipeランドマークオブジェクト、ImageBitmap / canvas / Three.jsオブジェクトは契約に入れない。
     - v1は軸に平行な正方形 / 長方形のみを扱い、回転した切り抜きや `rotationRad`は保存しない。手首ロール、手のひら基底、Hand左右判定はHand結果後段の特徴量として扱う。
-    - ROI警告は `SincroRoiWarningCode`としてReliabilityMapの警告列挙値とは別型にする。後続信頼性タスクはROI警告を理由 / 警告へ明示変換する。
+    - ROI警告は `SincroRoiWarningCode`としてReliabilityMapの警告列挙値とは別型にする。信頼性推定時にROI警告を理由コードへ変換する。
 - `CharacterGaze`
     - FaceDetectorによる顔位置検出。
     - `chat`モードの注視入力。

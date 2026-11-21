@@ -47,7 +47,7 @@
 - `src/features/gaze/trackingRuntime/roiTracking`
     - 段階8のHand / Face追跡処理入力境界として、Pose手首 / 肩由来のROI矩形と切り抜き内の座標系と全画面座標系の間の変換を置く。
     - ROI観測値はJSON保存可能な `number`、文字列列挙値、通常のオブジェクト、`[number, number]`タプルだけで構成し、MediaPipeランドマークオブジェクト、ImageBitmap / canvas、Three.jsオブジェクト、クラスのインスタンスは含めない。
-    - ROI警告はReliabilityMapの警告列挙値とは別型で保持する。動作処理工程は後続信頼性タスクの明示変換が入るまでROI警告をIK重みや動作の変換重みに直接接続しない。
+    - ROI警告はReliabilityMapの警告列挙値とは別型で保持する。信頼性推定処理がROIの整合性スコアと警告を受け取り、関節の信頼度とその理由に反映する。
 - `src/character/temporal`
     - 標準化 / 信頼性の後段で共有する `TemporalUpperBodyState` v1契約を置く。
     - 保存対象は時系列状態、標準化した腕スカラー、身体のローカル座標系の手首 / 肘タプル、速度、復帰中混合に限定し、VRMボーン回転、クォータニオン、IKソルバー出力は含めない。
@@ -281,7 +281,7 @@
     - Hand追跡処理は左 / 右のROIが両方無効の場合だけ全画面代替処理を同一フレームで1回実行する。片側ROIだけ無効な場合はその左右を未検出にし、反対側の有効ROI推論を継続する。
     - Hand全画面代替処理の左右割り当ては復元後手首とPose手首の距離を主条件にし、同じ手結果の二重割当は拒否する。
     - ROI矩形値の制限は左 / 上端 / 右 / 下端を範囲制限して中心 / 大きさを再計算する。`validateRoiRect()`の順序は有限確認、端範囲制限、最小大きさ確認、信頼度値の制限に固定する。
-    - ROI整合性はPose手首 / 顔の期待点とROI由来全画面点の距離からスコア `0..1`を返す。`roi_inconsistent`はROI契約の警告であり、ReliabilityMapへは後続タスクで明示的に写像する。
+    - ROI整合性はPose手首 / 顔の期待点とROI由来全画面点の距離からスコア `0..1`を返す。`roi_inconsistent`はROI契約の警告であり、信頼性推定処理の `mapRoiWarnings()` がReliabilityMapの理由コードへ変換する。
 - `SincroFaceMotionSnapshot`のROIメタデータ
     - Face ROIは頭部向き / 顔信頼性の入力品質を観測するためのメタデータとして、既存 `SincroFaceMotionSnapshot`に任意 `roi`、`source`、`warnings`を追加して扱う。別のFace ROIスナップショットは作らない。
     - `source`は `"roi"`、`"full-frame"`、`"full-frame-fallback"`、`"lost"`に固定する。既存動作の変換は `detected`、`confidence`、`headPose`、`blendshapes`を従来どおり読む。
@@ -476,22 +476,7 @@
 
 ## 本番適用の判定条件
 
-本番 `sincro`動作処理工程は、取り組み計画の段階番号ではなく、観測成果物、指標状態、手動確認、切り戻し条件で段階的に進める。正規化済み姿勢の全面適用は本番既定へ昇格済みであり、腕 / 体幹 / 全面適用の段階別の切り戻しフラグは削除済みである。
-
-| 段階                                    | 開始条件                                                                                                                                    | 完了条件                                                                                                                                                               | 必須成果物                                                                                                                                                        | 必須指標の状態                                                                                                                                                           | 必須の手動確認                                                                                                                                         | 切り戻し条件                                                                                                                                                                                                                             |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 観測専用の処理工程                      | Face / Poseコールバックから `SincroMotionPipelineState`が例外なく更新され、VRMボーン / 表情 / ルート位置を変更しないこと。                  | ライブ / 記録 / 再生で信頼性、標準化状態、時系列、意図の利用可能 / not_computed / invalid_inputが説明可能で、欠損入力が本番コールバックの例外にならないこと。          | `frame.reliability`、`frame.canonical`、`frame.temporal`、`frame.intent`、`SincroMotionObserveOnlySummary`、実行時の所有権対応表。                                | `neutralJitter`、`trackingLossDurationMs`、`sideSwapCount`、段階5時系列指標が `not_available`でなく、P0固定データ基準に対して悪化がないこと。                            | `default.vrm`と `aoi-1.0.7.vrm`で通常会話、顔のみ、Pose欠損、カメラ停止 / 再接続を確認し、従来直接書き込み表示と差が出ないこと。                       | 観測専用状態更新でフレームループが止まる、顔のみのコールバックが時系列 / 意図を進める、または診断Consoleが未加工のランドマーク / 切り抜きオブジェクトを保持する場合は無効化する。                                                        |
-| 本番の姿勢合成                          | 観測専用の完了条件を満たし、`AvatarMotionProfile` / `MinimalAvatarMotionProfile`と最新 `SincroPoseRetargetFrame`が揃うこと。                | `SincroVrmPoseComposerService`が `available` / `not_ready` / `invalid_input` / `missing_profile`を正しく返し、`status !== "available"`で `result`を持たないこと。      | `frame.finalPose`、本番合成要約、`sincro.composer-comparison-summary.v1`、任意ボーン代替処理検証。                                                                | `composerAngleDeltaDeg`は合格または既知理由付き警告、`composerOwnedBoneConflictCount`は合格、`composerMissingPoseFrameCount`は合格、既存動作指標に不合格悪化がないこと。 | 合成サービス自身はVRMを書き込まず、管理側が同一フレームの利用可能な結果を一括適用することを確認する。                                                  | 合成結果が古い `available` finalPoseを現在の結果へ昇格する、所有ボーン競合が出る、または見た目が変わる場合は原因を修正する。旧直接制御は復活させない。                                                                                   |
-| 全面 `setNormalizedPose(finalPose)`適用 | 本番姿勢合成の試行と意味に基づく動作・指の適用の完了条件を満たし、頭部 / 首 / 脚 / 表情 / ルート位置の非対象境界が明文化されていること。    | `VRMCharacterManager.update()`で上半身finalPoseの書き手が全面 `VrmPoseComposer`適用だけになり、利用不可フレームでも腕 / 体幹段階別の書き込み処理を自動実行しないこと。 | 全面finalPose再生、実行時の所有権対応表、姿勢合成処理比較要約、任意ボーン代替処理検証、複数VRM手動確認ログ。                                                      | 全P0固定データの動作指標と姿勢合成処理指標が合格、`not_available`指標は成果物欠損理由付きで検査判定から除外されていること。                                              | `default.vrm`、`aoi-1.0.7.vrm`、欠損ボーンの人工的なプロファイル、カメラ機能低下 / 回復、チャット / sincroモード切替で見た目を確認する。               | 頭部 / 首 / 脚 / 表情 / ルート位置が意図せず姿勢合成処理の所有対象になる、既存制御処理と二重書き込みする、または利用不可理由が診断Console / 指標から消える場合。                                                                         |
-| 意味に基づく動作・指の適用              | `MotionIntentState`、意味に基づく動作のレイヤー、指の曲げ層、完成版 `AvatarMotionProfile`が有効スナップショットとして保存・再生できること。 | 意味に基づく動作のプリセットと指の曲げが姿勢合成処理層としてだけ適用され、追跡層の所有ボーンと衝突する場合は信頼度検査 / 抑制理由で説明できること。                    | `frame.intent`、`frame.solver.phase9`、意味に基づく動作 / 指診断用スナップショット、姿勢合成処理finalPoseスナップショット、プロファイル対応能力スナップショット。 | `gestureFlickerCount`、`semanticFallbackFrameCount`、`intentCooldownSuppressionCount`、`intentInvalidFrameCount`が合格、指欠損ボーン列で姿勢合成処理競合が0であること。  | Handの開いた / 半開き / 閉じた状態、thumbs-up、peace、顔の近く、軽く拍手するような動作、手未検出 / 復帰済みを複数VRMと低下した指のボーン列で確認する。 | 意味に基づく動作意図が短時間にちらつく、指のボーン列欠損で例外または過伸展が出る、追跡姿勢を意味に基づく動作が不透明に上書きする場合は入力ログと警告を確認し、層生成またはプロファイルを修正する。開発者向けの切り戻しフラグは設けない。 |
-
-腕 / 体幹 / 全面適用の段階別の切り戻しパスは削除済みである。`composerArmApplicationMode`、
-`composerTorsoShoulderApplicationMode`、`fullNormalizedPoseApplicationMode`、`composer_arm_application_*`警告、
-`composer_torso_shoulder_application_*`警告、`full_normalized_pose_application_off`は本番コード /
-診断Console操作部品 / スナップショット / テストの正本から外した。`ArmBoneController.update()`は全面適用利用不可フレームの復旧フックとして自動実行しない。
-上半身の旧直接書き込み処理は削除済みである。
-`CharacterRootStabilizer.update()`だけはルート位置 / hips回転の非対象制御処理境界として
-維持する。
+本番の上半身姿勢は合成済みの `finalPose` をVRMへ一括適用する。ルート位置とhips回転は `CharacterRootStabilizer.update()` が担当する。
 
 腕IK目標の本番主入力は `TemporalUpperBodyState`と `MinimalAvatarMotionProfile`から作る
 時系列橋渡し出力である。時系列入力 / アバタープロファイル / 橋渡し / ソルバーが欠損または無効な場合だけ
