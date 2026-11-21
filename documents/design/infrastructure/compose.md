@@ -173,7 +173,7 @@ TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロント�
 エージェントのHTTP 8500はホストへ公開せず、Pionは`depends_on`で`consul-agent-rtc`の死活確認成功後に起動し、
 `/health/ready`を10秒間隔・5秒時間切れで監視する。管理ネットワークでの広告先とポートは[Consul設計](consul.md#複数ホストのエージェント)に従う。
 
-`SINCRO_PION_STUN`のサンプルは空欄とし、同じホストから直接UDP通信する。外部STUNを使う管理構成では接続先を指定する。STUNを空にしても広告IPv4とメディアUDPポートへの到達性は必要であり、STUNだけでNATやファイアウォールの制約は解決しない。現行はIPv4・UDPでの直接接続が前提でTURNは未対応。詳細は[RTC運用方針](../../migration/pion/rollout-and-operations.md)を参照する。
+`SINCRO_PION_STUN`のサンプルは空欄とし、同じホストから直接UDP通信する。外部STUNを使う管理構成では接続先を指定する。STUNを空にしても広告IPv4とメディアUDPポートへの到達性は必要であり、STUNだけでNATやファイアウォールの制約は解決しない。現行はIPv4・UDPでの直接接続が前提でTURNは未対応。詳細は[ネットワーク配備ガイド](../../guides/network-deployment.md)を参照する。
 
 既存Dockerネットワークとサブネットが重複する環境では、`SINCRO_COMPOSE_NETWORK_SUBNET`だけを未使用サブネットへ変更する。
 
