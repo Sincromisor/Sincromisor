@@ -227,14 +227,14 @@ def test_s3_promotion_waits_for_validated_wav(monkeypatch, outcome):
 
 def test_process_shares_writer_and_closes_it_after_connections(monkeypatch):
     import asyncio
-    import logging.config
-    import runpy
     from pathlib import Path
 
-    import sincro_config
-    import uvicorn
+    from starlette.routing import WebSocketRoute
     from starlette.websockets import WebSocketState
     from voice_synthesizer.models import VoiceSynthesizerProcessArgument
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
+    from VoiceSynthesizerProcess import VoiceSynthesizerProcess
 
     settings = VoiceSynthesizerProcessArgument(
         log_file="/tmp/synthesis-cache-test.log",
@@ -248,29 +248,12 @@ def test_process_shares_writer_and_closes_it_after_connections(monkeypatch):
         s3_access_key="fixture",
         s3_secret_key="fixture",
     )
-    monkeypatch.setattr(VoiceSynthesizerProcessArgument, "argparse", lambda: settings)
-    monkeypatch.setattr(logging.config, "dictConfig", lambda _: None)
-    descriptions = SimpleNamespace(service_address="unused", service_port=1)
-    monkeypatch.setattr(
-        sincro_config,
-        "ServiceDiscoveryReferrer",
-        lambda **_: SimpleNamespace(get_random_worker=lambda **_: descriptions),
-    )
-    monkeypatch.setattr(
-        sincro_config,
-        "ServiceDiscoveryReporter",
-        lambda **_: SimpleNamespace(start=lambda: None),
-    )
-    namespace = runpy.run_path(
-        str(Path(__file__).parents[1] / "VoiceSynthesizerProcess.py")
-    )
+    description = SimpleNamespace(service_address="unused", service_port=1)
+    referrer = Mock()
+    referrer.get_random_worker.return_value = description
     calls = []
     writer = SimpleNamespace(close=lambda: calls.append("writer_close"))
     create_writer = Mock(return_value=writer)
-    # run_pathの関数は独立したglobals辞書を持つため、実際のstartの参照先を置き換える。
-    process_class = namespace["VoiceSynthesizerProcess"]
-    environment = process_class.start.__globals__
-    monkeypatch.setitem(environment, "VoiceCacheWriter", create_writer)
 
     async def communicate(ws, diagnostic):
         calls.append("communicate")
@@ -281,39 +264,49 @@ def test_process_shares_writer_and_closes_it_after_connections(monkeypatch):
             communicate=communicate, close=lambda: calls.append("worker_close")
         )
 
-    monkeypatch.setitem(environment, "VoiceSynthesizerWorker", worker)
+    app = VoiceSynthesizerProcess(settings).create_app(
+        referrer, Mock(side_effect=worker), create_writer
+    )
 
-    def run(app, **_kwargs):
-        async def serve():
-            endpoint = next(
-                route.endpoint
-                for route in app.routes
-                if route.path.endswith("/synthesize")
-            )
-            async with app.router.lifespan_context(app):
-                for _ in range(2):
+    async def serve():
+        endpoint = next(
+            route.endpoint
+            for route in app.routes
+            if isinstance(route, WebSocketRoute) and route.path.endswith("/synthesize")
+        )
 
-                    async def accept():
-                        pass
+        async def accept():
+            pass
 
-                    await endpoint(
-                        SimpleNamespace(
-                            accept=accept, client_state=WebSocketState.DISCONNECTED
-                        )
+        async with app.router.lifespan_context(app):
+            for _ in range(2):
+                await endpoint(
+                    SimpleNamespace(
+                        accept=accept, client_state=WebSocketState.DISCONNECTED
                     )
-                assert calls == [
-                    "communicate",
-                    "worker_close",
-                    "communicate",
-                    "worker_close",
-                ]
-            assert calls[-1] == "writer_close"
+                )
+            assert calls == ["communicate", "worker_close"] * 2
+        assert calls == ["communicate", "worker_close"] * 2 + ["writer_close"]
 
-        asyncio.run(serve())
-
-    monkeypatch.setattr(uvicorn, "run", run)
-    process_class(settings).start()
+    asyncio.run(serve())
     create_writer.assert_called_once()
+
+
+def test_start_uses_backpressure_protocol(monkeypatch):
+    from pathlib import Path
+
+    from voice_synthesizer.backpressure_websocket import BackpressureWebSocketProtocol
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
+    import VoiceSynthesizerProcess as entry
+
+    monkeypatch.setattr(entry, "ServiceDiscoveryReporter", Mock())
+    monkeypatch.setattr(entry, "ServiceDiscoveryReferrer", Mock())
+    run = Mock()
+    monkeypatch.setattr(entry.uvicorn, "run", run)
+    entry.VoiceSynthesizerProcess(Mock()).start()
+    run.assert_called_once()
+    assert run.call_args.kwargs["ws"] is BackpressureWebSocketProtocol
 
 
 def test_shutdown_and_limit_include_copy_reservation(monkeypatch):

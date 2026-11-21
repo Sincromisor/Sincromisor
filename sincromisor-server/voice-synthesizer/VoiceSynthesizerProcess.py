@@ -6,7 +6,7 @@ import logging.config
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from logging import Logger
-from threading import Event
+from typing import TYPE_CHECKING
 
 import uvicorn
 from fastapi import FastAPI, WebSocket
@@ -23,14 +23,9 @@ from starlette.websockets import WebSocketState
 from voice_synthesizer.backpressure_websocket import BackpressureWebSocketProtocol
 from voice_synthesizer.cache_writer import VoiceCacheWriter
 from voice_synthesizer.models import VoiceSynthesizerProcessArgument
-from voice_synthesizer.VoiceSynthesizer import VoiceSynthesizerWorker
 
-setproctitle("VSynthesizer")
-
-args: VoiceSynthesizerProcessArgument = VoiceSynthesizerProcessArgument.argparse()
-logging.config.dictConfig(
-    SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
-)
+if TYPE_CHECKING:
+    from voice_synthesizer.VoiceSynthesizer import VoiceSynthesizerWorker
 
 
 class VoiceSynthesizerProcess:
@@ -45,15 +40,44 @@ class VoiceSynthesizerProcess:
 
     def start(self) -> None:
         """発見登録後にAPIを起動し、Uvicornでも共通ログ設定を維持する。"""
+        from voice_synthesizer.VoiceSynthesizer import VoiceSynthesizerWorker
+
         if not self.__args.consul_agent_host or not self.__args.consul_agent_port:
             raise RuntimeError(
                 "Consul agent is not set. Service discovery will not be available.",
             )
 
-        self.sd_referrer: ServiceDiscoveryReferrer = ServiceDiscoveryReferrer(
+        referrer = ServiceDiscoveryReferrer(
             consul_agent_host=self.__args.consul_agent_host,
             consul_agent_port=self.__args.consul_agent_port,
         )
+        self.sd_reporter: ServiceDiscoveryReporter = ServiceDiscoveryReporter(
+            worker_type="VoiceSynthesizer",
+            consul_host=self.__args.consul_agent_host,
+            consul_port=self.__args.consul_agent_port,
+            public_bind_host=self.__args.public_bind_host,
+            public_bind_port=self.__args.public_bind_port,
+        )
+        self.sd_reporter.start()
+
+        try:
+            uvicorn.run(
+                self.create_app(referrer, VoiceSynthesizerWorker, VoiceCacheWriter),
+                host=self.__args.host,
+                port=self.__args.port,
+                log_config=None,
+                ws=BackpressureWebSocketProtocol,
+            )
+        except KeyboardInterrupt:
+            pass
+
+    def create_app(
+        self,
+        referrer: ServiceDiscoveryReferrer,
+        worker_factory: type[VoiceSynthesizerWorker],
+        writer_factory: type[VoiceCacheWriter],
+    ) -> FastAPI:
+        """接続ごとのワーカーと全接続が共有する保存処理を組み立て、アプリ終了時に保存を完了する。"""
         cache_writer: VoiceCacheWriter | None = None
 
         @asynccontextmanager
@@ -66,15 +90,6 @@ class VoiceSynthesizerProcess:
                     await asyncio.to_thread(cache_writer.close)
 
         app: FastAPI = FastAPI(lifespan=lifespan)
-        event: Event = Event()
-        self.sd_reporter: ServiceDiscoveryReporter = ServiceDiscoveryReporter(
-            worker_type="VoiceSynthesizer",
-            consul_host=self.__args.consul_agent_host,
-            consul_port=self.__args.consul_agent_port,
-            public_bind_host=self.__args.public_bind_host,
-            public_bind_port=self.__args.public_bind_port,
-        )
-        self.sd_reporter.start()
 
         @app.get("/api/v1/VoiceSynthesizer/statuses")
         async def get_status() -> JSONResponse:
@@ -94,24 +109,24 @@ class VoiceSynthesizerProcess:
             voice_synthesizer: VoiceSynthesizerWorker | None = None
             try:
                 redis_description: ServiceDescription | None = (
-                    self.sd_referrer.get_random_worker(worker_type="SincroRedis")
+                    referrer.get_random_worker(worker_type="SincroRedis")
                 )
                 if redis_description is None:
                     raise RuntimeError("No SincroRedis worker found.")
-                s3_description: ServiceDescription | None = (
-                    self.sd_referrer.get_random_worker(worker_type="SincroS3")
+                s3_description: ServiceDescription | None = referrer.get_random_worker(
+                    worker_type="SincroS3"
                 )
                 if s3_description is None:
                     raise RuntimeError("No SincroS3 worker found.")
                 voicevox_description: ServiceDescription | None = (
-                    self.sd_referrer.get_random_worker(worker_type="SincroVoiceVox")
+                    referrer.get_random_worker(worker_type="SincroVoiceVox")
                 )
                 if voicevox_description is None:
                     raise RuntimeError("No SincroVoiceVox worker found.")
                 # 最初の接続で発見した保存先へ専用接続を作り、以後はサービス内で共有する。
                 # 接続ごとの読取クライアントは背景保存へ貸し出さない。
                 if cache_writer is None:
-                    cache_writer = VoiceCacheWriter(
+                    cache_writer = writer_factory(
                         redis_host=redis_description.service_address,
                         redis_port=redis_description.service_port,
                         s3_host=s3_description.service_address,
@@ -121,7 +136,7 @@ class VoiceSynthesizerProcess:
                     )
                 with diagnostic.operation("accept"):
                     await ws.accept()
-                voice_synthesizer = VoiceSynthesizerWorker(
+                voice_synthesizer = worker_factory(
                     voicevox_host=voicevox_description.service_address,
                     voicevox_port=voicevox_description.service_port,
                     voicevox_style_id=self.__args.voicevox_default_style_id,
@@ -158,19 +173,19 @@ class VoiceSynthesizerProcess:
                     except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
                         diagnostic.cleanup_failed(error)
 
-        try:
-            uvicorn.run(
-                app,
-                host=self.__args.host,
-                port=self.__args.port,
-                log_config=None,
-                ws=BackpressureWebSocketProtocol,
-            )
-        except KeyboardInterrupt:
-            pass
-        finally:
-            event.set()
+        return app
+
+
+def main() -> None:
+    """コマンドから起動するときだけプロセス名・引数・ログを設定する。"""
+    setproctitle("VSynthesizer")
+
+    args: VoiceSynthesizerProcessArgument = VoiceSynthesizerProcessArgument.argparse()
+    logging.config.dictConfig(
+        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+    )
+    VoiceSynthesizerProcess(args=args).start()
 
 
 if __name__ == "__main__":
-    VoiceSynthesizerProcess(args=args).start()
+    main()

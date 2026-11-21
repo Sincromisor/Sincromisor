@@ -3,16 +3,12 @@
 import asyncio
 import importlib
 import logging
-import logging.config
-import runpy
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from fastapi import WebSocketDisconnect
-from sincro_config import ServiceDiscoveryReferrer, ServiceDiscoveryReporter
 from sincro_config.SincromisorLoggerConfig import JsonLogFormatter
 from sincro_models import SpeechExtractorInitializeRequest, SpeechExtractorResult
 from starlette.websockets import WebSocketState
@@ -34,19 +30,11 @@ def test_service_entry_diagnostics(
     caplog.set_level(logging.INFO)
 
     class Worker:
-        def __init__(self, *args, **kwargs):
-            self.process_owned = bool(args)
-
-        @staticmethod
-        def setup_model():
-            pass
-
-        @staticmethod
-        def close_model():
+        def __init__(self, **kwargs):
             pass
 
         def close(self):
-            if scenario == "send" and not self.process_owned:
+            if scenario == "send":
                 raise RuntimeError("secret-cleanup")
 
         async def communicate(self, ws, diagnostic):
@@ -102,117 +90,46 @@ def test_service_entry_diagnostics(
             if scenario == "send":
                 raise RuntimeError("secret-close-cleanup")
 
-    def run(app, **kwargs):
-        if service == "voice-synthesizer":
-            from voice_synthesizer.backpressure_websocket import (
-                BackpressureWebSocketProtocol,
-            )
-
-            assert kwargs["ws"] is BackpressureWebSocketProtocol
-        endpoint = next(r.endpoint for r in app.routes if r.path.endswith(f"/{route}"))
-
-        async def connections():
-            async with app.router.lifespan_context(app):
-                results = await asyncio.gather(
-                    endpoint(Socket()), endpoint(Socket()), return_exceptions=True
-                )
-                if scenario == "cancel":
-                    assert all(
-                        isinstance(error, asyncio.CancelledError) for error in results
-                    )
-                else:
-                    assert results == [None, None]
-
-        asyncio.run(connections())
-
-    if service != "voice-synthesizer":
-        monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / service))
-        entry = importlib.import_module(f"{process}Process")
-        if service == "text-processor":
-            app = entry.TextProcessorProcess(
-                SimpleNamespace(mastra_token=None)
-            ).create_app(Worker, Worker)
-        elif service == "speech-extractor":
-            app = entry.SpeechExtractorProcess(SimpleNamespace()).create_app(Worker)
-        else:
-            app = entry.SpeechRecognizerNemoProcess(SimpleNamespace()).create_app(
-                Worker()
-            )
-        run(app)
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / service))
+    entry = importlib.import_module(f"{process}Process")
+    if service == "text-processor":
+        app = entry.TextProcessorProcess(SimpleNamespace(mastra_token=None)).create_app(
+            Worker, Worker
+        )
+    elif service == "speech-extractor":
+        app = entry.SpeechExtractorProcess(SimpleNamespace()).create_app(Worker)
+    elif service == "speech-recognizer-nemo":
+        app = entry.SpeechRecognizerNemoProcess(SimpleNamespace()).create_app(Worker())
     else:
-        monkeypatch.setattr(logging.config, "dictConfig", lambda _: None)
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                "test",
-                "--consul-agent-host",
-                "unused",
-                "--consul-agent-port",
-                "8500",
-                "--public-bind-host",
-                "127.0.0.1",
-            ],
+        from voice_synthesizer.cache_writer import VoiceCacheWriter
+
+        settings = SimpleNamespace(
+            s3_access_key="fixture",
+            s3_secret_key="fixture",
+            voicevox_default_style_id=0,
         )
-        monkeypatch.setattr(ServiceDiscoveryReporter, "start", lambda _: None)
-        monkeypatch.setattr(
-            ServiceDiscoveryReferrer,
-            "get_random_worker",
-            lambda *args, **kwargs: SimpleNamespace(
-                service_address="unused", service_port=1
-            ),
+        description = SimpleNamespace(service_address="unused", service_port=1)
+        referrer = SimpleNamespace(get_random_worker=lambda **_: description)
+        # 実際の保存スレッドも生存期間の終了処理で回収する。
+        app = entry.VoiceSynthesizerProcess(settings).create_app(
+            referrer, Worker, VoiceCacheWriter
         )
 
-        # モデルのimport時初期化も避け、実入口だけを対象にする。
-        stubs = {
-            "speech_extractor.SpeechExtractor": SimpleNamespace(
-                SpeechExtractorWorker=Worker
-            ),
-            "speech_recognizer_nemo.SpeechRecognizerNemo": SimpleNamespace(
-                SpeechRecognizerNemoWorker=Worker
-            ),
-            "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerS3Client": SimpleNamespace(
-                SpeechRecognizerS3Client=Worker
-            ),
-            "speech_recognizer_nemo.recognizer_execution": SimpleNamespace(
-                RecognizerExecution=Worker
-            ),
-            "text_processor.TextProcessor": SimpleNamespace(
-                TextProcessorWorker=Worker, PokeTextProcessorWorker=Worker
-            ),
-            "text_processor.mastra_worker": SimpleNamespace(
-                MastraTextProcessorWorker=Worker
-            ),
-            "voice_synthesizer.VoiceSynthesizer": SimpleNamespace(
-                VoiceSynthesizerWorker=Worker
-            ),
-        }
-        for module, stub in stubs.items():
-            monkeypatch.setitem(sys.modules, module, stub)
+    endpoint = next(r.endpoint for r in app.routes if r.path.endswith(f"/{route}"))
 
-        if service == "voice-synthesizer":
-            monkeypatch.setattr(
-                sys,
-                "argv",
-                [*sys.argv, "--s3-access-key", "fixture", "--s3-secret-key", "fixture"],
+    async def connections():
+        async with app.router.lifespan_context(app):
+            results = await asyncio.gather(
+                endpoint(Socket()), endpoint(Socket()), return_exceptions=True
             )
-        namespace = runpy.run_path(
-            str(Path(__file__).parents[2] / service / f"{process}Process.py")
-        )
-        process_class = namespace[f"{process}Process"]
-        globals_ = process_class.start.__globals__
-        for key in [
-            "SpeechExtractorWorker",
-            "RecognizerExecution",
-            "SpeechRecognizerS3Client",
-            "PokeTextProcessorWorker",
-            "VoiceSynthesizerWorker",
-        ]:
-            if key in globals_:
-                monkeypatch.setitem(globals_, key, Worker)
+            if scenario == "cancel":
+                assert all(
+                    isinstance(error, asyncio.CancelledError) for error in results
+                )
+            else:
+                assert results == [None, None]
 
-        monkeypatch.setattr("uvicorn.run", run)
-        process_class(namespace["args"]).start()
+    asyncio.run(connections())
     records = [r for r in caplog.records if isinstance(r.msg, dict)]
     starts = [r.msg for r in records if r.msg.get("event") == "websocket_started"]
     ends = [r.msg for r in records if r.msg.get("event") == "websocket_finished"]

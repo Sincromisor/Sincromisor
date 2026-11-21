@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
+from starlette.routing import WebSocketRoute
 from starlette.websockets import WebSocketState
 
 
@@ -81,8 +82,14 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
     from SpeechRecognizerNemoProcess import SpeechRecognizerNemoProcess
 
-    app = SpeechRecognizerNemoProcess(SimpleNamespace()).create_app(Execution())
-    route = next(route for route in app.routes if route.path.endswith("/recognize"))
+    app = SpeechRecognizerNemoProcess(Mock()).create_app(
+        Mock(recognize=Execution().recognize)
+    )
+    route = next(
+        route
+        for route in app.routes
+        if isinstance(route, WebSocketRoute) and route.path.endswith("/recognize")
+    )
     asyncio.run(route.endpoint(Socket()))
     expected = np.empty(0, dtype=np.int16)
     previous_speech = -1
