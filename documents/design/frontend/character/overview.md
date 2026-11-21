@@ -33,7 +33,7 @@
 - `src/character/vrmPose`
     - VRM正規化済みローカル姿勢、`VrmPoseComposer`、所有するボーン / 値の制限 / 警告の姿勢合成処理契約を置く。
 - `src/character/lookingGlass` / `src/character/vrm360`
-    - Looking Glass / VRM360固有シーン実行時を置く。アプリ開始・設定接続は `src/app/bootstrap`の共通手順で行う。
+    - Looking Glass / VRM360固有シーン実行時を置く。Looking Glassの視点操作はXRセッション開始時に表示先キャンバスへ接続し、終了時に解除する。アプリ開始・設定接続は `src/app/bootstrap`の共通手順で行う。
 - `src/character/vrmCharacter`
     - VRMキャラクター管理処理と動作制御処理のうち、振る舞い / 動作の変換 / IKに属さないVRM適用処理を置く。
 - `src/character/motionEvaluation`

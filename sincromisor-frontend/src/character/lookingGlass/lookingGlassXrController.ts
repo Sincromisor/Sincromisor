@@ -1,10 +1,11 @@
+import { LookingGlassConfig } from "@lookingglass/webxr";
 import type { WebGLRenderer } from "three";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import {
     disableExternalCanvasPointerEvents,
     restoreExternalCanvasPointerEvents,
 } from "./lookingGlassCanvasPointerEvents";
-import { LookingGlassInputRecovery } from "./lookingGlassInputRecovery";
+import { bindLookingGlassInput } from "./lookingGlassSessionInput";
 import {
     applyDefaultLookingGlassViewAngles,
     initializeLookingGlassPolyfill,
@@ -15,26 +16,14 @@ import type { LookingGlassStateEventDetail } from "./lookingGlassWebXrState";
 export class LookingGlassXRController {
     private readonly renderer: WebGLRenderer;
     private readonly startButtonSelector: string;
-    private readonly inputRecovery = new LookingGlassInputRecovery();
+    private releaseInput?: () => void;
     private polyfillInitialized = false;
     private polyfillSessionWarmupDone = false;
     private pendingPolyfillReinitAfterSessionEnd = false;
     private isStarting = false;
     private commandEventsBound = false;
     private lastState: LookingGlassStateEventDetail["state"] = "idle";
-    private successfulSessionStarts = 0;
-    // NOTE(2026-02-23):
-    // 一部環境で「LG セッション停止 -> 再開」後に @lookingglass/webxr の mouse/wheel 操作が効かなくなる。
-    // 現状は vendor 側再現に依存するため、ここで以下の段階的回復策を持つ:
-    // 1) canvas 参照の再通知 (rebindLookingGlassInputHooks)
-    // 2) popup / lkgCanvas の明示 focus
-    // 3) 再開後のみ fallback mouse controls を注入 (installFallbackPopupInteractionControls)
-    // 将来リファクタ時は vendor 側の修正確認後に 3) を削除し、2)→1) の順で簡素化可否を再評価する。
-
-    constructor(
-        renderer: WebGLRenderer,
-        startButtonSelector: string = "button#startLookingGlass",
-    ) {
+    constructor(renderer: WebGLRenderer, startButtonSelector: string = "button#startLookingGlass") {
         this.renderer = renderer;
         this.startButtonSelector = startButtonSelector;
         // React UI からのLG設定更新を、次回 start() の polyfill 初期化へ反映する。
@@ -135,6 +124,8 @@ export class LookingGlassXRController {
     }
 
     private handleSessionEnd(startButton: HTMLButtonElement | undefined): void {
+        this.releaseInput?.();
+        this.releaseInput = undefined;
         this.renderer.xr.enabled = false;
         this.renderer.domElement.style.display = "";
         restoreExternalCanvasPointerEvents(this.renderer.domElement);
@@ -161,14 +152,8 @@ export class LookingGlassXRController {
             startButton.disabled = true;
         }
         frontendLogger.info("Looking Glass WebXR session started.");
-        this.successfulSessionStarts += 1;
-        this.inputRecovery.rebindInputHooks();
-        // @lookingglass/webxr 側のマウス入力が再開後に死ぬ環境向けの保険。
-        // 初回は vendor 実装を優先し、再開以降のみ fallback 操作を有効化する。
-        if (this.successfulSessionStarts >= 2) {
-            this.inputRecovery.installFallbackPopupInteractionControls();
-        }
-        this.inputRecovery.focusInteractiveSurface();
+        this.releaseInput?.();
+        this.releaseInput = bindLookingGlassInput(LookingGlassConfig);
         this.emitState({ state: "active" });
     }
 
