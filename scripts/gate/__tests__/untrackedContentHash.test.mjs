@@ -15,6 +15,7 @@ function initRepo() {
     git("init", "-q");
     git("config", "user.email", "t@example.com");
     git("config", "user.name", "tester");
+    git("config", "core.quotePath", "true");
     writeFileSync(path.join(dir, "tracked.txt"), "tracked-initial\n");
     git("add", "tracked.txt");
     git("commit", "-q", "-m", "init");
@@ -66,6 +67,15 @@ describe("untrackedContentHash", () => {
         const v1 = untrackedContentHash(repo);
         writeFileSync(path.join(repo, "new.txt"), "v2\n");
         expect(untrackedContentHash(repo)).not.toBe(v1);
+    });
+
+    test.each(["日本語.md", " 改行\n末尾空白 "])("引用される名前 %j の本文を検査する", (name) => {
+        const file = path.join(repo, name);
+        writeFileSync(file, "初版");
+        const before = untrackedContentHash(repo);
+        expect(untrackedContentHash(repo)).toBe(before);
+        writeFileSync(file, "変更後");
+        expect(untrackedContentHash(repo)).not.toBe(before);
     });
 
     test("未追跡ファイルの削除で hash が変わる（追加前の値へ戻る）", () => {

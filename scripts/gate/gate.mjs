@@ -25,7 +25,7 @@
  *   - dirty ツリーは差分内容までキーに含めるため、**完全に同一の状態** が再現したときだけ再利用
  *     される（= 編集のたびに実質フレッシュ実行。誤ヒットなし）。
  *   - 作業ツリーハッシュには tracked 変更（`git diff HEAD`）と `git status --porcelain` に加え、
- *     **未追跡（非 ignore）ファイルの内容ハッシュ**（`git ls-files --others --exclude-standard` で
+ *     **未追跡（非 ignore）ファイルの内容ハッシュ**（`git ls-files --others --exclude-standard -z` で
  *     列挙）を含める。`status --porcelain` は未追跡ディレクトリを畳む / 内容を持たないため、未追跡
  *     ファイルの内容編集や既存未追跡ディレクトリへの追加が key に反映されず**陳腐化キャッシュ**に
  *     ヒットし得る問題を防ぐ（内容をパスソート順で連結 → 1 ハッシュ化し決定性を担保）。
@@ -86,7 +86,7 @@ const UNREADABLE_MARKER = " <gate:unreadable> ";
 /**
  * 未追跡（非 ignore）ファイルの内容ハッシュを算出する純関数。
  *
- *   - `git ls-files --others --exclude-standard` で未追跡ファイルを列挙する
+ *   - `git ls-files --others --exclude-standard -z` で未追跡ファイルを列挙する
  *     （`status --porcelain` の `??` には頼らない: 未追跡ディレクトリ畳み込みを回避し、
  *     既存未追跡ディレクトリへの追加も個別ファイルとして拾う）。gitignore 済みは除外される。
  *   - パスでソートし、各ファイルの内容を連結 → 1 ハッシュ化する（順序非依存の決定性を担保）。
@@ -99,27 +99,24 @@ const UNREADABLE_MARKER = " <gate:unreadable> ";
  * @returns {string}
  */
 function untrackedContentHash(cwd) {
-    const r = spawnSync("git", ["ls-files", "--others", "--exclude-standard"], {
+    // latin1で各バイトを1文字に対応させ、NUL以外は空白・改行も含めて保持する。
+    const r = spawnSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], {
         cwd,
-        encoding: "utf8",
+        encoding: "latin1",
     });
-    const out = r.status === 0 ? (r.stdout ?? "") : "";
-    const files = out
-        .split("\n")
-        .map((l) => l.replace(/\s+$/, ""))
-        .filter((l) => l.length > 0)
-        .sort();
+    const files = r.status === 0 ? r.stdout.split("\0").filter(Boolean).sort() : [];
+    const root = Buffer.from(path.resolve(cwd) + path.sep);
     const parts = [];
     for (const rel of files) {
         let content;
         try {
-            content = readFileSync(path.join(cwd, rel)).toString("base64");
+            content = readFileSync(Buffer.concat([root, Buffer.from(rel, "latin1")])).toString("base64");
         } catch {
             content = UNREADABLE_MARKER;
         }
         parts.push(`${rel} ${content}`);
     }
-    return sha(parts.join(" \n"));
+    return sha(parts.join("\0"));
 }
 
 /**
