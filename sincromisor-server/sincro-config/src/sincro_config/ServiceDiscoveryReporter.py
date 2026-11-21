@@ -33,6 +33,7 @@ class ServiceDiscoveryReporter(Thread):
         self.__public_bind_host: str = public_bind_host
         self.__public_bind_port: int = public_bind_port
         self.__worker_type: str = worker_type
+        self.__reserved_ids: set[str] = set()
 
     # 30秒程度に1回、consulにサービス情報を登録する。
     # 設定した死活監視が失敗した場合、一定時間で自動的にderegisterされる。
@@ -65,7 +66,7 @@ class ServiceDiscoveryReporter(Thread):
             }
         )
         new_ip_address: str = self.__ip_address()
-        new_service_id: str = self.__service_id()
+        new_service_id = f"{self.__worker_type}_{self.__public_bind_host}_{new_ip_address}:{self.__public_bind_port}"
 
         check: dict[str, Any] = Check.http(
             # JSONResponse({"sessions": セッション数(int)})
@@ -128,13 +129,11 @@ class ServiceDiscoveryReporter(Thread):
                 }
             )
 
-    # プログラム終了時にconsulからこのサービスの情報を削除するよう予約する
-    # register時にderegisterを指定して自動削除するようにしているので、失敗しても差し支えない
     def __reserve_deregister(self, target_service_id: str) -> None:
-        atexit.register(self.__deregister, target_service_id)
+        """登録スレッドが初回成功時だけ予約し、IP変更前のIDも終了時に解除する。"""
+        if target_service_id not in self.__reserved_ids:
+            atexit.register(self.__deregister, target_service_id)
+            self.__reserved_ids.add(target_service_id)
 
     def __ip_address(self) -> str:
         return socket.gethostbyname(self.__public_bind_host)
-
-    def __service_id(self) -> str:
-        return f"{self.__worker_type}_{self.__public_bind_host}_{self.__ip_address()}:{self.__public_bind_port}"
