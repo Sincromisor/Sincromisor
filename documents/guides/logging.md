@@ -115,30 +115,13 @@ sh scripts/logging/backup.sh /backup/sincromisor-logs.tar --env-file .env -f com
 失敗時も元の稼働状態への復帰を試みるため、終了コードと `docker compose ps victoria-logs` を確認する。
 ホスト故障にも備える場合は、会話を含み得るバックアップを管理者用の転送路で別ホストへ保存する。
 
-復元確認には未使用の名前付きボリュームとコンテナ名を使う。次の名前が存在しないことを事前に確認し、存在する場合は別名に変える。
-管理下にあるバックアップ元と同じバージョンの中央イメージを使い、レジストリを変更している場合はイメージ名も合わせる。
+復元確認は、バックアップ元と同じ版の中央イメージがあるDockerホストで実行する。
 
 ```sh
-docker volume inspect logs-restore-data
-docker container inspect logs-restore-check
+sh scripts/logging/restore-check.sh /backup/sincromisor-logs.tar ghcr.io/sincromisor/victoria-logs:v1.53.0
 ```
 
-両方とも存在しないことを確認してから、中央ホストで実行する。
-
-```sh
-docker volume create logs-restore-data
-docker run --rm -i --network none -v logs-restore-data:/restore \
-  --entrypoint /busybox ghcr.io/sincromisor/victoria-logs:v1.53.0 \
-  tar -C /restore -xf - < /backup/sincromisor-logs.tar
-docker run -d --name logs-restore-check --network none \
-  -v logs-restore-data:/victoria-logs-data \
-  ghcr.io/sincromisor/victoria-logs:v1.53.0 \
-  -storageDataPath=/victoria-logs-data -retentionPeriod=7d
-docker exec logs-restore-check /busybox wget -qO- \
-  'http://127.0.0.1:9428/select/logsql/query?query=*&limit=10'
-```
-
-復元確認の保持期間も保存したいログの時刻を含む値へ合わせる。古いバックアップに短い保持期間を使うと、確認用コピーから期限外データが削除される。
-検索結果は非公開で扱う。確認後は `docker stop logs-restore-check` で確認用コンテナを停止し、確認用コピーの保管・削除は管理者が判断する。
-稼働中の中央ボリュームは上書きしない。本番への切替は検索確認後に管理者が停止時間と対象を決めて行う。
+コマンドは毎回、公開ポートを持たないコンテナと専用の一時ボリュームを用意する。
+バックアップ中のUTC日付から保持期間を決めて起動し、検索できた行数を `{"rows":"123"}` の形式で表示する。
+成功・失敗どちらでもコンテナの終了時に確認用コピーを回収する。本番への切替は検索確認後に管理者が停止時間と対象を決めて行う。
 バックアップ以降に中央だけへ受理されたログは復元できない可能性があり、Vectorが受理済みログを必ず再送するわけではない。その区間を復元記録へ残す。
