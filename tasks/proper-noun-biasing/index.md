@@ -35,13 +35,7 @@
 
 ## タスク一覧（自動生成 / 全 8 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                         | タイトル                                   | 判定 | 依存 |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- | ---- |
-| [task-261122001914-dictionary-permissions](./task-261122001914-dictionary-permissions/task.md) | 辞書の権限調整で内容が変わる問題を修正する | —    | —    |
-
-### done（完了） — 7 件
+### done（完了） — 8 件
 
 | タスク                                                                                                                 | タイトル                                   | 判定    | 依存 |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------- | ---- |
@@ -52,5 +46,6 @@
 | [task-1004-context-biasing-for-confirmed](./task-1004-context-biasing-for-confirmed/task.md)                           | context biasing for confirmed              | ✅ PASS | —    |
 | [task-1005-nbest-reranking-for-ambiguous-terms](./task-1005-nbest-reranking-for-ambiguous-terms/task.md)               | nbest reranking for ambiguous terms        | ✅ PASS | —    |
 | [task-1006-tests-and-evaluation-dataset](./task-1006-tests-and-evaluation-dataset/task.md)                             | tests and evaluation dataset               | ✅ PASS | —    |
+| [task-261122001914-dictionary-permissions](./task-261122001914-dictionary-permissions/task.md)                         | 辞書の権限調整で内容が変わる問題を修正する | ✅ PASS | —    |
 
 <!-- AUTOGEN:tasks END -->

@@ -35,7 +35,7 @@ surface,yomi
 ## 読み取り権限を整える
 
 認識サービスは非rootユーザーで動く。ホスト側の配置先ディレクトリを辿れ、CSVを読める権限が必要である。
-既存の辞書をバックアップし、対象を確認してから [権限調整スクリプト](../../utils/setup/proper_noun_dictionary.sh) を使う。
+配置したCSVを指定して [権限調整スクリプト](../../utils/setup/proper_noun_dictionary.sh) を使う。
 単一ファイルへ適用する例は次のとおり。
 
 ```sh
@@ -43,11 +43,9 @@ surface,yomi
 ```
 
 この指定では親ディレクトリを755、ファイルを644にする。ホストの他ユーザーからも読み取り可能になるため、秘密情報を含む辞書にはこの権限設定をそのまま適用しない。
-引数を省略すると `volumes/proper-noun-dictionaries/` 全体のディレクトリを755、ファイルを644にする。
+引数を省略すると `volumes/proper-noun-dictionaries/` 配下のディレクトリを755、CSVファイルを644にする。
 
-スクリプトは権限だけでなく、`.csv` の先頭行も確認する。
-先頭行が `surface,yomi` と一致せず、`surface,yomi,` でも始まらない場合は、`surface,yomi,priority,category,enabled,ambiguous` を先頭へ追加する。
-既存の列を並べ替える処理ではないため、誤った列順やBOM付きのヘッダーはエディターで直す。上の登録例は先頭行を変更せずに使える。
+CSVの内容は認識サービスが読み込み時に列名で検証する。
 
 ## 辞書を有効にする
 
