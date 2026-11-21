@@ -181,15 +181,16 @@ def test_service_entry_diagnostics(
         endpoint = next(r.endpoint for r in app.routes if r.path.endswith(f"/{route}"))
 
         async def connections():
-            results = await asyncio.gather(
-                endpoint(Socket()), endpoint(Socket()), return_exceptions=True
-            )
-            if scenario == "cancel":
-                assert all(
-                    isinstance(error, asyncio.CancelledError) for error in results
+            async with app.router.lifespan_context(app):
+                results = await asyncio.gather(
+                    endpoint(Socket()), endpoint(Socket()), return_exceptions=True
                 )
-            else:
-                assert results == [None, None]
+                if scenario == "cancel":
+                    assert all(
+                        isinstance(error, asyncio.CancelledError) for error in results
+                    )
+                else:
+                    assert results == [None, None]
 
         asyncio.run(connections())
 

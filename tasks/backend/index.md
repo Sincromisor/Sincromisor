@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 32 件）
+## タスク一覧（自動生成 / 全 33 件）
 
-### done（完了） — 32 件
+### done（完了） — 33 件
 
 | タスク                                                                                                                         | タイトル                                                | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -40,5 +40,6 @@
 | [task-261108061122-recognizer-candidate-input-correctness](./task-261108061122-recognizer-candidate-input-correctness/task.md) | 音声認識の候補選択と入力正規化を修正する                | ✅ PASS | —                                                                                    |
 | [task-261108061451-recognition-storage-failure-isolation](./task-261108061451-recognition-storage-failure-isolation/task.md)   | 認識記録の保存障害を保存先ごとに分離する                | ✅ PASS | —                                                                                    |
 | [task-261108061918-recognizer-input-resource-bounds](./task-261108061918-recognizer-input-resource-bounds/task.md)             | 音声認識の入力検証と保持量の上限を設ける                | ✅ PASS | —                                                                                    |
+| [task-261121231807-synthesis-test-lifespan](./task-261121231807-synthesis-test-lifespan/task.md)                               | 音声合成の接続診断テストで保存スレッドを終了する        | ✅ PASS | —                                                                                    |
 
 <!-- AUTOGEN:tasks END -->
