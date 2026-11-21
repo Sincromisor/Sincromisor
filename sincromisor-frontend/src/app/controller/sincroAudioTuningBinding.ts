@@ -2,6 +2,15 @@ import type { DebugConsoleManager } from "../../features/debug/model/debugConsol
 import type { UserMediaManager } from "../../features/media/userMedia/userMediaManager";
 import type { SincroAppSettingsPersistence } from "../settings/sincroAppSettingsPersistence";
 
+/** 利用者が編集したキーに限り、処理側が正規化した値を取り出す。 */
+function appliedFields<T extends object>(applied: T, edit: Partial<T>): Partial<T> {
+    const result: Partial<T> = {};
+    for (const key of Object.keys(edit) as Array<keyof T>) {
+        if (edit[key] !== undefined) result[key] = applied[key];
+    }
+    return result;
+}
+
 /** 診断表示を音声処理へ同期し、操作結果だけを保存する。通常設定の復元後に保存先を接続する。 */
 export class SincroAudioTuningBinding {
     private persistence?: SincroAppSettingsPersistence;
@@ -17,15 +26,20 @@ export class SincroAudioTuningBinding {
         const { debug, media } = params;
         debug.setLocalAudioFilterChangeCallback((config) => {
             media.setAudioFilterConfig(config);
-            debug.setLocalAudioFilterConfig(media.getAudioFilterConfig());
+            const filters = media.getAudioFilterConfig();
+            debug.setLocalAudioFilterConfig(filters);
             const cleared = this.clearVenuePreset();
-            this.persistence?.saveAudioTuning({
-                ...(cleared
-                    ? { vadRmsThreshold: media.getManualVadThresholds().rmsThreshold }
-                    : {}),
-                filterConfig: media.getAudioFilterConfig(),
-                peakThreshold: media.getManualVadThresholds().peakThreshold,
-            });
+            const thresholds = media.getManualVadThresholds();
+            this.persistence?.saveAudioTuning(
+                { filterConfig: appliedFields(filters, config) },
+                cleared
+                    ? {
+                          filterConfig: filters,
+                          vadRmsThreshold: thresholds.rmsThreshold,
+                          peakThreshold: thresholds.peakThreshold,
+                      }
+                    : undefined,
+            );
         });
         debug.setLocalVadThresholdModeChangeCallback((mode) => {
             media.setVadThresholdMode(mode);
@@ -43,10 +57,17 @@ export class SincroAudioTuningBinding {
             });
         });
         debug.setLocalLearnedVadTuningChangeCallback((config) => {
+            const previousOff = media.getLearnedVadTuning().offThreshold;
             media.setLearnedVadTuning(config);
-            // ON/OFFの関係など実処理で正規化した値を表示と保存にも戻す。
-            debug.setLocalLearnedVadTuning(media.getLearnedVadTuning());
-            this.persistence?.saveAudioTuning({ learnedVadTuning: media.getLearnedVadTuning() });
+            const applied = media.getLearnedVadTuning();
+            debug.setLocalLearnedVadTuning(applied);
+            // ON閾値の変更でOFFも正規化する場合は、付随する変更として保存処理へ渡す。
+            this.persistence?.saveAudioTuning(
+                { learnedVadTuning: appliedFields(applied, config) },
+                applied.offThreshold !== previousOff
+                    ? { learnedVadTuning: { offThreshold: applied.offThreshold } }
+                    : undefined,
+            );
         });
         debug.setLocalLearnedVadStrictModeChangeCallback((enabled) => {
             media.setLearnedVadStrictMode(enabled);
@@ -57,11 +78,16 @@ export class SincroAudioTuningBinding {
             media.setVadThresholds({ rmsThreshold: threshold });
             debug.setLocalVadRmsThreshold(media.getManualVadThresholds().rmsThreshold);
             const cleared = this.clearVenuePreset();
-            this.persistence?.saveAudioTuning({
-                ...(cleared ? { filterConfig: media.getAudioFilterConfig() } : {}),
-                vadRmsThreshold: media.getManualVadThresholds().rmsThreshold,
-                peakThreshold: media.getManualVadThresholds().peakThreshold,
-            });
+            const thresholds = media.getManualVadThresholds();
+            this.persistence?.saveAudioTuning(
+                { vadRmsThreshold: thresholds.rmsThreshold },
+                cleared
+                    ? {
+                          filterConfig: media.getAudioFilterConfig(),
+                          peakThreshold: thresholds.peakThreshold,
+                      }
+                    : undefined,
+            );
         });
     }
 

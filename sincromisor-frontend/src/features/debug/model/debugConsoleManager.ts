@@ -125,7 +125,7 @@ export class DebugConsoleManager {
     }
 
     setLocalLearnedVadTuningChangeCallback(
-        callback: (config: LearnedVadTuningUiConfig) => void,
+        callback: (config: Partial<LearnedVadTuningUiConfig>) => void,
     ): void {
         this.audioControls.setLocalLearnedVadTuningChangeCallback(callback);
     }
@@ -134,7 +134,7 @@ export class DebugConsoleManager {
         this.audioControls.setLocalLearnedVadTuning(config);
     }
 
-    applyLocalLearnedVadTuning(config: LearnedVadTuningUiConfig): void {
+    applyLocalLearnedVadTuning(config: Partial<LearnedVadTuningUiConfig>): void {
         this.audioControls.applyLocalLearnedVadTuning(config);
     }
 
@@ -168,11 +168,13 @@ export class DebugConsoleManager {
         this.audioControls.setLocalAudioFilterConfig(config);
     }
 
-    setLocalAudioFilterChangeCallback(callback: (config: AudioFilterControlConfig) => void): void {
+    setLocalAudioFilterChangeCallback(
+        callback: (config: Partial<AudioFilterControlConfig>) => void,
+    ): void {
         this.audioControls.setLocalAudioFilterChangeCallback(callback);
     }
 
-    applyLocalAudioFilterConfig(config: AudioFilterControlConfig): void {
+    applyLocalAudioFilterConfig(config: Partial<AudioFilterControlConfig>): void {
         this.audioControls.applyLocalAudioFilterConfig(config);
     }
 
@@ -363,7 +365,7 @@ export class DebugConsoleManager {
 
     /** 視線調整を反映し、利用者操作だけを保存用イベントへ通知する。syncは復元・接続時に使う。 */
     applyCharacterGazeTrackingTuning(
-        config: CharacterGazeTrackingTuningUiConfig,
+        config: Partial<CharacterGazeTrackingTuningUiConfig>,
         source: "user" | "sync" = "user",
     ): void {
         this.gazeControls.applyCharacterGazeTrackingTuning(config, source);

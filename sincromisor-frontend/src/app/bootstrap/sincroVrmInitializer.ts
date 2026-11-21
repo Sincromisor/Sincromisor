@@ -156,20 +156,24 @@ export class SincroVRMInitializer {
             loadSignal: signal,
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: false,
-            onThumbnailLoaded: (thumbnailImage, isCurrent) => {
-                this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent);
+            onThumbnailLoaded: (thumbnailImage, isCurrent, modelUrl) => {
+                this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent, modelUrl);
             },
             enableInitialUpperBodyFraming: true,
         });
         return vrmScene;
     }
 
-    /** モデル読込世代とサムネイル世代の両方が有効な画像だけを反映する。 */
+    /** 選択中のVRMに属し、描画側の読込も有効な画像だけを反映する。 */
     protected updateSystemIconFromThumbnail(
         image: HTMLImageElement | undefined,
         isCurrent: () => boolean,
+        modelUrl: string,
     ): void {
-        this.thumbnails.update(image, isCurrent);
+        this.thumbnails.update(
+            image,
+            () => isCurrent() && modelUrl === this.appController.dialog.getSelectedVrmUrl(),
+        );
     }
 
     /** 起動後の通常設定を生成済みシーンへ通知する。生成前の通知は初回接続時に補う。 */

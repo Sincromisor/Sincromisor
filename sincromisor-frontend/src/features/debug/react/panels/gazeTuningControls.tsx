@@ -27,10 +27,7 @@ type GazeTuningControlsProps = {
 
 export function GazeTuningControls({ gaze, manager }: GazeTuningControlsProps) {
     const applyPatch = (patch: Partial<CharacterGazeTrackingTuningUiConfig>): void => {
-        manager.applyCharacterGazeTrackingTuning({
-            ...gaze.tuning,
-            ...patch,
-        });
+        manager.applyCharacterGazeTrackingTuning(patch);
     };
 
     return (

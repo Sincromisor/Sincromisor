@@ -23,7 +23,6 @@ export function AudioPanelAdvancedControls({ audio, manager }: AudioPanelAdvance
             value: audio.filterConfig.highpassHz,
             onChange: (value) =>
                 manager.applyLocalAudioFilterConfig({
-                    ...audio.filterConfig,
                     highpassHz: value,
                 }),
         },
@@ -37,7 +36,6 @@ export function AudioPanelAdvancedControls({ audio, manager }: AudioPanelAdvance
             value: audio.filterConfig.lowpassHz,
             onChange: (value) =>
                 manager.applyLocalAudioFilterConfig({
-                    ...audio.filterConfig,
                     lowpassHz: value,
                 }),
         },
@@ -55,7 +53,6 @@ export function AudioPanelAdvancedControls({ audio, manager }: AudioPanelAdvance
                         checked={audio.filterConfig.lowpassEnabled}
                         onChange={(checked) =>
                             manager.applyLocalAudioFilterConfig({
-                                ...audio.filterConfig,
                                 lowpassEnabled: checked,
                             })
                         }

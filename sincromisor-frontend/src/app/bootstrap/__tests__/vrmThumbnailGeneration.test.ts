@@ -76,6 +76,15 @@ it("旧画像のdecode後着と旧キャッシュ復元を新モデルへ適用�
     expect(URL.createObjectURL).not.toHaveBeenCalled();
 });
 
+it("選択外のモデルから届いた画像は、新しい選択の変換結果を無効にしない", () => {
+    const thumbs = controller();
+    thumbs.update(image(), () => true);
+    thumbs.update(image(), () => false);
+    callbacks[0]?.(new Blob(["新モデル"]));
+    expect(callbacks).toHaveLength(1);
+    expect(app.dialog.saveVrmThumbnailBlob).toHaveBeenCalledOnce();
+});
+
 it("自前URLだけを解放し、ローダー由来のBlob URLを所有しない", () => {
     const thumbs = controller();
     thumbs.update(image(), () => true);

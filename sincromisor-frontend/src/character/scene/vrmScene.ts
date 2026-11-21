@@ -18,9 +18,11 @@ export type VRMSceneOptions = {
     /** 選択所有者から取得する読込中のURL保持。終了通知はモデル読込側が必ず返す。 */
     retainVrmUrl?: (url: string) => () => void;
     xrMode?: boolean;
+    /** 読込元URLと、画像が現在の描画モデルに属するかを判定する関数を通知する。 */
     onThumbnailLoaded?: (
         thumbnailImage: HTMLImageElement | undefined,
         isCurrent: () => boolean,
+        modelUrl: string,
     ) => void;
     loadSignal?: AbortSignal;
     enableInitialUpperBodyFraming?: boolean;
