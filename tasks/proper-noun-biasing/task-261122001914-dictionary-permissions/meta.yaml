@@ -1,0 +1,13 @@
+id: task-261122001914-dictionary-permissions
+title: 辞書の権限調整で内容が変わる問題を修正する
+category: proper-noun-biasing
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-22
+closed_at: null
+legacy_ids: []

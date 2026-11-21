@@ -77,13 +77,14 @@ Pose Landmarker は face-only の本流と分けて進める。
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 133 件）
+## タスク一覧（自動生成 / 全 134 件）
 
-### open（未完） — 1 件
+### open（未完） — 2 件
 
-| タスク                                                                                                                                         | タイトル                                   | 判定 | 依存                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- | ------------------------------------------------------------------------ |
-| [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得 | —    | `task-260712074348-record-per-frame-gesture-and-total-tracker-durations` |
+| タスク                                                                                                                                         | タイトル                                     | 判定 | 依存                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---- | ------------------------------------------------------------------------ |
+| [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得   | —    | `task-260712074348-record-per-frame-gesture-and-total-tracker-durations` |
+| [task-261122001915-current-motion-boundaries](./task-261122001915-current-motion-boundaries/task.md)                                           | 動作設計から完了済みの切り替え手順を整理する | —    | —                                                                        |
 
 ### done（完了） — 131 件
 

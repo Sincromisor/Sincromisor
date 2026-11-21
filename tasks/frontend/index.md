@@ -2,7 +2,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 56 件）
+## タスク一覧（自動生成 / 全 59 件）
+
+### open（未完） — 3 件
+
+| タスク                                                                                               | タイトル                                        | 判定 | 依存 |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---- | ---- |
+| [task-261122001914-reset-across-tabs](./task-261122001914-reset-across-tabs/task.md)                 | 全設定初期化後の別タブからの再保存を防ぐ        | —    | —    |
+| [task-261122001915-audio-controls-applied](./task-261122001915-audio-controls-applied/task.md)       | 音声診断で調整値の反映状態を正しく表示する      | —    | —    |
+| [task-261122001915-looking-glass-input-owner](./task-261122001915-looking-glass-input-owner/task.md) | Looking Glass再開時の視点操作を一度だけ適用する | —    | —    |
 
 ### done（完了） — 56 件
 

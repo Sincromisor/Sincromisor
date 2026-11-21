@@ -1,0 +1,13 @@
+id: task-261122001914-isolated-log-restore
+title: 中央ログの復元確認に専用の保存先を確保する
+category: infrastructure
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-22
+closed_at: null
+legacy_ids: []

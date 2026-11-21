@@ -1,0 +1,13 @@
+id: task-261122001914-reset-across-tabs
+title: 全設定初期化後の別タブからの再保存を防ぐ
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-22
+closed_at: null
+legacy_ids: []
