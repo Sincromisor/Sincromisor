@@ -5,11 +5,11 @@ import {
     disableExternalCanvasPointerEvents,
     restoreExternalCanvasPointerEvents,
 } from "./lookingGlassCanvasPointerEvents";
-import { bindLookingGlassInput } from "./lookingGlassSessionInput";
 import {
     applyDefaultLookingGlassViewAngles,
     initializeLookingGlassPolyfill,
 } from "./lookingGlassPolyfillLifecycle";
+import { bindLookingGlassInput } from "./lookingGlassSessionInput";
 import type { LookingGlassStateEventDetail } from "./lookingGlassWebXrState";
 
 // Babylon legacy の Looking Glass 起動処理を、Three.js/VRM1.0 側で再利用可能な最小コントローラとして切り出す。
