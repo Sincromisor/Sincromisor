@@ -42,7 +42,7 @@ export class LookingGlassVRMScene extends VRMScene {
         if (this.lookingGlassXRController) {
             return;
         }
-        this.lookingGlassXRController = new LookingGlassXRController(this.renderer, this.scene);
+        this.lookingGlassXRController = new LookingGlassXRController(this.renderer);
         this.lookingGlassXRController.attachToStartButton();
     }
 

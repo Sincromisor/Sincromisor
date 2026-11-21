@@ -25,18 +25,10 @@ const SEMANTIC_DEBUG_SCHEMA_VERSION = "sincro.phase9-semantic-motion.v1" as cons
 
 export type { SemanticMotionPosePresetId } from "./semanticMotionPosePresets";
 
-/**
- * semantic pose layer の入力 contract。
- *
- * `MotionIntentState` と full `AvatarMotionProfile` だけを読み、Hand snapshot、raw gesture result、
- * MediaPipe raw landmark は再解釈しない。`previous` / `deltaSeconds` は将来の smoothing 用に予約されているが、
- * 現実装では副作用も frame 間 state 更新も行わない。
- */
+/** 動作意図とアバターの特性から、このフレームで使う姿勢を決める。 */
 export type SemanticMotionPoseLayerInput = {
     intent: MotionIntentState;
     profile: AvatarMotionProfile;
-    previous?: SemanticMotionPoseLayerDebugSnapshot;
-    deltaSeconds?: number;
 };
 
 /**

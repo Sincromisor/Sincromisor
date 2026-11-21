@@ -1,4 +1,4 @@
-import type { Scene, WebGLRenderer } from "three";
+import type { WebGLRenderer } from "three";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import {
     disableExternalCanvasPointerEvents,
@@ -14,7 +14,6 @@ import type { LookingGlassStateEventDetail } from "./lookingGlassWebXrState";
 // Babylon legacy の Looking Glass 起動処理を、Three.js/VRM1.0 側で再利用可能な最小コントローラとして切り出す。
 export class LookingGlassXRController {
     private readonly renderer: WebGLRenderer;
-    private readonly scene: Scene;
     private readonly startButtonSelector: string;
     private readonly inputRecovery = new LookingGlassInputRecovery();
     private polyfillInitialized = false;
@@ -34,11 +33,9 @@ export class LookingGlassXRController {
 
     constructor(
         renderer: WebGLRenderer,
-        scene: Scene,
         startButtonSelector: string = "button#startLookingGlass",
     ) {
         this.renderer = renderer;
-        this.scene = scene;
         this.startButtonSelector = startButtonSelector;
         // React UI からのLG設定更新を、次回 start() の polyfill 初期化へ反映する。
         window.addEventListener("sincro:looking-glass-config-updated", this.handleConfigUpdated);
@@ -188,9 +185,6 @@ export class LookingGlassXRController {
         if (this.polyfillInitialized) {
             return;
         }
-        // scene を受け取っているのは将来の Three.js 側統合（camera target 等）拡張用。
-        void this.scene;
-
         try {
             initializeLookingGlassPolyfill();
         } catch (error) {

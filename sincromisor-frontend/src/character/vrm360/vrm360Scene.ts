@@ -37,7 +37,7 @@ export class VRM360Scene extends VRMScene {
             return;
         }
         // Control Panel / (互換) Debug Console の start/stop 導線で使う LG controller を 1 回だけ生成する。
-        this.lookingGlassXRController = new LookingGlassXRController(this.renderer, this.scene);
+        this.lookingGlassXRController = new LookingGlassXRController(this.renderer);
         this.lookingGlassXRController.attachToStartButton();
     }
 
