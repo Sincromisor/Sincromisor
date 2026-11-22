@@ -56,7 +56,7 @@ Difyに代わるAPIとローカル管理者用の編集画面を1サービスで
 
 - 専用ワークツリーで固定依存、Studio込み本番イメージ、SimpleAuth、libSQLとMemoryを追加した。公開済み指示をコードの初期値で上書きしないEditorの既定動作を使う。
 - `npm run check`、`npm run test`（認証設定と、LLMへ実送信する履歴のthread分離）、`npm run build`、Dockerの本番ビルド、Compose構成テスト: PASS。
-- 実Gemmaの標準HTTPで、日本語の分割本文、step-finishとfinish、stop/length/error、DONEを確認した。最小化した実イベントを `acceptance/` に保存した。
+- 実Gemmaの標準HTTPで、日本語の分割本文、step-finishとfinish、stop/length/error、DONEを確認した。最小化した実イベントは[文章処理の回帰テスト用データ](../../../sincromisor-server/text-processor/tests/fixtures/mastra/)に保存している。
 - HTTPを本文生成中に切断し、llama-serverの `/slots` が `is_processing: true` からfalseへ変わることを確認した。標準経路で取消が伝播するため独自ルートは追加していない。
 - playwright-cliで標準ログイン、Editorの下書き保存・試験・公開を実行した。下書きに「公開確認」への応答規則を追加し、試験と公開後APIの両方で `^4設定を反映しました。` を得た。公開前の通常APIには変更が混入せず、コンテナ再作成後も公開指示とStudioへのアクセスを維持した。
 - 標準ログインのAPI URLが0.0.0.0へ向く問題を実画面で再現し、標準の `MASTRA_AUTO_DETECT_URL=true` で同一オリジンを使うよう修正した。

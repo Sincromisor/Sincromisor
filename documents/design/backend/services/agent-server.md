@@ -147,9 +147,9 @@ HTTP 200の `text/event-stream`として、空行区切りの `data: <JSON>`を�
 ツール入力・結果・推論・`finish`内の重複した全文は読み上げない。
 
 秘密情報と非必須項目を除いた実イベント例は
-[正常応答](../../../../tasks/backend/task-260915031110-mastra-studio-session-memory/acceptance/normal.sse)と
-[上限到達](../../../../tasks/backend/task-260915031110-mastra-studio-session-memory/acceptance/length.sse)、
-[LLM接続失敗](../../../../tasks/backend/task-260915031110-mastra-studio-session-memory/acceptance/error.sse)に置く。
+[正常応答](../../../../sincromisor-server/text-processor/tests/fixtures/mastra/normal.sse)と
+[上限到達](../../../../sincromisor-server/text-processor/tests/fixtures/mastra/length.sse)、
+[LLM接続失敗](../../../../sincromisor-server/text-processor/tests/fixtures/mastra/error.sse)に置く。
 構造の例であり、全フィールドのコピーではない。
 
 ## 取消と失敗

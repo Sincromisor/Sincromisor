@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 39 件）
+## タスク一覧（自動生成 / 全 40 件）
 
-### done（完了） — 39 件
+### done（完了） — 40 件
 
 | タスク                                                                                                                         | タイトル                                                         | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -47,5 +47,6 @@
 | [task-261121231809-recognizer-app-entry](./task-261121231809-recognizer-app-entry/task.md)                                     | 音声認識のコマンド起動とアプリ生成を分ける                       | ✅ PASS | —                                                                                    |
 | [task-261121231809-synthesizer-app-entry](./task-261121231809-synthesizer-app-entry/task.md)                                   | 音声合成のコマンド起動とアプリ生成を分ける                       | ✅ PASS | `task-261121231807-synthesis-test-lifespan`                                          |
 | [task-261122001915-mcp-timeout-guide](./task-261122001915-mcp-timeout-guide/task.md)                                           | MCP待機時間の説明を設定検証と一致させる                          | ✅ PASS | —                                                                                    |
+| [task-261122183845-colocate-mastra-stream-fixtures](./task-261122183845-colocate-mastra-stream-fixtures/task.md)               | Mastra応答テストの入力をテストの隣に移す                         | ✅ PASS | —                                                                                    |
 
 <!-- AUTOGEN:tasks END -->

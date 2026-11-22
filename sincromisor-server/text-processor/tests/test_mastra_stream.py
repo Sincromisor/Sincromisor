@@ -20,10 +20,7 @@ from text_processor.mastra_client import MastraClient, MastraResponseError
 from text_processor.mastra_worker import MastraTextProcessorWorker
 from text_processor.TextProcessor import PokeTextProcessorWorker
 
-FIXTURES = (
-    Path(__file__).parents[3]
-    / "tasks/backend/task-260915031110-mastra-studio-session-memory/acceptance"
-)
+FIXTURES = Path(__file__).parent / "fixtures" / "mastra"
 
 
 def _event(kind: str, payload: dict[str, object] | None = None) -> bytes:
