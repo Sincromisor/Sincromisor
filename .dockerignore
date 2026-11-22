@@ -34,6 +34,7 @@ sincromisor-frontend/public/.mediapipe-wasm-*
 config.yml
 volumes
 work
+work.agents
 samples
 .gate-cache
 .playwright-cli
