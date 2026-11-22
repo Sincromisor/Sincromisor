@@ -43,7 +43,7 @@
     },
     "codexGen": {
         "modelMap": {
-            "opus": "gpt-6.1-sol"
+            "opus": "gpt-6.2-sol"
         },
         "hookCommand": "node scripts/metrics/logAgentRun.mjs"
     },
