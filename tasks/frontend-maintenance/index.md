@@ -28,9 +28,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 68 件）
+## タスク一覧（自動生成 / 全 69 件）
 
-### done（完了） — 68 件
+### done（完了） — 69 件
 
 | タスク                                                                                                                                 | タイトル                                                   | 判定    | 依存                                                                                                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -102,5 +102,6 @@
 | [task-261115055438-lazy-settings-panel](./task-261115055438-lazy-settings-panel/task.md)                                               | 常設設定パネルを起動処理から分離して読み込む               | ✅ PASS | `task-261115055438-panel-loading-baseline`                                                                                                                    |
 | [task-261115055438-panel-loading-baseline](./task-261115055438-panel-loading-baseline/task.md)                                         | 画面の初期読み込みを計測して遅延対象を確定する             | ✅ PASS | `task-261115055437-ui-controller-imports`                                                                                                                     |
 | [task-261122001915-remove-reserved-inputs](./task-261122001915-remove-reserved-inputs/task.md)                                         | 姿勢生成とLooking Glassの未使用引数を削除する              | ✅ PASS | —                                                                                                                                                             |
+| [task-261122183845-remove-unused-panel-controls](./task-261122183845-remove-unused-panel-controls/task.md)                             | 設定パネルの未使用の接続操作部品を削除する                 | ✅ PASS | —                                                                                                                                                             |
 
 <!-- AUTOGEN:tasks END -->

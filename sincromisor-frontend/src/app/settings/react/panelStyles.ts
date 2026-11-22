@@ -3,11 +3,10 @@ import { UI_TUNING } from "../../react/uiTuning";
 
 type PanelStyles = {
     root: CSSProperties;
-    button: CSSProperties;
     miniCard: CSSProperties;
 };
 
-/** 共通設定パネルの枠・操作・診断カードの表示を揃える。 */
+/** 共通設定パネルの枠と診断カードの表示を揃える。 */
 export const panelStyles: PanelStyles = {
     root: {
         ...(() => {
@@ -31,21 +30,6 @@ export const panelStyles: PanelStyles = {
         overflow: "hidden",
         scrollbarWidth: "thin",
         scrollbarColor: "rgba(130, 188, 255, 0.65) rgba(255,255,255,0.08)",
-    },
-    button: {
-        ...(() => {
-            const tuning = UI_TUNING.controlPanel.styles;
-            return {
-                borderRadius: `${tuning.buttonBorderRadiusPx}px`,
-                padding: `${tuning.buttonPaddingYpx}px ${tuning.buttonPaddingXpx}px`,
-            };
-        })(),
-        flex: 1,
-        border: "1px solid hsl(190deg 60% 60% / 30%)",
-        background: "var(--sincro-color-surface-soft-strong)",
-        color: "#f4f7fb",
-        cursor: "pointer",
-        fontWeight: 600,
     },
     miniCard: {
         ...(() => {
