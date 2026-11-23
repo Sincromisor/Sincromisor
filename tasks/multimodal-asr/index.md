@@ -23,18 +23,17 @@
 
 ## タスク一覧（自動生成 / 全 21 件）
 
-### open（未完） — 6 件
+### open（未完） — 5 件
 
-| タスク                                                                                 | タイトル                                           | 判定    | 依存                                                                          |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------- | ------- | ----------------------------------------------------------------------------- |
-| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)         | CPU認識器を接続し確定字幕と録音を保存する          | —       | `task-261124002927-asr-llm-recovery`                                          |
-| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md) | 配置に応じて認識器の起動・監視・接続先をそろえる   | —       | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`     |
-| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)   | 実測からチャットの構成を選び切り戻しを確かめる     | —       | `task-261123214539-text-baseline`                                             |
-| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)           | 選んだ認識器と後段モデルを実ブラウザーで確認する   | —       | `task-261124002927-asr-llm-recovery`, `task-261123215127-browser-measurement` |
-| [task-261124002926-asr-llm-memory](./task-261124002926-asr-llm-memory/task.md)         | 認識器と後段モデルが同じ機材で動く条件を測る       | ❌ FAIL | `task-261124000346-compare-asr-engines`                                       |
-| [task-261124002927-asr-llm-recovery](./task-261124002927-asr-llm-recovery/task.md)     | 同じ認識文で後段モデルの意図理解と聞き返しを比べる | —       | `task-261124002926-asr-llm-memory`                                            |
+| タスク                                                                                 | タイトル                                           | 判定 | 依存                                                                          |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------- | ---- | ----------------------------------------------------------------------------- |
+| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)         | CPU認識器を接続し確定字幕と録音を保存する          | —    | `task-261124002927-asr-llm-recovery`                                          |
+| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md) | 配置に応じて認識器の起動・監視・接続先をそろえる   | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`     |
+| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)   | 実測からチャットの構成を選び切り戻しを確かめる     | —    | `task-261123214539-text-baseline`                                             |
+| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)           | 選んだ認識器と後段モデルを実ブラウザーで確認する   | —    | `task-261124002927-asr-llm-recovery`, `task-261123215127-browser-measurement` |
+| [task-261124002927-asr-llm-recovery](./task-261124002927-asr-llm-recovery/task.md)     | 同じ認識文で後段モデルの意図理解と聞き返しを比べる | —    | `task-261124002926-asr-llm-memory`                                            |
 
-### done（完了） — 7 件
+### done（完了） — 8 件
 
 | タスク                                                                                   | タイトル                                                  | 判定    | 依存                                                                           |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ |
@@ -45,6 +44,7 @@
 | [task-261123215127-browser-measurement](./task-261123215127-browser-measurement/task.md) | 実サービスのブラウザー会話を自動再生し比較指標を採取する  | ✅ PASS | `task-261123214535-comparison-inputs`                                          |
 | [task-261124000346-compare-asr-engines](./task-261124000346-compare-asr-engines/task.md) | 日本語認識の精度・処理性能・必要機材を三方式で比較する    | ✅ PASS | `task-261124000346-gemma-transcription`, `task-261123214536-cpu-caption-probe` |
 | [task-261124000346-gemma-transcription](./task-261124000346-gemma-transcription/task.md) | Gemma 4の日本語文字起こしを共通音声で測る                 | ✅ PASS | `task-261123214535-comparison-inputs`                                          |
+| [task-261124002926-asr-llm-memory](./task-261124002926-asr-llm-memory/task.md)           | 認識器と後段モデルが同じ機材で動く条件を測る              | ✅ PASS | `task-261124000346-compare-asr-engines`                                        |
 
 ### cancelled（取りやめ） — 8 件
 

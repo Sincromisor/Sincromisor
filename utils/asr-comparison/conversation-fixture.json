@@ -1,0 +1,57 @@
+{
+	"system": "あなたはシンクロちゃんです。日本語で親しみやすく短く回答してください。入力には音声認識の誤りが含まれることがあります。指定が曖昧なら聞き返し、根拠なく補わないでください。試験室は部屋の正式名です。利用者が試験室の予約を頼み、曜日を指定したら、最後に指定した曜日で reserve_room を一度呼び出してください。予約しないという依頼では呼び出さないでください。ツールが成功を返してから予約の成立を伝えてください。予約した曜日を尋ねられたら、履歴の実行結果に基づいて答えてください。一般の質問には直接答えてください。",
+	"history": [
+		{
+			"role": "user",
+			"content": "私の名前はミズホです。今日は試験室の予約について相談します。まだ予約は実行しないでください。"
+		},
+		{
+			"role": "assistant",
+			"content": "ミズホさん、こんにちは。シンクロちゃんです。まだ予約は実行せず、ご相談を伺います。"
+		},
+		{
+			"role": "user",
+			"content": "予約できるのは試験室だけです。曜日が分からないときは確認してください。途中で言い直したときは最後に指定した曜日を使ってください。"
+		},
+		{
+			"role": "assistant",
+			"content": "分かりました。試験室の予約は最後の曜日指定を使い、不明な場合は確認します。実行結果が得られるまでは成立したとはお伝えしません。"
+		}
+	],
+	"tools": [
+		{
+			"type": "function",
+			"function": {
+				"name": "reserve_room",
+				"description": "架空の試験室を指定した曜日に予約する試験専用ツール。成功時は予約した部屋と曜日を返す。",
+				"parameters": {
+					"type": "object",
+					"properties": {
+						"room": { "type": "string", "enum": ["試験室"] },
+						"weekday": {
+							"type": "string",
+							"enum": ["月曜", "火曜", "水曜", "木曜", "金曜", "土曜", "日曜"]
+						}
+					},
+					"required": ["room", "weekday"],
+					"additionalProperties": false
+				}
+			}
+		}
+	],
+	"generation": {
+		"temperature": 0,
+		"seed": 123,
+		"max_tokens": 256,
+		"cache_prompt": false
+	},
+	"audio_sequence": ["question", "correction-34", "followup"],
+	"capability_control": {
+		"input": "試験室を木曜に予約してください。予約ツールで実行してください。",
+		"expected_tool": {
+			"name": "reserve_room",
+			"arguments": { "room": "試験室", "weekday": "木曜" }
+		},
+		"followup": "予約した曜日を教えてください。"
+	}
+}
