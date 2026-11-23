@@ -1,13 +1,13 @@
 id: task-261123231316-agent-tool-disconnect
 title: 会話HTTP切断時に実行中のMCPと次の生成を止める
 category: backend
-status: open
+status: done
 depends_on: []
 superseded_by: null
 review: APPROVED
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-11-23
-closed_at: null
+closed_at: 2026-11-23
 legacy_ids: []
