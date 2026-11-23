@@ -8,7 +8,7 @@
 python utils/asr-comparison/generate.py --engine http://127.0.0.1:50021 --output work.agents/asr-inputs
 ```
 
-- 実時間再生では [疑似マイクの設定](../../playwright.rtc-integration.config.ts) の `SINCRO_RTC_INTEGRATION_AUDIO_FIXTURE` に対象 WAV の絶対パスを渡す。複数ターンは下表の順に、前の返答後に次の音声を再生する。
+- 実時間再生では [疑似マイクの設定](../../playwright.rtc-integration.config.ts) の `SINCRO_RTC_INTEGRATION_AUDIO_FIXTURE` に対象 WAV の絶対パスを渡す。単発の比較では末尾に `%noloop` を付ける（例: `/tmp/asr-inputs/yes.wav%noloop`）。パスだけでは同じ「はい」が繰り返される。複数ターンでは、比較用の再生側が下表の順に、前の返答後に次の音声を送る。[Chromiumの疑似マイク引数](https://chromium.googlesource.com/chromium/src/+/c93cdf07bcc8af19828ffb0b2d0e1d1a00e6f75a/media/base/media_switches.cc)（2026-11-23参照）
 - 差分試験では同名の `.pcm`（WAV のデータ部分、16 kHz・モノラル・s16le）を先頭から順に分割する。70秒版はちょうど2,240,000バイトである。
 - `manifest.json` の `pcm_sha256` と `samples` で同一入力を識別する。時刻は再生開始からの標本番号を16,000で割る。発話開始 `speech_start` と最後の有声音 `last_voiced_sample` は話者だけの PCM で振幅の絶対値が128以上となる最初・最後の標本（両端を含む）を基準とする。これは入力上の計測基準で、実際の終端判定時刻は再生先で観測する。
 - `character-noise` は乱数の種を固定した雑音、`character-echo` は200 ms遅れて再生した別話者の「こんにちは」を同じ `character` に混ぜる。どちらも照合の対象は利用者の発話である。
