@@ -43,7 +43,10 @@ func serve(
 		cfg.FrontendDir,
 		cfg.STUNURL,
 		logger,
-		signaling.Options{State: processState, Recorder: recorder, Metrics: metricsHandler},
+		signaling.Options{
+			RecognizerLayout: cfg.RecognizerLayout, State: processState,
+			Recorder: recorder, Metrics: metricsHandler,
+		},
 	).Handler()
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,

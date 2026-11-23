@@ -77,6 +77,7 @@ func newTestServerWithTimeout(
 	sessions SessionService,
 	stunURL string,
 	gatherTimeout time.Duration,
+	options ...Options,
 ) *Server {
 	t.Helper()
 	offers := newTestOfferRegistry(t, sessions, gatherTimeout)
@@ -86,6 +87,7 @@ func newTestServerWithTimeout(
 		t.TempDir(),
 		stunURL,
 		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		options...,
 	)
 }
 

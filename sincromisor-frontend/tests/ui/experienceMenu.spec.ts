@@ -65,7 +65,12 @@ test("模擬トラックで失敗回復とメニュー終了・再開始を確�
     // 失敗回復の対象は機器取得だけに絞り、RTCの外部接続は成立させない。
     await page.route("**/api/v1/RTCSignalingServer/config.json", (route) =>
         route.fulfill({
-            json: { iceServers: [], offerURL: "/fixture/rtc", candidateURL: "/fixture/candidate" },
+            json: {
+                conversationModes: ["chat", "sincro"],
+                iceServers: [],
+                offerURL: "/fixture/rtc",
+                candidateURL: "/fixture/candidate",
+            },
         }),
     );
     await page.route("**/fixture/**", (route) => route.fulfill({ status: 503, body: "fixture" }));

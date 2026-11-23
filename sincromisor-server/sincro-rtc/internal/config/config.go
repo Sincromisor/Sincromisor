@@ -37,6 +37,7 @@ type Config struct {
 	PublicIPv4         string
 	Interface          string
 	GatherTimeout      time.Duration
+	RecognizerLayout   RecognizerLayout
 	MaxSessions        int
 	OfferCacheCapacity int
 	OfferCacheTTL      time.Duration

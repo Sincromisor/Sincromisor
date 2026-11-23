@@ -3,52 +3,54 @@ import { parseSincroRTCConfig, type SincroRTCConfig } from "./rtcBoundarySchema"
 
 export type { IceServerConfig, SincroRTCConfig } from "./rtcBoundarySchema";
 
-type ErrorHandler = (err: unknown) => void;
-
-/** 同一ページのRTC設定取得を共有し、非同期の失敗は最初の呼出元へ通知する。 */
+/** 起動前の表示と接続開始で取得中の要求を共有し、完了済みの古い設定で新規接続しない。 */
 export class SincroRTCConfigManager {
-    private static instance: SincroRTCConfigManager;
-    config?: SincroRTCConfig;
     private loading?: Promise<SincroRTCConfig>;
+    private readonly listeners = new Set<() => void>();
+    // 未取得・取得失敗・取得済みを区別し、利用者の選択やその保存値とは独立して保持する。
+    private modes: SincroRTCConfig["conversationModes"] | "failed" | undefined;
 
-    private constructor() {}
+    /** 同じページの設定画面へ、最後に取得した会話モードを通知する。 */
+    readonly subscribe = (listener: () => void): (() => void) => {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    };
 
-    /** 初回だけ設定を取得する。取得完了まではconfigが未設定になる。 */
-    static getManager(onerror: ErrorHandler): SincroRTCConfigManager {
-        if (!SincroRTCConfigManager.instance) {
-            SincroRTCConfigManager.instance = new SincroRTCConfigManager();
-            // 非同期失敗をこの境界で一度通知し、診断には固定分類だけを渡す。
-            void SincroRTCConfigManager.instance.getConfig().catch((error: unknown) => {
-                frontendLogger.error("Failed to fetch RTC config.", { error });
-                onerror(error);
-            });
-        }
-        return SincroRTCConfigManager.instance;
-    }
+    /** Reactは同じ取得結果を再描画の間も同じ参照で読む。 */
+    readonly getModes = () => this.modes;
 
-    /** 設定取得を共有して開始要求を待たせ、失敗後は明示的な次の開始で再取得する。 */
+    /** 新しい操作では配置を再取得する。同時に待つ画面と接続には同じ結果を返す。 */
     getConfig(): Promise<SincroRTCConfig> {
-        if (this.config !== undefined) return Promise.resolve(this.config);
-        if (this.loading !== undefined) return this.loading;
-        this.loading = this.getServers().finally(() => {
-            this.loading = undefined;
-        });
+        this.loading ??= this.getServers()
+            .then(
+                (config) => {
+                    this.modes = config.conversationModes;
+                    return config;
+                },
+                (error: unknown) => {
+                    this.modes = "failed";
+                    frontendLogger.error("Failed to fetch RTC config.", { error });
+                    throw error;
+                },
+            )
+            .finally(() => {
+                this.loading = undefined;
+                for (const listener of this.listeners) listener();
+            });
         return this.loading;
     }
 
-    /** 本文まで10秒で取得し、未検証の設定を接続側へ渡さない。 */
+    /** 本文まで10秒で取得し、ブラウザーのキャッシュに残る以前の配置を使わない。 */
     private async getServers(): Promise<SincroRTCConfig> {
-        const response: Response = await fetch("/api/v1/RTCSignalingServer/config.json", {
+        const response = await fetch("/api/v1/RTCSignalingServer/config.json", {
             signal: AbortSignal.timeout(10_000),
+            cache: "no-store",
         });
-        if (!response.ok) {
-            const err = new Error(
-                `Failed to fetch /api/v1/RTCSignalingServer/config.json: ${response.statusText}`,
-            );
-            throw err;
-        }
+        if (!response.ok) throw new Error(`Failed to fetch RTC config: ${response.status}`);
         const configJson: unknown = await response.json();
-        this.config = parseSincroRTCConfig(configJson);
-        return this.config;
+        return parseSincroRTCConfig(configJson);
     }
 }
+
+/** 初回表示から接続し直すまで、同じページ内で配置の取得状態を共有する。 */
+export const rtcConfigManager = new SincroRTCConfigManager();

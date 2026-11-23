@@ -22,11 +22,15 @@ func TestLoad(t *testing.T) {
 		"--interface", testInterfaceName,
 		"--gather-timeout", "2s",
 		"--max-sessions", "99",
+		"--recognizer-layout", "cpu-chat",
 		"--offer-cache-capacity", "999",
 		"--offer-cache-ttl", "90s",
 	})
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.RecognizerLayout.RecognizerFor("sincro") != "" {
+		t.Fatalf("unexpected sincro recognizer for cpu-chat")
 	}
 	if cfg.HTTPAddress != "127.0.0.1:9090" {
 		t.Errorf("HTTPAddress = %q, want 127.0.0.1:9090", cfg.HTTPAddress)
@@ -143,6 +147,8 @@ func TestLoadRejectsInvalidBoundaryValues(t *testing.T) {
 		name string
 		args []string
 	}{
+		{name: "unknown recognizer layout", args: []string{"--frontend-dir", t.TempDir(), "--recognizer-layout", "unknown"}},
+		{name: "empty recognizer layout", args: []string{"--frontend-dir", t.TempDir(), "--recognizer-layout", ""}},
 		{name: "missing frontend", args: nil},
 		{name: "missing ffmpeg", args: []string{"--frontend-dir", t.TempDir(), "--ffmpeg", "missing-ffmpeg-for-test"}},
 		{name: "frontend is file", args: []string{"--frontend-dir", file.Name()}},

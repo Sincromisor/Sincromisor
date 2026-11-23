@@ -3,6 +3,8 @@ import type { SincroAppController, SincroAppEvent } from "../../../app/controlle
 import { getActiveSincroAppController } from "../../../app/controller/activeSincroAppController";
 import { useSincroAppControllerSettingsState } from "../../../app/react/useSincroAppControllerSettingsState";
 import { useSincroMediaDeviceState } from "../../../app/react/useSincroMediaDeviceState";
+import { unavailableTalkModeReason } from "../../rtc/rtcBoundarySchema";
+import { useConversationModes } from "../../settings/react/fields/useConversationModes";
 import { buildConfigurationDialogActions } from "./configurationDialogActions";
 import {
     applyConfigurationDialogUiEvent,
@@ -45,6 +47,9 @@ export function useConfigurationDialogSettingsState() {
         videoInputDeviceId: controllerState.settings.videoInputDeviceId,
     });
 
+    const modes = useConversationModes();
+    const unavailable =
+        Array.isArray(modes) && unavailableTalkModeReason(modes, controllerState.settings.talkMode);
     const actions = buildConfigurationDialogActions(controllerState.currentController);
 
     return {
@@ -55,7 +60,14 @@ export function useConfigurationDialogSettingsState() {
         settingsUiState: controllerState.settingsUiState,
         settingsUiHints: controllerState.settingsUiHints,
         dialogVrmUiState: dialogState.dialogVrmUiState,
-        dialogUiState: dialogState.dialogUiState,
+        dialogUiState: unavailable
+            ? {
+                  ...dialogState.dialogUiState,
+                  startButtonDisabled: true,
+                  startButtonText: "開始できません",
+                  startButtonHint: "体験を選び直してください。",
+              }
+            : dialogState.dialogUiState,
         startupSettingsStatus: controllerState.startupSettingsStatus,
         startupSettingsCapabilities: controllerState.startupSettingsCapabilities,
         mediaDeviceSnapshot,

@@ -67,6 +67,7 @@ beforeEach(() => {
             json: async () => ({
                 offerURL: "/offer",
                 candidateURL: "/candidate",
+                conversationModes: ["chat", "sincro"],
                 iceServers: [],
             }),
         }),

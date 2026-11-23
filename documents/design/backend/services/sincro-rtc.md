@@ -64,6 +64,7 @@
     - `SINCRO_PION_STUN`
     - `SINCRO_PION_FFMPEG_PATH`
     - `SINCRO_RTC_MAX_SESSIONS`
+    - `SINCRO_RECOGNIZER_LAYOUT`（設定応答と初回Offerで提供する会話モードを決める）
     - `SINCRO_PION_SERVICE_BIND_HOST`
 - Docker Compose
     - `compose/sincro-rtc.yml`

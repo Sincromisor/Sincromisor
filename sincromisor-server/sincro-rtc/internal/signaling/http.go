@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/observability"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/signaling/offer"
@@ -48,6 +49,7 @@ type Server struct {
 	sessions       SessionService
 	offers         *offer.Registry
 	frontendDir    string
+	layout         config.RecognizerLayout
 	iceServers     []iceServerResponse
 	logger         *slog.Logger
 	state          *ProcessState
@@ -63,11 +65,12 @@ func (s *Server) afterMutation() {
 	}
 }
 
-// Options は通信試験が使う既存コンストラクター形状を変えず、状態確認と観測を追加する。
+// Options は起動時の配置、状態確認、観測先を渡す。配置のゼロ値は現行の両モードを提供する。
 type Options struct {
-	State    *ProcessState
-	Recorder observability.Recorder
-	Metrics  http.Handler
+	RecognizerLayout config.RecognizerLayout
+	State            *ProcessState
+	Recorder         observability.Recorder
+	Metrics          http.Handler
 }
 
 // New は signaling handler、initial Offer registry、session dependencyを固定する。
@@ -91,10 +94,12 @@ func New(
 	state.MarkReady()
 	var recorder observability.Recorder
 	var metrics http.Handler
+	var layout config.RecognizerLayout
 	if len(options) > 0 {
 		if options[0].State != nil {
 			state = options[0].State
 		}
+		layout = options[0].RecognizerLayout
 		recorder = options[0].Recorder
 		metrics = options[0].Metrics
 	}
@@ -103,6 +108,7 @@ func New(
 		offers:      offers,
 		frontendDir: frontendDir,
 		iceServers:  iceServers,
+		layout:      layout,
 		logger:      logger,
 		state:       state,
 		recorder:    recorder,

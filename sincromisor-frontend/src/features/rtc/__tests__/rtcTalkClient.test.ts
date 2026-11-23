@@ -135,6 +135,7 @@ function createClient(track = createAudioTrack(), mode = "chat"): RTCTalkClient 
     const client = new RTCTalkClient(
         {
             candidateURL: "/candidate",
+            conversationModes: ["chat", "sincro"],
             iceServers: [],
             offerURL: "/offer",
         },

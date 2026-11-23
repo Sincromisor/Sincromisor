@@ -2,7 +2,7 @@ import type { InitialSincroCalibrationController } from "../../character/calibra
 import { ChatMessageService } from "../../features/conversation/chat/model/chatMessageService";
 import { TalkManager } from "../../features/conversation/talk/talkManager";
 import { DebugConsoleManager } from "../../features/debug/model/debugConsoleManager";
-import { SincroRTCConfigManager } from "../../features/rtc/sincroRtcConfigManager";
+import { rtcConfigManager } from "../../features/rtc/sincroRtcConfigManager";
 import type { SincroAppSettingsModel } from "../settings/sincroAppSettingsModel";
 import type { SincroAppSettingsPersistence } from "../settings/sincroAppSettingsPersistence";
 import type { SincroAppEvent, SincroAppMediaState } from "./sincroAppTypes";
@@ -28,7 +28,6 @@ export class SincroController {
     private readonly settingsModel: SincroAppSettingsModel;
     private readonly debugConsoleManager: DebugConsoleManager;
     private readonly chatMessageService: ChatMessageService;
-    private readonly rtcConfigManager: SincroRTCConfigManager;
     private readonly audioInputController: SincroAudioInputController;
     private readonly rtcSessionController: SincroRtcSessionController;
     private readonly unsubscribeMuteSettings: () => void;
@@ -40,7 +39,7 @@ export class SincroController {
         this.debugConsoleManager = DebugConsoleManager.getManager();
         this.chatMessageService = ChatMessageService.getService();
         const talkManager = TalkManager.getManager();
-        this.rtcConfigManager = SincroRTCConfigManager.getManager((err) => {
+        void rtcConfigManager.getConfig().catch((err: unknown) => {
             this.chatMessageService.writeErrorMessage(
                 `WebRTCの設定の取得に失敗しました。 - ${err}`,
             );
@@ -60,7 +59,7 @@ export class SincroController {
         this.rtcSessionController = new SincroRtcSessionController(
             this.debugConsoleManager,
             talkManager,
-            this.rtcConfigManager,
+            rtcConfigManager,
         );
         this.audioInputController.setUsageCallback((microphone) =>
             this.updateMediaState({ microphone }),

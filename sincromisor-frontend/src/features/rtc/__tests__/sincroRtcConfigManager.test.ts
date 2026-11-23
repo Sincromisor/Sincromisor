@@ -1,41 +1,45 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-
-let SincroRTCConfigManager: typeof import("../sincroRtcConfigManager").SincroRTCConfigManager;
-beforeEach(async () => {
-    vi.resetModules();
-    SincroRTCConfigManager = (await import("../sincroRtcConfigManager")).SincroRTCConfigManager;
-});
+import { afterEach, expect, it, vi } from "vitest";
+import { frontendLogger } from "../../../shared/logging/appLogger";
+import { SincroRTCConfigManager } from "../sincroRtcConfigManager";
 
 afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
 
-it("設定取得の非同期失敗を一度通知し、安全な診断入口へ渡す", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private-response")));
-    const { frontendLogger } = await import("../../../shared/logging/appLogger");
-    const diagnostic = vi.spyOn(frontendLogger, "diagnostic").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const onerror = vi.fn();
-    SincroRTCConfigManager.getManager(onerror);
-    await vi.waitFor(() => expect(onerror).toHaveBeenCalledOnce());
-    expect(diagnostic).toHaveBeenCalledExactlyOnceWith("signaling", "failed");
-});
-
-it("取得中の要求を共有し、失敗後に再取得して成功設定を保持する", async () => {
-    const config = { offerURL: "/offer", candidateURL: "/candidate", iceServers: [] };
+it("取得中の要求は共有し、失敗や配置切替の後は新しい設定を通知する", async () => {
+    const config = {
+        offerURL: "/offer",
+        candidateURL: "/candidate",
+        iceServers: [],
+        conversationModes: ["chat"],
+    };
+    const both = { ...config, conversationModes: ["chat", "sincro"] };
     const fetchMock = vi
         .fn<typeof fetch>()
         .mockRejectedValueOnce(new Error("unavailable"))
-        .mockResolvedValueOnce(new Response(JSON.stringify(config)));
+        .mockResolvedValueOnce(Response.json(config))
+        .mockResolvedValueOnce(Response.json(both));
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const onerror = vi.fn();
-    const manager = SincroRTCConfigManager.getManager(onerror);
+    const diagnostic = vi.spyOn(frontendLogger, "diagnostic").mockImplementation(() => {});
+    const manager = new SincroRTCConfigManager();
+    const listener = vi.fn();
+    const unsubscribe = manager.subscribe(listener);
     const first = manager.getConfig();
     expect(manager.getConfig()).toBe(first);
     await expect(first).rejects.toThrow("unavailable");
+    expect(diagnostic).toHaveBeenCalledExactlyOnceWith("signaling", "failed");
+    expect(manager.getModes()).toBe("failed");
     await expect(manager.getConfig()).resolves.toEqual(config);
-    await expect(manager.getConfig()).resolves.toEqual(config);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(manager.getModes()).toEqual(["chat"]);
+    unsubscribe();
+    await expect(manager.getConfig()).resolves.toEqual(both);
+    expect(manager.getModes()).toEqual(["chat", "sincro"]);
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ cache: "no-store" }),
+    );
 });

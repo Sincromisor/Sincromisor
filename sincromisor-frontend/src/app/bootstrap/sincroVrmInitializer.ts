@@ -1,5 +1,7 @@
 import { VRMScene } from "../../character/scene/vrmScene";
 import { UserMediaManager } from "../../features/media/userMedia/userMediaManager";
+import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
+import { rtcConfigManager } from "../../features/rtc/sincroRtcConfigManager";
 import { SincroAppController, type SincroAppSettingsSnapshot } from "../controller";
 import type { SincroSettingsPage } from "../settings/sincroAppSettingsPersistence";
 import { SincroVrmThumbnailController } from "./sincroVrmThumbnailController";
@@ -106,9 +108,21 @@ export class SincroVRMInitializer {
 
     /** 保存確定とモデル反映を待ち、取消し・失敗後はダイアログと機器を開始しない。 */
     private async prepareStart(signal: AbortSignal): Promise<void> {
-        await this.appController.dialog.waitForVrmSelection();
+        // 設定画面を開いたまま配置が変わっても、未提供の体験ではダイアログを閉じず、選び直せるようにする。
+        // RTCが到達不能な環境では従来どおりシーンの起動を許し、実際の接続は設定取得に成功したときだけ行う。
+        const [, config] = await Promise.all([
+            this.appController.dialog.waitForVrmSelection(),
+            rtcConfigManager.getConfig().catch(() => undefined),
+        ]);
         if (signal.aborted) return;
         if (!this.initialized) throw new Error("VRM page is not initialized.");
+        if (config) {
+            const reason = unavailableTalkModeReason(
+                config.conversationModes,
+                this.appController.getSettingsSnapshot().talkMode,
+            );
+            if (reason) throw new Error(reason);
+        }
         if (!this.appController.dialog.isCharacterEnabled()) return;
         const url = this.appController.dialog.getSelectedVrmUrl();
         this.appController.dialog.setVrmModelStatus("選択したモデルを読み込んでいます");

@@ -1,3 +1,5 @@
+import { unavailableTalkModeReason } from "../../../features/rtc/rtcBoundarySchema";
+import { useConversationModes } from "../../../features/settings/react/fields/useConversationModes";
 import { SettingsButton } from "../../../features/settings/react/primitives/settingsActionControls";
 import {
     connectionStatusLabel,
@@ -57,6 +59,9 @@ function ConnectionStatusCard({ value, detail, startupOptionHint }: ConnectionSt
 }
 
 function ConnectionActionButtons({ panelState }: SincroControlPanelPageProps) {
+    const modes = useConversationModes();
+    const unavailable =
+        Array.isArray(modes) && unavailableTalkModeReason(modes, panelState.settings.talkMode);
     const inputFailed = panelState.connectionState.value === "input_failed";
     const alreadyStarting =
         panelState.lifecycleState === "starting" || panelState.lifecycleState === "running";
@@ -66,7 +71,11 @@ function ConnectionActionButtons({ panelState }: SincroControlPanelPageProps) {
                 type="button"
                 tone="primary"
                 onClick={panelState.startAction}
-                disabled={!panelState.hasActiveController || (alreadyStarting && !inputFailed)}
+                disabled={
+                    !panelState.hasActiveController ||
+                    !!unavailable ||
+                    (alreadyStarting && !inputFailed)
+                }
             >
                 {inputFailed ? "マイクを再試行" : "会話を開始"}
             </SettingsButton>

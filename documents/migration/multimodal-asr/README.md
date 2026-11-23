@@ -23,17 +23,42 @@
 
 ## 配置とモード選択
 
-現行の既定設定 `full,chat` では、`full` プロファイルでNeMoが起動する。監視を担う `bandog` はどの配置でも `SpeechRecognizer` を必須とする。移行案では、各配置で使えるモードと認識器の対応を一か所で定める。その設定に従って認識器を起動・監視し、Goの接続先と画面で選べるモードを決める。CPU認識器にはNeMoと異なるConsulのサービス名（案は `SpeechRecognizerCPU`）を割り当てる。[既定設定](../../../examples/compose.env)・[NeMoの起動条件](../../../compose/speech-recognizer.yml)・[監視対象](../../../Docker/consul/bandog.sh)・[画面のモード選択](../../design/frontend/setting-and-debug-ui/settings-items.md)
+配布設定の `SINCRO_RECOGNIZER_LAYOUT` を [Goの起動引数](../../../compose/sincro-rtc.yml) `--recognizer-layout` に渡す。未設定時は `current` を使う。Goは配置ごとの認識器の割り当てから会話モードの候補を返し、新規接続も同じ割り当てで検査する。設定画面はGoから候補を取得する。[既定設定](../../../examples/compose.env)・[フロントとのRTC契約](../../design/contracts/frontend-rtc.md)・[設定画面](../../design/frontend/setting-and-debug-ui/settings-items.md)
 
-| 配置               | 起動・監視する認識器               | Goが接続するサービス                                            | 利用できる会話モード |
-| ------------------ | ---------------------------------- | --------------------------------------------------------------- | -------------------- |
-| 現行の両モード     | NeMo（`SpeechRecognizer`）         | 両モードとも `SpeechRecognizer`                                 | `chat` と `sincro`   |
-| チャット専用の試作 | CPU認識器（`SpeechRecognizerCPU`） | `chat` は `SpeechRecognizerCPU`                                 | `chat` のみ          |
-| 両モードの試作     | CPU認識器とNeMo                    | `chat` は `SpeechRecognizerCPU`、`sincro` は `SpeechRecognizer` | `chat` と `sincro`   |
+| 配置値                         | 提供する会話モード | モードごとの認識器（Consulサービス名）                          |
+| ------------------------------ | ------------------ | --------------------------------------------------------------- |
+| `current`（現行）              | `chat`、`sincro`   | ともに `SpeechRecognizer`（NeMo）                               |
+| `cpu-chat`（チャット専用試作） | `chat`             | `SpeechRecognizerCPU`                                           |
+| `hybrid`（両モード試作）       | `chat`、`sincro`   | `chat` は `SpeechRecognizerCPU`、`sincro` は `SpeechRecognizer` |
 
-チャット専用配置では画面で `sincro` を選択できない。保存済みの設定などで `sincro` への接続を要求した場合、Goは接続を拒否して理由を返す。利用者は画面で `chat` を選び直せる。
+現在切り替わるのは会話モードの提供可否である。CPU認識器の起動・監視と、Goから実際にその認識器を呼ぶ処理は次の配置実装で接続する。配布構成で会話するときは `current` を使う。
 
-NeMoの停止によるVRAM使用量の削減はチャット専用配置で測る。両モードを提供する配置では、`sincro` 用に常駐するNeMoの分も含めて測る。
+### 認識器の起動・監視への受け渡し
+
+現行の [NeMo](../../../compose/speech-recognizer.yml) は `full` と `backend` の両方で起動する。試作配置の導入時には、両認識サービスの `profiles` を次のファイルから継承する。NeMo は `extends.service: ${SINCRO_RECOGNIZER_LAYOUT:-current}-nemo`、CPU は末尾を `-cpu` として参照する。サービス本体に付いている `full` と `backend` は継承先へ移す。残すとプロファイルが結合され、チャット専用でもNeMoが起動する。
+
+```yaml
+# 認識サービスの extends.file から参照する配置別の定義案
+services:
+    current-nemo: &enabled { profiles: [full, backend] }
+    current-cpu: &disabled { profiles: [asr-inactive] }
+    cpu-chat-nemo: *disabled
+    cpu-chat-cpu: *enabled
+    hybrid-nemo: *enabled
+    hybrid-cpu: *enabled
+```
+
+利用者はホストの役割に応じて既存の `COMPOSE_PROFILES` を指定する。認識器用に有効化する追加プロファイルはない。`asr-inactive` は通常起動に含めない内部用の値である。分散配置では各ホストに同じ配置値を渡す。[監視プロセス](../../../Docker/consul/bandog.sh)には `SINCRO_RECOGNIZER_LAYOUT` を環境変数で渡し、上表のサービス名を重複を除いて必須監視する。
+
+配布用設定とこの継承案を組み合わせ、CPUの定義を構成検査用の仮サービスに置き換えて `docker compose config` を確認した。表は各プロファイルで選ばれた認識サービスを示す。抽出・合成・保存・Consulを含むその他のサービス集合は、同じホスト役割の現行構成と一致した。
+
+| 配置値     | `full,chat`             | `backend,chat`          | `rtc` |
+| ---------- | ----------------------- | ----------------------- | ----- |
+| `current`  | `speech-recognizer`     | `speech-recognizer`     | なし  |
+| `cpu-chat` | `speech-recognizer-cpu` | `speech-recognizer-cpu` | なし  |
+| `hybrid`   | 両方                    | 両方                    | なし  |
+
+Goを含む構成では起動引数、監視を含む構成では監視用の環境変数にも各行と同じ配置値が展開された。CPUサービスと監視処理を実装した段階で、Consulへの登録・実接続と照合する。NeMo停止によるVRAMの削減はチャット専用配置で測り、両モードの試作では常駐するNeMoも含めて測る。
 
 ## リアルタイム処理の範囲
 

@@ -1,7 +1,10 @@
 import { useId } from "react";
-import { SettingsHelpLabel, SettingsInput } from "../primitives/settingsPrimitives";
+import { unavailableConversationModeReasons } from "../../../rtc/rtcBoundarySchema";
+import { rtcConfigManager } from "../../../rtc/sincroRtcConfigManager";
+import { SettingsButton, SettingsHelpLabel, SettingsInput } from "../primitives/settingsPrimitives";
 import type { SettingsFieldProps } from "./settingsFieldTypes";
 import { settingHelp } from "./settingsHelp";
+import { useConversationModes } from "./useConversationModes";
 import "./talkModeField.css";
 
 /** 項目名を入力へ関連付け、変更を共通設定の適用窓口へ渡す。 */
@@ -36,7 +39,7 @@ const diagnosticModes = [
     ["playback", "サンプル音声を繰り返す"],
 ] as const;
 
-/** 通常の二体験を先に示し、診断は開閉領域へまとめて現在の選択を保つ。 */
+/** 配置で提供する会話だけ選択可能にし、以前の選択と診断モードをそのまま表示する。 */
 export function TalkModeField({
     settings,
     uiState,
@@ -45,6 +48,17 @@ export function TalkModeField({
     style,
 }: SettingsFieldProps & { onTalkModeChange: (talkMode: string) => void }) {
     const inputId = useId();
+    const modes = useConversationModes();
+    const unavailable = Array.isArray(modes)
+        ? normalModes.find(([value]) => !modes.includes(value))
+        : undefined;
+    const availabilityHint = unavailable
+        ? unavailableConversationModeReasons[unavailable[0]]
+        : modes === "failed"
+          ? "会話モードを取得できませんでした。"
+          : modes === undefined
+            ? "利用できる会話モードを確認しています。"
+            : undefined;
     const diagnostic = diagnosticModes.find(([value]) => value === settings.talkMode);
     const description =
         settings.talkMode === "echo"
@@ -59,11 +73,17 @@ export function TalkModeField({
                 name={inputId}
                 value={value}
                 checked={settings.talkMode === value}
-                disabled={uiState.talkModeDisabled}
+                disabled={
+                    uiState.talkModeDisabled ||
+                    ((value === "chat" || value === "sincro") &&
+                        (!Array.isArray(modes) || !modes.includes(value)))
+                }
                 aria-describedby={
-                    settings.talkMode === value && description
-                        ? `${inputId}-description`
-                        : undefined
+                    value === unavailable?.[0]
+                        ? `${inputId}-availability`
+                        : settings.talkMode === value && description
+                          ? `${inputId}-description`
+                          : undefined
                 }
                 onChange={() => onTalkModeChange(value)}
             />
@@ -74,6 +94,26 @@ export function TalkModeField({
         <fieldset className={`talkModeField ${className ?? ""}`} style={style}>
             <legend>体験を選ぶ</legend>
             {normalModes.map(choice)}
+            {availabilityHint && (
+                <p
+                    id={`${inputId}-availability`}
+                    role="status"
+                    className="settingsPrimitiveFieldDescription"
+                >
+                    {availabilityHint}
+                </p>
+            )}
+            {(unavailable || modes === "failed") && (
+                <SettingsButton
+                    type="button"
+                    onClick={() => {
+                        // 失敗は取得状態として表示し、同じ画面から再取得できる。
+                        void rtcConfigManager.getConfig().catch(() => {});
+                    }}
+                >
+                    会話モードを再確認
+                </SettingsButton>
+            )}
             <details className="talkModeField__diagnostics" open={!!diagnostic}>
                 <summary>音声診断{diagnostic && <span>：{diagnostic[1]}</span>}</summary>
                 {diagnosticModes.map(choice)}

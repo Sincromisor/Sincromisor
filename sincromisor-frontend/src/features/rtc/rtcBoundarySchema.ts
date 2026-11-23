@@ -12,6 +12,7 @@ const sincroRtcConfigSchema = z.object({
     offerURL: z.string(),
     candidateURL: z.string(),
     iceServers: z.array(iceServerConfigSchema),
+    conversationModes: z.array(z.enum(["chat", "sincro"])).min(1),
 });
 
 const offerResponseSchema = z.object({
@@ -63,7 +64,7 @@ export type ChatHistory = {
 };
 export type TelopChannelMessage = z.infer<typeof telopChannelPayloadSchema>;
 
-/** config.json境界を検証し、不正なendpoint/ICE設定を接続開始前にrejectする。 */
+/** 接続先・ICE設定・提供する会話モードを接続開始前に検証する。 */
 export function parseSincroRTCConfig(value: unknown): SincroRTCConfig {
     return sincroRtcConfigSchema.parse(value);
 }
@@ -89,4 +90,19 @@ export function parseChatMessagePayload(payload: string): ChatMessage {
 /** telop_chのJSON文字列を口形同期segmentへ変換し、不正payloadをthrowする。 */
 export function parseTelopChannelPayload(payload: string): TelopChannelMessage {
     return telopChannelPayloadSchema.parse(JSON.parse(payload));
+}
+
+/** 新規接続を拒否した会話モードを、設定画面の操作名で案内する。 */
+export const unavailableConversationModeReasons = {
+    chat: "この配置では「キャラクターと話す」を利用できません。",
+    sincro: "この配置では「キャラクターになる」を利用できません。「キャラクターと話す」を選んでください。",
+} as const;
+
+/** 診断モードは会話の提供可否から独立している。 */
+export function unavailableTalkModeReason(
+    modes: SincroRTCConfig["conversationModes"],
+    mode: string,
+): string | undefined {
+    if (mode !== "chat" && mode !== "sincro") return undefined;
+    return modes.includes(mode) ? undefined : unavailableConversationModeReasons[mode];
 }

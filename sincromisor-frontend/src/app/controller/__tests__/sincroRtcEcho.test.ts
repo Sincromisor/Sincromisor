@@ -1,4 +1,8 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { z } from "zod";
+import layoutFixture from "../../../../../sincromisor-server/sincro-rtc/internal/signaling/testdata/rtc-mode-layouts.json?raw";
+import type { SincroRTCConfig } from "../../../features/rtc/rtcBoundarySchema";
+import { parseSincroRTCConfig } from "../../../features/rtc/rtcBoundarySchema";
 import type { TelopChannelMessage } from "../../../features/rtc/rtcMessage";
 import { SincroRtcSessionController } from "../sincroRtcSessionController";
 
@@ -22,22 +26,37 @@ vi.mock("../../../features/rtc/rtcTalkClient", () => ({
     },
 }));
 
+beforeEach(() => {
+    vi.stubGlobal(
+        "MediaStreamTrack",
+        class extends EventTarget {
+            kind = "audio";
+            stop = vi.fn();
+        },
+    );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const config: SincroRTCConfig = {
+    offerURL: "/offer",
+    candidateURL: "/candidate",
+    iceServers: [],
+    conversationModes: ["chat", "sincro"],
+};
+
 it.each(["echo", "playback"])(
     "%sは自動ミュートを無視し、手動操作を維持して通常モードへ復帰する",
-    (mode) => {
+    async (mode) => {
         const controller = new SincroRtcSessionController(
             { setLocalAudioTrack: vi.fn() },
             { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
             {
-                getConfig: vi.fn(),
-                config: { offerURL: "/offer", candidateURL: "/candidate", iceServers: [] },
+                getConfig: vi.fn().mockResolvedValue(config),
             },
         );
-        const track: MediaStreamTrack = Object.assign(Object.create(EventTarget.prototype), {
-            kind: "audio",
-        });
+        const track = new MediaStreamTrack();
 
-        controller.start(track, mode);
+        await controller.start(track, mode);
         const echo = clients[clients.length - 1];
         controller.setAutoMute(true);
         expect(echo.setMute).toHaveBeenLastCalledWith(false);
@@ -48,7 +67,7 @@ it.each(["echo", "playback"])(
         expect(echo.setMute).toHaveBeenLastCalledWith(false);
         controller.stop();
         expect(echo.stop).toHaveBeenCalledOnce();
-        controller.start(track, "chat");
+        await controller.start(track, "chat");
         const chat = clients[clients.length - 1];
         controller.setAutoMute(true);
         expect(chat.setMute).toHaveBeenLastCalledWith(true);
@@ -61,20 +80,17 @@ it.each(["echo", "playback"])(
     },
 );
 
-it("playbackの旧周回・過去時刻を表示へ戻さず再接続時は判定をリセットする", () => {
+it("playbackの旧周回・過去時刻を表示へ戻さず再接続時は判定をリセットする", async () => {
     const addTelopChannelMessage = vi.fn();
     const controller = new SincroRtcSessionController(
         { setLocalAudioTrack: vi.fn() },
         { addTextChannelMessage: vi.fn(), addTelopChannelMessage },
         {
-            getConfig: vi.fn(),
-            config: { offerURL: "/offer", candidateURL: "/candidate", iceServers: [] },
+            getConfig: vi.fn().mockResolvedValue(config),
         },
     );
-    const track: MediaStreamTrack = Object.assign(Object.create(EventTarget.prototype), {
-        kind: "audio",
-    });
-    controller.start(track, "playback");
+    const track = new MediaStreamTrack();
+    await controller.start(track, "playback");
     const message = (speech_id: number, timestamp: number): TelopChannelMessage => ({
         speech_id,
         timestamp,
@@ -98,7 +114,6 @@ it("playbackの旧周回・過去時刻を表示へ戻さず再接続時は判�
 });
 
 it("設定取得中の開始を保留し、停止後には遅延接続を作らない", async () => {
-    const config = { offerURL: "/offer", candidateURL: "/candidate", iceServers: [] };
     let resolveConfig = (_value: typeof config) => {};
     const getConfig = vi.fn(
         () =>
@@ -111,7 +126,7 @@ it("設定取得中の開始を保留し、停止後には遅延接続を作ら�
         { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
         { getConfig },
     );
-    const track = { kind: "audio", stop: vi.fn() } as unknown as MediaStreamTrack;
+    const track = new MediaStreamTrack();
     const before = clients.length;
     const starting = controller.start(track, "chat");
     expect(clients).toHaveLength(before);
@@ -131,17 +146,38 @@ it("設定取得失敗後の明示開始で接続できる", async () => {
     const getConfig = vi
         .fn()
         .mockRejectedValueOnce(new Error("unavailable"))
-        .mockResolvedValueOnce({ offerURL: "/offer", candidateURL: "/candidate", iceServers: [] });
+        .mockResolvedValueOnce(config);
     const controller = new SincroRtcSessionController(
         { setLocalAudioTrack: vi.fn() },
         { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
         { getConfig },
     );
-    const track = { kind: "audio", stop: vi.fn() } as unknown as MediaStreamTrack;
+    const track = new MediaStreamTrack();
     const before = clients.length;
     await controller.start(track, "chat");
     expect(clients).toHaveLength(before);
     await controller.start(track, "chat");
     expect(clients).toHaveLength(before + 1);
+    controller.stop();
+});
+
+const layouts = z
+    .array(z.object({ layout: z.string(), conversationModes: z.array(z.string()) }))
+    .parse(JSON.parse(layoutFixture));
+
+it.each(layouts)("$layout の会話と診断を新規接続前に判定する", async ({ conversationModes }) => {
+    const controller = new SincroRtcSessionController(
+        { setLocalAudioTrack: vi.fn() },
+        { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
+        { getConfig: async () => parseSincroRTCConfig({ ...config, conversationModes }) },
+    );
+    const track = new MediaStreamTrack();
+    for (const mode of ["chat", "sincro", "echo", "playback"]) {
+        const before = clients.length;
+        await controller.start(track, mode);
+        expect(clients.length > before).toBe(
+            mode === "echo" || mode === "playback" || conversationModes.includes(mode),
+        );
+    }
     controller.stop();
 });

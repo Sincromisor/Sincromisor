@@ -77,6 +77,11 @@ func (s *Server) handleOffer(writer http.ResponseWriter, request *http.Request) 
 			return
 		}
 	}
+	// 新規会話だけを配置で制限する。既存セッションの更新は元のモードとの照合に委ねる。
+	if payload.TalkMode != "echo" && payload.TalkMode != "playback" && s.layout.RecognizerFor(payload.TalkMode) == "" {
+		writeError(writer, http.StatusUnprocessableEntity, "この配置では「キャラクターになる」を利用できません。「キャラクターと話す」を選んでください。")
+		return
+	}
 	// Session admissionより先にregistryへ登録し、decoded SDP bytesをUUIDへSHA-256で結び付ける。
 	answer, err := s.offers.Resolve(request.Context(), requestID, []byte(payload.SDP), rtc.Offer{
 		SDP: payload.SDP, Type: payload.Type, TalkMode: payload.TalkMode,

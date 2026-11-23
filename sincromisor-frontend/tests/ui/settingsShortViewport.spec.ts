@@ -27,6 +27,7 @@ for (const route of ["simple-vrm", "vrm360", "looking-glass-vrm"]) {
         await page.route("**/api/v1/RTCSignalingServer/config.json", (route) =>
             route.fulfill({
                 json: {
+                    conversationModes: ["chat", "sincro"],
                     iceServers: [],
                     offerURL: "/fixture/rtc",
                     candidateURL: "/fixture/candidate",

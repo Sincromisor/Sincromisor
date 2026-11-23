@@ -3,7 +3,7 @@
 ## 要約
 
 - フロントエンドと `sincro-rtc`のWebRTCシグナリング / メディア / DataChannel契約を定義する。
-- フロントは `config.json`で接続先とICE設定を取得し、`offer`と `candidate`をHTTP JSONで送る。
+- フロントは `config.json`で接続先、ICE設定、利用できる会話モードを取得し、`offer`と `candidate`をHTTP JSONで送る。
 - WebRTC確立後、音声はMediaTrack、テキストは `text_ch`、テロップ・口形同期は `telop_ch`で扱う。
 - この契約を変更する場合は、フロントエンドとバックエンドを同時に更新する。
 
@@ -24,15 +24,15 @@
 
 ## エンドポイント・チャネル
 
-| 種別        | 名前                                     | 用途                                       |
-| ----------- | ---------------------------------------- | ------------------------------------------ |
-| HTTP GET    | `/api/v1/RTCSignalingServer/config.json` | offer / 候補URLとICE設定を返す             |
-| HTTP POST   | `/api/v1/RTCSignalingServer/offer`       | Offerを受け取りAnswerと `session_id`を返す |
-| HTTP POST   | `/api/v1/RTCSignalingServer/candidate`   | Trickle ICE候補を受け取る                  |
-| HTTP GET    | `/api/v1/RTCSignalingServer/statuses`    | セッション数とプロセス受入状態の簡易確認   |
-| DataChannel | `text_ch`                                | チャットメッセージ                         |
-| DataChannel | `telop_ch`                               | テロップ、モーラ、口形同期                 |
-| MediaTrack  | 音声                                     | ユーザー音声送信、合成音声返却             |
+| 種別        | 名前                                     | 用途                                        |
+| ----------- | ---------------------------------------- | ------------------------------------------- |
+| HTTP GET    | `/api/v1/RTCSignalingServer/config.json` | 接続先、ICE設定、利用できる会話モードを返す |
+| HTTP POST   | `/api/v1/RTCSignalingServer/offer`       | Offerを受け取りAnswerと `session_id`を返す  |
+| HTTP POST   | `/api/v1/RTCSignalingServer/candidate`   | Trickle ICE候補を受け取る                   |
+| HTTP GET    | `/api/v1/RTCSignalingServer/statuses`    | セッション数とプロセス受入状態の簡易確認    |
+| DataChannel | `text_ch`                                | チャットメッセージ                          |
+| DataChannel | `telop_ch`                               | テロップ、モーラ、口形同期                  |
+| MediaTrack  | 音声                                     | ユーザー音声送信、合成音声返却              |
 
 通常のPion `sincro-rtc`の`statuses`は`{sessions, session_limit, ready, draining}`を返し、GET以外を
 405とする。セッション終了時に登録簿から自動除去するため、状態変更を行う`cleanup` GETは通常契約に含めない。
@@ -102,9 +102,14 @@
 {
     "offerURL": "/api/v1/RTCSignalingServer/offer",
     "candidateURL": "/api/v1/RTCSignalingServer/candidate",
-    "iceServers": []
+    "iceServers": [],
+    "conversationModes": ["chat", "sincro"]
 }
 ```
+
+`conversationModes`はこの配置で受理する通常の会話モードを返す。現行と試作両モードは上例の両方、試作チャット専用は `["chat"]` である。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。診断用の `echo` と `playback` はこの一覧に含めない。
+
+この必須フィールドの追加は破壊的変更であり、Goとフロントを同時に更新する。設定応答は `Cache-Control: no-store` とし、新しい接続では配置を再確認する。保存したモードが利用できなければ、その理由を表示して利用者の選び直しを待つ。
 
 ### Offer要求
 
@@ -129,6 +134,8 @@
 `previous_session_id`は任意のULIDで、旧セッションとの相関ログだけに使う。
 `session_id`の省略と`null`/空文字は同一視せず、初回Offerに後者があればHTTP 400とする。
 `previous_session_id`も省略または厳格な形式のULID文字列だけを許可し、`null`や文字列以外はHTTP 400とする。
+
+配置で提供していない会話モードの初回Offerは、セッション作成・下流接続前にHTTP 422で拒否し、JSONの `error` に理由と選択できるモードを返す。この判定は診断用モードや既存セッションの更新には適用しない。更新時はセッション作成時のモードとの一致を検査する。
 
 `playback`は下流サービスへ接続せず、起動ディレクトリの`assets/playback/default/`にある検証済み素材を
 セッション単位で繰り返す。素材の欠落・破損・時刻不整合は初回OfferをHTTP 422で拒否し、既存セッションや
@@ -267,13 +274,13 @@ AppControllerの明示的な再開始またはページ再読み込みまで新�
 
 ## 検証項目
 
-| 観点        | 確認内容                                               |
-| ----------- | ------------------------------------------------------ |
-| 設定        | `config.json`がoffer / 候補URLとICE設定を返す          |
-| offer       | 初期・更新Answer、改訂番号retry/競合を処理できる       |
-| 候補        | 改訂番号付き候補、null、重複排除、64件上限を処理できる |
-| DataChannel | 両チャネルが開き、各チャネルの信頼性属性どおり受信する |
-| 再接続      | 猶予期間・期限内の同一PeerConnection再接続を確認する   |
+| 観点        | 確認内容                                                   |
+| ----------- | ---------------------------------------------------------- |
+| 設定        | `config.json`が接続先、ICE設定、利用できる会話モードを返す |
+| offer       | 初期・更新Answer、改訂番号retry/競合を処理できる           |
+| 候補        | 改訂番号付き候補、null、重複排除、64件上限を処理できる     |
+| DataChannel | 両チャネルが開き、各チャネルの信頼性属性どおり受信する     |
+| 再接続      | 猶予期間・期限内の同一PeerConnection再接続を確認する       |
 
 ## 参照
 

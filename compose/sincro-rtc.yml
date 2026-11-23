@@ -25,6 +25,8 @@ services:
                 "${SINCRO_PION_PUBLIC_IPV4}",
                 "--interface",
                 "${SINCRO_PION_INTERFACE}",
+                "--recognizer-layout",
+                "${SINCRO_RECOGNIZER_LAYOUT:-current}",
                 "--max-sessions",
                 "${SINCRO_RTC_MAX_SESSIONS}",
                 "--consul-agent-host",

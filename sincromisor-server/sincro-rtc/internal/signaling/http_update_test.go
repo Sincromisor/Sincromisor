@@ -7,9 +7,11 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oklog/ulid/v2"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc"
 )
 
@@ -46,6 +48,32 @@ func TestRevisionContractFixtures(t *testing.T) {
 	if answer.SessionID != sessionID || answer.Revision != revision {
 		t.Fatalf("answer identity = %s/%d, want %s/%d",
 			answer.SessionID, answer.Revision, sessionID, revision)
+	}
+}
+
+// 配置の初回受付より、既存セッションが持つモードとの照合を優先する。
+func TestCPUChatUpdateUsesSessionMode(t *testing.T) {
+	layout, err := config.ParseRecognizerLayout("cpu-chat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("testdata/update_offer_request.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Replace(string(data), `"chat"`, `"sincro"`, 1)
+	for _, test := range []struct {
+		err    error
+		status int
+	}{
+		{nil, http.StatusOK}, {rtc.ErrOfferConflict, http.StatusConflict},
+	} {
+		fake := &fakeSessions{updateErr: test.err}
+		server := newTestServerWithTimeout(t, fake, "", time.Second, Options{RecognizerLayout: layout})
+		reply := performRequest(server.Handler(), http.MethodPost, offerPath, body)
+		if reply.Code != test.status || fake.lastUpdate.TalkMode != "sincro" || fake.resourceBuildCalls.Load() != 0 {
+			t.Fatalf("update: %d %s", reply.Code, reply.Body)
+		}
 	}
 }
 

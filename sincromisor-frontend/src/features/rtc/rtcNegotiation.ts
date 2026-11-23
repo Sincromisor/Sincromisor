@@ -1,8 +1,12 @@
 import type { DebugConsoleManager } from "../debug/model/debugConsoleManager";
-import { type OfferResponse, parseOfferResponse } from "./rtcBoundarySchema";
+import {
+    type OfferResponse,
+    parseOfferResponse,
+    unavailableConversationModeReasons,
+} from "./rtcBoundarySchema";
 import type { RtcOfferIdentity } from "./rtcNegotiationStateMachine";
-import { postRtcSignalingJson } from "./rtcSignalingHttp";
-import type { SincroRTCConfig } from "./sincroRtcConfigManager";
+import { postRtcSignalingJson, RtcSignalingHttpError } from "./rtcSignalingHttp";
+import { rtcConfigManager, type SincroRTCConfig } from "./sincroRtcConfigManager";
 
 type RtcOfferPayload = {
     offer_request_id: string;
@@ -83,10 +87,29 @@ async function postOffer(
     );
 
     // JSON serializationはretry loopの外で1回だけ行い、request identityとSDP bytesを固定する。
-    return postRtcSignalingJson({
-        body: JSON.stringify(offerPayload),
-        operation: params.identity.sessionId ? "update-offer" : "initial-offer",
-        signal: params.signal,
-        url: params.sincroConfig.offerURL,
-    });
+    try {
+        return await postRtcSignalingJson({
+            body: JSON.stringify(offerPayload),
+            operation: params.identity.sessionId ? "update-offer" : "initial-offer",
+            signal: params.signal,
+            url: params.sincroConfig.offerURL,
+        });
+    } catch (error) {
+        // 配置が直前に変わると、消失セッションの作り直しを含む新規Offerも拒否される。
+        // モードの拒否だけで設定欄を更新し、診断素材の不良と更新Offerの失敗は元の扱いを保つ。
+        if (
+            error instanceof RtcSignalingHttpError &&
+            error.operation === "initial-offer" &&
+            error.status === 422 &&
+            (params.talkMode === "sincro" || params.talkMode === "chat")
+        ) {
+            void rtcConfigManager.getConfig().catch(() => {});
+            throw new RtcSignalingHttpError(unavailableConversationModeReasons[params.talkMode], {
+                cause: error,
+                operation: error.operation,
+                status: error.status,
+            });
+        }
+        throw error;
+    }
 }

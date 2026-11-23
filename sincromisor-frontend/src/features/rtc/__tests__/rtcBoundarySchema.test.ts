@@ -15,6 +15,7 @@ describe("parseSincroRTCConfig", () => {
         const config = parseSincroRTCConfig({
             offerURL: "/api/v1/RTCSignalingServer/offer",
             candidateURL: "/api/v1/RTCSignalingServer/candidate",
+            conversationModes: ["chat", "sincro"],
             iceServers: [
                 { urls: "stun:stun.example.test:3478" },
                 {

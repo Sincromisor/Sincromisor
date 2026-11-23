@@ -1,9 +1,13 @@
 import { CharacterBehaviorState } from "../../character/behavior/characterBehaviorState";
 import type { TalkManager } from "../../features/conversation/talk/talkManager";
 import type { DebugConsoleManager } from "../../features/debug/model/debugConsoleManager";
+import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import { RTCTalkClient } from "../../features/rtc/rtcTalkClient";
-import type { SincroRTCConfigManager } from "../../features/rtc/sincroRtcConfigManager";
+import type {
+    SincroRTCConfig,
+    SincroRTCConfigManager,
+} from "../../features/rtc/sincroRtcConfigManager";
 
 /**
  * 設定取得を待つ開始要求とRTC接続を所有し、会話表示・診断・キャラクター状態へ受信結果を渡す。
@@ -15,7 +19,7 @@ export class SincroRtcSessionController {
         TalkManager,
         "addTextChannelMessage" | "addTelopChannelMessage"
     >;
-    private readonly rtcConfigManager: Pick<SincroRTCConfigManager, "config" | "getConfig">;
+    private readonly rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">;
     private readonly characterBehaviorState: CharacterBehaviorState;
     private rtcc?: RTCTalkClient;
     private generation = 0;
@@ -27,7 +31,7 @@ export class SincroRtcSessionController {
     constructor(
         debugConsoleManager: Pick<DebugConsoleManager, "setLocalAudioTrack">,
         talkManager: Pick<TalkManager, "addTextChannelMessage" | "addTelopChannelMessage">,
-        rtcConfigManager: Pick<SincroRTCConfigManager, "config" | "getConfig">,
+        rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">,
     ) {
         this.debugConsoleManager = debugConsoleManager;
         this.talkManager = talkManager;
@@ -43,11 +47,15 @@ export class SincroRtcSessionController {
         this.pendingAudioTrack = audioTrack;
         this.activeTalkMode = talkMode;
         try {
-            const config =
-                this.rtcConfigManager.config ?? (await this.rtcConfigManager.getConfig());
+            const config = await this.rtcConfigManager.getConfig();
             if (generation !== this.generation) return;
             const track = this.pendingAudioTrack;
             this.pendingAudioTrack = undefined;
+            const reason = unavailableTalkModeReason(config.conversationModes, talkMode);
+            if (reason) {
+                this.characterBehaviorState.setErrorSource("rtc", reason);
+                return;
+            }
             if (track !== undefined) this.connect(config, track, talkMode);
         } catch {
             if (generation !== this.generation) return;
@@ -60,11 +68,7 @@ export class SincroRtcSessionController {
     }
 
     /** 設定確定後に受信通知とミュートを配線し、交渉を開始する。 */
-    private connect(
-        config: NonNullable<SincroRTCConfigManager["config"]>,
-        audioTrack: MediaStreamTrack,
-        talkMode: string,
-    ): void {
+    private connect(config: SincroRTCConfig, audioTrack: MediaStreamTrack, talkMode: string): void {
         // フロント側の入力音量を可視化できるよう、ローカルトラックをデバッグへ渡す。
         this.debugConsoleManager.setLocalAudioTrack(audioTrack);
         this.activeTalkMode = talkMode;
