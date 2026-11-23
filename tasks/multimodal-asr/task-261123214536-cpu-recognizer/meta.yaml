@@ -3,9 +3,9 @@ title: CPU認識器を接続し確定字幕と録音を保存する
 category: multimodal-asr
 status: open
 depends_on:
-  - task-261123214536-cpu-caption-probe
+  - task-261124002927-asr-llm-recovery
 superseded_by: null
-review: APPROVED
+review: null
 reviewed_sha: null
 verdict: null
 attempts: 0

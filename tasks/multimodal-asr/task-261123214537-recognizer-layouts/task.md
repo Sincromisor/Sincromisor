@@ -6,7 +6,7 @@
 
 ## 変更範囲
 
-前段で定めた配置の選択を起動・監視・接続先の共通の根拠にする。CPU 認識器の資材・イメージと登録、`compose.yml` / `compose/`、`examples/compose.env`、`Docker/consul/bandog.sh`、Go の認識器クライアントと探索を接続する。モデル用保存領域、設定クラス、Consul の登録先と死活確認、Compose・Consul 設計も同期する。
+選んだ組で CPU 認識器が後段へ確定文を供給するときに着手する。CPU が暫定字幕だけを担当する組の接続先は、その組の実装タスクで定める。前段で定めた配置の選択を起動・監視・接続先の共通の根拠にする。CPU 認識器の資材・イメージと登録、`compose.yml` / `compose/`、`examples/compose.env`、`Docker/consul/bandog.sh`、Go の認識器クライアントと探索を接続する。モデル用保存領域、設定クラス、Consul の登録先と死活確認、Compose・Consul 設計も同期する。
 
 ## 完了条件
 

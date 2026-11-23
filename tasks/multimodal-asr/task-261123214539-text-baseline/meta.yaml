@@ -1,9 +1,9 @@
 id: task-261123214539-text-baseline
-title: 現行とCPU確定文の会話品質・資源使用量を比較する
+title: 選んだ認識器と後段モデルを実ブラウザーで確認する
 category: multimodal-asr
 status: open
 depends_on:
-  - task-261123214537-recognizer-layouts
+  - task-261124002927-asr-llm-recovery
   - task-261123215127-browser-measurement
 superseded_by: null
 review: null

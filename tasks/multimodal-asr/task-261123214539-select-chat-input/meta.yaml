@@ -3,10 +3,9 @@ title: 実測からチャットの構成を選び切り戻しを確かめる
 category: multimodal-asr
 status: open
 depends_on:
-  - task-261123214536-gemma-audio-probe
   - task-261123214539-text-baseline
 superseded_by: null
-review: APPROVED
+review: null
 reviewed_sha: null
 verdict: null
 attempts: 0

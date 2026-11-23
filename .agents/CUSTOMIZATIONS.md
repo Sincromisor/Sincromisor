@@ -84,6 +84,13 @@
 - 本番コードの変更では、ソースコメントの確認を常に必須とする。変更した全シンボルと直接の変更理解範囲を点検し、必須コメントの欠落や陳腐化があれば完了しない。簡略化するのは監査台帳であり、コメントの義務は維持する。
 - 更新時の確認: 生成済みの指示が、通常変更に専用ワークツリー、`npm run gate`、独立評価を要求しないことを確認する。
 
+## 評価タスクの目的と完了判断
+
+- 対象ファイル: `tasks/README.md`、`tasks/AUTHORING-CHECKLIST.md`、`.claude/commands/new-task.md`、`.claude/commands/run-task.md`、`.claude/agents/*.md`
+- 上流との差分: 調査・比較・評価では、[評価タスクの完了判断](../tasks/README.md#調査比較評価タスクの完了判断)を起票・着手・完了に適用する。完了済みの関連判断も読み、候補・条件・結論とユーザーが判断したい問いを照合する。
+- 理由: 作業量の最小化によって評価目的が縮小され、手元の候補による試行や必須の欠測を含む結果で完了することを防ぐため。
+- 更新時の確認: 必要な測定を終えた否定的結論と、資材不足などの未測定を区別することを確認する。通常の局所変更の検査範囲は広げず、`npm run gen:codex` と `npm run gen:codex:check` で生成物を同期する。
+
 ## エージェントが読む範囲と判断の境界
 
 - 対象ファイル: `AGENTS.md`、`.claude/commands/`、`.claude/agents/`、`.agents/skills/playwright-cli/SKILL.md`、`tasks/README.md`、`tasks/AUTHORING-CHECKLIST.md`、`documents/rules/coding-md.md`、設計索引と文書運用ガイド。

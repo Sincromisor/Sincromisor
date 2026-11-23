@@ -1,0 +1,14 @@
+id: task-261124002927-asr-llm-recovery
+title: 同じ認識文で後段モデルの意図理解と聞き返しを比べる
+category: multimodal-asr
+status: open
+depends_on:
+  - task-261124002926-asr-llm-memory
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-24
+closed_at: null
+legacy_ids: []

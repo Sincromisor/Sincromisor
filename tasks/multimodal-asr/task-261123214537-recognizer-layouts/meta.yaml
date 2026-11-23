@@ -6,7 +6,7 @@ depends_on:
   - task-261123214536-cpu-recognizer
   - task-261123214536-mode-capabilities
 superseded_by: null
-review: APPROVED
+review: null
 reviewed_sha: null
 verdict: null
 attempts: 0
