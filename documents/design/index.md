@@ -84,6 +84,11 @@
 - [ADR-260412固有名詞認識の補強方針](decisions/ADR-260412-proper-noun-biasing.md)
 - [ADR-260517 Sincroの腕IKソルバーの採用](decisions/ADR-260517-sincro-arm-ik-solver-adoption.md)
 
+## 計画中の移行
+
+- [音声から直接返答するチャット](../migration/multimodal-asr/README.md)
+    - ローカルGemmaへの音声入力、Mastraのテキスト履歴、現行チャットとの比較条件をまとめた実装前の設計。
+
 ## 完了済みの移行
 
 - [PionへのWebRTC移行](../migration/pion/README.md)
