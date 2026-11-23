@@ -24,6 +24,8 @@ export function createCharacterAgent({
 		name: "Sincromisorのキャラクター",
 		instructions: characterInstructions,
 		model,
+		// HTTPストリームの切断で生成とMCPを止めるため、Mastraの再接続用ストリームを無効にする。
+		durable: false,
 		// 生成失敗を会話全体の再実行へ変えない。ツール往復には最大5ステップを使う。
 		maxRetries: 0,
 		defaultOptions: { maxSteps: 5, modelSettings: { maxRetries: 0 } },

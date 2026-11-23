@@ -22,11 +22,11 @@
 | 音声を含む `agent.stream()` で模擬モデルがツールを要求 | Mastraはテスト用ツールを1回実行した。ツール結果と同じターンの音声が次のモデル要求に入り、返答は正常終了した |
 | 標準設定で同じthreadに続けてテキストを送信             | 前ターンの音声がlibSQLに保存され、次のモデル要求にも再送された                                              |
 
-以上はMastraの転送・保存動作の確認である。日本語音声からの実モデルの判断、実際のMCP接続での引数・取消、読み取り専用の履歴と明示保存を組み合わせた動作、第一声の遅延とピークVRAMは未検証である。固定版の [llama.cppのChat Completions仕様](https://github.com/ggml-org/llama.cpp/blob/b11804/tools/server/README.md#post-v1chatcompletions-openai-compatible-chat-completions-api)（2026-11-23参照）を一括音声入力の接続先とする。
+以上はMastraの転送・保存動作の確認である。日本語音声からの実モデルの判断、実際のMCP接続での引数・取消、読み取り専用の履歴と明示保存を組み合わせた動作、第一声の遅延とピークVRAMは、この事前調査の対象外だった。固定版の [llama.cppのChat Completions仕様](https://github.com/ggml-org/llama.cpp/blob/b11804/tools/server/README.md#post-v1chatcompletions-openai-compatible-chat-completions-api)（2026-11-23参照）を一括音声入力の接続先とする。
 
 ## 固定版の選定結果
 
-[CPU字幕の再生試験](../../../tasks/multimodal-asr/task-261123214536-cpu-caption-probe/task.md)では発話中の更新と終端での確定を確認し、CPU確定文を使う構成を次の比較対象とした。[Gemmaの実モデル試験](../../../tasks/multimodal-asr/task-261123214536-gemma-audio-probe/task.md)では音声理解・実際の予約・取消の採用条件を満たせなかった。固定版の音声直接入力は見送り、現行とCPU確定文のブラウザー比較を進める。以下の直接入力の段階は候補を再検討する場合の確認条件である。
+[CPU字幕の再生試験](../../../tasks/multimodal-asr/task-261123214536-cpu-caption-probe/task.md)では発話中の更新と終端での確定を確認し、CPU確定文を使う構成を次の比較対象とした。[Gemmaの実モデル試験](../../../tasks/multimodal-asr/task-261123214536-gemma-audio-probe/task.md)では「虹」の問いを聞き違え、木曜の予約も実行できなかった。HTTP切断時のMCP取消は[追加修正](../../../tasks/backend/task-261123231316-agent-tool-disconnect/task.md)後に実モデルで確認した。固定版の音声直接入力は見送り、現行とCPU確定文のブラウザー比較を進める。以下の直接入力の段階は候補を再検討する場合の確認条件である。
 
 ## 段階別の確認
 

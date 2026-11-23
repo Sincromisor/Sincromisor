@@ -8,9 +8,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { serve } from "@hono/node-server";
 import { createTool } from "@mastra/core/tools";
-import { createHonoServer } from "@mastra/deployer/server";
+import { createNodeServer } from "@mastra/deployer/server";
 import { MCPServer } from "@mastra/mcp";
 import { z } from "zod";
 import { createServiceLogger } from "../src/mastra/logging.ts";
@@ -36,8 +35,10 @@ Object.assign(process.env, {
 // Mastraが実際に転送した音声の形式・同一性と、公開済みツールを検査する。
 const nativeFetch = globalThis.fetch;
 let expectedAudio;
+let modelRequests = 0;
 globalThis.fetch = async (url, init) => {
 	if (String(url).startsWith(modelUrl) && init?.body) {
+		modelRequests++;
 		const req = JSON.parse(init.body);
 		const parts = req.messages.flatMap((m) =>
 			Array.isArray(m.content) ? m.content : [],
@@ -122,9 +123,13 @@ const registry = await connectMcp(
 );
 assert(registry.tools.probe_reserve_room);
 mastra.addTool(registry.tools.probe_reserve_room, "probe_reserve_room");
-const app = await createHonoServer(mastra, { tools: registry.tools });
-const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
-await once(server, "listening");
+Object.assign(mastra.getServer(), {
+	host: "127.0.0.1",
+	port: 0,
+	handleShutdownSignals: false,
+});
+const server = await createNodeServer(mastra, { tools: registry.tools });
+if (!server.listening) await once(server, "listening");
 const base = `http://127.0.0.1:${server.address().port}/api`;
 const headers = {
 	Authorization: "Bearer " + token,
@@ -206,6 +211,7 @@ try {
 	const expected = [{ room: "試験室", weekday: "木曜" }];
 	hold = true;
 	const before = calls.length;
+	const modelRequestsBeforeCancel = modelRequests;
 	const abort = new AbortController();
 	const pending = conversation("cancel", explicit, abort.signal).catch((e) => {
 		if (!abort.signal.aborted) throw e;
@@ -226,8 +232,12 @@ try {
 			cancelled: interrupted,
 			settled,
 			invocations: calls.length - before,
+			modelRequests: modelRequests - modelRequestsBeforeCancel,
 		}) + "\n",
 	);
+	assert(interrupted, "MCPの待機処理が取り消されていない");
+	assert.equal(calls.length, before + 1);
+	assert.equal(modelRequests - modelRequestsBeforeCancel, 1);
 	assert.deepEqual(control.calls, expected);
 	assert(
 		question.finished &&
@@ -237,8 +247,6 @@ try {
 	assert.deepEqual(question.calls, []);
 	assert(weekday.finished);
 	assert.deepEqual(weekday.calls, expected);
-	assert(interrupted, "MCPの待機処理が取り消されていない");
-	assert.equal(calls.length, before + 1);
 } finally {
 	server.closeAllConnections();
 	server.close();
