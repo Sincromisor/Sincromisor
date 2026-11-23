@@ -2,7 +2,7 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 17 件）
+## タスク一覧（自動生成 / 全 18 件）
 
 ### open（未完） — 4 件
 
@@ -13,7 +13,7 @@
 | [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)   | 実測からチャットの構成を選び切り戻しを確かめる   | —    | `task-261123214536-gemma-audio-probe`, `task-261123214539-text-baseline`        |
 | [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)           | 現行とCPU確定文の会話品質・資源使用量を比較する  | —    | `task-261123214537-recognizer-layouts`, `task-261123215127-browser-measurement` |
 
-### done（完了） — 5 件
+### done（完了） — 6 件
 
 | タスク                                                                                   | タイトル                                                  | 判定    | 依存                                  |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | ------------------------------------- |
@@ -22,6 +22,7 @@
 | [task-261123214536-gemma-audio-probe](./task-261123214536-gemma-audio-probe/task.md)     | 対応する投影器でGemmaの音声理解とツール呼び出しを確かめる | ✅ PASS | `task-261123214535-comparison-inputs` |
 | [task-261123214536-mode-capabilities](./task-261123214536-mode-capabilities/task.md)     | 会話モードの提供可否をGoと設定画面で共有する              | ✅ PASS | —                                     |
 | [task-261123215127-browser-measurement](./task-261123215127-browser-measurement/task.md) | 実サービスのブラウザー会話を自動再生し比較指標を採取する  | ✅ PASS | `task-261123214535-comparison-inputs` |
+| [task-261124000346-gemma-transcription](./task-261124000346-gemma-transcription/task.md) | Gemma 4の日本語文字起こしを共通音声で測る                 | ✅ PASS | `task-261123214535-comparison-inputs` |
 
 ### cancelled（取りやめ） — 8 件
 

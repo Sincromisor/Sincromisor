@@ -82,7 +82,8 @@ def main() -> None:
     args.output.mkdir(parents=True, exist_ok=False)
     clips = {name: synthesize(args.engine, line) for name, line in LINES.items()}
     records = {
-        name: write_clip(args.output, name, clip, clip) for name, clip in clips.items()
+        name: {**write_clip(args.output, name, clip, clip), "reference": LINES[name]}
+        for name, clip in clips.items()
     }
 
     clean = clips["character"]
@@ -96,6 +97,7 @@ def main() -> None:
         name = f"character-{suffix}"
         mixed = np.clip(clean + addition, -32768, 32767).astype("<i2")
         records[name] = write_clip(args.output, name, clean, mixed)
+        records[name]["reference"] = LINES["character"]
 
     start, filler, end = (
         synthesize(args.engine, line) for line in (REQUEST, FILLER, CORRECTION)
@@ -105,7 +107,8 @@ def main() -> None:
         middle_size = seconds * RATE - start.size - end.size
         if middle_size <= 0 or seconds * RATE - end.size <= 30 * RATE:
             raise ValueError("Correction does not start beyond the clip boundary")
-        middle = np.tile(filler, max(1, round(middle_size / filler.size)))
+        repeats = max(1, round(middle_size / filler.size))
+        middle = np.tile(filler, repeats)
         resized = np.interp(
             np.linspace(0, middle.size - 1, middle_size), np.arange(middle.size), middle
         )
@@ -113,10 +116,12 @@ def main() -> None:
         name = f"correction-{seconds}"
         records[name] = write_clip(args.output, name, long, long)
         records[name].update(
-            request_end=start.size, correction_start=start.size + middle_size
+            request_end=start.size,
+            correction_start=start.size + middle_size,
+            reference=REQUEST + FILLER * repeats + CORRECTION,
         )
     (args.output / "manifest.json").write_text(
-        json.dumps(records, indent=2) + "\n", encoding="utf-8"
+        json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
 
 
