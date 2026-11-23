@@ -24,6 +24,10 @@
 
 以上はMastraの転送・保存動作の確認である。日本語音声からの実モデルの判断、実際のMCP接続での引数・取消、読み取り専用の履歴と明示保存を組み合わせた動作、第一声の遅延とピークVRAMは未検証である。固定版の [llama.cppのChat Completions仕様](https://github.com/ggml-org/llama.cpp/blob/b11804/tools/server/README.md#post-v1chatcompletions-openai-compatible-chat-completions-api)（2026-11-23参照）を一括音声入力の接続先とする。
 
+## 固定版の選定結果
+
+[CPU字幕の再生試験](../../../tasks/multimodal-asr/task-261123214536-cpu-caption-probe/task.md)では発話中の更新と終端での確定を確認し、CPU確定文を使う構成を次の比較対象とした。[Gemmaの実モデル試験](../../../tasks/multimodal-asr/task-261123214536-gemma-audio-probe/task.md)では音声理解・実際の予約・取消の採用条件を満たせなかった。固定版の音声直接入力は見送り、現行とCPU確定文のブラウザー比較を進める。以下の直接入力の段階は候補を再検討する場合の確認条件である。
+
 ## 段階別の確認
 
 1. **実モデルに短い日本語音声を渡す。** 同じGemma本体に対応する投影器を追加し、文字だけの履歴とその場の音声をMastraから送る。音声だけを変えて内容に即した別の返答を得られるか、普通の問いにはツールを呼ばず、ツールが必要な問いでは正しい引数で一度だけ呼ぶかを調べる。音声が無視されたままHTTPが成功する場合も失敗とする。

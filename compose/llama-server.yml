@@ -7,6 +7,7 @@ services:
         image: ${SINCRO_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp@sha256:dfe42bda81c6bd53df864dfcf65e2423e9703f9991c238cfa7aaa893063e2977}
         entrypoint: [sh, /start-llama.sh]
         environment:
+            SINCRO_LLAMA_AUDIO_PROBE: ${SINCRO_LLAMA_AUDIO_PROBE:-false}
             SINCRO_LOG_CONVERSATION_ENABLED: ${SINCRO_LOG_CONVERSATION_ENABLED-true}
         command:
             - --host

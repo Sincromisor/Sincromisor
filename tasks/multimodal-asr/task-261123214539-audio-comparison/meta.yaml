@@ -1,0 +1,15 @@
+id: task-261123214539-audio-comparison
+title: 音声直接入力の第一声と資源使用量を文字入力と比較する
+category: multimodal-asr
+status: cancelled
+depends_on:
+  - task-261123214539-text-baseline
+  - task-261123214539-audio-browser
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-23
+closed_at: 2026-11-23
+legacy_ids: []

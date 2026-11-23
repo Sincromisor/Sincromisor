@@ -83,7 +83,9 @@ S3のバケット・認証準備は `s3-bootstrap`が担い、認識と音声合
 Git管理外の `volumes/llama-models`に保存する。保存先はComposeが作成する。
 取得元は [ggml-org/gemma-4-E2B-it-GGUF](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/tree/b4243c156154b6dca9324415f8c7ccc098b4aed1)、
 固定リビジョンは `b4243c156154b6dca9324415f8c7ccc098b4aed1`、ファイルは `gemma-4-E2B-it-Q4_0.gguf`、量子化はQ4_0である（2026-09-15確認）。
-画像・音声入力と投機的デコードの追加ファイルは使わない。
+通常の文字入力は投影器の自動読込みを無効にする。
+音声試験で `SINCRO_LLAMA_AUDIO_PROBE=true` を指定すると、同じリビジョンの `mmproj-gemma-4-E2B-it-Q8_0.gguf` も取得・照合する。
+投影器のSHA-256は `9406f99c16d68cda4f1f0552192dcc99021ea1fc6d2fd50b1dc3ccf30d04b292`。試験では本体も上記の固定ファイルに限る。
 
 `SINCRO_LLAMA_MODEL_DIR`を `/models`へ読み取り専用でマウントする。
 相対パスは `compose/`を基準とし、別の保存先には絶対パスを使う。

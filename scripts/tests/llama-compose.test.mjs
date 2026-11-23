@@ -53,16 +53,19 @@ test("llama-serverはchat専用で固定イメージと読み取り専用モデ�
 			{ driver: "nvidia", count: 1, capabilities: ["gpu"] },
 		]);
 		assert.deepEqual(Object.keys(llama.networks), ["sincromisor-net"]);
-		assert.equal(llama.volumes[0].target, "/models");
-		assert.equal(llama.volumes[0].read_only, true);
+		const models = llama.volumes.find((mount) => mount.target === "/models");
+		assert.equal(models.read_only, true);
+		assert.equal(llama.environment.SINCRO_LLAMA_AUDIO_PROBE, "false");
 
 		assert.equal(
 			llama.depends_on["llama-model-initializer"].condition,
 			"service_completed_successfully",
 		);
 		assert.equal(
-			services["llama-model-initializer"].volumes[1].source,
-			llama.volumes[0].source,
+			services["llama-model-initializer"].volumes.find(
+				(mount) => mount.target === "/models",
+			).source,
+			models.source,
 		);
 		assert(llama.command.includes("/models/gemma-4-E2B-it-Q4_0.gguf"));
 		assert(!llama.command.includes("-hf"));

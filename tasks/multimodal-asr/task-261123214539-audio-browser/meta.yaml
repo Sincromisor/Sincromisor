@@ -1,0 +1,15 @@
+id: task-261123214539-audio-browser
+title: 音声直接入力の字幕・ツール・返答再生をブラウザーで照合する
+category: multimodal-asr
+status: cancelled
+depends_on:
+  - task-261123214538-audio-coordinator
+  - task-261123215127-browser-measurement
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-23
+closed_at: 2026-11-23
+legacy_ids: []
