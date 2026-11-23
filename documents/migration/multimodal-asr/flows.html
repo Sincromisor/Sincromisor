@@ -72,7 +72,7 @@
   </header>
   <main>
     <h1>音声対話の処理フロー比較</h1>
-    <p class="intro">チャットの一発話を、担当ごとの縦レーンで上から下へたどる。</p>
+    <p class="intro">現行はNeMoの確定文を、音声直接入力の試作は元の音声を、GPU上のGemmaに渡す。<a href="validation.md">検証計画</a>では、CPU認識器の確定文を渡す場合も比較する。</p>
     <div class="legend"><span><i class="line"></i>通常の処理</span><span><i class="line dashed"></i>ツールが必要な場合</span></div>
     <section class="board" id="current">
       <div class="frame-head">
@@ -81,7 +81,7 @@
       </div>
       <figure>
         <div class="canvas" tabindex="0" role="region" aria-label="旧方式の図。幅が足りない場合は横スクロール">
-          <img src="current-flow.svg" alt="Goが音声をNeMoへ送り、暫定認識を字幕に表示する。確定した認識文を受け取るとMastraがGemmaに返答を依頼し、必要に応じてMCPツールを実行する。応答を句ごとにVOICEVOXで合成して再生し、確定対話をテキストで保持する。">
+          <img src="current-flow.svg" alt="GPU上のNeMoが発話中の音声を文字に起こし、Goが暫定字幕を表示する。Mastraは確定文を同じGPU上のGemmaへ渡し、必要に応じてMCPツールを実行する。返答は句ごとにVOICEVOXで合成し、確定した対話をテキストで保持する。">
         </div>
         <figcaption>GPUにはNeMoとGemmaが常駐する。発話中は暫定字幕を表示でき、返答の生成は認識文の確定後に始まる。</figcaption>
       </figure>
@@ -93,9 +93,9 @@
       </div>
       <figure>
         <div class="canvas" tabindex="0" role="region" aria-label="新方式の図。幅が足りない場合は横スクロール">
-          <img src="direct-flow.svg" alt="発話中はCPUが認識した途中の言葉をGoが同じ利用者メッセージに反映する。発話終端では最終認識と並行して、Mastraが元音声をGemmaへ送り、必要ならMCPを使って返答する。字幕は同じ位置に確定し、返答は句ごとに読み上げる。両者がそろえばテキストで履歴に保存する。">
+          <img src="direct-flow.svg" alt="発話受付時に予約した位置にCPU認識器の字幕を表示する。発話の終端を判定すると、Mastraが元の音声をGPU上のGemmaに渡し、必要ならMCPツールを実行する。字幕は同じ位置で確定し、返答は句ごとに読み上げる。確定した発話文と最終返答をテキストで履歴に保存する。">
         </div>
-        <figcaption>発話中の認識文はCPUで随時更新する。発話終端から字幕の確定とGemmaによる返答生成は並行して進み、第一声は字幕の確定を待たない。</figcaption>
+        <figcaption>CPU認識器は字幕と履歴用の発話文を作る。GPU上のGemmaは発話の終端判定後、字幕の確定を待たずに元の音声から返答を生成する。</figcaption>
       </figure>
     </section>
   </main>

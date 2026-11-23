@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1267" role="img" aria-labelledby="title desc" xml:lang="ja">
   <title id="title">新方式 · 発話音声から直接返答を生成</title>
-  <desc id="desc">発話中はCPUで逐次認識し、Goがブラウザーの同じ利用者メッセージを更新する。発話終端で、字幕の最終認識と元音声によるGemmaの返答生成を並行して進める。字幕は同じ発言の確定文に置き換え、返答は第一句から読み上げる。確定発話文と最終返答を一組のテキストで保存する。</desc>
+  <desc id="desc">発話を受け付けるとGoは画面に利用者の発言の位置を予約し、CPU認識器の字幕で更新する。終端判定後、GPU上のGemmaは元の音声から返答を生成し、CPU認識器は字幕を確定する。返答は第一句から読み上げる。確定発話文と最終返答を一組のテキストで保存する。</desc>
   <style>
     text {font-family:Inter,"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;fill:#292d38}
     .owner {font-size:17px;font-weight:700}
@@ -48,7 +48,7 @@
     <path d="M894 84V1252" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="801" y="16" width="186" height="66" rx="9" fill="#f1efff"/>
     <rect x="813" y="29" width="4" height="18" rx="2" fill="#6651b7"/>
-    <text class="owner" x="824" y="44">モデル推論</text>
+    <text class="owner" x="824" y="44">返答生成（GPU）</text>
     <text class="service" x="813" y="66">llama-server · Gemma 4 E2B</text>
   </g>
   <g>
@@ -63,6 +63,11 @@
     <path d="M110 166H303" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
     <circle cx="110" cy="166" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
     <text class="message" x="208" y="157" text-anchor="middle">マイク音声（WebRTC）</text>
+  </g>
+  <g class="normal">
+    <path d="M306 197H113" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="197" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="208" y="188" text-anchor="middle">利用者の発言位置を予約</text>
   </g>
   <g class="normal">
     <path d="M306 215H499" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>

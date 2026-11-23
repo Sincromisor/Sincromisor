@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1078" role="img" aria-labelledby="title desc" xml:lang="ja">
   <title id="title">旧方式 · 認識文から返答を生成</title>
-  <desc id="desc">上から下へ読む。Goが発話中の音声をNeMoへ送り、暫定字幕を表示する。発話終端に得た確定認識文でMastraがGemmaに返答を求める。任意のMCP往復を経て、返答の句をVOICEVOXで合成し再生する。確定した対話をテキストで保持する。</desc>
+  <desc id="desc">Goが発話中の音声をGPU上のNeMoへ送り、暫定字幕を表示する。発話の終端を判定した後、NeMoの認識文が確定するとMastraがその文を同じGPU上のGemmaに渡す。必要に応じてMCPツールを実行し、返答を句ごとにVOICEVOXで合成して再生する。確定した対話をテキストで保持する。</desc>
   <style>
     text {font-family:Inter,"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;fill:#292d38}
     .owner {font-size:17px;font-weight:700}
@@ -34,7 +34,7 @@
     <path d="M502 84V1063" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="409" y="16" width="186" height="66" rx="9" fill="#fff5e7"/>
     <rect x="421" y="29" width="4" height="18" rx="2" fill="#ad6519"/>
-    <text class="owner" x="432" y="44">音声認識</text>
+    <text class="owner" x="432" y="44">音声認識（GPU）</text>
     <text class="service" x="421" y="66">SpeechRecognizer · NeMo</text>
   </g>
   <g>
@@ -48,7 +48,7 @@
     <path d="M894 84V1063" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="801" y="16" width="186" height="66" rx="9" fill="#f1efff"/>
     <rect x="813" y="29" width="4" height="18" rx="2" fill="#6651b7"/>
-    <text class="owner" x="824" y="44">モデル推論</text>
+    <text class="owner" x="824" y="44">返答生成（GPU）</text>
     <text class="service" x="813" y="66">llama-server · Gemma 4 E2B</text>
   </g>
   <g>
