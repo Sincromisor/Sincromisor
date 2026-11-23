@@ -93,9 +93,9 @@
       </div>
       <figure>
         <div class="canvas" tabindex="0" role="region" aria-label="新方式の図。幅が足りない場合は横スクロール">
-          <img src="direct-flow.svg" alt="Goが蓄積した発話音声をMastraへ直接渡す。Gemmaは今回のWAVと過去のテキストで返答し、必要に応じて同じターンでMCPを使う。第一句から読み上げられる。初期比較案では生成後に同じGemmaで文字起こしし、利用者の発話文と最終返答をテキストで一度だけ保存する。">
+          <img src="direct-flow.svg" alt="発話中はCPUが認識した途中の言葉をGoが同じ利用者メッセージに反映する。発話終端では最終認識と並行して、Mastraが元音声をGemmaへ送り、必要ならMCPを使って返答する。字幕は同じ位置に確定し、返答は句ごとに読み上げる。両者がそろえばテキストで履歴に保存する。">
         </div>
-        <figcaption>第一声は文字起こしを待たずに再生できる。図は同じGemmaで返答生成後に文字起こしする初期比較案。読み上げと文字起こしは重なり得る。次のターンへ渡すのは確定したテキストだけである。</figcaption>
+        <figcaption>発話中の認識文はCPUで随時更新する。発話終端から字幕の確定とGemmaによる返答生成は並行して進み、第一声は字幕の確定を待たない。</figcaption>
       </figure>
     </section>
   </main>

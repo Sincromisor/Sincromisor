@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 980" role="img" aria-labelledby="title desc" xml:lang="ja">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1267" role="img" aria-labelledby="title desc" xml:lang="ja">
   <title id="title">新方式 · 発話音声から直接返答を生成</title>
-  <desc id="desc">上から下へ読む。Goが発話終端を判断し、Mastraが今回の音声と過去の確定テキストをGemmaへ渡す。MCPを使う場合も音声は同じターンに限る。返答の第一句から合成と再生を始める。初期案では別要求で文字起こしを行い、発話文と正常終了した最終返答だけを保存する。</desc>
+  <desc id="desc">発話中はCPUで逐次認識し、Goがブラウザーの同じ利用者メッセージを更新する。発話終端で、字幕の最終認識と元音声によるGemmaの返答生成を並行して進める。字幕は同じ発言の確定文に置き換え、返答は第一句から読み上げる。確定発話文と最終返答を一組のテキストで保存する。</desc>
   <style>
     text {font-family:Inter,"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;fill:#292d38}
     .owner {font-size:17px;font-weight:700}
@@ -15,44 +15,44 @@
     <marker id="key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#5c3a9e"/></marker>
     <marker id="optional" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#777a89"/></marker>
   </defs>
-  <rect width="1200" height="980" fill="white"/>
+  <rect width="1200" height="1267" fill="white"/>
   <g>
-    <path d="M110 84V965" stroke="#d3d6df" stroke-dasharray="3 5"/>
+    <path d="M110 84V1252" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="17" y="16" width="186" height="66" rx="9" fill="#eef4ff"/>
     <rect x="29" y="29" width="4" height="18" rx="2" fill="#5476bf"/>
     <text class="owner" x="40" y="44">ブラウザー</text>
     <text class="service" x="29" y="66">マイク・表示・再生</text>
   </g>
   <g>
-    <path d="M306 84V965" stroke="#d3d6df" stroke-dasharray="3 5"/>
+    <path d="M306 84V1252" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="213" y="16" width="186" height="66" rx="9" fill="#edf8f4"/>
     <rect x="225" y="29" width="4" height="18" rx="2" fill="#238074"/>
     <text class="owner" x="236" y="44">音声の受け渡し</text>
     <text class="service" x="225" y="66">Go/Pion · SpeechExtractor</text>
   </g>
   <g>
-    <path d="M502 84V965" stroke="#d3d6df" stroke-dasharray="3 5"/>
-    <rect x="409" y="16" width="186" height="66" rx="9" fill="#f3f4f6"/>
-    <rect x="421" y="29" width="4" height="18" rx="2" fill="#737888"/>
+    <path d="M502 84V1252" stroke="#d3d6df" stroke-dasharray="3 5"/>
+    <rect x="409" y="16" width="186" height="66" rx="9" fill="#fff5e7"/>
+    <rect x="421" y="29" width="4" height="18" rx="2" fill="#ad6519"/>
     <text class="owner" x="432" y="44">音声認識</text>
-    <text class="service" x="421" y="66">比較構成ではNeMoを停止</text>
+    <text class="service" x="421" y="66">字幕用の日本語認識器（CPU）</text>
   </g>
   <g>
-    <path d="M698 84V965" stroke="#d3d6df" stroke-dasharray="3 5"/>
+    <path d="M698 84V1252" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="605" y="16" width="186" height="66" rx="9" fill="#f6efff"/>
     <rect x="617" y="29" width="4" height="18" rx="2" fill="#8950ba"/>
     <text class="owner" x="628" y="44">会話制御・履歴</text>
     <text class="service" x="617" y="66">TextProcessor · Mastra</text>
   </g>
   <g>
-    <path d="M894 84V965" stroke="#d3d6df" stroke-dasharray="3 5"/>
+    <path d="M894 84V1252" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="801" y="16" width="186" height="66" rx="9" fill="#f1efff"/>
     <rect x="813" y="29" width="4" height="18" rx="2" fill="#6651b7"/>
     <text class="owner" x="824" y="44">モデル推論</text>
     <text class="service" x="813" y="66">llama-server · Gemma 4 E2B</text>
   </g>
   <g>
-    <path d="M1090 84V965" stroke="#d3d6df" stroke-dasharray="3 5"/>
+    <path d="M1090 84V1252" stroke="#d3d6df" stroke-dasharray="3 5"/>
     <rect x="997" y="16" width="186" height="66" rx="9" fill="#fceff5"/>
     <rect x="1009" y="29" width="4" height="18" rx="2" fill="#a45477"/>
     <text class="owner" x="1020" y="44">音声合成</text>
@@ -65,75 +65,102 @@
     <text class="message" x="208" y="157" text-anchor="middle">マイク音声（WebRTC）</text>
   </g>
   <g class="normal">
-    <path d="M308 202H371V218H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
-    <circle cx="306" cy="202" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
-    <text class="message" x="383" y="213" text-anchor="start">差分PCMを蓄積し、発話終端を確定</text>
+    <path d="M306 215H499" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="215" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="404" y="206" text-anchor="middle">差分PCMを順に送る</text>
+  </g>
+  <g class="normal">
+    <path d="M502 264H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="502" cy="264" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="404" y="255" text-anchor="middle">その時点の認識文</text>
   </g>
   <g class="key">
-    <rect x="294" y="229" width="416" height="46" rx="7" fill="#f2edff"/>
-    <path d="M306 264H695" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
-    <circle cx="306" cy="264" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
-    <text class="message" x="502" y="255" text-anchor="middle">確定した発話の音声</text>
+    <rect x="98" y="278" width="220" height="46" rx="7" fill="#f2edff"/>
+    <path d="M306 313H113" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
+    <circle cx="306" cy="313" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
+    <text class="message" x="208" y="304" text-anchor="middle">同じ発言の字幕を随時更新</text>
   </g>
-  <g><rect x="16" y="283" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="303">返答の生成</text></g>
+  <g class="normal">
+    <path d="M308 349H371V365H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="349" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="383" y="360" text-anchor="start">蓄積した発話の終端を確定</text>
+  </g>
+  <g class="normal">
+    <path d="M306 411H499" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="411" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="404" y="402" text-anchor="middle">最終差分と終端</text>
+  </g>
   <g class="key">
-    <rect x="686" y="320" width="220" height="46" rx="7" fill="#f2edff"/>
-    <path d="M698 355H891" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
-    <circle cx="698" cy="355" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
-    <text class="message" x="796" y="346" text-anchor="middle">今回のWAV ＋ 過去のテキスト</text>
+    <rect x="294" y="425" width="416" height="46" rx="7" fill="#f2edff"/>
+    <path d="M306 460H695" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
+    <circle cx="306" cy="460" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
+    <text class="message" x="502" y="451" text-anchor="middle">同じ発話の元音声（字幕確定を待たず送信）</text>
+  </g>
+  <g><rect x="16" y="479" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="499">返答の生成</text></g>
+  <g class="key">
+    <rect x="686" y="516" width="220" height="46" rx="7" fill="#f2edff"/>
+    <path d="M698 551H891" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
+    <circle cx="698" cy="551" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
+    <text class="message" x="796" y="542" text-anchor="middle">今回のWAV ＋ 過去のテキスト</text>
   </g>
   <g class="optional">
-    <path d="M894 404H701" fill="none" stroke="#777a89" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#optional)"/>
-    <circle cx="894" cy="404" r="3.2" fill="white" stroke="#777a89" stroke-width="1.7"/>
-    <text class="message" x="796" y="395" text-anchor="middle">ツール名と引数</text>
+    <path d="M894 600H701" fill="none" stroke="#777a89" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#optional)"/>
+    <circle cx="894" cy="600" r="3.2" fill="white" stroke="#777a89" stroke-width="1.7"/>
+    <text class="message" x="796" y="591" text-anchor="middle">ツール名と引数</text>
   </g>
   <g class="optional">
-    <path d="M698 453H891" fill="none" stroke="#777a89" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#optional)"/>
-    <circle cx="698" cy="453" r="3.2" fill="white" stroke="#777a89" stroke-width="1.7"/>
-    <text class="message" x="796" y="444" text-anchor="middle">MCPの結果と今回の音声を渡す</text>
+    <path d="M698 649H891" fill="none" stroke="#777a89" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#optional)"/>
+    <circle cx="698" cy="649" r="3.2" fill="white" stroke="#777a89" stroke-width="1.7"/>
+    <text class="message" x="796" y="640" text-anchor="middle">MCPの結果と今回の音声を渡す</text>
   </g>
   <g class="normal">
-    <path d="M894 502H701" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
-    <circle cx="894" cy="502" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
-    <text class="message" x="796" y="493" text-anchor="middle">返答本文を逐次出力</text>
+    <path d="M894 698H701" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="894" cy="698" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="796" y="689" text-anchor="middle">返答本文を逐次出力</text>
   </g>
-  <g><rect x="16" y="521" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="541">読み上げ</text></g>
+  <g><rect x="16" y="717" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="737">読み上げ</text></g>
   <g class="normal">
-    <path d="M698 593H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
-    <circle cx="698" cy="593" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
-    <text class="message" x="502" y="584" text-anchor="middle">読み上げる句を送る</text>
-  </g>
-  <g class="normal">
-    <path d="M306 642H1087" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
-    <circle cx="306" cy="642" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
-    <text class="message" x="698" y="633" text-anchor="middle">句ごとに合成を依頼</text>
+    <path d="M698 789H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="698" cy="789" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="502" y="780" text-anchor="middle">読み上げる句を送る</text>
   </g>
   <g class="normal">
-    <path d="M1090 691H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
-    <circle cx="1090" cy="691" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
-    <text class="message" x="698" y="682" text-anchor="middle">合成音声とモーラ</text>
+    <path d="M306 838H1087" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="838" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="698" y="829" text-anchor="middle">句ごとに合成を依頼</text>
+  </g>
+  <g class="normal">
+    <path d="M1090 887H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="1090" cy="887" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="698" y="878" text-anchor="middle">合成音声とモーラ</text>
   </g>
   <g class="key">
-    <rect x="98" y="705" width="220" height="46" rx="7" fill="#f2edff"/>
-    <path d="M306 740H113" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
-    <circle cx="306" cy="740" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
-    <text class="message" x="208" y="731" text-anchor="middle">第一声を再生・口形を同期</text>
+    <rect x="98" y="901" width="220" height="46" rx="7" fill="#f2edff"/>
+    <path d="M306 936H113" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
+    <circle cx="306" cy="936" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
+    <text class="message" x="208" y="927" text-anchor="middle">第一声を再生・口形を同期</text>
   </g>
-  <g><rect x="16" y="759" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="779">履歴の確定（初期比較案）</text></g>
+  <g><rect x="16" y="955" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="975">字幕の確定（返答の生成・再生と並行）</text></g>
   <g class="normal">
-    <path d="M698 831H891" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
-    <circle cx="698" cy="831" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
-    <text class="message" x="796" y="822" text-anchor="middle">返答生成後、同じ発話を文字起こし</text>
+    <path d="M502 1027H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="502" cy="1027" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="404" y="1018" text-anchor="middle">確定した利用者の発話文</text>
   </g>
   <g class="normal">
-    <path d="M894 880H701" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
-    <circle cx="894" cy="880" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
-    <text class="message" x="796" y="871" text-anchor="middle">利用者の発話文を返す</text>
+    <path d="M306 1076H113" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="1076" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="208" y="1067" text-anchor="middle">同じ発言を確定文に更新</text>
   </g>
+  <g class="normal">
+    <path d="M306 1125H695" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="1125" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="502" y="1116" text-anchor="middle">履歴用の確定発話文</text>
+  </g>
+  <g><rect x="16" y="1144" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="1164">履歴の確定（確定発話文と最終返答がそろった時点）</text></g>
   <g class="key">
-    <rect x="686" y="894" width="420" height="46" rx="7" fill="#f2edff"/>
-    <path d="M700 916H763V932H701" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
-    <circle cx="698" cy="916" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
-    <text class="message" x="775" y="927" text-anchor="start">発話文と最終返答を一組のテキストで保存</text>
+    <rect x="686" y="1181" width="420" height="46" rx="7" fill="#f2edff"/>
+    <path d="M700 1203H763V1219H701" fill="none" stroke="#5c3a9e" stroke-width="1.7" marker-end="url(#key)"/>
+    <circle cx="698" cy="1203" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
+    <text class="message" x="775" y="1214" text-anchor="start">発話文と最終返答を一組のテキストで保存</text>
   </g>
 </svg>
