@@ -4,24 +4,24 @@
 
 ## タスク一覧（自動生成 / 全 17 件）
 
-### open（未完） — 5 件
+### open（未完） — 4 件
 
-| タスク                                                                                   | タイトル                                                 | 判定 | 依存                                                                            |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---- | ------------------------------------------------------------------------------- |
-| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)           | CPU認識器を接続し確定字幕と録音を保存する                | —    | `task-261123214536-cpu-caption-probe`                                           |
-| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md)   | 配置に応じて認識器の起動・監視・接続先をそろえる         | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`       |
-| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)     | 実測からチャットの構成を選び切り戻しを確かめる           | —    | `task-261123214536-gemma-audio-probe`, `task-261123214539-text-baseline`        |
-| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)             | 現行とCPU確定文の会話品質・資源使用量を比較する          | —    | `task-261123214537-recognizer-layouts`, `task-261123215127-browser-measurement` |
-| [task-261123215127-browser-measurement](./task-261123215127-browser-measurement/task.md) | 実サービスのブラウザー会話を自動再生し比較指標を採取する | —    | `task-261123214535-comparison-inputs`                                           |
+| タスク                                                                                 | タイトル                                         | 判定 | 依存                                                                            |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------ | ---- | ------------------------------------------------------------------------------- |
+| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)         | CPU認識器を接続し確定字幕と録音を保存する        | —    | `task-261123214536-cpu-caption-probe`                                           |
+| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md) | 配置に応じて認識器の起動・監視・接続先をそろえる | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`       |
+| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)   | 実測からチャットの構成を選び切り戻しを確かめる   | —    | `task-261123214536-gemma-audio-probe`, `task-261123214539-text-baseline`        |
+| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)           | 現行とCPU確定文の会話品質・資源使用量を比較する  | —    | `task-261123214537-recognizer-layouts`, `task-261123215127-browser-measurement` |
 
-### done（完了） — 4 件
+### done（完了） — 5 件
 
-| タスク                                                                               | タイトル                                                  | 判定    | 依存                                  |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------- | ------- | ------------------------------------- |
-| [task-261123214535-comparison-inputs](./task-261123214535-comparison-inputs/task.md) | 日本語の合成音声と照合用の正解を用意する                  | ✅ PASS | —                                     |
-| [task-261123214536-cpu-caption-probe](./task-261123214536-cpu-caption-probe/task.md) | CPU認識器の日本語逐次字幕を実音声入力で確かめる           | ✅ PASS | `task-261123214535-comparison-inputs` |
-| [task-261123214536-gemma-audio-probe](./task-261123214536-gemma-audio-probe/task.md) | 対応する投影器でGemmaの音声理解とツール呼び出しを確かめる | ✅ PASS | `task-261123214535-comparison-inputs` |
-| [task-261123214536-mode-capabilities](./task-261123214536-mode-capabilities/task.md) | 会話モードの提供可否をGoと設定画面で共有する              | ✅ PASS | —                                     |
+| タスク                                                                                   | タイトル                                                  | 判定    | 依存                                  |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | ------------------------------------- |
+| [task-261123214535-comparison-inputs](./task-261123214535-comparison-inputs/task.md)     | 日本語の合成音声と照合用の正解を用意する                  | ✅ PASS | —                                     |
+| [task-261123214536-cpu-caption-probe](./task-261123214536-cpu-caption-probe/task.md)     | CPU認識器の日本語逐次字幕を実音声入力で確かめる           | ✅ PASS | `task-261123214535-comparison-inputs` |
+| [task-261123214536-gemma-audio-probe](./task-261123214536-gemma-audio-probe/task.md)     | 対応する投影器でGemmaの音声理解とツール呼び出しを確かめる | ✅ PASS | `task-261123214535-comparison-inputs` |
+| [task-261123214536-mode-capabilities](./task-261123214536-mode-capabilities/task.md)     | 会話モードの提供可否をGoと設定画面で共有する              | ✅ PASS | —                                     |
+| [task-261123215127-browser-measurement](./task-261123215127-browser-measurement/task.md) | 実サービスのブラウザー会話を自動再生し比較指標を採取する  | ✅ PASS | `task-261123214535-comparison-inputs` |
 
 ### cancelled（取りやめ） — 8 件
 

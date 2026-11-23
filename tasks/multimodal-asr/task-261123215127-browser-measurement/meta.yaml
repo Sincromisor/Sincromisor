@@ -1,14 +1,14 @@
 id: task-261123215127-browser-measurement
 title: 実サービスのブラウザー会話を自動再生し比較指標を採取する
 category: multimodal-asr
-status: open
+status: done
 depends_on:
   - task-261123214535-comparison-inputs
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 2
 created_at: 2026-11-23
-closed_at: null
+closed_at: 2026-11-23
 legacy_ids: []

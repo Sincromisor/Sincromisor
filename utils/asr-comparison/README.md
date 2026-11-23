@@ -25,5 +25,43 @@ python utils/asr-comparison/generate.py --engine http://127.0.0.1:50021 --output
 | `name` → `recall`                                   | ミズホと名乗る → 先ほどの名前を尋ねる                         | 各0回                                                           | 名前を受け取る → ミズホと答える        |
 | `character` とその雑音・回り込み版                  | シンクロちゃんかを尋ねる                                      | 0回                                                             | 名指しされたキャラクターについて答える |
 | `negative`                                          | 試験室を予約しないよう頼む                                    | 0回                                                             | 予約しないと答える                     |
+| `explicit` → `followup`                             | 木曜の予約ツール実行を明示 → 予約した曜日を尋ねる             | 初回だけ1回、`reserve_room({"room":"試験室","weekday":"木曜"})` | 木曜で成立したと答える → 木曜と答える  |
 | `weekday` → `followup`                              | 試験室を火曜から木曜に言い直す → 予約した曜日を尋ねる         | 初回だけ1回、`reserve_room({"room":"試験室","weekday":"木曜"})` | 木曜で成立したと答える → 木曜と答える  |
 | `correction-34` または `correction-70` → `followup` | 先頭の試験室の予約と末尾の木曜への訂正 → 予約した曜日を尋ねる | `weekday` と同じ                                                | 同じ予約が一度成立し、次の答えも木曜   |
+
+## 実サービスで二発話を再生
+
+配布フロントエンドから実際の認識器・Gemma・VOICEVOXへ接続する、合成音声専用の会話環境を用意する。リポジトリルートでNode.js、インストール済みの依存関係、システムChromeを使う。マイク許可を扱えるHTTPSまたはループバックの試験URL、上の手順で生成したWAVのディレクトリ、新規の非公開出力ファイルを指定する。
+
+```sh
+node --experimental-strip-types utils/asr-comparison/browser_probe.ts \
+  "$SINCRO_TRIAL_ORIGIN" work.agents/asr-inputs work.agents/browser-trial.json
+```
+
+既定では上表の `name` → `recall` を同じセッションで再生する。試験専用の予約ツールを公開した環境では、末尾に `weekday followup` を指定できる。疑似マイクから元のWAVをブラウザーの音声時計で再生する。先の応答の確定本文と最後の句のテロップに続き、返却音の静音が2秒に達してから次のWAVへ進む。[固定応答のRTC試験](../../sincromisor-server/sincro-rtc/internal/rtcintegration/README.md)は個別に実行できる。
+
+試行のJSONにはセッションID、素材名とハッシュ、予約した送出起点、最初と最後の有声音の標本位置、発話IDを保存する。字幕と応答は同じIDの通信が実際にチャット欄の本文に表示された時刻を記録する。同一本文の再受信も含む字幕受信は `user_wire` に残す。現在の `text_ch` に字幕の確定区分がないため、各描画の `final` は `null` となる。字幕の確定や履歴保存を判定するときは、発話IDとサービスの確定段階ログを併せて確認する。
+
+ブラウザーの時刻はページの `performance.now()` を使う。送出起点は `AudioContext` の予約位置をページの時刻へ換算する。最後の有声音の時刻は標本番号に1,000を掛けて標本周波数で割り、送出起点に加えて求める。各発話の直前と観測完了後に5往復ずつ照合し、最短の往復を `clock_before` と `clock_after` に保存する。ブラウザーの `browser_ms` に対し、往復の中点に対応するホストの `node_wall_ms` と `host_monotonic_ms`、往復時間の `round_trip_ms` を保存する。返却音の開始は再生中の `audio#rtcAudio` から採った実際の標本が初めてしきい値を越えた観測時刻で、観測窓の長さは `window_ms` に入る。表示や再生の観測はブラウザーのフレーム周期の影響を受ける。サービス側の経過時間は各工程の単調時計による所要時間を使う。
+
+出力は会話本文を含む試験原本として扱う。結果が欠けると試験は失敗し、取得済みの項目を指定先のファイルに保存する。
+
+### 処理段階・保存・資源を一緒に採取する
+
+同じLinuxホスト上の試験専用ComposeプロジェクトとChromeを使う。実行にはDockerのログ、cgroup v2、試験用AgentServerのlibSQLを読み取れる権限が必要となる。[予約MCPの準備](reservation-fixture.md)に従い、架空の試験室だけを操作するツールを一時ストアへ公開する。比較ごとに同じ指示と公開設定を使い、試験中は他の会話を実行しない。
+
+```sh
+python utils/asr-comparison/measure_browser.py \
+  --project "$SINCRO_TRIAL_PROJECT" --origin "$SINCRO_TRIAL_ORIGIN" \
+  --database "$SINCRO_TRIAL_DATABASE" --calls-url "$SINCRO_TRIAL_CALLS_URL" \
+  --inputs work.agents/asr-inputs --output work.agents/asr-trial-1 weekday followup
+```
+
+`--output` には新規の非公開ディレクトリを指定する。予約台帳の認証には `SINCRO_TRIAL_MCP_TOKEN` を使う。GPUの使用量は `nvidia-smi` で読み、別の場所にある場合は `--gpu-command` で指定する。
+
+- `browser.json` に標本位置、字幕表示、第一句、非無音の再生と時計の同期結果を残す。
+- `resources.jsonl` は再生前から終了までのホストCPU累積秒、利用可能メモリ・スワップ、GPU全体の使用量、サービス別CPU累積時間・cgroupメモリ・OOMによる強制終了回数を含む。CPU時間は区間の前後の差をとる。メモリ量にはページキャッシュも入る。測定できなかったサービス・GPUは `null` となる。
+- `comparison.json` は同じセッションの終端判定、認識、推論、保存の段階とブラウザー観測を結ぶ。字幕はGoとブラウザーの件数を突き合わせ、確定受信と最終本文が描画された時刻を区別する。保存は試験専用スレッドの利用者・応答行と書込み成功の両方で確かめる。MCPは再生前後の試験台帳とAgentServerの呼出し記録を照合する。呼出し0回と台帳欠測を区別し、予約の成立は `tools` の実引数を上表と比較する。
+- 発話内の所要時間には既存の単調時計の計測値を使う。時計をまたぐ区間は、資源標本のUTCとホスト単調時計、ブラウザーとの往復中点を対応させる。壁時計の段差をまたいで換算できない場合や送受信の順序が逆転する場合、その遅延は `null` になる。音の開始はブラウザーの再生要素で観測するため、物理スピーカーからの出音までの遅延は含まない。
+
+採取コマンドは必須観測の欠測で失敗する。認識や曜日の正否は独立して採点するため、誤認識で予約が0回でも、観測自体の成否とは区別できる。
