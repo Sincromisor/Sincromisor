@@ -1,0 +1,13 @@
+id: task-261123214536-mode-capabilities
+title: 会話モードの提供可否をGoと設定画面で共有する
+category: multimodal-asr
+status: done
+depends_on: []
+superseded_by: null
+review: APPROVED
+reviewed_sha: null
+verdict: PASS
+attempts: 2
+created_at: 2026-11-23
+closed_at: 2026-11-23
+legacy_ids: []
