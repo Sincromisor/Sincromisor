@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1078" role="img" aria-labelledby="title desc" xml:lang="ja">
-  <title id="title">旧方式 · 認識文から返答を生成</title>
-  <desc id="desc">Goが発話中の音声をGPU上のNeMoへ送り、暫定字幕を表示する。発話の終端を判定した後、NeMoの認識文が確定するとMastraがその文を同じGPU上のGemmaに渡す。必要に応じてMCPツールを実行し、返答を句ごとにVOICEVOXで合成して再生する。確定した対話をテキストで保持する。</desc>
+  <title id="title">現行方式 · NeMoの確定文を入力</title>
+  <desc id="desc">Goが発話中の音声をGPU上のNeMoへ送り、暫定字幕を表示する。発話の終端を判定した後、GoはNeMoの確定文を画面に送り、同じ発言の表示を更新する。続いてTextProcessorがその文を受け取り、Mastraが同じGPU上のGemmaに渡す。必要に応じてMCPツールを実行し、返答を句ごとにVOICEVOXで合成して再生する。確定した対話をテキストで保持する。</desc>
   <style>
     text {font-family:Inter,"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;fill:#292d38}
     .owner {font-size:17px;font-weight:700}
@@ -91,6 +91,11 @@
     <text class="message" x="404" y="402" text-anchor="middle">NeMoの確定認識文</text>
   </g>
   <g class="normal">
+    <path d="M306 434H113" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
+    <circle cx="306" cy="434" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
+    <text class="message" x="208" y="425" text-anchor="middle">同じ発言を確定文に更新</text>
+  </g>
+  <g class="normal">
     <path d="M306 460H695" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
     <circle cx="306" cy="460" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>
     <text class="message" x="502" y="451" text-anchor="middle">確定した利用者の発言</text>
@@ -110,7 +115,7 @@
   <g class="optional">
     <path d="M698 649H891" fill="none" stroke="#777a89" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#optional)"/>
     <circle cx="698" cy="649" r="3.2" fill="white" stroke="#777a89" stroke-width="1.7"/>
-    <text class="message" x="796" y="640" text-anchor="middle">MCPを実行し、結果を返す</text>
+    <text class="message" x="796" y="640" text-anchor="middle">MCPツールを実行し、結果をGemmaに返す</text>
   </g>
   <g class="normal">
     <path d="M894 698H701" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1267" role="img" aria-labelledby="title desc" xml:lang="ja">
-  <title id="title">新方式 · 発話音声から直接返答を生成</title>
+  <title id="title">試作案 · 発話音声を直接入力</title>
   <desc id="desc">発話を受け付けるとGoは画面に利用者の発言の位置を予約し、CPU認識器の字幕で更新する。終端判定後、GPU上のGemmaは元の音声から返答を生成し、CPU認識器は字幕を確定する。返答は第一句から読み上げる。確定発話文と最終返答を一組のテキストで保存する。</desc>
   <style>
     text {font-family:Inter,"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;fill:#292d38}
@@ -116,7 +116,7 @@
   <g class="optional">
     <path d="M698 649H891" fill="none" stroke="#777a89" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#optional)"/>
     <circle cx="698" cy="649" r="3.2" fill="white" stroke="#777a89" stroke-width="1.7"/>
-    <text class="message" x="796" y="640" text-anchor="middle">MCPの結果と今回の音声を渡す</text>
+    <text class="message" x="796" y="640" text-anchor="middle">MCPツールの結果と今回の音声をGemmaに返す</text>
   </g>
   <g class="normal">
     <path d="M894 698H701" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
@@ -145,7 +145,7 @@
     <circle cx="306" cy="936" r="3.2" fill="white" stroke="#5c3a9e" stroke-width="1.7"/>
     <text class="message" x="208" y="927" text-anchor="middle">第一声を再生・口形を同期</text>
   </g>
-  <g><rect x="16" y="955" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="975">字幕の確定（返答の生成・再生と並行）</text></g>
+  <g><rect x="16" y="955" width="1168" height="29" rx="5" fill="#f2f3f6"/><text class="stage" x="28" y="975">字幕の確定（終端判定後、音声要求の送信・返答の生成や再生と並行）</text></g>
   <g class="normal">
     <path d="M502 1027H309" fill="none" stroke="#677080" stroke-width="1.7" marker-end="url(#normal)"/>
     <circle cx="502" cy="1027" r="3.2" fill="white" stroke="#677080" stroke-width="1.7"/>

@@ -67,7 +67,7 @@
   <header class="bar">
     <div class="bar-inner">
       <a class="project" href="README.md"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Sincromisor / 移行設計</a>
-      <nav aria-label="図へ移動"><a href="#current">旧方式</a><a href="#direct">新方式</a></nav>
+      <nav aria-label="図へ移動"><a href="#current">現行方式</a><a href="#direct">試作案</a></nav>
     </div>
   </header>
   <main>
@@ -76,23 +76,23 @@
     <div class="legend"><span><i class="line"></i>通常の処理</span><span><i class="line dashed"></i>ツールが必要な場合</span></div>
     <section class="board" id="current">
       <div class="frame-head">
-        <h2><small>旧方式・現行</small>認識文から返答を生成</h2>
-        <a class="open" href="current-flow.svg" aria-label="旧方式のSVGを開く">SVGを開く ↗</a>
+        <h2><small>現行方式</small>NeMoの確定文を入力</h2>
+        <a class="open" href="current-flow.svg" aria-label="現行方式のSVGを開く">SVGを開く ↗</a>
       </div>
       <figure>
-        <div class="canvas" tabindex="0" role="region" aria-label="旧方式の図。幅が足りない場合は横スクロール">
-          <img src="current-flow.svg" alt="GPU上のNeMoが発話中の音声を文字に起こし、Goが暫定字幕を表示する。Mastraは確定文を同じGPU上のGemmaへ渡し、必要に応じてMCPツールを実行する。返答は句ごとにVOICEVOXで合成し、確定した対話をテキストで保持する。">
+        <div class="canvas" tabindex="0" role="region" aria-label="現行方式の図。幅が足りない場合は横スクロール">
+          <img src="current-flow.svg" alt="GPU上のNeMoが発話中の音声を文字に起こし、Goが暫定字幕を画面に送る。認識が確定すると画面は同じ発言を確定文に更新する。Mastraは確定文を同じGPU上のGemmaへ渡し、必要に応じてMCPツールを実行する。返答は句ごとにVOICEVOXで合成し、確定した対話をテキストで保持する。">
         </div>
         <figcaption>GPUにはNeMoとGemmaが常駐する。発話中は暫定字幕を表示でき、返答の生成は認識文の確定後に始まる。</figcaption>
       </figure>
     </section>
     <section class="board" id="direct">
       <div class="frame-head">
-        <h2><small>新方式・設計案</small>発話音声から返答を生成</h2>
-        <a class="open" href="direct-flow.svg" aria-label="新方式のSVGを開く">SVGを開く ↗</a>
+        <h2><small>試作案</small>発話音声を直接入力</h2>
+        <a class="open" href="direct-flow.svg" aria-label="試作案のSVGを開く">SVGを開く ↗</a>
       </div>
       <figure>
-        <div class="canvas" tabindex="0" role="region" aria-label="新方式の図。幅が足りない場合は横スクロール">
+        <div class="canvas" tabindex="0" role="region" aria-label="試作案の図。幅が足りない場合は横スクロール">
           <img src="direct-flow.svg" alt="発話受付時に予約した位置にCPU認識器の字幕を表示する。発話の終端を判定すると、Mastraが元の音声をGPU上のGemmaに渡し、必要ならMCPツールを実行する。字幕は同じ位置で確定し、返答は句ごとに読み上げる。確定した発話文と最終返答をテキストで履歴に保存する。">
         </div>
         <figcaption>CPU認識器は字幕と履歴用の発話文を作る。GPU上のGemmaは発話の終端判定後、字幕の確定を待たずに元の音声から返答を生成する。</figcaption>
