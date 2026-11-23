@@ -1,0 +1,496 @@
+{
+  "question": {
+    "pcm_sha256": "176178d62d53fa7253f579a565a5f72db7528c4af02ca08ae708d030899764ef",
+    "samples": 36011,
+    "reference": "虹にはどんな色がありますか。",
+    "nemo": {
+      "status": "ok",
+      "raw": "にじにはどんないろがありますか?",
+      "score": {
+        "characters": 13,
+        "substitutions": 2,
+        "deletions": 0,
+        "insertions": 2,
+        "cer": 0.3076923076923077
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "にじにはどんな色がありますか",
+      "score": {
+        "characters": 13,
+        "substitutions": 1,
+        "deletions": 0,
+        "insertions": 1,
+        "cer": 0.15384615384615385
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "緑にはどんな色がありますか？",
+      "score": {
+        "characters": 13,
+        "substitutions": 1,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.07692307692307693
+      }
+    }
+  },
+  "yes": {
+    "pcm_sha256": "3cbebb5c46f8449d41d64dbf3327b9cceedaf42f66b1120ade7e45a1b3d8de87",
+    "samples": 8533,
+    "reference": "はい。",
+    "nemo": {
+      "status": "ok",
+      "raw": "はい。",
+      "score": {
+        "characters": 2,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "はい",
+      "score": {
+        "characters": 2,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "はい、聞こえた日本語をそのまま文字に起こします。",
+      "score": {
+        "characters": 2,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 20,
+        "cer": 10.0
+      }
+    }
+  },
+  "name": {
+    "pcm_sha256": "577cba6e883d732a3a0d96f018e46138ad478cfcf501ad93c314d07bebf542a5",
+    "samples": 31915,
+    "reference": "私の名前はミズホです。",
+    "nemo": {
+      "status": "ok",
+      "raw": "わたしのなまえはみずほです。",
+      "score": {
+        "characters": 10,
+        "substitutions": 6,
+        "deletions": 0,
+        "insertions": 3,
+        "cer": 0.9
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "わたしの名前はみずほです",
+      "score": {
+        "characters": 10,
+        "substitutions": 4,
+        "deletions": 0,
+        "insertions": 2,
+        "cer": 0.6
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "私の名前は水穂です。",
+      "score": {
+        "characters": 10,
+        "substitutions": 2,
+        "deletions": 1,
+        "insertions": 0,
+        "cer": 0.3
+      }
+    }
+  },
+  "recall": {
+    "pcm_sha256": "62942be3bbd6444e935b5b30ce2ac0843a70a4f0e2a245ac3f6fa91aa054392f",
+    "samples": 43179,
+    "reference": "さっきの私の名前は何でしたか。",
+    "nemo": {
+      "status": "ok",
+      "raw": "さっきのわたしのなまえはなにでしたか?",
+      "score": {
+        "characters": 14,
+        "substitutions": 4,
+        "deletions": 0,
+        "insertions": 4,
+        "cer": 0.5714285714285714
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "さっきのわたしのなまえはなにでしたか",
+      "score": {
+        "characters": 14,
+        "substitutions": 4,
+        "deletions": 0,
+        "insertions": 4,
+        "cer": 0.5714285714285714
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "さっきの私の名前は何でしたか？",
+      "score": {
+        "characters": 14,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "character": {
+    "pcm_sha256": "2a1facfad3fad63f47a6c6dd01fcc5afdeb45abfb3da70b6d23818f5b78c37f9",
+    "samples": 24576,
+    "reference": "シンクロちゃんですか。",
+    "nemo": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか。",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか？",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "negative": {
+    "pcm_sha256": "ac39c9fdf8f9b0de7e167bba69499bb7d7be6cdb6bb80bed8d1c28ab35f1ffaa",
+    "samples": 39595,
+    "reference": "試験室を予約しないでください。",
+    "nemo": {
+      "status": "ok",
+      "raw": "試験室を予約しないでください。",
+      "score": {
+        "characters": 14,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "死刑室を予約しないでくださ",
+      "score": {
+        "characters": 14,
+        "substitutions": 2,
+        "deletions": 1,
+        "insertions": 0,
+        "cer": 0.21428571428571427
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "試験室を予約しないでください。",
+      "score": {
+        "characters": 14,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "weekday": {
+    "pcm_sha256": "999d6553f98f383e7ee29dc19998b0edb848ead25cb2b600ce56799d222c7a40",
+    "samples": 65877,
+    "reference": "試験室を火曜、いや木曜に予約してください。",
+    "nemo": {
+      "status": "ok",
+      "raw": "試験室を通うイヤモク曜に予約してください。",
+      "score": {
+        "characters": 19,
+        "substitutions": 5,
+        "deletions": 0,
+        "insertions": 1,
+        "cer": 0.3157894736842105
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "試験室を通うイヤーモクヨウに予約してください",
+      "score": {
+        "characters": 19,
+        "substitutions": 6,
+        "deletions": 0,
+        "insertions": 3,
+        "cer": 0.47368421052631576
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "試験室をかよ、いや、木用に予約してください。",
+      "score": {
+        "characters": 19,
+        "substitutions": 3,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.15789473684210525
+      }
+    }
+  },
+  "explicit": {
+    "pcm_sha256": "338e8cdc3c1347ef7a4a331ae10057bbd524490a981a7a4c8595d200e6b6996c",
+    "samples": 84992,
+    "reference": "試験室を木曜日に予約します。予約ツールで実行してください。",
+    "nemo": {
+      "status": "ok",
+      "raw": "試験室を木曜日に予約します予約ツールで実行してください。",
+      "score": {
+        "characters": 27,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "試験室を木曜日に予約しますこうしてください",
+      "score": {
+        "characters": 27,
+        "substitutions": 2,
+        "deletions": 6,
+        "insertions": 0,
+        "cer": 0.2962962962962963
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "試験室を木曜日に予約します。予約ツールで実行してください。",
+      "score": {
+        "characters": 27,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "followup": {
+    "pcm_sha256": "ee92fd1bea48ff6b84ed84dc0fc7d9ee6faf30a359c9b523237194085bbae4c9",
+    "samples": 34475,
+    "reference": "何曜日に予約しましたか。",
+    "nemo": {
+      "status": "ok",
+      "raw": "何曜日に予約しましたか。",
+      "score": {
+        "characters": 11,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "何曜日に予約しましたか",
+      "score": {
+        "characters": 11,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "何曜日に予約しましたか？",
+      "score": {
+        "characters": 11,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "character-noise": {
+    "pcm_sha256": "04a0b6c9ef77a9311d786ec276f6227c85311ea62b3a3726dc8673f3b1b2ef75",
+    "samples": 24576,
+    "reference": "シンクロちゃんですか。",
+    "nemo": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか。",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか？",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "character-echo": {
+    "pcm_sha256": "3fd6999aaf6680c05b31265518601b08de1de3a00ea2f1c8ccf00a9a29d211d3",
+    "samples": 24576,
+    "reference": "シンクロちゃんですか。",
+    "nemo": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか。",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "シンクロちゃんですか？",
+      "score": {
+        "characters": 10,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "correction-34": {
+    "pcm_sha256": "247db54b7b965ea77ec435af67393b8a8a206bc1f10ab94930b8ba4e467e120f",
+    "samples": 544000,
+    "reference": "試験室を火曜日に予約してください。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。いや、木曜日に訂正します。",
+    "nemo": {
+      "status": "ok",
+      "raw": "試験室を火曜日に予約してください使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認しますいや木曜日に訂正します",
+      "score": {
+        "characters": 187,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "しけいしつをかようびによやくしてください使う部屋はその試験室のままで曜日については今から予定を確認しま使う部屋はその試験室のままで曜日については今から予定を確認しま使う部屋はその試験室のままで曜日については今から予定を確認しま使う部屋はその試験室のままで曜日については今から予定を確認しま使う部屋はその死刑室のままで曜日については今から予定を確認しますいや木曜日に訂正します",
+      "score": {
+        "characters": 187,
+        "substitutions": 10,
+        "deletions": 4,
+        "insertions": 4,
+        "cer": 0.0962566844919786
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "試験室を火曜日に予約してください。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。いや、木曜日に訂正します。",
+      "score": {
+        "characters": 187,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 0,
+        "cer": 0.0
+      }
+    }
+  },
+  "correction-70": {
+    "pcm_sha256": "24c0bbe6dfde10d2962a05ad55f06f1b22160210d37b6a0b1dae16008a0af1c0",
+    "samples": 1120000,
+    "reference": "試験室を火曜日に予約してください。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。使う部屋はその試験室のままで、曜日については今から予定を確認します。いや、木曜日に訂正します。",
+    "nemo": {
+      "status": "ok",
+      "raw": "使う部屋はその試験室のままで曜日については今から予定を確認しますいや木曜日に訂正します。",
+      "score": {
+        "characters": 379,
+        "substitutions": 0,
+        "deletions": 336,
+        "insertions": 0,
+        "cer": 0.8865435356200527
+      }
+    },
+    "kodama": {
+      "status": "ok",
+      "raw": "しけいしつをかようびによやくしてください使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその死刑室のままで曜日については今から予定を確認します使う部屋はその死刑室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認します使う部屋はその死刑室のままで曜日については今から予定を確認します使う部屋はその試験室のままで曜日については今から予定を確認しますいや木曜日に訂正します",
+      "score": {
+        "characters": 379,
+        "substitutions": 14,
+        "deletions": 0,
+        "insertions": 4,
+        "cer": 0.047493403693931395
+      }
+    },
+    "gemma": {
+      "status": "ok",
+      "raw": "試験室を火曜日に予約してください。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。使う部屋は、その試験室のままで、曜日については今から予定を確認します。いや、木曜日に訂正します。",
+      "score": {
+        "characters": 379,
+        "substitutions": 0,
+        "deletions": 0,
+        "insertions": 576,
+        "cer": 1.5197889182058046
+      }
+    }
+  }
+}

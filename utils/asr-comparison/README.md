@@ -46,6 +46,22 @@ python utils/asr-comparison/gemma_transcription.py \
 
 [共通の採点処理](asr_score.py)は NFKC 正規化後に空白と Unicode の句読点を除く。語の読みや表記は置き換えない。文字誤り率は採点できた発話の置換・削除・挿入の合計を、同じ発話の正解総文字数で割る。指示への返事や繰り返しも全文を採点し、空の確定文は全文削除とする。入力や通信の失敗は理由を保存し、採点から除く。
 
+## 三方式の確定文と処理性能を比較する
+
+同じ `manifest.json` と WAV・PCM を使い、試行を一方式ずつ実行する。NeMo は現行の認識サービス用 Python 環境と取得済み ReazonSpeech モデル、Kodama は[CPU 試験で固定したモデルと推論環境](../../tasks/multimodal-asr/task-261123214536-cpu-caption-probe/task.md)を使う。Linux の procfs・cgroup v2 と、先頭 GPU の使用量を読める `nvidia-smi` が必要である。Gemma の試行を再利用するときは、入力・機材・同時実行数を確認する。各出力先には存在しないディレクトリを指定する。
+
+```sh
+HF_HUB_OFFLINE=1 HF_HOME="$HF_CACHE" python utils/asr-comparison/recognizer_trial.py nemo "$INPUTS" "$TRIALS/nemo"
+python utils/asr-comparison/recognizer_trial.py kodama "$INPUTS" "$TRIALS/kodama" --model "$KODAMA_MODEL"
+python utils/asr-comparison/compare_engines.py "$INPUTS/manifest.json" "$TRIALS/nemo" "$TRIALS/kodama" "$GEMMA_TRIAL" "$TRIALS/comparison"
+```
+
+NeMo は受信済みの全標本を現行の認識ワーカーへ、Kodama は差分を字幕試験と同じ復号処理へ渡す。いずれも同時1発話、辞書補正なしで、500 ms 分または末尾の端数が到着するまで待つ。処理中に到着した複数の差分は次回にまとめる。実時間係数の分子は各回の差分受け渡し開始から認識文取得までの経過時間の合計である。終端遅延は最後の標本の到着予定から確定までを測り、終端をまたいだ暫定処理の残りも含む。初回字幕は再生開始から終端前に初めて空でない暫定文を取得するまでとする。ブラウザーでの描画時間は会話統合試験で測る。
+
+各試行の `run.json` はモデル・スレッド・機材・読み込み後の待機値、`clips.jsonl` は発話別の時刻・採点・資源標本を持つ。逐次方式の RAM は計測を含むプロセスの RSS、Gemma はサーバーの cgroup 使用量である。CPU 使用率は1論理 CPU を100%とし、ピークは約50 ms の待機と標本読取時間ごとに測った最大値である。VRAM は他用途も含む GPU 全体を同じ方法で読む。
+
+集計では各方式の発話と生成記録の標本数・ハッシュ・原稿を照合する。`comparison/transcripts.json` は後段の再生入力で、各発話の正解と方式別の未補正確定文（`raw`）・成否・採点を保持する。`comparison/summary.json` には成功・欠測件数、正解総文字数を分母とする文字誤り率、総音声長を分母とする実時間係数、発話別の終端遅延の中央値、待機時・認識中の資源使用量を保存する。
+
 ## 実サービスで二発話を再生
 
 配布フロントエンドから実際の認識器・Gemma・VOICEVOXへ接続する、合成音声専用の会話環境を用意する。リポジトリルートでNode.js、インストール済みの依存関係、システムChromeを使う。マイク許可を扱えるHTTPSまたはループバックの試験URL、上の手順で生成したWAVのディレクトリ、新規の非公開出力ファイルを指定する。

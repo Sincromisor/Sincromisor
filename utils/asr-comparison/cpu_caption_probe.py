@@ -3,11 +3,12 @@
 import argparse
 import hashlib
 import json
-import time
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
+from stream_replay import updates
 from tokenizers import Tokenizer
 
 
@@ -83,6 +84,24 @@ def pause_boundary(pcm: bytes) -> int:
     return int((active[i] + active[i + 1]) // 2) * 2
 
 
+def caption_decoder(model: CaptionModel) -> Callable[[bytes, bool], str]:
+    """発話ごとに保持済みの文字列と未確定のPCMを分けて復号する。"""
+    pending = bytearray()
+    prefix = ""
+
+    def decode(chunk: bytes, final: bool) -> str:
+        nonlocal prefix
+        pending.extend(chunk)
+        segment = bytes(pending)
+        cut = pause_boundary(segment)
+        if cut:
+            prefix += model.decode(segment[:cut], final=True)
+            del pending[:cut]
+        return prefix + model.decode(segment[cut:], final=final)
+
+    return decode
+
+
 def replay(model: CaptionModel, inputs: Path, name: str) -> None:
     """500ms単位で到着する差分だけを追加し、推論中の到着分は次の要求へまとめる。"""
     source = (inputs / f"{name}.pcm").read_bytes()
@@ -92,42 +111,8 @@ def replay(model: CaptionModel, inputs: Path, name: str) -> None:
         or hashlib.sha256(source).hexdigest() != manifest["pcm_sha256"]
     ):
         raise ValueError("PCMと生成記録が一致しない")
-    end = 0
-    pending = bytearray()
-    prefix = ""
-    start = time.monotonic()
-    previous = ""
-    while end < len(source):
-        deadline = min(end + 16000, len(source)) / 32000
-        time.sleep(max(0, start + deadline - time.monotonic()))
-        elapsed = time.monotonic() - start
-        received = end
-        end = (
-            len(source) if elapsed >= len(source) / 32000 else int(elapsed * 2) * 16000
-        )
-        final = end == len(source)
-        pending.extend(source[received:end])
-        segment = bytes(pending)
-        cut = pause_boundary(segment)
-        if cut:
-            prefix += model.decode(segment[:cut], final=True)
-            del pending[:cut]
-        text = prefix + model.decode(segment[cut:], final=final)
-        if text != previous or final:
-            print(
-                json.dumps(
-                    {
-                        "case": name,
-                        "samples": end // 2,
-                        "seconds": round(time.monotonic() - start, 3),
-                        "final": final,
-                        "text": text,
-                    },
-                    ensure_ascii=False,
-                ),
-                flush=True,
-            )
-        previous = text
+    for event in updates(source, caption_decoder(model)):
+        print(json.dumps({"case": name, **event}, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":

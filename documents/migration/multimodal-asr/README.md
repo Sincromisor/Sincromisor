@@ -10,6 +10,8 @@
 - [発話処理と履歴の確定](turn-and-memory.md)では、音声の所有者、Mastraへの入力、ツール往復、文字起こしと返答の確定条件を定める。
 - [検証と切替の判断](validation.md)では、まずGPU上のGemmaに確定文を渡す条件をそろえ、NeMoをCPU認識器に替えた効果を測る。次に、同じCPU認識器を使い、Gemmaに確定文を渡す場合と音声を直接渡す場合を比べる。いずれもCPUとメインメモリの割当をそろえ、音声認識がVOICEVOXの合成やWebRTCの処理と重なっても会話品質を維持できるかを確かめる。
 
+合成音声での精度・応答時間と後段に渡す確定文は[三方式の比較結果](../../../tasks/multimodal-asr/task-261124000346-compare-asr-engines/task.md#確認結果)に記録した。
+
 ## 現行からの変更
 
 現在のGo調停器は、SpeechExtractorが切り出した差分音声をSpeechRecognizerへ送る。Goは暫定認識を画面に送り、認識が確定すると、同じ発言を更新するための確定文を画面に送ってからTextProcessorに渡す。[現行の音声パイプライン契約](../../design/contracts/audio-pipeline-websocket.md)
