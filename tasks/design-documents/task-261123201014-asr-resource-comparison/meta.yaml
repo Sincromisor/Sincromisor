@@ -1,0 +1,13 @@
+id: task-261123201014-asr-resource-comparison
+title: 音声チャットの三構成を同じ資源条件で比較する
+category: design-documents
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-11-23
+closed_at: 2026-11-23
+legacy_ids: []
