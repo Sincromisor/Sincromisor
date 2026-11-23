@@ -54,6 +54,7 @@ const telopChannelPayloadSchema = z.object({
 });
 
 export type IceServerConfig = z.infer<typeof iceServerConfigSchema>;
+/** 検証済みの設定応答。新規接続先・ICE設定と、設定画面で選択できる通常の会話モードを持つ。 */
 export type SincroRTCConfig = z.infer<typeof sincroRtcConfigSchema>;
 /** Offer Answerのwire表現。revision欠落はinitial接続のlegacy判定にだけ使用する。 */
 export type OfferResponse = z.infer<typeof offerResponseSchema>;
@@ -98,7 +99,7 @@ export const unavailableConversationModeReasons = {
     sincro: "この配置では「キャラクターになる」を利用できません。「キャラクターと話す」を選んでください。",
 } as const;
 
-/** 診断モードは会話の提供可否から独立している。 */
+/** 新規接続または設定画面で、提供対象外の会話を選んだ場合だけ案内文を返す。診断モードは配置による制限を受けない。 */
 export function unavailableTalkModeReason(
     modes: SincroRTCConfig["conversationModes"],
     mode: string,

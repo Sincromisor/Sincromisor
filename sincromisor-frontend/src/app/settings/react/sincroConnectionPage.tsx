@@ -58,6 +58,7 @@ function ConnectionStatusCard({ value, detail, startupOptionHint }: ConnectionSt
     );
 }
 
+/** 未提供の体験では開始を無効にする。設定で選び直すか配置を再確認すると、最新の候補で開始可否を判定し直す。 */
 function ConnectionActionButtons({ panelState }: SincroControlPanelPageProps) {
     const modes = useConversationModes();
     const unavailable =
