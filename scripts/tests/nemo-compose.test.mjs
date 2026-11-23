@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 
-test("モデル初期化は認識だけが担い、S3利用側は認証準備を待つ", () => {
+test("frontendはログ収集を同梱し、full・backendはモデル初期化とS3準備を待つ", () => {
+	const env = Object.fromEntries(
+		Object.entries(process.env).filter(
+			([key]) => !/^(COMPOSE_|SINCRO_)/.test(key),
+		),
+	);
 	for (const profile of ["full", "frontend", "backend"]) {
 		const config = JSON.parse(
 			execFileSync(
@@ -12,13 +17,15 @@ test("モデル初期化は認識だけが担い、S3利用側は認証準備を
 					"compose",
 					"--env-file",
 					"examples/compose.env",
+					"-f",
+					"compose.yml",
 					"config",
 					"--format",
 					"json",
 				],
 				{
 					encoding: "utf8",
-					env: { ...process.env, COMPOSE_PROFILES: profile },
+					env: { ...env, COMPOSE_PROFILES: profile },
 				},
 			),
 		);
@@ -26,7 +33,11 @@ test("モデル初期化は認識だけが担い、S3利用側は認証準備を
 		if (profile === "frontend") {
 			assert.deepEqual(Object.keys(services).sort(), [
 				"consul-agent-frontend",
+				"consul-agent-logging",
+				"log-observer",
+				"log-router",
 				"sincro-frontend",
+				"vector",
 			]);
 			continue;
 		}

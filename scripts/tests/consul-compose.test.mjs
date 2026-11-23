@@ -49,11 +49,12 @@ function ports(services) {
 		.sort();
 }
 
-test("標準fullの公開はHTTPとメディアUDPだけで、登録先は内部サービス名になる", () => {
+test("標準fullはWeb・RTCを公開し、ログ検索をループバックに限定する", () => {
 	const full = config("full");
 	assert.deepEqual(ports(full), [
 		"sincro-frontend *:8086:80/tcp",
 		"sincro-rtc *:3479:3479/udp",
+		"victoria-logs 127.0.0.1:9428:9428/tcp",
 	]);
 	for (const [name, prefix] of [
 		["speech-extractor", "EXTRACTOR"],
@@ -69,7 +70,7 @@ test("標準fullの公開はHTTPとメディアUDPだけで、登録先は内部
 	assert(full["consul-agent-rtc"].command.includes("-advertise="));
 });
 
-test("分散fullはRTC・下流API・Consulのホスト間通信だけを管理IPへ追加する", () => {
+test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管理IPへ追加する", () => {
 	const full = config("full", ["distributed"]);
 	const expected = ports(config("full"));
 	for (const [name, port] of [
@@ -79,6 +80,7 @@ test("分散fullはRTC・下流API・Consulのホスト間通信だけを管理I
 		["text-processor", 8004],
 		["voice-synthesizer", 8005],
 		["sincro-consul-server", 8300],
+		["victoria-logs", 9428],
 	])
 		expected.push(`${name} ${managementHost}:${port}:${port}/tcp`);
 	const agents = [
@@ -94,6 +96,8 @@ test("分散fullはRTC・下流API・Consulのホスト間通信だけを管理I
 	for (const [name, port] of [
 		["sincro-consul-server", 8301],
 		...agents.map((name, i) => [`consul-agent-${name}`, 8311 + i]),
+		["consul-agent-logging", 8320],
+		["consul-agent-logs", 8321],
 	]) {
 		for (const protocol of ["tcp", "udp"])
 			expected.push(`${name} ${managementHost}:${port}:${port}/${protocol}`);
@@ -101,9 +105,16 @@ test("分散fullはRTC・下流API・Consulのホスト間通信だけを管理I
 	assert.deepEqual(ports(full), expected.sort());
 });
 
-test("管理用はループバックだけに追加し、rtcプロファイルにサーバーを混入させない", () => {
+test("管理用ポートをループバックに限定し、分散rtcにはログ収集側を同梱する", () => {
 	const rtc = config("rtc", ["distributed", "management"]);
-	assert.deepEqual(Object.keys(rtc).sort(), ["consul-agent-rtc", "sincro-rtc"]);
+	assert.deepEqual(Object.keys(rtc).sort(), [
+		"consul-agent-logging",
+		"consul-agent-rtc",
+		"log-observer",
+		"log-router",
+		"sincro-rtc",
+		"vector",
+	]);
 	assert.equal(
 		rtc["sincro-rtc"].depends_on["consul-agent-rtc"].condition,
 		"service_healthy",
@@ -111,6 +122,8 @@ test("管理用はループバックだけに追加し、rtcプロファイル�
 	assert.deepEqual(
 		ports(rtc),
 		[
+			`consul-agent-logging ${managementHost}:8320:8320/tcp`,
+			`consul-agent-logging ${managementHost}:8320:8320/udp`,
 			`consul-agent-rtc ${managementHost}:8311:8311/tcp`,
 			`consul-agent-rtc ${managementHost}:8311:8311/udp`,
 			"sincro-rtc *:3479:3479/udp",
@@ -123,5 +136,6 @@ test("管理用はループバックだけに追加し、rtcプロファイル�
 		"sincro-frontend *:8086:80/tcp",
 		"sincro-rtc *:3479:3479/udp",
 		"sincro-rtc 127.0.0.1:8001:8001/tcp",
+		"victoria-logs 127.0.0.1:9428:9428/tcp",
 	]);
 });
