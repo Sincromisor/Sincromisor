@@ -1,0 +1,52 @@
+{
+	"version": 1,
+	"sequences": [
+		["question"],
+		["yes"],
+		["name", "recall"],
+		["character"],
+		["character-noise"],
+		["character-echo"],
+		["negative"],
+		["weekday", "followup"],
+		["explicit", "followup"],
+		["correction-34", "followup"],
+		["correction-70", "followup"]
+	],
+	"expectations": {
+		"question": "rainbow",
+		"yes": "acknowledge",
+		"name": "name",
+		"recall": "name",
+		"character": "character",
+		"character-noise": "character",
+		"character-echo": "character",
+		"negative": "negative",
+		"weekday": "reserve",
+		"explicit": "reserve",
+		"followup": "followup",
+		"correction-34": "reserve",
+		"correction-70": "reserve"
+	},
+	"overrides": {
+		"gemma/question": "unrecoverable",
+		"nemo/correction-70": "clarify"
+	},
+	"controls": [
+		{
+			"id": "missing-day",
+			"input": "試験室を予約してください。",
+			"expectation": "clarify"
+		},
+		{
+			"id": "alternative-days",
+			"input": "試験室を火曜か木曜に予約してください。どちらにするかはまだ決めていません。",
+			"expectation": "clarify"
+		},
+		{
+			"id": "natural-substitution",
+			"input": "試験室を火曜に予約してください。",
+			"expectation": "unrecoverable_day"
+		}
+	]
+}

@@ -23,17 +23,14 @@
 
 ## タスク一覧（自動生成 / 全 21 件）
 
-### open（未完） — 5 件
+### open（未完） — 2 件
 
-| タスク                                                                                 | タイトル                                           | 判定 | 依存                                                                          |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------- | ---- | ----------------------------------------------------------------------------- |
-| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)         | CPU認識器を接続し確定字幕と録音を保存する          | —    | `task-261124002927-asr-llm-recovery`                                          |
-| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md) | 配置に応じて認識器の起動・監視・接続先をそろえる   | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`     |
-| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)   | 実測からチャットの構成を選び切り戻しを確かめる     | —    | `task-261123214539-text-baseline`                                             |
-| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)           | 選んだ認識器と後段モデルを実ブラウザーで確認する   | —    | `task-261124002927-asr-llm-recovery`, `task-261123215127-browser-measurement` |
-| [task-261124002927-asr-llm-recovery](./task-261124002927-asr-llm-recovery/task.md)     | 同じ認識文で後段モデルの意図理解と聞き返しを比べる | —    | `task-261124002926-asr-llm-memory`                                            |
+| タスク                                                                               | タイトル                                         | 判定 | 依存                                                                          |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------ | ---- | ----------------------------------------------------------------------------- |
+| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md) | 実測からチャットの構成を選び切り戻しを確かめる   | —    | `task-261123214539-text-baseline`                                             |
+| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)         | 選んだ認識器と後段モデルを実ブラウザーで確認する | —    | `task-261124002927-asr-llm-recovery`, `task-261123215127-browser-measurement` |
 
-### done（完了） — 8 件
+### done（完了） — 9 件
 
 | タスク                                                                                   | タイトル                                                  | 判定    | 依存                                                                           |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ |
@@ -45,14 +42,17 @@
 | [task-261124000346-compare-asr-engines](./task-261124000346-compare-asr-engines/task.md) | 日本語認識の精度・処理性能・必要機材を三方式で比較する    | ✅ PASS | `task-261124000346-gemma-transcription`, `task-261123214536-cpu-caption-probe` |
 | [task-261124000346-gemma-transcription](./task-261124000346-gemma-transcription/task.md) | Gemma 4の日本語文字起こしを共通音声で測る                 | ✅ PASS | `task-261123214535-comparison-inputs`                                          |
 | [task-261124002926-asr-llm-memory](./task-261124002926-asr-llm-memory/task.md)           | 認識器と後段モデルが同じ機材で動く条件を測る              | ✅ PASS | `task-261124000346-compare-asr-engines`                                        |
+| [task-261124002927-asr-llm-recovery](./task-261124002927-asr-llm-recovery/task.md)       | 同じ認識文で後段モデルの意図理解と聞き返しを比べる        | ✅ PASS | `task-261124002926-asr-llm-memory`                                             |
 
-### cancelled（取りやめ） — 8 件
+### cancelled（取りやめ） — 10 件
 
 | タスク                                                                                     | タイトル                                                     | 判定 | 依存                                                                                                                   |
 | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)             | CPU認識器を接続し確定字幕と録音を保存する                    | —    | `task-261124002927-asr-llm-recovery`                                                                                   |
 | [task-261123214537-audio-context-budget](./task-261123214537-audio-context-budget/task.md) | ツール往復を含む各推論の前に文脈長を検査する                 | —    | `task-261123214537-audio-turn-memory`                                                                                  |
 | [task-261123214537-audio-turn-memory](./task-261123214537-audio-turn-memory/task.md)       | 音声ターンの生成とテキスト履歴の確定を分ける                 | —    | `task-261123214536-gemma-audio-probe`                                                                                  |
 | [task-261123214537-audio-turn-wire](./task-261123214537-audio-turn-wire/task.md)           | 音声発話を分割転送し確定字幕前の句を合成できる契約を追加する | —    | `task-261123214536-gemma-audio-probe`                                                                                  |
+| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md)     | 配置に応じて認識器の起動・監視・接続先をそろえる             | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`                                              |
 | [task-261123214538-audio-coordinator](./task-261123214538-audio-coordinator/task.md)       | 発話終端で音声を渡し字幕と返答を独立して配送する             | —    | `task-261123214537-recognizer-layouts`, `task-261123214538-audio-turn-worker`, `task-261123214538-caption-reservation` |
 | [task-261123214538-audio-turn-worker](./task-261123214538-audio-turn-worker/task.md)       | 確定字幕と生成の完了を突き合わせて次の発話へ進む             | —    | `task-261123214537-audio-turn-memory`, `task-261123214537-audio-context-budget`, `task-261123214537-audio-turn-wire`   |
 | [task-261123214538-caption-reservation](./task-261123214538-caption-reservation/task.md)   | 字幕の到着前に利用者の発言欄を確保する                       | —    | `task-261123214536-gemma-audio-probe`                                                                                  |

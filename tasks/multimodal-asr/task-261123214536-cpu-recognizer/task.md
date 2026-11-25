@@ -21,3 +21,7 @@ CPU 認識器から発話中の字幕、辞書補正後の確定文、録音を�
 本番の Go 認識クライアントと CPU サービスを合成音声で接続し、発話中と確定時を照合する。CPU が保存する組では一時ディレクトリと試験用 S3 互換保存先で各1組を読み戻す。暫定字幕専用の組では CPU 側の重複保存がないことを確認する。NeMo と共用にした部分は既存の保存・補正試験も通す。確定文をチャットに渡す結合確認は[文字入力の結合試験](../task-261123214539-text-baseline/task.md)で行う。
 
 [認識記録の保存](../../../documents/design/backend/services/speech-recognizer.md#認識記録の保存)・[音声パイプライン契約](../../../documents/design/contracts/audio-pipeline-websocket.md)・[現行の保存実装](../../../sincromisor-server/speech-recognizer-nemo/src/speech_recognizer_nemo/recognition_storage.py)
+
+## 取りやめの判断
+
+[後段モデルの比較](../task-261124002927-asr-llm-recovery/task.md#後続へ渡す判断)で、製品結合試験へ進める組をNeMo＋E4Bとした。CPU認識器を使わないため、本タスクは実装せず取りやめる。CPU認識器の動作不成立を理由とした判断ではない。

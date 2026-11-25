@@ -19,3 +19,7 @@
 配布用の設定例で解決した Compose 構成を比較し、試験用に起動した構成の登録・接続・監視を実測する。`scripts/tests/bandog-consul.test.mjs` を利用し、CPU の文字入力で合成音声の一往復を確認する。専用配置の選択拒否は前段の試験を使う。
 
 [配置ごとの要件](../../../documents/migration/multimodal-asr/README.md#配置とモード選択)・[Compose 設計](../../../documents/design/infrastructure/compose.md)・[Consul 設計](../../../documents/design/infrastructure/consul.md)・[現在の認識器接続](../../../sincromisor-server/sincro-rtc/internal/pipeline/client/recognizer.go)
+
+## 取りやめの判断
+
+[後段モデルの比較](../task-261124002927-asr-llm-recovery/task.md#後続へ渡す判断)で、製品結合試験へ進める組をNeMo＋E4Bとした。CPU認識器を使わないため、本タスクは実装せず取りやめる。CPU認識器の動作不成立を理由とした判断ではない。
