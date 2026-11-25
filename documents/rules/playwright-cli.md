@@ -6,25 +6,24 @@
 
 ## 導入の確認
 
-ルートで`npm ci`を実行し、固定済みCLIを`npm run browser -- <引数>`で使う。グローバル導入は不要。
+リポジトリルートで `npm ci` を実行し、固定済みCLIを `npm run browser -- <引数>` で使う。グローバル導入は不要。
 
 利用するオプションは `npm run browser -- open --help`、その他の操作は `npm run browser -- --help` と対象コマンドのヘルプで確認する。
 
 ## ブラウザーの更新と保護
 
 操作CLIと通常のテストは、OS側で更新するGoogle ChromeのStableチャネルを使う。
-Playwrightが指定するChromiumと、システムChromeの更新は別であり、`npm ci`だけではブラウザーを更新できない。
-未導入の場合は`npm run browser:install`でChromeを導入する。このコマンドはシステムへ変更を加えるため、
-導入済みChromeの更新はOSのパッケージ管理やChromeの更新機能で行う。
-Linuxでは`google-chrome --version`で実行ファイルの版を確認する。
+Playwrightが指定するChromiumと、システムChromeの更新は別であり、`npm ci` だけではブラウザーを更新できない。
+未導入の場合は `npm run browser:install` でChromeを導入する。このコマンドはシステムへ変更を加えるため、導入済みChromeの更新はOSのパッケージ管理やChromeの更新機能で行う。
+Linuxでは `google-chrome --version` で実行ファイルの版を確認する。
 
-テストの共通設定は[`playwright.browser.ts`](../../playwright.browser.ts)に置く。
-通常・CSS・RTCのテストは`channel: "chrome"`と`chromiumSandbox: true`を共有する。
+テストの共通設定は [`playwright.browser.ts`](../../playwright.browser.ts) に置く。
+通常・CSS・RTCのテストは `channel: "chrome"` と `chromiumSandbox: true` を共有する。
 ブラウザーの固定バージョン検査や、そのための追加起動は行わない。Chromeのセキュリティ更新はOS側で継続する。
-Chromeが未導入、またはサンドボックス付きで起動できない環境では起動に失敗し、`--no-sandbox`で回避しない。
-操作CLIでも`--browser=chrome`を使い、設定ファイルや環境変数でサンドボックスを無効化しない。
+Chromeが未導入の環境や、サンドボックス付きで起動できない環境では起動が失敗する。この場合でも `--no-sandbox` による回避は行わない。
+操作CLIでも `--browser=chrome` を使い、設定ファイルや環境変数でサンドボックスを無効化しない。
 
-リポジトリルートの`npm run browser:test:security`で、ページを外部へ接続せずに起動引数を確認する。
+リポジトリルートで `npm run browser:test:security` を実行し、ページを外部へ接続せずに起動引数を確認する。
 Linuxでは`chrome://sandbox`の保護状態も確認する。
 専用プロファイルは認証状態を分離するものであり、ブラウザーの更新やサンドボックスの代わりにはならない。
 
@@ -42,7 +41,7 @@ npm run browser -- -s=sincromisor open about:blank \
   --profile="$HOME/Library/Application Support/PlaywrightProfiles/sincromisor"
 ```
 
-- `--profile` は永続プロファイルの保存先を指定する。初回起動で作成され、次回も同じパスを指定して保存状態を再利用する。Chromeのプロフィール選択画面で事前に追加する必要はない。
+- `--profile` は永続プロファイルの保存先を指定する。初回起動で作成され、次回も同じパスを指定して保存状態を再利用する。Chromeのプロファイル選択画面で事前に追加する必要はない。
 - `-s=sincromisor` は操作対象のセッション名であり、プロファイルの保存先ではない。後続の操作にも同じセッション名を付ける。
 - 別の作業が使用中のセッションには割り込まない。同時に別のChromeを起動する場合は、セッション名と専用プロファイルの保存先を両方分ける。同じ保存先を複数プロセスから同時に使わない。
 - 一時状態での再現確認など、保存状態を使わないことが必要な場合は専用の一時セッションを使う。テストが管理するブラウザーには、この永続プロファイルを持ち込まない。
@@ -72,14 +71,13 @@ npm run browser -- -s=sincromisor close
 
 既存テストの実行・修正が目的なら、ブラウザー操作から始めず [テストの実行と調査](../../.agents/skills/playwright-cli/references/playwright-tests.md) を読む。新しいテストは要求結果の確認に必要な場合だけ作る。
 
-`npm run browser:test`は[`playwright.config.ts`](../../playwright.config.ts)を使う。
-通常の画面試験は別途開発サーバーを起動して実行する。CSS試験は`npm run browser:test:css`、
-RTC試験は[RTC統合試験の手順](../../sincromisor-server/sincro-rtc/internal/rtcintegration/README.md)から実行する。
+`npm run browser:test` は [`playwright.config.ts`](../../playwright.config.ts) を使う。
+通常の画面試験は別途開発サーバーを起動して実行する。CSS試験は `npm run browser:test:css`、RTC試験は [RTC統合試験の手順](../../sincromisor-server/sincro-rtc/internal/rtcintegration/README.md) に従って実行する。
 いずれも共通のブラウザー保護設定を使い、RTCでもブラウザーの実行ファイルを個別指定しない。
 
 ## 公式スキルの更新
 
-`playwright-cli install --skills=agents` で導入する公式スキルと `references/` は、上流の原文資料としてGit管理する。プロジェクト固有の運用は本書に置き、公式スキルの汎用例より本書を優先する。更新時はスキル本文と参照資料をまとめて確認し、リンク先の欠落と利用コマンドの変更を確認する。公式資料の英語表記は原文として保持する。
+`playwright-cli install --skills=agents` で導入する公式スキルと `references/` は、上流の原文資料としてGit管理する。プロジェクト固有の運用は本書に置き、公式スキルの汎用例より本書を優先する。更新時はスキル本文と参照資料をまとめて点検し、リンク切れや利用コマンドの変更がないか確認する。公式資料の英語表記は原文として保持する。
 
 公式スキルは固定済みCLIより新しい場合がある。固定済みのCLI 0.1.24で既存ブラウザーに接続する際は、同版の `attach --help` にある `--extension` またはCDPエンドポイントの指定方法を使う。公式資料の `attach --session-color` と `detach --close-tabs` は同版のヘルプに掲載されていない。
 
@@ -91,4 +89,4 @@ RTC試験は[RTC統合試験の手順](../../sincromisor-server/sincro-rtc/inter
 
 [Playwright CLI公式ドキュメント](https://github.com/microsoft/playwright-cli)（2026-10-11参照）。本プロジェクトでは名前付きセッションによる操作と専用プロファイルの永続化を採用する。インストール済みCLIの `open --help` で `--browser`、`--headed`、`--profile` の対応を確認した。
 
-[Playwright公式スキル](https://github.com/microsoft/playwright/tree/aa3c4453c15602f20ccf60c52fde74497e1ac268/packages/playwright-core/src/tools/skills/playwright-cli)（2026-11-23参照）。スキル本文と参照資料はこのコミットの内容を採用し、リポジトリのMarkdown整形と既存の雛形の整形除外を維持する。
+[Playwright公式スキル](https://github.com/microsoft/playwright/tree/aa3c4453c15602f20ccf60c52fde74497e1ac268/packages/playwright-core/src/tools/skills/playwright-cli)（2026-11-23参照）。スキル本文と参照資料はこのコミットの内容を採用し、リポジトリのMarkdown整形と既存の雛形に対する整形除外を維持する。
