@@ -23,13 +23,7 @@
 
 ## タスク一覧（自動生成 / 全 21 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                               | タイトル                                       | 判定 | 依存                              |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------- | ---- | --------------------------------- |
-| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md) | 実測からチャットの構成を選び切り戻しを確かめる | —    | `task-261123214539-text-baseline` |
-
-### done（完了） — 10 件
+### done（完了） — 11 件
 
 | タスク                                                                                   | タイトル                                                  | 判定    | 依存                                                                           |
 | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ |
@@ -37,6 +31,7 @@
 | [task-261123214536-cpu-caption-probe](./task-261123214536-cpu-caption-probe/task.md)     | CPU認識器の日本語逐次字幕を実音声入力で確かめる           | ✅ PASS | `task-261123214535-comparison-inputs`                                          |
 | [task-261123214536-gemma-audio-probe](./task-261123214536-gemma-audio-probe/task.md)     | 対応する投影器でGemmaの音声理解とツール呼び出しを確かめる | ✅ PASS | `task-261123214535-comparison-inputs`                                          |
 | [task-261123214536-mode-capabilities](./task-261123214536-mode-capabilities/task.md)     | 会話モードの提供可否をGoと設定画面で共有する              | ✅ PASS | —                                                                              |
+| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)     | 実測からチャットの構成を選び切り戻しを確かめる            | ✅ PASS | `task-261123214539-text-baseline`                                              |
 | [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)             | 選んだ認識器と後段モデルを実ブラウザーで確認する          | ✅ PASS | `task-261124002927-asr-llm-recovery`, `task-261123215127-browser-measurement`  |
 | [task-261123215127-browser-measurement](./task-261123215127-browser-measurement/task.md) | 実サービスのブラウザー会話を自動再生し比較指標を採取する  | ✅ PASS | `task-261123214535-comparison-inputs`                                          |
 | [task-261124000346-compare-asr-engines](./task-261124000346-compare-asr-engines/task.md) | 日本語認識の精度・処理性能・必要機材を三方式で比較する    | ✅ PASS | `task-261124000346-gemma-transcription`, `task-261123214536-cpu-caption-probe` |
