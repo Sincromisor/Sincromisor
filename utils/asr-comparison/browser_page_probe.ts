@@ -28,6 +28,9 @@ type TurnObservation = {
 	audio_start: { browser_ms: number; peak: number; window_ms: number } | null;
 	response_end_browser_ms: number | null;
 	unexpected_speech_id: number | null;
+	last_readable_phrase: string | null;
+	last_telop_text: string | null;
+	last_readable_telop: string | null;
 };
 
 type BrowserProbe = {
@@ -47,6 +50,11 @@ declare global {
 export function installBrowserProbe(sampleRate: number): void {
 	const audio = new AudioContext();
 	const microphone = audio.createMediaStreamDestination();
+	// 素材の間も実マイクと同様に無音を供給する。ページの終了時に音声グラフごと破棄する。
+	const silence = audio.createConstantSource();
+	silence.offset.value = 0;
+	silence.connect(microphone);
+	silence.start();
 	const probeInput = microphone.stream.getAudioTracks()[0];
 	if (!probeInput) throw new Error("Missing synthetic microphone");
 
@@ -67,8 +75,6 @@ export function installBrowserProbe(sampleRate: number): void {
 	const turns: TurnObservation[] = [];
 	let lastActivity = 0;
 	let lastResponse: WireText | undefined;
-	let lastPhrase: string | undefined;
-	let lastTelopText: string | undefined;
 	const channels = new Map<string, RTCDataChannel>();
 	const pending = new Map<string, { payload: WireText; received: number }>();
 	let connection: RTCPeerConnection | undefined;
@@ -110,7 +116,11 @@ export function installBrowserProbe(sampleRate: number): void {
 				// 現行の文章処理は末尾に同じ累積本文を送り、履歴を確定する。
 				turn.response_end_browser_ms = received;
 			} else {
-				lastPhrase = payload.message.slice(lastResponse?.message.length ?? 0);
+				const phrase = payload.message.slice(lastResponse?.message.length ?? 0);
+				// 絵文字・句読点だけの末尾は、読み上げ可能な句の完了を表さない。
+				// 最後の読み上げ可能な句を保持し、本文の確定と再生後の静音は別に待つ。
+				if (/[\p{L}\p{N}]/u.test(phrase))
+					turn.last_readable_phrase = phrase.trim();
 				lastResponse = payload;
 			}
 		}
@@ -142,7 +152,9 @@ export function installBrowserProbe(sampleRate: number): void {
 			}
 			if (turn.speech_id === payload.speech_id) {
 				turn.first_telop ??= { browser_ms: received, text: payload.message };
-				lastTelopText = payload.message;
+				turn.last_telop_text = payload.message.trim();
+				if (/[\p{L}\p{N}]/u.test(payload.message))
+					turn.last_readable_telop = payload.message.trim();
 				lastActivity = received;
 			}
 		});
@@ -259,8 +271,6 @@ export function installBrowserProbe(sampleRate: number): void {
 			replayConnection = connection;
 			pending.clear();
 			lastResponse = undefined;
-			lastPhrase = undefined;
-			lastTelopText = undefined;
 			turns.push({
 				speech_id: null,
 				user_wire: [],
@@ -271,6 +281,9 @@ export function installBrowserProbe(sampleRate: number): void {
 				audio_start: null,
 				response_end_browser_ms: null,
 				unexpected_speech_id: null,
+				last_readable_phrase: null,
+				last_telop_text: null,
+				last_readable_telop: null,
 			});
 			const buffer = audio.createBuffer(1, pcm.length, sampleRate);
 			const float = buffer.getChannelData(0);
@@ -306,8 +319,8 @@ export function installBrowserProbe(sampleRate: number): void {
 					turn.assistant.length &&
 					turn.audio_start &&
 					turn.response_end_browser_ms !== null &&
-					lastPhrase &&
-					lastTelopText === lastPhrase &&
+					turn.last_readable_phrase &&
+					turn.last_readable_telop === turn.last_readable_phrase &&
 					performance.now() - lastActivity >= 2_000,
 			);
 		},

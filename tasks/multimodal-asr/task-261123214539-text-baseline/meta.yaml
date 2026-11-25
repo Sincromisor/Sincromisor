@@ -1,15 +1,15 @@
 id: task-261123214539-text-baseline
 title: 選んだ認識器と後段モデルを実ブラウザーで確認する
 category: multimodal-asr
-status: open
+status: done
 depends_on:
   - task-261124002927-asr-llm-recovery
   - task-261123215127-browser-measurement
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-11-23
-closed_at: null
+closed_at: 2026-11-26
 legacy_ids: []

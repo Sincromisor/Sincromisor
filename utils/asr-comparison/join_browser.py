@@ -194,20 +194,29 @@ def playback_intervals(
     end = map_wall(endpoint["wall_ms"], samples) if endpoint else None
     first = browser_to_host(phrase["browser_ms"], turn) if phrase else None
     voice_host = map_wall(voice["wall_ms"], samples) if voice else None
-    # 片道の時計誤差は同期往復幅まである。処理の前後が逆転する値は公表しない。
+    # 最短往復の中点でも非対称な通信待ちが残る。前後2点の半往復幅の大きい方を
+    # 対応付け誤差として示す（点間の時計は線形）。明らかな順序逆転は欠測のままにする。
+    clocks = [turn.get("clock_before"), turn.get("clock_after")]
+    uncertainty = (
+        max(c["round_trip_ms"] for c in clocks if c is not None) / 2
+        if all(c and "round_trip_ms" in c for c in clocks)
+        else 0
+    )
     onset_delay = phrase_delay = None
+    alignment = "unobserved_or_clock_discontinuity"
     if (
         last is not None
         and end is not None
         and voice_host is not None
         and first is not None
-        and last <= end <= voice_host <= first
+        and last <= end <= voice_host <= first + uncertainty
+        and end <= first
     ):
         onset_delay, phrase_delay = end - last, first - end
+        alignment = "ordered" if voice_host <= first else "within_clock_uncertainty"
     return {
-        "clock_alignment": "ordered"
-        if onset_delay is not None
-        else "unobserved_or_clock_discontinuity",
+        "clock_alignment": alignment,
+        "browser_clock_uncertainty_ms": uncertainty,
         "last_voiced_to_endpoint_ms": onset_delay,
         "endpoint_to_browser_phrase_ms": phrase_delay,
         "phrase_to_output_ms": audio["browser_ms"] - phrase["browser_ms"]

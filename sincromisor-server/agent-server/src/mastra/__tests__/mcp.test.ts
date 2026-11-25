@@ -18,9 +18,7 @@ test("MCP未設定と無応答の発見失敗でも通常会話用の空集合�
 	assert.deepEqual(empty.tools, {});
 	await empty.disconnect();
 	const server = createServer();
-	await new Promise<void>((resolve) =>
-		server.listen(0, "127.0.0.1", resolve),
-	);
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const address = server.address();
 	assert(address && typeof address !== "string");
 	try {
@@ -79,10 +77,7 @@ test("MCP設定は不在なら空、秘密は管理者専用ファイルに限�
 		await chmod(path, 0o644);
 		await assert.rejects(readMcpConfig(path), /owner-only permissions/);
 		await chmod(path, 0o600);
-		assert.equal(
-			(await readMcpConfig(path)).servers.local?.timeoutMs,
-			20_000,
-		);
+		assert.equal((await readMcpConfig(path)).servers.local?.timeoutMs, 20_000);
 	} finally {
 		await rm(dir, { recursive: true });
 	}
@@ -112,10 +107,20 @@ test("実MCPの一覧・認証・呼出し・失敗・上限と取消を扱う",
 	try {
 		const secret = registry.tools.local_get_secret_word;
 		assert(secret?.execute);
-		assert(
-			!JSON.stringify(secret.inputSchema).includes("fixture-mcp-token"),
+		assert(!JSON.stringify(secret.inputSchema).includes("fixture-mcp-token"));
+		const result = await secret.execute(
+			{},
+			{
+				observe: noopObserve,
+				agent: {
+					agentId: "test",
+					toolCallId: "call-1",
+					messages: [],
+					suspend: async () => {},
+					threadId: "sincromisor:session-tool",
+				},
+			},
 		);
-		const result = await secret.execute({}, { observe: noopObserve });
 		assert(JSON.stringify(result).includes("琥珀の月583"));
 		const fail = registry.tools.local_fail;
 		assert(fail?.execute);
@@ -144,6 +149,12 @@ test("実MCPの一覧・認証・呼出し・失敗・上限と取消を扱う",
 		);
 		assert.equal(finished.length, 4);
 		assert.equal(finished[0].outcome, "success");
+		assert.equal(finished[0].session_id, "session-tool");
+		assert.equal(
+			events.find((event) => event.event === "mcp_tool_started")?.session_id,
+			"session-tool",
+		);
+		assert.equal(finished[1].session_id, undefined);
 		assert.equal(finished[1].outcome, "failed");
 		assert.equal(finished[1].level, "error");
 		assert.equal(finished[2].reason, "timeout");

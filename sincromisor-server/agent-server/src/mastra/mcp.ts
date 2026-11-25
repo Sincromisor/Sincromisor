@@ -46,11 +46,7 @@ export async function readMcpConfig(path: string) {
 	try {
 		data = await readFile(path, "utf8");
 	} catch (error) {
-		if (
-			error instanceof Error &&
-			"code" in error &&
-			error.code === "ENOENT"
-		)
+		if (error instanceof Error && "code" in error && error.code === "ENOENT")
 			return parseMcpConfig({ servers: {} });
 		throw error;
 	}
@@ -132,11 +128,12 @@ export async function connectMcp(
 					...tool,
 					execute: async (input, context) => {
 						const started = performance.now();
+						// Agentの実行コンテキストが会話threadを持つ。requestContextには未設定の場合がある。
 						const sessionId = conversationId({
 							memory: {
-								thread: context?.requestContext?.get(
-									"mastra__threadId",
-								),
+								thread:
+									context?.agent?.threadId ??
+									context?.requestContext?.get("mastra__threadId"),
 							},
 						});
 						const ids = sessionId ? { session_id: sessionId } : {};
@@ -154,9 +151,7 @@ export async function connectMcp(
 								"isError" in result &&
 								result.isError === true;
 							logger[failed ? "error" : "info"](
-								failed
-									? "MCP tool failed"
-									: "MCP tool succeeded",
+								failed ? "MCP tool failed" : "MCP tool succeeded",
 								{
 									event: "mcp_tool_finished",
 									...ids,
@@ -180,10 +175,7 @@ export async function connectMcp(
 									...ids,
 									server: id,
 									tool: name,
-									outcome:
-										reason === "cancelled"
-											? "cancelled"
-											: "failed",
+									outcome: reason === "cancelled" ? "cancelled" : "failed",
 									...fields,
 									reason,
 									duration_ms: performance.now() - started,

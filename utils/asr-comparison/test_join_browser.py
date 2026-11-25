@@ -5,11 +5,44 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from join_browser import agent_result, join_turns
+from join_browser import agent_result, join_turns, playback_intervals
 from trial_clock import map_wall
 
 
 class BrowserMeasurementTest(unittest.TestCase):
+    def test_clock_uncertainty_does_not_hide_large_inversion(self):
+        turn = {
+            "clock_before": {
+                "browser_ms": 0,
+                "host_monotonic_ms": 1000,
+                "round_trip_ms": 100,
+            },
+            "clock_after": {
+                "browser_ms": 1000,
+                "host_monotonic_ms": 2000,
+                "round_trip_ms": 80,
+            },
+            "input": {
+                "sample_rate": 1000,
+                "scheduled_browser_ms": 100,
+                "last_voiced_sample": 100,
+            },
+            "first_phrase": {"browser_ms": 500},
+            "audio_start": {"browser_ms": 600},
+        }
+        samples = [{"wall_ms": t, "monotonic_ns": t * 1_000_000} for t in (1000, 2000)]
+        for voice, expected in [
+            (1490, "ordered"),
+            (1520, "within_clock_uncertainty"),
+            (1600, "unobserved_or_clock_discontinuity"),
+        ]:
+            result = playback_intervals(
+                turn, {"wall_ms": 1300}, {"wall_ms": voice}, samples
+            )
+            assert result["clock_alignment"] == expected
+            assert result["browser_clock_uncertainty_ms"] == 50
+            assert (result["endpoint_to_browser_phrase_ms"] is None) == (voice == 1600)
+
     def test_clock_step(self):
         for step in (200, -200):
             samples = [
