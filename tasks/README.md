@@ -252,7 +252,7 @@ closed_at: null
 | `npm run tasks:close -- <task-dir> verdict=PASS attempts=1`                 | メタデータを更新し、自タスクディレクトリの完了処理コミットを行う                        |
 | `npm run tasks:reindex`                                                     | 全カテゴリ `index.md` を再生成し、変更があればコミットする                              |
 | `npm run git:hooks:install`                                                 | コミットメッセージ検査用のGitフックを有効にする                                         |
-| `npm run tasks:metrics`                                                     | タスクの所要時間とエージェント実績を集計する                                            |
+| `npm run tasks:metrics [-- --category=<category>] [-- --all]`               | タスクの所要時間とエージェント実績を集計する（進行中＋直近完了、移行統計分離）          |
 | `npm run gate`                                                              | `package.json` の `gateSteps` をキャッシュ付きで実行する                                |
 | `npm run eval:worktree -- add <sha>`                                        | 指定コミットの一時ワークツリーを作る                                                    |
 | `npm run eval:worktree -- add <sha> --branch codex/<task-id>`               | 実装用の名前付きワークツリーを作る                                                      |
