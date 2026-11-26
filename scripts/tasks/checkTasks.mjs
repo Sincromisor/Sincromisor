@@ -85,6 +85,59 @@ async function collectTaskDirs(root) {
     return dirs.sort((a, b) => a.dir.localeCompare(b.dir));
 }
 
+/**
+ * タスク間の有向辺（`depends_on` または `superseded_by`）から自己参照・循環参照を検出する。
+ *
+ * 同一の閉路を探索開始点の違いで重複報告しないよう、閉路内の辞書順最小IDを起点に回転して正規化する。
+ * 存在しない参照先は個別検査で報告済みのため、ここでは実在するタスク間の辺だけを辿る。
+ *
+ * @param {Map<string, { dir: string, meta: import("./lib.mjs").TaskMeta }>} taskMap
+ * @param {(meta: import("./lib.mjs").TaskMeta) => string[]} getTargets
+ * @returns {Array<{ startId: string, path: string }>}
+ */
+function findGraphCycles(taskMap, getTargets) {
+    /** @type {Map<string, number>} 0/未登録=未訪問, 1=訪問中, 2=訪問完了 */
+    const state = new Map();
+    /** @type {string[]} */
+    const stack = [];
+    const seen = new Set();
+    /** @type {Array<{ startId: string, path: string }>} */
+    const cycles = [];
+
+    function visit(id) {
+        state.set(id, 1);
+        stack.push(id);
+        const entry = taskMap.get(id);
+        const targets = entry ? getTargets(entry.meta) : [];
+        for (const nextId of targets) {
+            if (!taskMap.has(nextId)) continue;
+            const nextState = state.get(nextId) ?? 0;
+            if (nextState === 1) {
+                const loop = stack.slice(stack.indexOf(nextId));
+                let minIdx = 0;
+                for (let i = 1; i < loop.length; i++) {
+                    if (loop[i].localeCompare(loop[minIdx]) < 0) minIdx = i;
+                }
+                const rotated = [...loop.slice(minIdx), ...loop.slice(0, minIdx)];
+                const path = [...rotated, rotated[0]].join(" -> ");
+                if (!seen.has(path)) {
+                    seen.add(path);
+                    cycles.push({ startId: rotated[0], path });
+                }
+            } else if (nextState === 0) {
+                visit(nextId);
+            }
+        }
+        stack.pop();
+        state.set(id, 2);
+    }
+
+    for (const id of [...taskMap.keys()].sort()) {
+        if ((state.get(id) ?? 0) === 0) visit(id);
+    }
+    return cycles;
+}
+
 const taskDirs = await collectTaskDirs(TASKS_ROOT);
 const issues = [];
 const metas = new Map();
@@ -157,12 +210,35 @@ for (const task of taskDirs) {
 }
 
 for (const { meta } of metas.values()) {
+    const isActive = !TERMINAL_STATUSES.includes(meta.status);
     for (const dependency of meta.depends_on) {
-        if (!metas.has(dependency)) addIssue(issues, meta.id, `depends_on references missing task: ${dependency}`);
+        const depEntry = metas.get(dependency);
+        if (!depEntry) {
+            addIssue(issues, meta.id, `depends_on references missing task: ${dependency}`);
+            continue;
+        }
+        // 完了済みタスクの過去依存は履歴として許容し、進行中タスクの無効依存のみ更新を促す。
+        if (
+            isActive &&
+            (depEntry.meta.status === "cancelled" || depEntry.meta.status === "superseded")
+        ) {
+            addIssue(
+                issues,
+                meta.id,
+                `depends_on references ${depEntry.meta.status} task ${dependency} (update or remove dependency)`,
+            );
+        }
     }
     if (meta.superseded_by && !metas.has(meta.superseded_by)) {
         addIssue(issues, meta.id, `superseded_by references missing task: ${meta.superseded_by}`);
     }
+}
+
+for (const cycle of findGraphCycles(metas, (meta) => meta.depends_on)) {
+    addIssue(issues, cycle.startId, `depends_on cycle detected: ${cycle.path}`);
+}
+for (const cycle of findGraphCycles(metas, (meta) => (meta.superseded_by ? [meta.superseded_by] : []))) {
+    addIssue(issues, cycle.startId, `superseded_by cycle detected: ${cycle.path}`);
 }
 
 if (issues.length > 0) {

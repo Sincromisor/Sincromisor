@@ -208,6 +208,7 @@ closed_at: null
 - `reviewed_sha` は過去タスクと外部ツール向けの互換フィールドである。通常の `/run-task` は現在のコードを直接確認し、この値をゲート条件に使わない。
 - `review` と `verdict` は `status` と分け、二重管理を避ける。
 - `superseded` では `superseded_by` に後継タスク ID を入れる。
+- `depends_on` と `superseded_by` の自己参照・循環参照は `tasks:check` で拒否する。非終端（`open` / `blocked`）のタスクが `cancelled` または `superseded` のタスクに依存している場合は、依存先を後継タスクへ更新するか除去する。
 
 ### 失敗時の調査と継続
 
