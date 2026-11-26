@@ -1,41 +1,11 @@
 /** 比較試験の間だけ疑似マイクを差し替え、画面・返却音・通信を同じ時計で観測する。 */
 
-type WireObservation = {
-	browser_ms: number;
-	message_id: string;
-	text: string;
-};
-
-type BrowserText = WireObservation & {
-	received_browser_ms: number;
-	final: null;
-};
-
-type WireText = {
-	message_id: string;
-	message_type: string;
-	speech_id: number;
-	message: string;
-};
-
-type TurnObservation = {
-	speech_id: number | null;
-	user_wire: WireObservation[];
-	caption: BrowserText[];
-	assistant: BrowserText[];
-	first_phrase: { browser_ms: number; text: string } | null;
-	first_telop: { browser_ms: number; text: string } | null;
-	audio_start: { browser_ms: number; peak: number; window_ms: number } | null;
-	response_end_browser_ms: number | null;
-	unexpected_speech_id: number | null;
-	last_readable_phrase: string | null;
-	last_telop_text: string | null;
-	last_readable_telop: string | null;
-};
+import type { TurnObservation, WireText } from "./browser_observation_types.ts";
 
 type BrowserProbe = {
 	ready(): boolean;
 	send(samples: number[]): number;
+	armNext(pcm: number[]): void;
 	done(): boolean;
 	read(): TurnObservation[];
 };
@@ -47,34 +17,16 @@ declare global {
 }
 
 /** Playwrightから単独で注入する。音声処理の寿命は試験用ページと一致する。 */
-export function installBrowserProbe(sampleRate: number): void {
-	const audio = new AudioContext();
-	const microphone = audio.createMediaStreamDestination();
-	// 素材の間も実マイクと同様に無音を供給する。ページの終了時に音声グラフごと破棄する。
-	const silence = audio.createConstantSource();
-	silence.offset.value = 0;
-	silence.connect(microphone);
-	silence.start();
-	const probeInput = microphone.stream.getAudioTracks()[0];
-	if (!probeInput) throw new Error("Missing synthetic microphone");
-
-	// 専用ブラウザーの疑似デバイスから映像と許可処理を得て、音声だけを入力素材へ置き換える。
-	const nativeGetUserMedia = navigator.mediaDevices.getUserMedia.bind(
-		navigator.mediaDevices,
-	);
-	navigator.mediaDevices.getUserMedia = async (constraints) => {
-		const stream = await nativeGetUserMedia(constraints);
-		for (const track of stream.getAudioTracks()) {
-			stream.removeTrack(track);
-			track.stop();
-			stream.addTrack(probeInput.clone());
-		}
-		return stream;
-	};
+export function installBrowserProbe(): void {
+	// reason: 関数をそのままページへ注入するため、観測器の状態と補助関数を同一クロージャーに置く。
+	const input = window.sincroInputProbe;
+	const audio = input.audio;
 
 	const turns: TurnObservation[] = [];
+	const connectionStates: { browser_ms: number; state: string }[] = [];
+	let nextInput: number[] | undefined;
 	let lastActivity = 0;
-	let lastResponse: WireText | undefined;
+	let lastPlaybackSample = 0;
 	const channels = new Map<string, RTCDataChannel>();
 	const pending = new Map<string, { payload: WireText; received: number }>();
 	let connection: RTCPeerConnection | undefined;
@@ -86,12 +38,11 @@ export function installBrowserProbe(sampleRate: number): void {
 	const readTurn = () => turns.at(-1);
 
 	function receiveText(payload: WireText, received: number): void {
-		const turn = readTurn();
+		const turn =
+			turns.find((t) => t.speech_id === payload.speech_id) ?? readTurn();
 		if (!turn || !Number.isSafeInteger(payload.speech_id)) return;
 		if (payload.message_type === "user") {
 			// 2つの入力を同じ発話として扱う状態では比較が成立しない。
-			if (turns.slice(0, -1).some((old) => old.speech_id === payload.speech_id))
-				return;
 			turn.speech_id ??= payload.speech_id;
 			if (turn.speech_id !== payload.speech_id)
 				turn.unexpected_speech_id = payload.speech_id;
@@ -110,18 +61,20 @@ export function installBrowserProbe(sampleRate: number): void {
 			// 現行の文章処理は読み上げ可能な句を最初の空でない本文として送る。
 			turn.first_phrase ??= { browser_ms: received, text: payload.message };
 			if (
-				lastResponse?.message_id === payload.message_id &&
-				lastResponse.message === payload.message
+				turn.last_response?.message_id === payload.message_id &&
+				turn.last_response.message === payload.message
 			) {
 				// 現行の文章処理は末尾に同じ累積本文を送り、履歴を確定する。
 				turn.response_end_browser_ms = received;
 			} else {
-				const phrase = payload.message.slice(lastResponse?.message.length ?? 0);
+				const phrase = payload.message.slice(
+					turn.last_response?.message.length ?? 0,
+				);
 				// 絵文字・句読点だけの末尾は、読み上げ可能な句の完了を表さない。
 				// 最後の読み上げ可能な句を保持し、本文の確定と再生後の静音は別に待つ。
 				if (/[\p{L}\p{N}]/u.test(phrase))
 					turn.last_readable_phrase = phrase.trim();
-				lastResponse = payload;
+				turn.last_response = payload;
 			}
 		}
 		lastActivity = received;
@@ -132,7 +85,15 @@ export function installBrowserProbe(sampleRate: number): void {
 	RTCPeerConnection.prototype.createDataChannel = function (label, options) {
 		const channel = nativeCreateDataChannel.call(this, label, options);
 		if (label !== "text_ch" && label !== "telop_ch") return channel;
+		if (connection !== this)
+			this.addEventListener("connectionstatechange", () => {
+				connectionStates.push({
+					browser_ms: performance.now(),
+					state: this.connectionState,
+				});
+			});
 		connection = this;
+		input.attach(this);
 		channels.set(label, channel);
 		channel.addEventListener("message", ({ data }) => {
 			if (connection !== this || channels.get(label) !== channel) return;
@@ -143,13 +104,20 @@ export function installBrowserProbe(sampleRate: number): void {
 				receiveText(payload, received);
 				return;
 			}
-			const turn = readTurn();
+			const turn = turns.find((t) => t.speech_id === payload.speech_id);
 			if (!turn || !payload.message) return;
-			if (
-				turns.slice(0, -1).some((old) => old.speech_id === payload.speech_id)
-			) {
-				turn.unexpected_speech_id = payload.speech_id;
-			}
+			turn.telop_wire.push({
+				browser_ms: received,
+				speech_id: payload.speech_id,
+				text: payload.message,
+				mora: {
+					timestamp: payload.timestamp,
+					vowel: payload.vowel,
+					text: payload.text,
+					length: payload.length,
+					new_text: payload.new_text,
+				},
+			});
 			if (turn.speech_id === payload.speech_id) {
 				turn.first_telop ??= { browser_ms: received, text: payload.message };
 				turn.last_telop_text = payload.message.trim();
@@ -162,9 +130,9 @@ export function installBrowserProbe(sampleRate: number): void {
 	};
 
 	function paintText(now: number): void {
-		const turn = readTurn();
-		if (!turn) return;
 		for (const [id, { payload, received }] of pending) {
+			const turn = turns.find((t) => t.speech_id === payload.speech_id);
+			if (!turn) continue;
 			const body = document.querySelector<HTMLElement>(
 				`#sincroChatBox article[data-message-id="${CSS.escape(id)}"] p`,
 			);
@@ -234,12 +202,18 @@ export function installBrowserProbe(sampleRate: number): void {
 		analyser.getFloatTimeDomainData(samples);
 		let peak = 0;
 		for (const value of samples) peak = Math.max(peak, Math.abs(value));
+		const samplingGap = now - lastPlaybackSample;
+		lastPlaybackSample = now;
+		turn.playback.push({ browser_ms: now, peak });
 		if (peak < 0.002) return;
-		turn.audio_start ??= {
-			browser_ms: now,
-			peak,
-			window_ms: (samples.length * 1000) / audio.sampleRate,
-		};
+		// 混合された返却波形に発話IDはない。重複条件の第2応答へ帰属させない。
+		if (!turn.overlapping && turn.first_phrase)
+			turn.audio_start ??= {
+				browser_ms: now,
+				peak,
+				window_ms: (samples.length * 1000) / audio.sampleRate,
+				sampling_gap_ms: samplingGap,
+			};
 		lastActivity = now;
 	}
 
@@ -247,19 +221,25 @@ export function installBrowserProbe(sampleRate: number): void {
 		const now = performance.now();
 		paintText(now);
 		samplePlayback(now);
+		// 制御側の時計同期やIPCを挟むと短い応答が終わるため、同じフレームで次を送る。
+		if (
+			nextInput &&
+			readTurn()?.input_observation.ended &&
+			readTurn()?.audio_start
+		) {
+			const pcm = nextInput;
+			nextInput = undefined;
+			window.sincroBrowserProbe.send(pcm);
+		}
 		requestAnimationFrame(observeFrame);
 	}
 
 	const ready = () =>
-		audio.state === "running" &&
+		input.ready() &&
 		connection?.connectionState === "connected" &&
 		channels.get("text_ch")?.readyState === "open" &&
 		channels.get("telop_ch")?.readyState === "open" &&
 		observedAudio !== undefined;
-	document.addEventListener("click", () => void audio.resume(), {
-		once: true,
-		capture: true,
-	});
 	requestAnimationFrame(observeFrame);
 	window.sincroBrowserProbe = {
 		ready,
@@ -269,9 +249,15 @@ export function installBrowserProbe(sampleRate: number): void {
 				throw new Error("RTC session changed between the recorded turns");
 			}
 			replayConnection = connection;
-			pending.clear();
-			lastResponse = undefined;
+			const overlapping = turns.length > 0 && !window.sincroBrowserProbe.done();
+			const observation = input.send(pcm);
 			turns.push({
+				accepted_browser_ms: performance.now(),
+				input_observation: observation,
+				connection_states: connectionStates,
+				overlapping,
+				telop_wire: [],
+				playback: [],
 				speech_id: null,
 				user_wire: [],
 				caption: [],
@@ -285,44 +271,47 @@ export function installBrowserProbe(sampleRate: number): void {
 				last_telop_text: null,
 				last_readable_telop: null,
 			});
-			const buffer = audio.createBuffer(1, pcm.length, sampleRate);
-			const float = buffer.getChannelData(0);
-			for (let index = 0; index < pcm.length; index++)
-				float[index] = pcm[index] / 32768;
-			const source = audio.createBufferSource();
-			source.buffer = buffer;
-			source.connect(microphone);
-			source.addEventListener("ended", () => source.disconnect(), {
-				once: true,
-			});
-			const before = performance.now();
-			const audioNow = audio.currentTime;
-			const after = performance.now();
-			const scheduled = audioNow + 0.1;
-			// 疑似マイクはスピーカーを通らない。グラフの現在時刻を直接ページ時計で挟む。
-			lastActivity = after;
-			source.start(scheduled);
-			return (before + after) / 2 + (scheduled - audioNow) * 1000;
+			lastActivity = performance.now();
+			return lastActivity; // 受付時刻のみ。最後の有声音は音声スレッドの実測を使う。
 		},
 		done() {
-			const turn = readTurn();
-			if (replayConnection !== connection) {
-				throw new Error("RTC session changed during playback");
+			if (
+				replayConnection !== connection ||
+				connection?.connectionState !== "connected"
+			) {
+				throw new Error("RTC transport disconnected during playback");
 			}
-			if (turn?.unexpected_speech_id != null) {
+			if (turns.some((turn) => turn.unexpected_speech_id != null)) {
 				throw new Error(
 					"Audio playback overlapped an unexpected speech identifier",
 				);
 			}
 			return Boolean(
-				turn?.caption.length &&
-					turn.assistant.length &&
-					turn.audio_start &&
-					turn.response_end_browser_ms !== null &&
-					turn.last_readable_phrase &&
-					turn.last_readable_telop === turn.last_readable_phrase &&
-					performance.now() - lastActivity >= 2_000,
+				turns.length &&
+					turns.every(
+						(turn) =>
+							turn.input_observation.ended &&
+							!turn.input_observation.error &&
+							turn.caption.length &&
+							turn.assistant.length &&
+							(turn.audio_start ||
+								(turn.overlapping &&
+									turn.first_telop &&
+									turn.playback.some(
+										(s) =>
+											s.peak >= 0.002 &&
+											s.browser_ms >=
+												(turn.first_telop?.browser_ms ?? Infinity),
+									))) &&
+							turn.response_end_browser_ms !== null &&
+							turn.last_readable_phrase &&
+							turn.last_readable_telop === turn.last_readable_phrase &&
+							performance.now() - lastActivity >= 2_000,
+					),
 			);
+		},
+		armNext: (pcm) => {
+			nextInput = pcm;
 		},
 		read: () => turns,
 	};

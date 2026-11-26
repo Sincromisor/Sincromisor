@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from browser_trial_analysis import overlap_evidence, serial_reference, trial_failures
 from join_browser import join_turns, session_events
 
 
@@ -52,7 +53,10 @@ def service_groups(project: str) -> dict[str, tuple[str, Path]]:
             raise ValueError("同名サービスの複数レプリカは区別できない")
         root = Path("/sys/fs/cgroup")
         systemd = root / "system.slice" / f"docker-{cid}.scope"
-        selected[name] = (cid, systemd if systemd.exists() else root / "docker" / cid)
+        group = systemd if systemd.exists() else root / "docker" / cid
+        if not (group / "cpu.stat").is_file():
+            raise ValueError("同一ホストのcgroupを確認できないサービスがある")
+        selected[name] = (cid, group)
     if not {"sincro-rtc", "speech-extractor", "agent-server"} <= selected.keys():
         raise ValueError("対象のローカルComposeサービスが見つからない")
     return selected
@@ -135,19 +139,126 @@ def fixture_snapshot(url: str) -> dict:
 
 def main() -> None:
     """外部から準備した実サービスへ接続し、新規の非公開ディレクトリにだけ記録する。"""
+    args = _parse_args()
+    os.umask(0o077)
+    output = Path(args.output)
+    output.mkdir(mode=0o700, exist_ok=False)
+    conditions = json.loads(args.conditions.read_text())
+    if not all(
+        k in conditions
+        for k in (
+            "instructions",
+            "history",
+            "tools",
+            "generation",
+            "cache",
+            "initialization",
+            "model",
+        )
+    ):
+        raise ValueError(
+            "指示・履歴・ツール・生成・キャッシュ・初期化・モデルの比較条件が必要"
+        )
+    (output / "conditions.json").write_text(
+        json.dumps(conditions, ensure_ascii=False, indent=2)
+    )
+    groups = service_groups(args.project)
+    initial = fixture_snapshot(args.calls_url)
+    since = datetime.now(UTC).isoformat()
+    browser_file, exit_code = _capture_browser(args, groups, output)
+    if not browser_file.exists() or not browser_file.stat().st_size:
+        raise RuntimeError("ブラウザーから試行記録を取得できない")
+    run = json.loads(browser_file.read_text())
+    if not run["session_id"]:
+        raise RuntimeError("セッションを開始できない")
+    if (
+        run.get("clock_host_id")
+        != Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    ):
+        raise ValueError("ブラウザー制御と資源観測は同じホストの単調時計を必要とする")
+    events = session_events(groups, since, run["session_id"])
+    final = fixture_snapshot(args.calls_url)
+    offset = len(initial["calls"])
+    calls = (
+        final["calls"][offset:]
+        if final["instance_id"] == initial["instance_id"]
+        and final["calls"][:offset] == initial["calls"]
+        else None
+    )
+    samples = [
+        json.loads(line)
+        for line in (output / "resources.jsonl").read_text().splitlines()
+    ]
+    joined = join_turns(run, events, Path(args.database), samples, calls)
+    overlap = overlap_evidence(run, events)
+    paired = None
+    reference_error = None
+    if args.overlap:
+        try:
+            paired = serial_reference(args.serial_reference, run, conditions)
+        except (ValueError, KeyError, OSError) as error:
+            # 対照が無効でも、この試行の取得済み原本を必ず保存する。
+            reference_error = str(error)
+    (output / "comparison.json").write_text(
+        json.dumps(
+            {
+                "trial_id": run["trial_id"],
+                "session_id": run["session_id"],
+                "resources": "resources.jsonl",
+                "browser": "browser.json",
+                "conditions": conditions,
+                "browser_exit_code": exit_code,
+                "failure_categories": trial_failures(joined, events),
+                "overlap": overlap,
+                "serial_reference": paired,
+                "serial_reference_error": reference_error,
+                "turns": joined,
+                "events": events,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    if (
+        exit_code
+        or trial_failures(joined, events)
+        or any(not all(t["observed"].values()) for t in joined)
+        or (
+            args.overlap
+            and (
+                not paired
+                or not overlap
+                or not overlap["previous_playback_continued"]
+                or not overlap["recognition_during_previous_playback"]
+                or overlap["synthesis_recognition_overlap_ms"] is None
+                or not overlap["receive_continuity"]
+            )
+        )
+    ):
+        raise RuntimeError("必須観測に欠測がある。comparison.jsonを確認すること")
+
+
+def _parse_args() -> argparse.Namespace:
+    """必須の条件記録と、重複試行の直列対照を開始前に要求する。"""
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("project", "origin", "inputs", "output", "database"):
         parser.add_argument("--" + option, required=True)
     parser.add_argument("--calls-url", required=True)
+    parser.add_argument("--conditions", required=True, type=Path)
+    parser.add_argument("--overlap", action="store_true")
+    parser.add_argument("--serial-reference", type=Path)
     parser.add_argument("--gpu-command", default=shutil.which("nvidia-smi"))
     parser.add_argument("fixtures", nargs="*", default=["name", "recall"])
     args = parser.parse_args()
-    os.umask(0o077)
-    output = Path(args.output)
-    output.mkdir(mode=0o700, exist_ok=False)
-    groups = service_groups(args.project)
-    initial = fixture_snapshot(args.calls_url)
-    since = datetime.now(UTC).isoformat()
+    if args.overlap and not args.serial_reference:
+        parser.error("重複試行には同条件の --serial-reference が必要")
+    return args
+
+
+def _capture_browser(
+    args: argparse.Namespace, groups: dict[str, tuple[str, Path]], output: Path
+) -> tuple[Path, int]:
+    """ブラウザーの寿命に合わせて資源を採取し、失敗時もプロセスを回収する。"""
     script = Path(__file__).with_name("browser_probe.ts")
     browser_file = output / "browser.json"
     with (output / "resources.jsonl").open("x") as stream:
@@ -169,6 +280,7 @@ def main() -> None:
                 args.inputs,
                 str(browser_file),
                 *args.fixtures,
+                *(["--overlap"] if args.overlap else []),
             ]
         ) as browser:
             try:
@@ -180,41 +292,7 @@ def main() -> None:
                     browser.terminate()
                 browser.wait()
         sample()
-    if not browser_file.exists() or not browser_file.stat().st_size:
-        raise RuntimeError("ブラウザーから試行記録を取得できない")
-    run = json.loads(browser_file.read_text())
-    if not run["session_id"]:
-        raise RuntimeError("セッションを開始できない")
-    events = session_events(groups, since, run["session_id"])
-    final = fixture_snapshot(args.calls_url)
-    offset = len(initial["calls"])
-    calls = (
-        final["calls"][offset:]
-        if final["instance_id"] == initial["instance_id"]
-        and final["calls"][:offset] == initial["calls"]
-        else None
-    )
-    samples = [
-        json.loads(line)
-        for line in (output / "resources.jsonl").read_text().splitlines()
-    ]
-    joined = join_turns(run, events, Path(args.database), samples, calls)
-    (output / "comparison.json").write_text(
-        json.dumps(
-            {
-                "trial_id": run["trial_id"],
-                "session_id": run["session_id"],
-                "resources": "resources.jsonl",
-                "browser": "browser.json",
-                "turns": joined,
-                "events": events,
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-    )
-    if browser.returncode or any(not all(t["observed"].values()) for t in joined):
-        raise RuntimeError("必須観測に欠測がある。comparison.jsonを確認すること")
+    return browser_file, browser.returncode
 
 
 if __name__ == "__main__":

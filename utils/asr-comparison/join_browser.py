@@ -1,4 +1,4 @@
-"""直列二発話のブラウザー時刻・サービスの処理段階・保存済みの会話を照合する。"""
+"""試験発話のブラウザー時刻・サービスの処理段階・保存済みの会話を照合する。"""
 
 import json
 import sqlite3
@@ -7,7 +7,11 @@ from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
 
-from trial_clock import browser_to_host, map_wall
+from browser_agent_result import agent_result
+from browser_intervals import playback_intervals
+from browser_trial_analysis import receive_continuity
+from input_validity import input_validity
+from trial_clock import wall_window_valid
 
 # 本文を含む汎用ログは持ち出さず、区間と成否の照合に使う既存の属性を選ぶ。
 FIELDS = {
@@ -28,9 +32,19 @@ FIELDS = {
     "server",
     "tool",
     "end_of_response",
+    "samples",
+    "bytes",
+    "chunk_index",
+    "mora_count",
+    "request_id",
+    "request_number",
+    "cache",
+    "operation",
 }
 EVENTS = {
     "speech_endpoint",
+    "browser_diagnostic",
+    "websocket_finished",
     "turn_inference",
     "recognition_execution",
     "agent_request_started",
@@ -39,6 +53,12 @@ EVENTS = {
     "memory_operation",
     "mcp_tool_started",
     "mcp_tool_finished",
+    "synthesis_processing",
+    "synthesis_operation",
+    "synthesis_received",
+    "synthesis_generated",
+    "synthesis_delivery",
+    "synthesis_engine_complete",
 }
 STAGES = {
     "recognition_request_sent",
@@ -112,119 +132,6 @@ def final_caption(turn: dict, own: list[dict]) -> dict | None:
     }
 
 
-def agent_result(
-    turn: dict,
-    trace_events: list[dict],
-    history: list,
-    calls: list[dict] | None,
-    endpoint: dict | None,
-) -> dict:
-    """直列再生の区間と要求数で発話IDのないMCPとDBの操作を照合する。"""
-    before, after = turn.get("clock_before"), turn.get("clock_after")
-    # 要求と保存の帰属には発話を挟んだホスト壁時計を使用。区間が重なれば最後に欠測とする。
-    lo = before["node_wall_ms"] if before else float("inf")
-    hi = after["node_wall_ms"] if after else -float("inf")
-    trace = [
-        e
-        for e in trace_events
-        if e["service"] == "agent-server" and lo <= e["wall_ms"] <= hi
-    ]
-    requests = [e for e in trace if e.get("event") == "agent_request_started"]
-    matched = (
-        len(requests) == 1
-        and endpoint
-        and endpoint["wall_ms"] <= requests[0]["wall_ms"]
-    )
-    writes = [
-        e
-        for e in trace
-        if e.get("stage") == "write_messages" and e.get("outcome") == "success"
-    ]
-    roles = [
-        role
-        for role, stamp in history
-        if lo <= datetime.fromisoformat(stamp).timestamp() * 1000 <= hi
-    ]
-    saved = bool(
-        matched
-        and writes
-        and roles.count("user") == 1
-        and roles[0] == "user"
-        and roles[-1] == "assistant"
-    )
-    model = bool(
-        matched
-        and any(
-            e.get("event") == "llm_request" and e.get("outcome") == "success"
-            for e in trace
-        )
-    )
-    tool_logs = [
-        e for e in trace if e.get("event") in {"mcp_tool_started", "mcp_tool_finished"}
-    ]
-    operations = (
-        [c for c in calls if lo <= c["wall_ms"] <= hi]
-        if calls is not None and matched
-        else None
-    )
-    tool_observed = operations is not None and len(operations) == sum(
-        e["event"] == "mcp_tool_started" for e in tool_logs
-    )
-    return {
-        "tools": operations,
-        "tool_stages": tool_logs,
-        "history_roles": roles,
-        "history_saved_wall_ms": writes[-1]["wall_ms"] if saved else None,
-        "observed": {"saved_history": saved, "tools": tool_observed, "model": model},
-    }
-
-
-def playback_intervals(
-    turn: dict, endpoint: dict | None, voice: dict | None, samples: list[dict]
-) -> dict:
-    """処理段階とブラウザーの時計が因果順に対応する場合だけ遅延を返す。"""
-    phrase, audio = turn["first_phrase"], turn["audio_start"]
-    rate = turn["input"]["sample_rate"]
-    start = turn["input"]["scheduled_browser_ms"]
-    last = (
-        browser_to_host(start + 1000 * turn["input"]["last_voiced_sample"] / rate, turn)
-        if start is not None
-        else None
-    )
-    end = map_wall(endpoint["wall_ms"], samples) if endpoint else None
-    first = browser_to_host(phrase["browser_ms"], turn) if phrase else None
-    voice_host = map_wall(voice["wall_ms"], samples) if voice else None
-    # 最短往復の中点でも非対称な通信待ちが残る。前後2点の半往復幅の大きい方を
-    # 対応付け誤差として示す（点間の時計は線形）。明らかな順序逆転は欠測のままにする。
-    clocks = [turn.get("clock_before"), turn.get("clock_after")]
-    uncertainty = (
-        max(c["round_trip_ms"] for c in clocks if c is not None) / 2
-        if all(c and "round_trip_ms" in c for c in clocks)
-        else 0
-    )
-    onset_delay = phrase_delay = None
-    alignment = "unobserved_or_clock_discontinuity"
-    if (
-        last is not None
-        and end is not None
-        and voice_host is not None
-        and first is not None
-        and last <= end <= voice_host <= first + uncertainty
-        and end <= first
-    ):
-        onset_delay, phrase_delay = end - last, first - end
-        alignment = "ordered" if voice_host <= first else "within_clock_uncertainty"
-    return {
-        "clock_alignment": alignment,
-        "browser_clock_uncertainty_ms": uncertainty,
-        "last_voiced_to_endpoint_ms": onset_delay,
-        "endpoint_to_browser_phrase_ms": phrase_delay,
-        "phrase_to_output_ms": audio["browser_ms"] - phrase["browser_ms"]
-        if audio and phrase
-        else None,
-    }
-
-
 def join_turns(
     run: dict,
     events: list[dict],
@@ -232,51 +139,77 @@ def join_turns(
     samples: list[dict],
     calls: list[dict] | None,
 ) -> list[dict]:
-    """直列に送った試験入力を既存の発話ID・単調時計・専用スレッドの行に結び付ける。"""
+    """試験入力を既存の発話ID・単調時計・専用スレッドの行に結び付ける。"""
     with sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True) as conn:
         history = conn.execute(
             'SELECT role, "createdAt" FROM mastra_messages WHERE thread_id=? ORDER BY "createdAt", rowid',
             ("sincromisor:" + run["session_id"],),
         ).fetchall()
     records: list[dict] = []
-    for turn in run["turns"]:
+    requests = [
+        e
+        for e in events
+        if e["service"] == "agent-server" and e.get("event") == "agent_request_started"
+    ]
+    for index, turn in enumerate(run["turns"]):
         sid = turn["speech_id"]
         own = [e for e in events if sid is not None and e.get("speech_id") == sid]
         end_events = [e for e in own if e.get("event") == "speech_endpoint"]
         endpoint = end_events[0] if len(end_events) == 1 else None
         caption = final_caption(turn, own)
-        final_seq = [
-            e["sequence_id"]
-            for e in own
-            if e.get("stage") == "recognition_request_sent" and e.get("confirmed")
-        ]
-        voice = next(
-            (
-                e
-                for e in events
-                if e.get("stage") == "processor_result_received"
-                and e.get("voice_text_present")
-                and e.get("sequence_id") in final_seq
-            ),
-            None,
+        voice = _voice_event(own, events)
+        # 重複時のブラウザー観測窓は重なるため、連続したAgent受付で帰属を分ける。
+        # 1入力1要求を全体で確認し、余分な要求があれば後段で全帰属を無効にする。
+        agent_turn = turn
+        if run.get("mode") == "overlap" and len(requests) == len(run["turns"]):
+            hi = (
+                requests[index + 1]["wall_ms"] - 0.001
+                if index + 1 < len(requests)
+                else turn["clock_after"]["node_wall_ms"]
+            )
+            agent_turn = {
+                **turn,
+                "clock_before": {"node_wall_ms": requests[index]["wall_ms"]},
+                "clock_after": {"node_wall_ms": hi},
+            }
+        agent = agent_result(agent_turn, events, history, calls, endpoint)
+        agent["observed"].update(_browser_observations(turn, caption, endpoint, voice))
+        intervals = playback_intervals(turn, endpoint, voice, samples)
+        agent["observed"]["clock_intervals"] = all(
+            intervals[k] is not None
+            for k in ("last_voiced_to_endpoint_ms", "endpoint_to_browser_phrase_ms")
         )
-        agent = agent_result(turn, events, history, calls, endpoint)
-        agent["observed"].update(
-            final_caption=bool(caption),
-            endpoint=bool(endpoint),
-            first_phrase=bool(turn["first_phrase"] and voice),
-            non_silent_output=bool(turn["audio_start"]),
+        agent["observed"]["output_interval"] = (
+            bool(turn.get("overlapping"))
+            or intervals["phrase_to_output_ms"] is not None
         )
         records.append(
             {
                 "fixture": turn["fixture"],
                 "speech_id": sid,
+                "connection_states": turn.get("connection_states", []),
                 "endpoint": endpoint,
                 "final_caption": caption,
                 **agent,
-                **playback_intervals(turn, endpoint, voice, samples),
+                **intervals,
+                "telop_wire": turn.get("telop_wire", []),
+                "playback": turn.get("playback", []),
+                "receive_stats": turn.get("input_observation", {}).get("receive", []),
+                "receive_continuity": receive_continuity(turn),
+                "service_failed": any(
+                    e.get("outcome") in {"error", "failure", "failed", "timeout"}
+                    for e in own
+                ),
             }
         )
+    _invalidate_ambiguous_agents(run, events, records, calls)
+    return records
+
+
+def _invalidate_ambiguous_agents(
+    run: dict, events: list[dict], records: list[dict], calls: list[dict] | None
+) -> None:
+    """余分な要求・時計の段差・台帳不一致があれば履歴とツールの帰属を取り消す。"""
     # 時計の後退や余分な要求があると、同じ開始・保存を複数発話に割り当て得る。
     windows = [
         (t["clock_before"]["node_wall_ms"], t["clock_after"]["node_wall_ms"])
@@ -289,9 +222,13 @@ def join_turns(
     )
     if (
         len(windows) != len(records)
+        or not all(wall_window_valid(t) for t in run["turns"])
         or requests != len(records)
         or any(lo >= hi for lo, hi in windows)
-        or any(first[1] >= second[0] for first, second in pairwise(windows))
+        or (
+            run.get("mode") != "overlap"
+            and any(first[1] >= second[0] for first, second in pairwise(windows))
+        )
     ):
         for record in records:
             record["observed"].update(tools=False, model=False, saved_history=False)
@@ -300,4 +237,53 @@ def join_turns(
     if calls is not None and sum(len(t["tools"] or []) for t in records) != len(calls):
         for record in records:
             record["observed"]["tools"] = False
-    return records
+
+
+def _browser_observations(
+    turn: dict, caption: dict | None, endpoint: dict | None, voice: dict | None
+) -> dict:
+    """入力・字幕・接続・モーラ・混合音を別の成立条件として保持する。"""
+    return {
+        "final_caption": bool(caption),
+        "endpoint": bool(endpoint),
+        "first_phrase": bool(turn["first_phrase"] and voice),
+        "non_silent_output": bool(turn["audio_start"])
+        if not turn.get("overlapping")
+        else bool(turn.get("first_telop"))
+        and any(
+            p["peak"] >= 0.002 and p["browser_ms"] >= turn["first_telop"]["browser_ms"]
+            for p in turn.get("playback", [])
+        ),
+        "input_progress": input_validity(turn)["status"] == "valid",
+        "rtc_connected": any(
+            r["state"] == "connected" for r in turn.get("connection_states", [])
+        )
+        and not any(
+            r["state"] in {"disconnected", "failed", "closed"}
+            for r in turn.get("connection_states", [])
+        ),
+        "mora": any(
+            row.get("mora", {}).get("new_text") and row["mora"].get("text")
+            for row in turn.get("telop_wire", [])
+        ),
+        "receive_transport": receive_continuity(turn) is not None,
+    }
+
+
+def _voice_event(own: list[dict], events: list[dict]) -> dict | None:
+    """確定認識の連番に対応する最初の読み上げ句だけを選ぶ。"""
+    final_seq = [
+        e["sequence_id"]
+        for e in own
+        if e.get("stage") == "recognition_request_sent" and e.get("confirmed")
+    ]
+    return next(
+        (
+            e
+            for e in events
+            if e.get("stage") == "processor_result_received"
+            and e.get("voice_text_present")
+            and e.get("sequence_id") in final_seq
+        ),
+        None,
+    )

@@ -72,7 +72,7 @@ NeMo は受信済みの全標本を現行の認識ワーカーへ、Kodama は�
 
 生の要求・応答、台帳、資源標本、モデル実体と実行引数は非公開原本に保存する。[同時稼働の測定タスク](../../tasks/multimodal-asr/task-261124002926-asr-llm-memory/task.md)に比較条件と適用範囲を記す。
 
-## 実サービスで二発話を再生
+## 実サービスで発話を再生
 
 後段モデルだけを替える本文再生と、実音声の組の採点は[確定認識文の比較](recovery.md)を参照する。
 
@@ -83,13 +83,15 @@ node --experimental-strip-types utils/asr-comparison/browser_probe.ts \
   "$SINCRO_TRIAL_ORIGIN" work.agents/asr-inputs work.agents/browser-trial.json
 ```
 
-既定では上表の `name` → `recall` を同じセッションで再生する。試験専用の予約ツールを公開した環境では、末尾に `weekday followup` を指定できる。疑似マイクから元のWAVをブラウザーの音声時計で再生する。先の応答の確定本文と最後の読み上げ可能な句のテロップに続き、返却音の静音が2秒に達してから次のWAVへ進む。[固定応答のRTC試験](../../sincromisor-server/sincro-rtc/internal/rtcintegration/README.md)は個別に実行できる。
+既定では上表の `name` → `recall` を同じセッションで再生する。試験専用の予約ツールを公開した環境では、末尾に `weekday followup` を指定できる。1素材だけの指定もできる。疑似マイクのAudioWorkletが元のWAVを16 kHzで実送出し、処理済み標本数と有声音の音声フレーム位置を報告する。先の応答の確定本文と最後の読み上げ可能な句のテロップに続き、返却音の静音が2秒に達してから次のWAVへ進む。[固定応答のRTC試験](../../sincromisor-server/sincro-rtc/internal/rtcintegration/README.md)は個別に実行できる。
 
 絵文字・句読点だけの末尾句は、本文側・テロップ側の両方で読み上げ完了の照合から除き、文字・数字を含む最後の句を待つ。返答全体の確定と再生後の静音の確認は省略しない。
 
-試行のJSONにはセッションID、素材名とハッシュ、予約した送出起点、最初と最後の有声音の標本位置、発話IDを保存する。字幕と応答は同じIDの通信が実際にチャット欄の本文に表示された時刻を記録する。同一本文の再受信も含む字幕受信は `user_wire` に残す。現在の `text_ch` に字幕の確定区分がないため、各描画の `final` は `null` となる。字幕の確定や履歴保存を判定するときは、発話IDとサービスの確定段階ログを併せて確認する。
+試行のJSONにはセッションID、素材名とハッシュ、受付時刻、素材中の有声音の標本位置、実送出した有声音の音声時計、発話IDを保存する。`scheduled_browser_ms` は互換のため残した受付時刻であり、実送出起点ではない。版2では `input_observation` に標本進行、音声時計、RTP送信・受信統計を残す。予定だけを持つ旧原本は入力成立の証拠にならない。字幕と応答は同じIDの通信が実際にチャット欄の本文に表示された時刻を記録する。同一本文の再受信も含む字幕受信は `user_wire` に残す。現在の `text_ch` に字幕の確定区分がないため、各描画の `final` は `null` となる。字幕の確定や履歴保存を判定するときは、発話IDとサービスの確定段階ログを併せて確認する。
 
-ブラウザーの時刻はページの `performance.now()` を使う。送出起点は `AudioContext` の予約位置をページの時刻へ換算する。最後の有声音の時刻は標本番号に1,000を掛けて標本周波数で割り、送出起点に加えて求める。各発話の直前と観測完了後に5往復ずつ照合し、最短の往復を `clock_before` と `clock_after` に保存する。ブラウザーの `browser_ms` に対し、往復の中点に対応するホストの `node_wall_ms` と `host_monotonic_ms`、往復時間の `round_trip_ms` を保存する。返却音の開始は再生中の `audio#rtcAudio` から採った実際の標本が初めてしきい値を越えた観測時刻で、観測窓の長さは `window_ms` に入る。表示や再生の観測はブラウザーのフレーム周期の影響を受ける。サービス側の経過時間は各工程の単調時計による所要時間を使う。
+ブラウザーの時刻はページの `performance.now()` を使う。AudioWorkletが報告した最後の有声音を、前後の `AudioContext.currentTime` 観測で挟む。観測窓の中点を推定時刻、半幅と2処理量子・読取り幅の和を誤差として残す。入力の途中停止を、予定時刻と素材の長さだけで完送へ置き換えない。全標本と有声音数の一致、音声時計の進行、同じ送信ストリームのパケット・バイト・音声エネルギー・標本期間の増分が揃ったときだけ入力成立とする。
+
+各直列発話の前後に5往復ずつ時計を照合し、最短の往復を `clock_before` と `clock_after` に保存する。重複時は共通の前後同期を使い、次発話の開始を同期処理で遅らせない。ページの時間原点変更、時計の速度差、補間範囲外、壁時計の補正を検出した区間は欠測にする。表示や音声のフレーム観測には実行待ちが入る。非無音の最初の検出には解析窓の長さ `window_ms` と直前の観測からの間隔 `sampling_gap_ms` を併記し、物理スピーカーの出音時刻とは区別する。サービス内の所要時間は各工程自身の単調時計による値を使う。
 
 出力は会話本文を含む試験原本として扱う。結果が欠けると試験は失敗し、取得済みの項目を指定先のファイルに保存する。
 
@@ -101,14 +103,37 @@ node --experimental-strip-types utils/asr-comparison/browser_probe.ts \
 python utils/asr-comparison/measure_browser.py \
   --project "$SINCRO_TRIAL_PROJECT" --origin "$SINCRO_TRIAL_ORIGIN" \
   --database "$SINCRO_TRIAL_DATABASE" --calls-url "$SINCRO_TRIAL_CALLS_URL" \
-  --inputs work.agents/asr-inputs --output work.agents/asr-trial-1 weekday followup
+  --inputs work.agents/asr-inputs --conditions "$SINCRO_TRIAL_CONDITIONS" \
+  --output "$SINCRO_TRIAL_OUTPUT" weekday followup
 ```
 
-`--output` には新規の非公開ディレクトリを指定する。予約台帳の認証には `SINCRO_TRIAL_MCP_TOKEN` を使う。GPUの使用量は `nvidia-smi` で読み、別の場所にある場合は `--gpu-command` で指定する。
+`--output` には新規の非公開ディレクトリを指定する。`--conditions` は指示全文 `instructions`、初期履歴 `history`、公開ツール定義 `tools`、実際の生成設定 `generation`、キャッシュ条件 `cache`、初期化・再利用条件 `initialization`、モデルと起動引数 `model` を持つJSONを指定する。認証情報は含めない。値を固定文の試験から転記せず、試験対象の有効な設定から採る。配布既定の乱数・キャッシュ再利用・空の初期履歴は、上の固定文の条件と一致しない。合成側の要求ごとのキャッシュ取得元も段階ログに残す。予約台帳の認証には `SINCRO_TRIAL_MCP_TOKEN` を使う。GPUの使用量は `nvidia-smi` で読み、別の場所にある場合は `--gpu-command` で指定する。
 
-- `browser.json` に標本位置、字幕表示、第一句、非無音の再生と時計の同期結果を残す。
+- `conditions.json` に指定した比較条件を保存する。
+- `browser.json` に実送出標本、時計と送受信統計、接続状態、字幕表示、第一句、発話ID付きテロップ・モーラ、非無音の再生と時計の同期結果を残す。
 - `resources.jsonl` は再生前から終了までのホストCPU累積秒、利用可能メモリ・スワップ、GPU全体の使用量、サービス別CPU累積時間・cgroupメモリ・OOMによる強制終了回数を含む。CPU時間は区間の前後の差をとる。メモリ量にはページキャッシュも入る。測定できなかったサービス・GPUは `null` となる。
 - `comparison.json` は同じセッションの終端判定、認識、推論、保存の段階とブラウザー観測を結ぶ。字幕はGoとブラウザーの件数を突き合わせ、確定受信と最終本文が描画された時刻を区別する。保存は試験専用スレッドの利用者・応答行と書込み成功の両方で確かめる。MCPは再生前後の試験台帳とAgentServerの呼出し記録を照合する。呼出し0回と台帳欠測を区別し、予約の成立は `tools` の実引数を上表と比較する。
 - 発話内の所要時間には既存の単調時計の計測値を使う。時計をまたぐ区間は、資源標本のUTCとホスト単調時計、ブラウザーとの往復中点を対応させる。ブラウザーとの対応誤差は前後の同期の最大半往復幅として併記する。小さな送受信の逆転がその幅に収まる場合は `within_clock_uncertainty` とし、点間の時計が線形という前提で推定値を残す。壁時計の段差で換算できない場合や誤差幅を超えて順序が逆転する場合、その遅延は `null` になる。音の開始はブラウザーの再生要素で観測するため、物理スピーカーからの出音までの遅延は含まない。
 
 採取コマンドは必須観測の欠測で失敗する。認識や曜日の正否は独立して採点するため、誤認識で予約が0回でも、観測自体の成否とは区別できる。
+
+### 重複試行と無効試行の扱い
+
+同じ素材・モデル・指示・生成・キャッシュ・初期化条件で直列対照を先に採り、その `comparison.json` を指定する。たとえばリポジトリルートから次のように実行する。共通の引数は上のコマンドと同じものを指定する。
+
+```sh
+python utils/asr-comparison/measure_browser.py \
+  --project "$SINCRO_TRIAL_PROJECT" --origin "$SINCRO_TRIAL_ORIGIN" \
+  --database "$SINCRO_TRIAL_DATABASE" --calls-url "$SINCRO_TRIAL_CALLS_URL" \
+  --inputs work.agents/asr-inputs --conditions "$SINCRO_TRIAL_CONDITIONS" \
+  --output "$SINCRO_TRIAL_OVERLAP_OUTPUT" --overlap \
+  --serial-reference "$SINCRO_TRIAL_SERIAL_COMPARISON" explicit followup
+```
+
+最初の非無音を検出したブラウザーのフレーム内で次の素材を送る。第1入力の完送は先に確認する。字幕・句・テロップ・モーラは発話IDで元の発話へ戻し、遅れて届いた第1応答を第2応答へ混ぜない。第2応答の返却音は発話IDで分離できないので、`audio_attribution=overlap_unseparated`、`phrase_to_output_ms=null` とする。第一声の値は条件・素材・必須観測が一致する直列対照の別試行値として残し、重複時の値を埋めない。乱数や実応答が異なる条件では、同一応答の音響比較とは解釈しない。
+
+`overlap` には前応答のテロップ・非無音の継続、合成と次の認識の実行区間の交差、次の認識の実行・待機時間、受信統計の増分を残す。重複指定だけでは成立とせず、前応答の継続と統計の取得を要求する。合成が既に完了している場合、合成と認識の交差は0になるため、再生だけの重複と区別する。受信側の `concealed` は欠落・遅着などで補完した標本数であり、音の途切れの証拠として扱う。`lost=0` だけで途切れなしと判定しない。自然な句間の無音と輸送起因の欠損は別であり、統計の採取間隔 `max_poll_gap_ms` より細かい発生時刻や主観的な聞こえ方はこの計測だけで断定しない。
+
+`failure_categories` は入力不成立、入力観測欠測、RTC輸送失敗、サービス失敗、必須観測欠測を区別する。サービス失敗はモデル固有の失敗を意味しない。採取コマンドの非0終了、欠測、時計の逆転、無効な直列対照を成功へ変更しない。修正後は新しい出力先へ再測定する。原本を新しい判定器で照合する場合も、元の失敗記録を上書きせず別の判定記録を作る。
+
+この採取器はChrome・制御プロセス・サービスが同じLinuxホストの時計を使う条件に限る。ホスト識別の一致を確認し、別ホストへの同期方法を推測で補わない。外部仕様は2026-11-26に [W3C Web Audio](https://www.w3.org/TR/webaudio/) の音声時計・AudioWorkletと [W3C WebRTC Statistics](https://www.w3.org/TR/webrtc-stats/) の送受信・補完統計を確認した。

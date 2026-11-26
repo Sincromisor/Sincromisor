@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 import { z } from "zod";
 import { browserTestUse } from "../../playwright.browser.ts";
+import { installInputProbe } from "./browser_input_probe.ts";
 import { installBrowserProbe } from "./browser_page_probe.ts";
 
 const SampleRate = 16_000;
@@ -50,7 +51,12 @@ async function loadClips(directory: string, fixtures: string[]) {
 				throw new Error("Fixture WAV does not match the manifest");
 			return {
 				fixture,
-				input,
+				input: {
+					...input,
+					voiced_samples: Array.from({ length: input.samples }, (_, i) =>
+						pcm.readInt16LE(i * 2),
+					).filter((n) => Math.abs(n) >= 128).length,
+				},
 				pcm: Array.from({ length: input.samples }, (_, index) =>
 					pcm.readInt16LE(index * 2),
 				),
@@ -60,7 +66,17 @@ async function loadClips(directory: string, fixtures: string[]) {
 }
 
 async function startSession(page: Page, origin: URL): Promise<string> {
-	await page.addInitScript(installBrowserProbe, SampleRate);
+	const setup = {
+		sampleRate: SampleRate,
+		worklet: await readFile(
+			new URL("./browser_input_worklet.js", import.meta.url),
+			"utf8",
+		),
+	};
+	// addInitScript同士の実行順には依存せず、入力グラフを作ってから観測器を設置する。
+	await page.addInitScript({
+		content: `(${installInputProbe.toString()})(${JSON.stringify(setup)});(${installBrowserProbe.toString()})();`,
+	});
 	await page.goto(new URL("/simple-vrm/index.html?talkMode=chat", origin).href);
 	const offer = page.waitForResponse(
 		(response) =>
@@ -92,11 +108,13 @@ async function sampleClock(page: Page) {
 		browser_ms: performance.now(),
 	}));
 	const span = Number(process.hrtime.bigint() - start) / 1_000_000;
+	const wallEnd = Date.now();
 	return {
 		...browser,
 		node_wall_ms: wall + span / 2,
 		host_monotonic_ms: Number(start) / 1_000_000 + span / 2,
 		round_trip_ms: span,
+		wall_discontinuity_ms: wallEnd - wall - span,
 	};
 }
 
@@ -110,14 +128,19 @@ async function synchronizeClock(page: Page) {
 	return best;
 }
 
-const [origin, inputDirectory, outputPath, ...requested] =
-	process.argv.slice(2);
+const args = process.argv.slice(2);
+const overlap = args.includes("--overlap");
+const [origin, inputDirectory, outputPath, ...requested] = args.filter(
+	(a) => a !== "--overlap",
+);
 const fixtures = requested.length ? requested : ["name", "recall"];
 if (
 	!origin ||
 	!inputDirectory ||
 	!outputPath ||
-	fixtures.length !== 2 ||
+	fixtures.length < 1 ||
+	fixtures.length > 2 ||
+	(overlap && fixtures.length !== 2) ||
 	fixtures.some((fixture) => !/^[a-z\d]+(?:-[a-z\d]+)*$/.test(fixture))
 ) {
 	throw new Error(
@@ -163,22 +186,46 @@ async function run(): Promise<void> {
 				undefined,
 				{ timeout: 30_000 },
 			);
-			for (const clip of clips) {
-				clocksBefore.push(await synchronizeClock(page));
-				scheduled.push(
-					await page.evaluate(
-						(pcm) => window.sincroBrowserProbe.send(pcm),
-						clip.pcm,
-					),
+			if (overlap) {
+				const clock = await synchronizeClock(page);
+				clocksBefore.push(clock, clock);
+				await page.evaluate(
+					([first, second]) => {
+						window.sincroBrowserProbe.armNext(second);
+						window.sincroBrowserProbe.send(first);
+					},
+					clips.map((c) => c.pcm),
 				);
 				await page.waitForFunction(
-					() => window.sincroBrowserProbe.done(),
+					() =>
+						window.sincroBrowserProbe.read().length === 2 &&
+						window.sincroBrowserProbe.done(),
 					undefined,
 					{ timeout: 90_000 },
 				);
-				clocksAfter.push(await synchronizeClock(page));
+			} else {
+				for (const clip of clips) {
+					clocksBefore.push(await synchronizeClock(page));
+					scheduled.push(
+						await page.evaluate(
+							(pcm) => window.sincroBrowserProbe.send(pcm),
+							clip.pcm,
+						),
+					);
+					await page.waitForFunction(
+						() => window.sincroBrowserProbe.done(),
+						undefined,
+						{ timeout: 90_000 },
+					);
+					clocksAfter.push(await synchronizeClock(page));
+				}
 			}
 		} finally {
+			const finalClock = await synchronizeClock(page);
+			if (overlap)
+				for (let i = 0; i < clips.length; i++) clocksAfter[i] = finalClock;
+			else if (scheduled.length > clocksAfter.length)
+				clocksAfter.push(finalClock);
 			// 途中で時間切れになっても、その時点までの結果を次の再生と区別して保存する。
 			const observed = await page.evaluate(
 				() => window.sincroBrowserProbe?.read() ?? [],
@@ -186,7 +233,11 @@ async function run(): Promise<void> {
 			await output.writeFile(
 				JSON.stringify(
 					{
-						version: 1,
+						version: 2,
+						mode: overlap ? "overlap" : "serial",
+						clock_host_id: (
+							await readFile("/proc/sys/kernel/random/boot_id", "utf8")
+						).trim(),
 						trial_id: randomUUID(),
 						session_id: sessionId,
 						clock: clocksBefore[0] ?? null,
@@ -197,7 +248,8 @@ async function run(): Promise<void> {
 							input: {
 								...clip.input,
 								sample_rate: SampleRate,
-								scheduled_browser_ms: scheduled[index] ?? null,
+								scheduled_browser_ms:
+									observed[index]?.accepted_browser_ms ?? null,
 							},
 							...(observed[index] ?? {
 								speech_id: null,

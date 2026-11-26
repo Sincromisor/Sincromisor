@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from join_browser import agent_result, join_turns, playback_intervals
+from browser_agent_result import agent_result
+from browser_intervals import playback_intervals
+from join_browser import join_turns
 from trial_clock import map_wall
 
 
@@ -24,8 +26,26 @@ class BrowserMeasurementTest(unittest.TestCase):
             },
             "input": {
                 "sample_rate": 1000,
+                "samples": 200,
+                "voiced_samples": 100,
                 "scheduled_browser_ms": 100,
                 "last_voiced_sample": 100,
+            },
+            "input_observation": {
+                "ended": True,
+                "error": None,
+                "processed_samples": 200,
+                "voiced_samples": 100,
+                "first_voiced_audio_ms": 110,
+                "last_voiced_audio_ms": 200,
+                "clocks": [
+                    {"audio_ms": t, "browser_ms": t, "width_ms": 0, "state": "running"}
+                    for t in (0, 300)
+                ],
+                "transport": [
+                    {"id": "a", "packets": n, "bytes": n, "energy": n, "duration": n}
+                    for n in (0, 1)
+                ],
             },
             "first_phrase": {"browser_ms": 500},
             "audio_start": {"browser_ms": 600},
@@ -42,6 +62,18 @@ class BrowserMeasurementTest(unittest.TestCase):
             assert result["clock_alignment"] == expected
             assert result["browser_clock_uncertainty_ms"] == 50
             assert (result["endpoint_to_browser_phrase_ms"] is None) == (voice == 1600)
+
+    def test_mixed_output_and_missing_input_never_become_onset_zero(self):
+        turn = {
+            "first_phrase": {"browser_ms": 10},
+            "audio_start": {"browser_ms": 20},
+            "overlapping": True,
+        }
+        result = playback_intervals(turn, None, None, [])
+        assert result["phrase_to_output_ms"] is None
+        assert result["last_voiced_to_endpoint_ms"] is None
+        assert result["browser_clock_uncertainty_ms"] is None
+        assert result["audio_attribution"] == "overlap_unseparated"
 
     def test_clock_step(self):
         for step in (200, -200):
