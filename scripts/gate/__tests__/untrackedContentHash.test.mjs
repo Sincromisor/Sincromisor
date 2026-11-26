@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { afterEach, beforeEach, describe, test } from "node:test";
 import { untrackedContentHash } from "../gate.mjs";
 
 /** 一時 git リポジトリを作り、初期コミット（tracked ファイル 1 件）まで用意する。 */
@@ -36,7 +37,7 @@ describe("untrackedContentHash", () => {
             try {
                 rmSync(d, { recursive: true, force: true });
             } catch {
-                /* ignore cleanup errors */
+                // 一時リポジトリ削除時のエラーは無視する。
             }
         }
     });
@@ -44,47 +45,49 @@ describe("untrackedContentHash", () => {
     test("clean ツリー（未追跡無し）では安定した空リストハッシュを返す", () => {
         const a = untrackedContentHash(repo);
         const b = untrackedContentHash(repo);
-        expect(a).toBe(b);
+        assert.equal(a, b);
         const repo2 = initRepo();
         repos.push(repo2);
-        expect(untrackedContentHash(repo2)).toBe(a);
+        assert.equal(untrackedContentHash(repo2), a);
     });
 
     test("tracked のみ変更（未追跡無し）では空リストハッシュのまま変わらない", () => {
         const before = untrackedContentHash(repo);
         writeFileSync(path.join(repo, "tracked.txt"), "tracked-modified\n");
-        expect(untrackedContentHash(repo)).toBe(before);
+        assert.equal(untrackedContentHash(repo), before);
     });
 
     test("未追跡ファイルの追加で hash が変わる", () => {
         const before = untrackedContentHash(repo);
         writeFileSync(path.join(repo, "new.txt"), "hello\n");
-        expect(untrackedContentHash(repo)).not.toBe(before);
+        assert.notEqual(untrackedContentHash(repo), before);
     });
 
     test("未追跡ファイルの内容変更で hash が変わる（陳腐化キャッシュ防止）", () => {
         writeFileSync(path.join(repo, "new.txt"), "v1\n");
         const v1 = untrackedContentHash(repo);
         writeFileSync(path.join(repo, "new.txt"), "v2\n");
-        expect(untrackedContentHash(repo)).not.toBe(v1);
+        assert.notEqual(untrackedContentHash(repo), v1);
     });
 
-    test.each(["日本語.md", " 改行\n末尾空白 "])("引用される名前 %j の本文を検査する", (name) => {
-        const file = path.join(repo, name);
-        writeFileSync(file, "初版");
-        const before = untrackedContentHash(repo);
-        expect(untrackedContentHash(repo)).toBe(before);
-        writeFileSync(file, "変更後");
-        expect(untrackedContentHash(repo)).not.toBe(before);
-    });
+    for (const name of ["日本語.md", " 改行\n末尾空白 "]) {
+        test(`引用される名前 ${JSON.stringify(name)} の本文を検査する`, () => {
+            const file = path.join(repo, name);
+            writeFileSync(file, "初版");
+            const before = untrackedContentHash(repo);
+            assert.equal(untrackedContentHash(repo), before);
+            writeFileSync(file, "変更後");
+            assert.notEqual(untrackedContentHash(repo), before);
+        });
+    }
 
     test("未追跡ファイルの削除で hash が変わる（追加前の値へ戻る）", () => {
         const empty = untrackedContentHash(repo);
         const p = path.join(repo, "new.txt");
         writeFileSync(p, "x\n");
-        expect(untrackedContentHash(repo)).not.toBe(empty);
+        assert.notEqual(untrackedContentHash(repo), empty);
         rmSync(p);
-        expect(untrackedContentHash(repo)).toBe(empty);
+        assert.equal(untrackedContentHash(repo), empty);
     });
 
     test("既存未追跡ディレクトリへの追加でも変わる（ディレクトリ畳み込みを回避）", () => {
@@ -92,7 +95,7 @@ describe("untrackedContentHash", () => {
         writeFileSync(path.join(repo, "untracked-dir", "a.txt"), "a\n");
         const one = untrackedContentHash(repo);
         writeFileSync(path.join(repo, "untracked-dir", "b.txt"), "b\n");
-        expect(untrackedContentHash(repo)).not.toBe(one);
+        assert.notEqual(untrackedContentHash(repo), one);
     });
 
     test("列挙順に依存しない（決定的）: 追加順が違っても同じ hash", () => {
@@ -103,7 +106,7 @@ describe("untrackedContentHash", () => {
         writeFileSync(path.join(repoX, "b.txt"), "B\n");
         writeFileSync(path.join(repoY, "b.txt"), "B\n");
         writeFileSync(path.join(repoY, "a.txt"), "A\n");
-        expect(untrackedContentHash(repoX)).toBe(untrackedContentHash(repoY));
+        assert.equal(untrackedContentHash(repoX), untrackedContentHash(repoY));
     });
 
     test("gitignore 対象の未追跡ファイルは hash に含めない（既知制約の維持）", () => {
@@ -112,7 +115,7 @@ describe("untrackedContentHash", () => {
         spawnSync("git", ["commit", "-q", "-m", "add gitignore"], { cwd: repo });
         const before = untrackedContentHash(repo);
         writeFileSync(path.join(repo, "ignored.txt"), "secret\n");
-        expect(untrackedContentHash(repo)).toBe(before);
+        assert.equal(untrackedContentHash(repo), before);
     });
 
     test("読み取れない未追跡ファイルでもエラーにならず差が出る（unreadable マーカー）", () => {
@@ -130,8 +133,8 @@ describe("untrackedContentHash", () => {
         repos.push(emptyRepo);
         const empty = untrackedContentHash(emptyRepo);
         const withLocked = untrackedContentHash(repo);
-        expect(withLocked).not.toBe(empty);
-        expect(typeof withLocked).toBe("string");
+        assert.notEqual(withLocked, empty);
+        assert.equal(typeof withLocked, "string");
         chmodSync(p, 0o600);
     });
 });

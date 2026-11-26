@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, test } from "node:test";
 import { readCustomFields, readMeta, stringifyMeta } from "../lib.mjs";
 
 let tmp;
@@ -52,7 +52,7 @@ describe("stringifyMeta golden (回帰防止)", () => {
             created_at: null,
             closed_at: null,
         };
-        expect(stringifyMeta(meta)).toBe(KNOWN_ONLY_GOLDEN);
+        assert.equal(stringifyMeta(meta), KNOWN_ONLY_GOLDEN);
     });
 });
 
@@ -60,8 +60,8 @@ describe("readMeta / stringifyMeta round-trip で custom field を保全する",
     test("既知 12 フィールドのみは extra なしで読める", async () => {
         const metaPath = await writeMeta(KNOWN_ONLY_GOLDEN);
         const meta = await readMeta(metaPath);
-        expect(meta.extra).toBeUndefined();
-        expect(stringifyMeta(meta)).toBe(KNOWN_ONLY_GOLDEN);
+        assert.equal(meta.extra, undefined);
+        assert.equal(stringifyMeta(meta), KNOWN_ONLY_GOLDEN);
     });
 
     test("独自フィールドは値・型・出現順を保って round-trip する", async () => {
@@ -71,12 +71,12 @@ priority: 7
 `;
         const metaPath = await writeMeta(src);
         const meta = await readMeta(metaPath);
-        expect(meta.extra).toEqual({
+        assert.deepEqual(meta.extra, {
             legacy_id: "TASK-42",
             external_ticket: "ABC-123",
             priority: 7,
         });
-        expect(stringifyMeta(meta)).toBe(src);
+        assert.equal(stringifyMeta(meta), src);
     });
 });
 
@@ -84,14 +84,14 @@ describe("readCustomFields", () => {
     test("package.json の taskMeta.customFields を読む", async () => {
         const pkg = join(tmp, "package.json");
         await writeFile(pkg, JSON.stringify({ taskMeta: { customFields: ["legacy_id", "x"] } }));
-        expect(await readCustomFields(pkg)).toEqual(["legacy_id", "x"]);
+        assert.deepEqual(await readCustomFields(pkg), ["legacy_id", "x"]);
     });
     test("未定義なら空配列", async () => {
         const pkg = join(tmp, "package.json");
         await writeFile(pkg, JSON.stringify({ name: "x" }));
-        expect(await readCustomFields(pkg)).toEqual([]);
+        assert.deepEqual(await readCustomFields(pkg), []);
     });
     test("ファイルが無ければ空配列", async () => {
-        expect(await readCustomFields(join(tmp, "nope.json"))).toEqual([]);
+        assert.deepEqual(await readCustomFields(join(tmp, "nope.json")), []);
     });
 });

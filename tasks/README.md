@@ -243,6 +243,7 @@ closed_at: null
 | `npm run tasks:index`                                                       | カテゴリ別 `index.md` を生成する                                                        |
 | `npm run tasks:index:check`                                                 | `index.md` が最新か検証する                                                             |
 | `npm run tasks:check`                                                       | タスクディレクトリと `meta.yaml` の整合性を検証する                                     |
+| `npm run tasks:test`                                                        | タスク管理・周辺スクリプトの単体テストを一括実行する                                    |
 | `npm run tasks:check:frontend-structure`                                    | フロントエンドの TS/TSX で 300 行超のファイルを一覧表示し、変更ファイルは厳格に検証する |
 | `npm run tasks:fixlinks`                                                    | 壊れた Markdown 相対リンクの修正候補を適用せずに表示する                                |
 | `npm run tasks:fixlinks -- --apply`                                         | 修正候補を適用する                                                                      |
@@ -362,6 +363,6 @@ Biomeの `warn` はコードを見直すための助言であり、警告があ�
 
 言語別のコマンドと実行場所は [TypeScript](../documents/rules/coding-ts.md#2-静的検査--フォーマッタ--コミット前チェック)、[Python](../documents/rules/coding-py.md#2-静的検査--フォーマッタ--コミット前チェック)、[Go](../documents/rules/coding-go.md#2-整形--静的検査--コミット前チェック) を参照する。Pythonは全体ゲートに含まれず、必要な依存グループと対象を指定して確認する。AgentServerもルートのnpmワークスペース外なので、独立したコマンドで確認する。
 
-タスク管理のみの変更ではタスク管理ツールの検査を実行する。Markdownの整形・確認は [Markdown規約](../documents/rules/coding-md.md#2-静的検査--フォーマッタ--コミット前確認) に従い、変更ファイルを対象にする。リポジトリ全体のMarkdown検査は任意の健全性確認とし、変更範囲外の失敗でタスクを止めない。
+タスク管理のみの変更ではタスク管理ツールの検査（`npm run tasks:check`、`npm run tasks:index:check`、スクリプト変更時は `npm run tasks:test`）を実行する。Markdownの整形・確認は [Markdown規約](../documents/rules/coding-md.md#2-静的検査--フォーマッタ--コミット前確認) に従い、変更ファイルを対象にする。リポジトリ全体のMarkdown検査は任意の健全性確認とし、変更範囲外の失敗でタスクを止めない。
 
 Composeの確認・起動は [Docker Compose管理ルール](../documents/rules/docker-compose.md) に従う。文書の確認だけのためにサービスを起動しない。

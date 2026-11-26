@@ -12,10 +12,10 @@
 
 ## 既存のタスク管理ツール
 
-- 対象ファイル: `scripts/tasks/checkTasks.mjs`、`scripts/tasks/migrateLegacyTasks.mjs`、`package.json`
-- 上流との差分: 上流にはSincromisorの `tasks:check` と `tasks:migrate:legacy` がないため、両方をパッケージのスクリプトとして保持する。上流の `tasks:migrate:reviewed-sha` と `tasks:reindex` も公開する。
-- 理由: 移行済みのタスク履歴について、スキーマと旧形式からの移行を引き続き検証する必要があるため。
-- 更新時の確認: 旧形式の移行支援を意図的にすべて廃止する場合を除き、これらのスクリプトを保持する。
+- 対象ファイル: `scripts/tasks/checkTasks.mjs`、`scripts/tasks/migrateLegacyTasks.mjs`、`scripts/*/__tests__/*.test.mjs`、`package.json`
+- 上流との差分: 上流にはSincromisorの `tasks:check`、`tasks:test`、`tasks:migrate:legacy` がないため、パッケージのスクリプトとして保持する。上流の `tasks:migrate:reviewed-sha` と `tasks:reindex` も公開し、`scripts/*/__tests__/*.test.mjs` の単体テストは標準の Node.js テストランナー（`node:test`）へ統一する。
+- 理由: 移行済みのタスク履歴と周辺スクリプトの整合性を、追加ランタイムなしに標準の Node.js 環境だけで検証できるようにするため。
+- 更新時の確認: `npm run tasks:test` と `npm run tasks:check` を実行する。旧形式の移行支援を意図的にすべて廃止する場合を除き、移行スクリプトを保持する。
 
 ## 全体検査の構成
 

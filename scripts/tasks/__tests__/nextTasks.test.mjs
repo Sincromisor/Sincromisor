@@ -1,10 +1,13 @@
-import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
-const SCRIPT = join(import.meta.dir, "..", "nextTasks.mjs");
+const SCRIPT = fileURLToPath(new URL("../nextTasks.mjs", import.meta.url));
 
 test("未レビューでも依存解決済みタスクを実行可能として返す", async () => {
     const root = mkdtempSync(join(tmpdir(), "next-tasks-"));
@@ -17,13 +20,15 @@ test("未レビューでも依存解決済みタスクを実行可能として�
     );
 
     try {
-        const proc = Bun.spawn(["bun", SCRIPT, "--json", "--ready-only"], {
+        const proc = spawnSync(process.execPath, [SCRIPT, "--json", "--ready-only"], {
             cwd: root,
-            stdout: "pipe",
+            encoding: "utf8",
         });
-        const output = await new Response(proc.stdout).text();
-        expect(await proc.exited).toBe(0);
-        expect(JSON.parse(output).recommended).toMatchObject({ id, readyKind: "run" });
+        assert.ifError(proc.error);
+        assert.equal(proc.status, 0, proc.stderr);
+        const parsed = JSON.parse(proc.stdout);
+        assert.equal(parsed.recommended?.id, id);
+        assert.equal(parsed.recommended?.readyKind, "run");
     } finally {
         rmSync(root, { recursive: true, force: true });
     }

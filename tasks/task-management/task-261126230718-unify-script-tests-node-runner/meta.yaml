@@ -1,0 +1,13 @@
+id: task-261126230718-unify-script-tests-node-runner
+title: タスク管理スクリプトの単体テストをNode標準ランナーへ統一する
+category: task-management
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-11-26
+closed_at: 2026-11-26
+legacy_ids: []

@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -51,6 +52,7 @@ function run(args) {
         cwd: tmp,
         stdio: "ignore",
     });
+    assert.ifError(res.error);
     return { exitCode: res.status ?? -1 };
 }
 
@@ -59,23 +61,23 @@ describe("genIndex 冪等性（直列 reindex の収束）", () => {
         writeMeta(join(tmp, "tasks", "chore", "task-260101000000-a"), "task-260101000000-a", "chore");
         const indexPath = join(tmp, "tasks", "chore", "index.md");
 
-        expect(run([]).exitCode).toBe(0);
+        assert.equal(run([]).exitCode, 0);
         const afterFirst = readFileSync(indexPath, "utf8");
 
-        expect(run([]).exitCode).toBe(0);
+        assert.equal(run([]).exitCode, 0);
         const afterSecond = readFileSync(indexPath, "utf8");
 
-        expect(afterSecond).toBe(afterFirst);
+        assert.equal(afterSecond, afterFirst);
     });
 
     test("生成済みなら --check は exit 0（変更なし）", () => {
         writeMeta(join(tmp, "tasks", "chore", "task-260101000000-a"), "task-260101000000-a", "chore");
         run([]);
-        expect(run(["--check"]).exitCode).toBe(0);
+        assert.equal(run(["--check"]).exitCode, 0);
     });
 
     test("未生成なら --check は exit 1（古い index を検出）", () => {
         writeMeta(join(tmp, "tasks", "chore", "task-260101000000-a"), "task-260101000000-a", "chore");
-        expect(run(["--check"]).exitCode).toBe(1);
+        assert.equal(run(["--check"]).exitCode, 1);
     });
 });
