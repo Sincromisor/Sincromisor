@@ -19,7 +19,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
 import { parse as yamlParse, stringify as yamlStringify } from "yaml";
 
@@ -209,14 +209,14 @@ const PRIVATE_ARTIFACT_EXTENSIONS = new Set([
 export const MAX_PUBLIC_TASK_ARTIFACT_BYTES = 5 * 1024 * 1024;
 
 /**
- * task close 前に、公開リポジトリへ入れてはならない検証原本を判定する。
+ * `tasks:check` および `tasks:close` で、公開リポジトリへ入れてはならない検証原本を判定する。
  *
  * 動画、検証screenshot、frame 単位の raw replay は、集計値や再現手順とは異なり、容量・privacy・再配布条件を
  * 個別に管理する必要がある。これらは `work/private-artifacts/<task-id>/` に保存し、task 側には
  * SHA-256、集計結果、取得手順だけを残す。拡張子を偽装した巨大成果物も取り込まないよう、
  * 公開artifactにはサイズ上限も適用する。
  *
- * @param {string} path リポジトリ相対パス
+ * @param {string} path リポジトリ相対またはタスク配下のパス
  * @param {number} sizeBytes ファイルサイズ
  * @returns {string|null} 拒否理由。公開可能なら null
  */
@@ -234,6 +234,30 @@ export function getPrivateTaskArtifactReason(path, sizeBytes) {
         return `public artifact exceeds ${MAX_PUBLIC_TASK_ARTIFACT_BYTES} bytes`;
     }
     return null;
+}
+
+/**
+ * タスクディレクトリ配下を再帰走査し、公開リポジトリへ含めてはならない検証原本や上限超過成果物を列挙する。
+ *
+ * 通常変更で実行する `tasks:check` と、専用ワークツリー経路で実行する `tasks:close` の双方が本関数を共有し、
+ * 作業経路の違いによる非公開成果物の混入漏れを防ぐ。
+ *
+ * @param {string} dir 走査対象のタスクディレクトリ
+ * @returns {Promise<string[]>} `<path> (<reason>)` 形式の違反一覧（違反なしなら空配列）
+ */
+export async function findPrivateArtifacts(dir) {
+    const violations = [];
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) {
+            violations.push(...(await findPrivateArtifacts(path)));
+        } else if (entry.isFile()) {
+            const { size } = await stat(path);
+            const reason = getPrivateTaskArtifactReason(path, size);
+            if (reason) violations.push(`${path} (${reason})`);
+        }
+    }
+    return violations;
 }
 
 /**

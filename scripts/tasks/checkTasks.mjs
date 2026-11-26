@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse as yamlParse } from "yaml";
 import {
+    findPrivateArtifacts,
     hasJapaneseText,
     isStatus,
     listDirs,
@@ -144,6 +145,11 @@ for (const task of taskDirs) {
 
     for (const fileName of REQUIRED_FILES) {
         if (!existsSync(join(task.dir, fileName))) addIssue(issues, taskId, `missing ${fileName}`);
+    }
+
+    // 通常変更でも非公開・未加工・5 MiB超の成果物混入を検出する。
+    for (const violation of await findPrivateArtifacts(task.dir)) {
+        addIssue(issues, taskId, `private or oversized task artifact: ${violation}`);
     }
 
     if (metas.has(meta.id)) addIssue(issues, taskId, `duplicate task id also used by ${metas.get(meta.id).dir}`);
