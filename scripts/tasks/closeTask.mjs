@@ -23,7 +23,7 @@
  * - 本文は判定、試行回数、確認、残る判断事項を一段落の日本語散文にまとめ、`Refs:`だけを
  *   履歴検索用のフッターとして分離する。
  * - 本文形式は展開先 `package.json`（作業ディレクトリ）の `taskClose.commitTemplate` で上書き
- *   できる。プレースホルダー: `{id}` / `{verdict}` / `{attempts}` / `{taskDir}`。未設定 /
+ *   できる。プレースホルダー: `{id}` / `{verdict}` / `{attempts}` / `{taskDir}` / `{artifacts}`。未設定 /
  *   不在 / 解析失敗時は既定本文へ戻す（完了処理を止めない）。
  */
 
@@ -117,6 +117,8 @@ async function main() {
     const commitPaths = buildCloseCommitPaths(taskDir);
     const steps = [
         [node, join(SCRIPTS_DIR, "setMeta.mjs"), taskDir, ...setArgs],
+        // コミット本文に記す `npm run tasks:check` の事実性を担保するため、更新後の整合性を検査する。
+        [node, join(SCRIPTS_DIR, "checkTasks.mjs")],
         ["git", "add", ...commitPaths],
         // `body`は改行・記号を含むため引数配列でそのまま渡す（シェル補間を経由しない）。
         ["git", "commit", "-m", subject, "-m", body],
@@ -133,9 +135,10 @@ async function main() {
 
     run(steps[0]);
     run(steps[1]);
+    run(steps[2]);
     const staged = capture(["git", "diff", "--cached", "--name-only"]).trim();
     if (!staged) fail("コミット対象の差分がありません（meta は既に同じ値の可能性）");
-    run(steps[2]);
+    run(steps[3]);
     console.log(`\n完了処理: ${meta.id}（verdict=${verdict} attempts=${attempts}）`);
 }
 

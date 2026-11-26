@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,16 +24,34 @@ const PASS = {
 const FAIL = { ...PASS, verdict: "FAIL", attempts: 2 };
 
 describe("buildCloseCommitBodyの既定本文", () => {
-    test("PASS判定を一段落の日本語散文で生成する", () => {
+    test("任意成果物が存在しない場合は task.md のみを参照する一段落の日本語散文を生成する", () => {
         const body = buildCloseCommitBody(PASS);
         assert.ok(body.includes("最終判定をPASS（試行1回）として記録"));
+        assert.ok(body.includes("`npm run tasks:check`で確認し"));
         assert.ok(body.includes("Refs: task-260101000000-fixture"));
+        assert.ok(body.includes("`tasks/chore/task-260101000000-fixture/task.md`を参照"));
+        assert.ok(!body.includes("eval.md"));
+        assert.ok(!body.includes("impl.md"));
+        assert.equal(body.split("\n").length, 3);
+    });
+
+    test("実在する eval.md / impl.md がある場合のみ併記する", () => {
+        const realTaskDir = join(tmp, "tasks", "chore", "task-260101000000-real");
+        mkdirSync(realTaskDir, { recursive: true });
+        writeFileSync(join(realTaskDir, "task.md"), "# task\n");
+        writeFileSync(join(realTaskDir, "impl.md"), "# impl\n");
+
+        const withImpl = buildCloseCommitBody({ ...PASS, taskDir: realTaskDir });
+        assert.ok(withImpl.includes(`\`${realTaskDir}/task.md\`と\`${realTaskDir}/impl.md\`を参照`));
+        assert.ok(!withImpl.includes("eval.md"));
+
+        writeFileSync(join(realTaskDir, "eval.md"), "# eval\n");
+        const withBoth = buildCloseCommitBody({ ...PASS, taskDir: realTaskDir });
         assert.ok(
-            body.includes(
-                "`tasks/chore/task-260101000000-fixture/eval.md`と`tasks/chore/task-260101000000-fixture/impl.md`を参照",
+            withBoth.includes(
+                `\`${realTaskDir}/task.md\`、\`${realTaskDir}/eval.md\`、\`${realTaskDir}/impl.md\`を参照`,
             ),
         );
-        assert.equal(body.split("\n").length, 3);
     });
 
     test("FAIL判定を一段落の日本語散文で生成する", () => {
@@ -49,17 +67,17 @@ describe("buildCloseCommitBodyの既定本文", () => {
 
     test("taskDir の末尾スラッシュは正規化される", () => {
         const body = buildCloseCommitBody({ ...PASS, taskDir: "tasks/chore/fixture/" });
-        assert.ok(body.includes("`tasks/chore/fixture/eval.md`と`tasks/chore/fixture/impl.md`を参照"));
-        assert.ok(!body.includes("fixture//eval.md"));
+        assert.ok(body.includes("`tasks/chore/fixture/task.md`を参照"));
+        assert.ok(!body.includes("fixture//task.md"));
     });
 });
 
 describe("buildCloseCommitBody commitTemplate 展開", () => {
-    test("既知プレースホルダを展開する", () => {
-        const tpl = "v={verdict} a={attempts} id={id} dir={taskDir}";
+    test("既知プレースホルダ（{artifacts} 含む）を展開する", () => {
+        const tpl = "v={verdict} a={attempts} id={id} dir={taskDir} refs={artifacts}";
         assert.equal(
             buildCloseCommitBody(PASS, tpl),
-            "v=PASS a=1 id=task-260101000000-fixture dir=tasks/chore/task-260101000000-fixture",
+            "v=PASS a=1 id=task-260101000000-fixture dir=tasks/chore/task-260101000000-fixture refs=`tasks/chore/task-260101000000-fixture/task.md`",
         );
     });
 

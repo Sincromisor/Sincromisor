@@ -49,7 +49,7 @@
         "hookCommand": "node scripts/metrics/logAgentRun.mjs"
     },
     "taskClose": {
-        "commitTemplate": "タスクの最終判定を{verdict}（試行{attempts}回）として記録し、成果物を同期した。`npm run tasks:check`で確認し、残る判断事項は`{taskDir}/eval.md`と`{taskDir}/impl.md`を参照する。\n\nRefs: {id}"
+        "commitTemplate": "タスクの最終判定を{verdict}（試行{attempts}回）として記録し、成果物を同期した。`npm run tasks:check`で確認し、詳細は{artifacts}を参照する。\n\nRefs: {id}"
     },
     "gateSteps": [
         {

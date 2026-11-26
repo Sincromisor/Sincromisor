@@ -262,11 +262,35 @@ export async function findPrivateArtifacts(dir) {
 
 /**
  * @typedef {Object} CloseCommitFacts
- * @property {string} id        タスク ID（`Refs:` と既定 `{id}` 展開に使う）
+ * @property {string} id            タスク ID（`Refs:` と既定 `{id}` 展開に使う）
  * @property {"PASS"|"FAIL"} verdict
- * @property {number} attempts  再実装ループ回数
- * @property {string} taskDir   タスクディレクトリ（成果物ポインタの基点）
+ * @property {number} attempts      再実装ループ回数
+ * @property {string} taskDir       タスクディレクトリ（成果物ポインタの基点）
+ * @property {string[]} [artifactFiles] 実在する成果物ファイル名（省略時はディスクから自動判定し既定 `task.md`）
  */
+
+const CLOSE_ARTIFACT_CANDIDATES = ["task.md", "eval.md", "impl.md"];
+
+/**
+ * タスクディレクトリ内で参照可能な成果物パス列を日本語散文向けに整形する。
+ *
+ * `eval.md` と `impl.md` は任意成果物のため、実際に存在する場合のみ併記し、
+ * 存在しないファイルへの壊れた参照を完了コミット本文へ残さない。
+ *
+ * @param {string} taskDir
+ * @param {string[]} [explicitFiles]
+ * @returns {string}
+ */
+function formatCloseArtifactRefs(taskDir, explicitFiles) {
+    const files =
+        explicitFiles ??
+        CLOSE_ARTIFACT_CANDIDATES.filter((name) => existsSync(join(taskDir, name)));
+    const names = files.length > 0 ? files : ["task.md"];
+    const formatted = names.map((name) => `\`${taskDir}/${name}\``);
+    if (formatted.length === 1) return formatted[0];
+    if (formatted.length === 2) return `${formatted[0]}と${formatted[1]}`;
+    return formatted.join("、");
+}
 
 /**
  * `package.json` の `taskClose.commitTemplate`（プレースホルダー付き文字列）を読む。
@@ -293,7 +317,7 @@ export async function readCommitTemplate(pkgPath = "package.json") {
  * 一段落の日本語散文にまとめる。`Refs:`だけは履歴検索用のフッターとして分離する。
  *
  * `template` を渡すと既定本文の代わりにプレースホルダーを展開した文字列を返す。
- * 利用可能なプレースホルダー: `{id}` / `{verdict}` / `{attempts}` / `{taskDir}`。
+ * 利用可能なプレースホルダー: `{id}` / `{verdict}` / `{attempts}` / `{taskDir}` / `{artifacts}`。
  * 未知のプレースホルダー（例: `{unknown}`）はそのまま温存する（壊さない）。
  * @param {CloseCommitFacts} facts
  * @param {string|null} [template]
@@ -301,16 +325,18 @@ export async function readCommitTemplate(pkgPath = "package.json") {
  */
 export function buildCloseCommitBody(facts, template) {
     const taskDir = facts.taskDir.replace(/\/+$/, "");
+    const artifacts = formatCloseArtifactRefs(taskDir, facts.artifactFiles);
     if (template != null) {
         return template
             .replaceAll("{id}", facts.id)
             .replaceAll("{verdict}", facts.verdict)
             .replaceAll("{attempts}", String(facts.attempts))
-            .replaceAll("{taskDir}", taskDir);
+            .replaceAll("{taskDir}", taskDir)
+            .replaceAll("{artifacts}", artifacts);
     }
     return (
         `タスクの最終判定を${facts.verdict}（試行${facts.attempts}回）として記録し、成果物を同期した。` +
-        `確認結果と残る判断事項は\`${taskDir}/eval.md\`と\`${taskDir}/impl.md\`を参照する。` +
+        `\`npm run tasks:check\`で確認し、詳細は${artifacts}を参照する。` +
         `\n\nRefs: ${facts.id}`
     );
 }

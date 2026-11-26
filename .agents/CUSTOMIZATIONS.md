@@ -33,10 +33,10 @@
 
 ## 完了処理コミットの雛形
 
-- 対象ファイル: `package.json`
-- 上流との差分: Sincromisorは `taskClose.commitTemplate` に、一段落の日本語散文と `Refs:` フッターを定義する。
-- 理由: コミット本文に変更理由、確認結果、残リスクを残しつつ、英語の項目ラベルと不要な改行を生成しないため。
-- 更新時の確認: `npm run tasks:close -- <task-dir> verdict=PASS attempts=1 --dry-run` を実行し、生成される本文が `tasks/README.md` の規約を満たすことを確認する。
+- 対象ファイル: `package.json`、`scripts/tasks/lib.mjs`、`scripts/tasks/closeTask.mjs`、`scripts/git/checkCommitMessage.mjs`
+- 上流との差分: Sincromisorは `taskClose.commitTemplate` に一段落の日本語散文と `Refs:` フッターを定義し、`{artifacts}` にはタスク配下に実在する成果物（`task.md` と、存在する場合のみの `eval.md` / `impl.md`）だけを展開する。`closeTask.mjs` はコミット前に `checkTasks.mjs` を実行して本文の記載と実態を一致させ、`checkCommitMessage.mjs` の `--file` 検査は `Refs:` の正規タスクIDが実在することも確認する。
+- 理由: コミット本文に変更理由、確認結果、実在する成果物参照を残しつつ、存在しない任意成果物への参照やタスクIDの誤記を防ぐため。
+- 更新時の確認: `npm run tasks:close -- <task-dir> verdict=PASS attempts=1 --dry-run` と `npm run tasks:test` を実行し、生成される本文が `tasks/README.md` の規約を満たすことを確認する。
 
 ## タスク雛形の構成
 

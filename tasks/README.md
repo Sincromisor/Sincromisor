@@ -265,7 +265,7 @@ closed_at: null
 例:
 
 ```sh
-npm run tasks:new -- task-management "タスク規則を更新" -- --slug=update-task-rules
+npm run tasks:new -- task-management "タスク規則を更新" --slug=update-task-rules
 npm run tasks:set -- tasks/task-management/task-260601153000-update-task-rules review=APPROVED reviewed_sha=7c45421
 npm run tasks:set -- tasks/task-management/task-260601153000-update-task-rules status=done verdict=PASS attempts=1
 npm run tasks:index
