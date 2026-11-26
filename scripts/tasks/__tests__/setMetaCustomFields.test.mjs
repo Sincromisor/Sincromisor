@@ -8,7 +8,6 @@ import { afterEach, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const SET_META = fileURLToPath(new URL("../setMeta.mjs", import.meta.url));
-const MIGRATE = fileURLToPath(new URL("../migrateReviewedSha.mjs", import.meta.url));
 
 let tmp;
 let metaPath;
@@ -78,14 +77,8 @@ test("宣言外の既存 custom field は触らず保持する", async () => {
     assert.ok(meta.includes("legacy_id: X"));
 });
 
-function runMigrate(apply) {
-    const args = apply ? [MIGRATE, "--apply"] : [MIGRATE];
-    const proc = spawnSync(process.execPath, args, { cwd: tmp, encoding: "utf8" });
-    assert.ifError(proc.error);
-    return { code: proc.status ?? -1 };
-}
-
-const NO_SHA_META = `id: task-260101000000-fixture
+test("reviewed_sha が欠落した旧 meta でも setMeta 更新時に null 補完しつつ extra を保持する", async () => {
+    const noShaMeta = `id: task-260101000000-fixture
 title: Fixture
 category: chore
 status: open
@@ -98,19 +91,9 @@ created_at: null
 closed_at: null
 legacy_id: TASK-42
 `;
-
-test("移行スクリプト: dry-run は未付与 meta にファイルを書かない", async () => {
-    await writeFile(metaPath, NO_SHA_META, "utf8");
+    await writeFile(metaPath, noShaMeta, "utf8");
     await writePkg();
-    const { code } = runMigrate(false);
+    const { code, meta } = await runSetMeta(dirname(metaPath), "attempts=0");
     assert.equal(code, 0);
-    assert.equal(await readFile(metaPath, "utf8"), NO_SHA_META);
-});
-
-test("移行スクリプト: --apply で reviewed_sha のみ付与し extra は不変", async () => {
-    await writeFile(metaPath, NO_SHA_META, "utf8");
-    await writePkg();
-    const { code } = runMigrate(true);
-    assert.equal(code, 0);
-    assert.equal(await readFile(metaPath, "utf8"), `${BASE_META}legacy_id: TASK-42\n`);
+    assert.equal(meta, `${BASE_META}legacy_id: TASK-42\n`);
 });

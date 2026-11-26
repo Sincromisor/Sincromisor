@@ -2,21 +2,31 @@
 /**
  * 新規タスクの雛形（task.md + meta.yaml）を生成する。
  *
- *   node scripts/tasks/newTask.mjs <category> "<タイトル>" [--slug=<slug>] [--depends=a,b]
- *   bun  scripts/tasks/newTask.mjs <category> "<タイトル>" [--slug=<slug>] [--depends=a,b]
+ *   node scripts/tasks/newTask.mjs <category> "<タイトル>" [--slug=<slug>] [--depends=a,b] [--allow-new-category]
  *
  * 例:
- *   node scripts/tasks/newTask.mjs feature "ログイン画面にパスワード再設定を追加"
+ *   node scripts/tasks/newTask.mjs task-management "タスク規則を更新" --slug=update-task-rules
  *
  * - id = task-<yyMMddHHmmss>-<slug>
  * - slug は --slug 未指定ならタイトルから生成（英数とハイフンのみ）。
  *   日本語タイトルなど英数字を含まない場合は --slug=<英数とハイフン> が必須。
+ * - 既存の `tasks/<category>` に存在しないカテゴリを指定した場合は、表記ゆれによる重複カテゴリ増殖を防ぐため
+ *   エラー終了する。意図的に新設するときだけ `--allow-new-category` を付ける。
  * - status=open / created_at=当日 で meta.yaml を作成する。
  */
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { hasJapaneseText, stringifyMeta, TASKS_ROOT, today, writeFileEnsured } from "./lib.mjs";
+import {
+    hasJapaneseText,
+    listDirs,
+    stringifyMeta,
+    TASKS_ROOT,
+    today,
+    writeFileEnsured,
+} from "./lib.mjs";
+
+const CATEGORY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function fail(msg) {
     console.error(`エラー: ${msg}`);
@@ -47,27 +57,49 @@ function slugify(s) {
 async function main() {
     const args = process.argv.slice(2);
     const flags = new Map();
+    let allowNewCategory = false;
     const positional = [];
     for (const a of args) {
+        if (a === "--") continue;
+        if (a === "--allow-new-category") {
+            allowNewCategory = true;
+            continue;
+        }
         const m = a.match(/^--([^=]+)=(.*)$/);
         if (m) flags.set(m[1], m[2]);
+        else if (a.startsWith("--")) fail(`未知のオプションです: ${a}`);
         else positional.push(a);
     }
     const [category, title] = positional;
     if (!category || !title) {
         fail(
-            '使い方: node scripts/tasks/newTask.mjs <category> "<タイトル>" [--slug=..] [--depends=a,b]',
+            '使い方: node scripts/tasks/newTask.mjs <category> "<タイトル>" [--slug=..] [--depends=a,b] [--allow-new-category]',
         );
+    }
+    if (!CATEGORY_PATTERN.test(category)) {
+        fail(`category は英小文字・数字・ハイフン（kebab-case）で指定してください: ${category}`);
     }
     if (!hasJapaneseText(title)) {
         fail("タイトルは、固有名詞だけでなく内容を説明する日本語を含めてください。");
+    }
+
+    const categoryDir = join(TASKS_ROOT, category);
+    if (!existsSync(categoryDir) && !allowNewCategory) {
+        const existingCategories = (await listDirs(TASKS_ROOT)).sort();
+        const hint =
+            existingCategories.length > 0
+                ? `\n既存のカテゴリ (${existingCategories.length} 件): ${existingCategories.join(", ")}`
+                : "\n既存のカテゴリはまだありません。";
+        fail(
+            `カテゴリ "${category}" は ${TASKS_ROOT}/ 配下に存在しません。既存カテゴリを使うか、意図的な新設時は --allow-new-category を指定してください。${hint}`,
+        );
     }
 
     const slug = flags.get("slug") ? slugify(flags.get("slug")) : slugify(title);
     if (!slug) fail("slug を生成できません。--slug=<英数とハイフン> を指定してください。");
 
     const id = `task-${timestamp()}-${slug}`;
-    const dir = join(TASKS_ROOT, category, id);
+    const dir = join(categoryDir, id);
     if (existsSync(join(dir, "meta.yaml"))) fail(`既に存在します: ${dir}`);
 
     const depends = (flags.get("depends") ?? "")

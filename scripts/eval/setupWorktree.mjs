@@ -1,46 +1,20 @@
 #!/usr/bin/env node
 /**
- * タスク実装用の隔離 worktree を 1 コマンドで構築・破棄する。Node / Bun 両対応・依存ゼロ。
- * 従来エージェントが毎回手組みしていた手順（worktree add → 依存ディレクトリの symlink →
- * gitignore された設定ファイルのコピー）を決定論化し、漏れによる失敗・リトライを無くす。
+ * タスク実装用の隔離 worktree の構築・破棄と、マージ済みタスクブランチの整理を行う。
+ * Node / Bun 両対応・依存ゼロ。
  *
- *   node scripts/eval/setupWorktree.mjs add <commit-sha>                  # 構築（detach HEAD）。worktree パスを stdout 最終行に出力
- *   node scripts/eval/setupWorktree.mjs add <sha> --branch <name>         # 名前付きブランチ上に worktree を構築（実装フェーズ用）
- *   node scripts/eval/setupWorktree.mjs remove <worktree-path>            # 片付け（dirty なら拒否。安全網。ブランチは保持）
- *   node scripts/eval/setupWorktree.mjs remove <worktree-path> --discard  # dirty でも強制破棄（git worktree remove --force 相当）
+ *   node scripts/eval/setupWorktree.mjs add <commit-sha>                         # 構築（detach HEAD）。worktree パスを stdout 最終行に出力
+ *   node scripts/eval/setupWorktree.mjs add <sha> --branch <name>                # 名前付きブランチ上に worktree を構築（実装フェーズ用）
+ *   node scripts/eval/setupWorktree.mjs remove <worktree-path>                   # 片付け（dirty なら拒否。安全網。ブランチは保持）
+ *   node scripts/eval/setupWorktree.mjs remove <worktree-path> --discard         # dirty でも強制破棄（git worktree remove --force 相当）
+ *   node scripts/eval/setupWorktree.mjs prune-branches [--base <ref>] [--apply]  # マージ済みの taskBranchPrefix ブランチを一覧・削除
  *
  * モード:
- *   - 既定（`--branch` 無し）: `git worktree add --detach <wt> <sha>`。評価フェーズ用。detach HEAD
- *     なのでコミットを載せるブランチを持たない（検証専用）。従来挙動を完全保持する。
- *   - `--branch <name>`: 実装フェーズ用。指定ブランチが未存在なら `git worktree add -b <name> <wt> <sha>`
- *     で `<sha>` を基点に作成し、既存ならそのブランチを checkout する。実装コミットはこのブランチに
- *     載る。`remove` は worktree のみ削除し**ブランチは保持する**（評価・再実装ループ・最終マージ用）。
- *
- * remove は対象 worktree が dirty（未追跡・未コミット変更あり）なら既定で削除を拒否し、保全
- * すべきパス（例: 評価成果物 `acceptance/`）を表示して非ゼロ終了する。`--discard` を明示した
- * ときのみ強制削除する。clean な worktree は従来どおり無印で削除できる。dirty 判定は対象
- * worktree の `git status --porcelain -uall`（gitignore は尊重。`.gate-cache` symlink 等の
- * gitignore 対象は検出しない）で行う。
- *
- * 対象は展開先 `package.json` の **`evalWorktree`** 設定を正本とする（無ければ既定値）:
- *
- *   {
- *       "evalWorktree": {
- *           "symlinks": ["node_modules", "frontend/node_modules"],  // メインツリーから symlink する
- *           "copies": [".env", "frontend/.env"]                      // メインツリーからコピーする
- *       }
- *   }
- *
- *   既定: { "symlinks": ["node_modules", ".gate-cache"], "copies": [".env"] }
- *   いずれもリポジトリルートからの相対パス。存在しないものは黙ってスキップされる。
- *
- * submodule を持つプロジェクトでは展開を本スクリプトに足してカスタマイズする
- * （未 push の gitlink はローカル submodule から `git clone --shared` + gitlink checkout で補える）。
- *
- * gate キャッシュはメインツリーの `.gate-cache` を worktree に symlink して共有する（既定 symlink に
- * 含む）。実装者が同一コミットで gate を通していれば（= メインツリーに `.gate-cache` 実体があれば）
- * 評価側の gate は即キャッシュヒットする。メインツリーに `.gate-cache` が無ければ symlink は張られず
- * （黙ってスキップ）、worktree はローカルに `.gate-cache` を新規作成する。
+ *   - 既定（`--branch` 無し）: `git worktree add --detach <wt> <sha>`。評価フェーズ用。
+ *   - `--branch <name>`: 実装フェーズ用。`remove` は worktree のみ削除しブランチは保持する。
+ *   - `prune-branches`: `package.json` の `taskBranchPrefix`（既定 `codex/`）を持つローカルブランチのうち、
+ *     基点（既定 `HEAD`）へマージ済みかつ使用中 worktree を持たないものを抽出する。既定はドライラン表示のみとし、
+ *     `--apply` 指定時のみ `git branch -d` で安全に削除する。
  */
 
 import { execFileSync } from "node:child_process";
@@ -48,7 +22,11 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, symlinkSync } from
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-const DEFAULT_CONFIG = { symlinks: ["node_modules", ".gate-cache"], copies: [".env"] };
+const DEFAULT_CONFIG = {
+    symlinks: ["node_modules", ".gate-cache"],
+    copies: [".env"],
+    taskBranchPrefix: "codex/",
+};
 
 function fail(msg) {
     console.error(`エラー: ${msg}`);
@@ -64,10 +42,15 @@ function loadConfig(root) {
     try {
         const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
         const c = pkg.evalWorktree;
-        if (!c || typeof c !== "object") return DEFAULT_CONFIG;
+        const prefix =
+            typeof pkg.taskBranchPrefix === "string" && pkg.taskBranchPrefix.trim() !== ""
+                ? pkg.taskBranchPrefix
+                : DEFAULT_CONFIG.taskBranchPrefix;
+        if (!c || typeof c !== "object") return { ...DEFAULT_CONFIG, taskBranchPrefix: prefix };
         return {
             symlinks: Array.isArray(c.symlinks) ? c.symlinks.map(String) : DEFAULT_CONFIG.symlinks,
             copies: Array.isArray(c.copies) ? c.copies.map(String) : DEFAULT_CONFIG.copies,
+            taskBranchPrefix: prefix,
         };
     } catch {
         return DEFAULT_CONFIG;
@@ -99,9 +82,7 @@ function add(sha, branch) {
 
     const wt = mkdtempSync(join(tmpdir(), `eval-${short}-`));
     if (branch) {
-        // 実装フェーズ: 名前付きブランチ上に worktree を作る。
         if (branchExists(branch)) {
-            // 既存ブランチを checkout（再実装ループで同一ブランチを別 worktree に再展開する経路）。
             execFileSync("git", ["worktree", "add", wt, branch], { stdio: "pipe" });
             console.log(`branch: ${branch}（既存を checkout）`);
         } else {
@@ -109,7 +90,6 @@ function add(sha, branch) {
             console.log(`branch: ${branch}（${short} を基点に新規作成）`);
         }
     } else {
-        // 評価フェーズ: detach HEAD（従来挙動）。
         execFileSync("git", ["worktree", "add", "--detach", wt, resolved], { stdio: "pipe" });
     }
 
@@ -142,8 +122,7 @@ function add(sha, branch) {
 
 /**
  * worktree の `git status --porcelain` 出力（未追跡含む）と `--discard` 指定から、削除を拒否
- * すべきか判定する純粋関数。dirty かつ `--discard` 無しなら拒否し、保全候補パスを含む理由を返す。
- * gitignore は尊重した porcelain（`-uall` で未追跡は見るが `--ignored` は付けない）を前提とする。
+ * すべきか判定する純粋関数。
  * @param {string} porcelain @param {boolean} discard
  * @returns {{ refuse: boolean, reason?: string }}
  */
@@ -153,7 +132,6 @@ export function decideRemoval(porcelain, discard) {
         .map((l) => l.trimEnd())
         .filter((l) => l.length > 0);
     if (entries.length === 0 || discard) return { refuse: false };
-    // porcelain の各行は `XY <path>`。保全候補としてパス部分を抽出する。
     const paths = entries.map((l) => l.slice(3));
     const reason =
         `worktree に未コミット/未追跡の変更があります（${entries.length} 件）。評価成果物の` +
@@ -166,7 +144,6 @@ export function decideRemoval(porcelain, discard) {
 /** @param {string} wtPath @param {boolean} discard */
 function remove(wtPath, discard) {
     if (!existsSync(wtPath)) fail(`worktree が見つかりません: ${wtPath}`);
-    // dirty 判定: 対象 worktree の未追跡含む変更を gitignore 尊重で取得（`.gate-cache` symlink 等は無視）。
     const porcelain = execFileSync("git", ["-C", wtPath, "status", "--porcelain", "-uall"], {
         encoding: "utf8",
     }).trimEnd();
@@ -177,41 +154,176 @@ function remove(wtPath, discard) {
 }
 
 /**
- * CLI 引数（`process.argv.slice(2)` 相当）を解釈する純粋関数。フラグ（`--discard` /
- * `--branch <name>`）と位置引数（cmd / target）を分離する。`--branch` は次の非フラグ語を値に取る。
- * 不正・不足時は `{ cmd: "usage" }` を返す（呼び出し側が usage を表示する）。
+ * `git worktree list --porcelain` の出力から、現在 worktree に紐づいているブランチ名を抽出する。
+ *
+ * `prunable`（一時ディレクトリ消失済み）であっても、`git worktree prune` 前は `git branch -d` が
+ * 失敗するため削除対象から除外し、呼び出し側で案内を出せるよう区別して返す。
+ *
+ * @param {string} porcelain
+ * @returns {{ attached: Set<string>, prunable: Set<string> }}
+ */
+export function parseWorktreeBranches(porcelain) {
+    const attached = new Set();
+    const prunable = new Set();
+    const blocks = porcelain.trim().split(/\n\n+/);
+    for (const block of blocks) {
+        if (!block.trim()) continue;
+        let branchName = null;
+        let isPrunable = false;
+        for (const line of block.split("\n")) {
+            if (line.startsWith("branch refs/heads/")) {
+                branchName = line.slice("branch refs/heads/".length).trim();
+            } else if (line.startsWith("prunable ")) {
+                isPrunable = true;
+            }
+        }
+        if (branchName) {
+            attached.add(branchName);
+            if (isPrunable) prunable.add(branchName);
+        }
+    }
+    return { attached, prunable };
+}
+
+/**
+ * マージ済みブランチ一覧と worktree 使用状況から、安全に削除できるタスクブランチを選別する純粋関数。
+ *
+ * @param {{ mergedBranches: string[], attachedBranches: Set<string>, prefix: string }} input
+ * @returns {{ deletable: string[], skippedInWorktree: string[] }}
+ */
+export function selectPrunableBranches({ mergedBranches, attachedBranches, prefix }) {
+    const deletable = [];
+    const skippedInWorktree = [];
+    for (const name of mergedBranches) {
+        if (!name.startsWith(prefix)) continue;
+        if (attachedBranches.has(name)) {
+            skippedInWorktree.push(name);
+        } else {
+            deletable.push(name);
+        }
+    }
+    deletable.sort();
+    skippedInWorktree.sort();
+    return { deletable, skippedInWorktree };
+}
+
+/**
+ * マージ済みの `taskBranchPrefix` ブランチを一覧表示し、`--apply` 時のみ `git branch -d` で削除する。
+ * @param {string} base
+ * @param {boolean} apply
+ */
+function pruneBranches(base, apply) {
+    const root = git("rev-parse", "--show-toplevel");
+    let resolvedBase = "";
+    try {
+        resolvedBase = git("rev-parse", "--verify", `${base}^{commit}`);
+    } catch {
+        fail(`基点コミットまたはブランチを解決できません: ${base}`);
+    }
+
+    const { taskBranchPrefix } = loadConfig(root);
+    const mergedRaw = git("for-each-ref", "--format=%(refname:short)", `--merged=${resolvedBase}`, "refs/heads");
+    const mergedBranches = mergedRaw ? mergedRaw.split("\n").map((s) => s.trim()).filter(Boolean) : [];
+    const wtPorcelain = execFileSync("git", ["worktree", "list", "--porcelain"], {
+        encoding: "utf8",
+    });
+    const { attached, prunable } = parseWorktreeBranches(wtPorcelain);
+    const { deletable, skippedInWorktree } = selectPrunableBranches({
+        mergedBranches,
+        attachedBranches: attached,
+        prefix: taskBranchPrefix,
+    });
+
+    console.log(
+        `=== タスクブランチ整理 ${apply ? "[APPLY]" : "[DRY-RUN]"} (prefix=${taskBranchPrefix}, base=${base}) ===`,
+    );
+    if (skippedInWorktree.length > 0) {
+        console.log(`worktree 紐づきのため除外（${skippedInWorktree.length} 件）:`);
+        for (const b of skippedInWorktree) {
+            const note = prunable.has(b) ? "（prunable: git worktree prune 後に削除可）" : "";
+            console.log(`  - ${b}${note}`);
+        }
+    }
+
+    if (deletable.length === 0) {
+        console.log("削除対象のマージ済みタスクブランチはありません。");
+        return;
+    }
+
+    console.log(`対象ブランチ（${deletable.length} 件）:`);
+    for (const b of deletable) console.log(`  - ${b}`);
+
+    if (!apply) {
+        console.log("\nドライラン完了。削除を実行するには --apply を指定してください。");
+        return;
+    }
+
+    for (const b of deletable) {
+        execFileSync("git", ["branch", "-d", b], { stdio: "inherit" });
+    }
+    console.log(`\n削除完了: ${deletable.length} 件のブランチを整理しました。`);
+}
+
+/**
+ * CLI 引数を解釈する純粋関数。
  * @param {string[]} args
  * @returns {{ cmd: "add", target: string, branch?: string }
  *   | { cmd: "remove", target: string, discard: boolean }
+ *   | { cmd: "prune-branches", base: string, apply: boolean }
  *   | { cmd: "usage" }}
  */
 export function parseArgs(args) {
     const discard = args.includes("--discard");
+    const apply = args.includes("--apply");
     let branch;
+    let base;
+    let sawBranchFlag = false;
+    let sawBaseFlag = false;
     const positional = [];
+
     for (let i = 0; i < args.length; i++) {
         const a = args[i];
         if (a === "--branch") {
+            sawBranchFlag = true;
             branch = args[i + 1];
-            i++; // 値を消費
+            i++;
+            continue;
+        }
+        if (a === "--base") {
+            sawBaseFlag = true;
+            const next = args[i + 1];
+            if (next && !next.startsWith("--")) {
+                base = next;
+                i++;
+            }
+            continue;
+        }
+        if (a.startsWith("--base=")) {
+            sawBaseFlag = true;
+            base = a.slice("--base=".length).trim() || undefined;
             continue;
         }
         if (a.startsWith("--")) continue;
         positional.push(a);
     }
+
     const [cmd, target] = positional;
-    if (cmd === "add" && target) {
-        if (args.includes("--branch") && !branch) return { cmd: "usage" };
+    if (cmd === "add" && target && positional.length === 2) {
+        if (sawBranchFlag && !branch) return { cmd: "usage" };
         return branch ? { cmd: "add", target, branch } : { cmd: "add", target };
     }
-    if (cmd === "remove" && target) {
+    if (cmd === "remove" && target && positional.length === 2) {
         return { cmd: "remove", target, discard };
+    }
+    if (cmd === "prune-branches" && positional.length === 1) {
+        if (sawBaseFlag && !base) return { cmd: "usage" };
+        return { cmd: "prune-branches", base: base ?? "HEAD", apply };
     }
     return { cmd: "usage" };
 }
 
 const USAGE =
-    "使い方: setupWorktree.mjs add <commit-sha> [--branch <name>] | remove <worktree-path> [--discard]";
+    "使い方: setupWorktree.mjs add <commit-sha> [--branch <name>] | remove <worktree-path> [--discard] | prune-branches [--base <ref>] [--apply]";
 
 function main() {
     const parsed = parseArgs(process.argv.slice(2));
@@ -219,12 +331,13 @@ function main() {
         add(parsed.target, parsed.branch);
     } else if (parsed.cmd === "remove") {
         remove(parsed.target, parsed.discard);
+    } else if (parsed.cmd === "prune-branches") {
+        pruneBranches(parsed.base, parsed.apply);
     } else {
         fail(USAGE);
     }
 }
 
-// CLI として直接実行されたときのみ main を走らせる（テストからの import 時は実行しない）。
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
     main();
 }

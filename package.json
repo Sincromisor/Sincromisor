@@ -13,8 +13,6 @@
         "tasks:test": "node --test scripts/*/__tests__/*.test.mjs",
         "tasks:check:frontend-structure": "node scripts/tasks/checkFrontendStructure.mjs",
         "tasks:fixlinks": "node scripts/tasks/fixLinks.mjs",
-        "tasks:migrate:legacy": "node scripts/tasks/migrateLegacyTasks.mjs",
-        "tasks:migrate:reviewed-sha": "node scripts/tasks/migrateReviewedSha.mjs",
         "gate": "node scripts/gate/gate.mjs",
         "tasks:close": "node scripts/tasks/closeTask.mjs",
         "tasks:metrics": "node scripts/tasks/metrics.mjs",

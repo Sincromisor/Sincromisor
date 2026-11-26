@@ -12,10 +12,10 @@
 
 ## 既存のタスク管理ツール
 
-- 対象ファイル: `scripts/tasks/checkTasks.mjs`、`scripts/tasks/migrateLegacyTasks.mjs`、`scripts/*/__tests__/*.test.mjs`、`package.json`
-- 上流との差分: 上流にはSincromisorの `tasks:check`、`tasks:test`、`tasks:migrate:legacy` がないため、パッケージのスクリプトとして保持する。上流の `tasks:migrate:reviewed-sha` と `tasks:reindex` も公開し、`scripts/*/__tests__/*.test.mjs` の単体テストは標準の Node.js テストランナー（`node:test`）へ統一する。
-- 理由: 移行済みのタスク履歴と周辺スクリプトの整合性を、追加ランタイムなしに標準の Node.js 環境だけで検証できるようにするため。
-- 更新時の確認: `npm run tasks:test` と `npm run tasks:check` を実行する。旧形式の移行支援を意図的にすべて廃止する場合を除き、移行スクリプトを保持する。
+- 対象ファイル: `scripts/tasks/checkTasks.mjs`、`scripts/tasks/newTask.mjs`、`scripts/eval/setupWorktree.mjs`、`scripts/*/__tests__/*.test.mjs`、`package.json`
+- 上流との差分: 上流にはSincromisorの `tasks:check` と `tasks:test` がないため、パッケージのスクリプトとして保持し、上流の `tasks:reindex` も公開する。役割を終えた旧移行スクリプト（`migrateLegacyTasks.mjs` / `migrateReviewedSha.mjs`）は廃止し、`newTask.mjs` の未登録カテゴリ保護（`--allow-new-category`）と `setupWorktree.mjs prune-branches` によるマージ済み `codex/*` ブランチ整理を備える。`scripts/*/__tests__/*.test.mjs` の単体テストは標準の Node.js テストランナー（`node:test`）へ統一する。
+- 理由: 移行完了後の不要スクリプトを残さず、カテゴリ表記ゆれや残存ブランチの蓄積を防ぎながら、標準の Node.js 環境だけで検証できるようにするため。
+- 更新時の確認: `npm run tasks:test`、`npm run tasks:check`、`npm run eval:worktree -- prune-branches` を実行する。
 
 ## 全体検査の構成
 

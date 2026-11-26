@@ -239,7 +239,7 @@ closed_at: null
 
 | コマンド                                                                    | 用途                                                                                    |
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `npm run tasks:new -- <category> "<title>" [--slug=<slug>] [--depends=a,b]` | 新規タスクを作る                                                                        |
+| `npm run tasks:new -- <category> "<title>" [--slug=<slug>] [--depends=a,b]` | 新規タスクを作る（新設カテゴリは `--allow-new-category` が必要）                        |
 | `npm run tasks:set -- <task-dir> key=value ...`                             | `meta.yaml` を一定の形式で更新する                                                      |
 | `npm run tasks:index`                                                       | カテゴリ別 `index.md` を生成する                                                        |
 | `npm run tasks:index:check`                                                 | `index.md` が最新か検証する                                                             |
@@ -248,9 +248,6 @@ closed_at: null
 | `npm run tasks:check:frontend-structure`                                    | フロントエンドの TS/TSX で 300 行超のファイルを一覧表示し、変更ファイルは厳格に検証する |
 | `npm run tasks:fixlinks`                                                    | 壊れた Markdown 相対リンクの修正候補を適用せずに表示する                                |
 | `npm run tasks:fixlinks -- --apply`                                         | 修正候補を適用する                                                                      |
-| `npm run tasks:migrate:legacy`                                              | 旧 `documents/tasks` レイアウトの移行計画を適用せずに表示する                           |
-| `npm run tasks:migrate:legacy -- --apply`                                   | 旧 `documents/tasks` レイアウトを `tasks/` へ移行する                                   |
-| `npm run tasks:migrate:reviewed-sha`                                        | 既存 `meta.yaml` へ `reviewed_sha` を付与する計画を適用せずに表示する                   |
 | `npm run tasks:next [-- --category=<category>]`                             | 依存が解けて実行できる次タスクを表示する（カテゴリ絞り込み可）                          |
 | `npm run tasks:close -- <task-dir> verdict=PASS attempts=1`                 | メタデータを更新し、自タスクディレクトリの完了処理コミットを行う                        |
 | `npm run tasks:reindex`                                                     | 全カテゴリ `index.md` を再生成し、変更があればコミットする                              |
@@ -260,6 +257,7 @@ closed_at: null
 | `npm run eval:worktree -- add <sha>`                                        | 指定コミットの一時ワークツリーを作る                                                    |
 | `npm run eval:worktree -- add <sha> --branch codex/<task-id>`               | 実装用の名前付きワークツリーを作る                                                      |
 | `npm run eval:worktree -- remove <path> --discard`                          | 不要になった一時ワークツリーを明示的に削除する                                          |
+| `npm run eval:worktree -- prune-branches [--apply]`                         | マージ済みかつ未使用の `codex/*` ブランチを一覧表示・削除する                           |
 | `npm run gen:codex`                                                         | `.claude/` から Codex 用 `.agents/skills/` と `.codex/` を生成する                      |
 | `npm run gen:codex:check`                                                   | Codex 生成物が `.claude/` と同期しているか検証する                                      |
 
@@ -296,7 +294,7 @@ npm run tasks:check
 - 評価担当は実装ワークツリーのコミット済み差分を変更せずに検証し、`eval.md` はメインチェックアウト側へ書く。
 - PASS 後、親 Codex は基点ブランチで `git merge codex/<task-id>` を行い、`npm run tasks:close -- <task-dir> verdict=PASS attempts=<n>` で自タスクディレクトリの完了処理コミットを作る。
 - 全体の `index.md` 更新は完了処理から分離し、基点ブランチ上で直列に実行し、`npm run tasks:reindex` で 1 コミットにまとめる。
-- `git worktree remove` はブランチを削除しない。実装ブランチは履歴確認や再開のため残し、不要になった場合だけ別途整理する。
+- `git worktree remove` はブランチを削除しない。実装ブランチは履歴確認や再開のため残し、マージ済みの不要ブランチは `npm run eval:worktree -- prune-branches`（確認後 `--apply`）で整理する。
 
 ## エージェント作業手順
 
