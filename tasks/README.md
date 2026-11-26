@@ -121,7 +121,7 @@ Gitで追跡するすべてのファイル（タスク名・`meta.yaml`・索引
 | `npm run tasks:test`                                                        | タスク管理・周辺スクリプトの単体テストを一括実行する                             |
 | `npm run tasks:next [-- --category=<category>]`                             | 依存が解けて実行できる次タスクを表示する（カテゴリ絞り込み可）                   |
 | `npm run tasks:check:frontend-structure`                                    | フロントエンド TS/TSX の 300 行超一覧を表示し、変更ファイルを厳格検査する        |
-| `npm run tasks:fixlinks [-- --apply]`                                       | 壊れた Markdown 相対リンクの修正候補を表示 / 適用する                            |
+| `npm run tasks:fixlinks [-- --check\|--apply]`                              | 壊れた Markdown 相対リンク・見出しアンカーを表示 / 検査 / 修復適用する           |
 | `npm run tasks:metrics [-- --category=<category>] [-- --all]`               | タスクの所要時間とエージェント実績を集計する（進行中＋直近完了、移行統計分離）   |
 | `npm run tasks:close -- <task-dir> verdict=PASS attempts=1`                 | 専用ワークツリー経路で自タスクディレクトリの完了処理コミットを行う               |
 | `npm run tasks:reindex`                                                     | ルート・全カテゴリ `index.md` を再生成し、変更があればコミットする               |

@@ -95,7 +95,7 @@ async function main() {
         fail(
             [
                 "非公開またはrawの検証artifactがtask配下にあります。",
-                `work/private-artifacts/${meta.id}/ へ移し、taskにはtasks/README.mdの公開範囲を満たす記録だけを残してください:`,
+                `work/private-artifacts/${meta.id}/ へ移し、taskにはtasks/publication-boundary.mdの公開範囲を満たす記録だけを残してください:`,
                 ...privateArtifacts.map((path) => `  - ${path}`),
             ].join("\n"),
         );
