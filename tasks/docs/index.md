@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 9 件）
+## タスク一覧（自動生成 / 全 10 件）
 
-### done（完了） — 9 件
+### done（完了） — 10 件
 
 | タスク                                                                                                                     | タイトル                                             | 判定    | 依存 |
 | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------- | ---- |
@@ -17,5 +17,6 @@
 | [task-261115022740-rules-consistency-comment-safeguards](./task-261115022740-rules-consistency-comment-safeguards/task.md) | コメント品質規約を判断手順に沿って整理する           | ✅ PASS | —    |
 | [task-261115023755-rules-current-workflow](./task-261115023755-rules-current-workflow/task.md)                             | 規約の確認手順と表記を現行構成に合わせる             | ✅ PASS | —    |
 | [task-261122001800-actionable-caveats](./task-261122001800-actionable-caveats/task.md)                                     | 注意書きを残す判断基準を整理する                     | ✅ PASS | —    |
+| [task-261127012307-reader-oriented-source-comments](./task-261127012307-reader-oriented-source-comments/task.md)           | 読み手の場面に立つソースコメント規約へ改訂する       | ✅ PASS | —    |
 
 <!-- AUTOGEN:tasks END -->

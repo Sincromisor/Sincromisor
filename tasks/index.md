@@ -26,7 +26,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 746 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 747 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -35,7 +35,7 @@
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 132  | 134  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 10   | 10   |
 | [design-documents](./design-documents/index.md)                             | 0    | 0      | 10   | 10   |
-| [docs](./docs/index.md)                                                     | 0    | 0      | 9    | 9    |
+| [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 19   | 19   |
 | [frontend](./frontend/index.md)                                             | 0    | 0      | 59   | 59   |
