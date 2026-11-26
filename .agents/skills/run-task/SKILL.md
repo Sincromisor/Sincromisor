@@ -35,13 +35,10 @@ Markdownの変更は [Markdown規約](../../../documents/rules/coding-md.md)、�
 通常の変更では、確認結果を `task.md` に記録してから次を実行する。`meta.yaml` は手で編集しない。
 
 ```sh
-npm run tasks:set -- <task-dir> status=done verdict=PASS attempts=1
-npm run tasks:index
-npm run tasks:index:check
-npm run tasks:check
+npm run tasks:done -- <task-dir>
 ```
 
-[コミット規約](../../../tasks/README.md#コミットメッセージ) に従い、変更とタスク記録・状態・索引を1コミットにまとめる。再試行した場合は `attempts` を実際の試行回数に合わせる。専用ワークツリーを使った場合のマージ・終了処理は [作業経路とブランチ](../../../tasks/README.md#作業経路とブランチ) に従う。
+`tasks:done` は `status=done`・`verdict=PASS`・`attempts=1` への更新、`<task-dir>` 配下の Markdown 整形、ルート・カテゴリ索引の更新、`tasks:check` と `tasks:index:check` による整合・公開範囲検査を一括で実行し、コミットは行わない。再試行した場合は `attempts=<n>` を追加して実際の試行回数に合わせる。[コミット規約](../../../tasks/README.md#コミットメッセージ) に従い、変更とタスク記録・状態・索引を1コミットにまとめる。専用ワークツリーを使った場合のマージ・終了処理は [作業経路とブランチ](../../../tasks/README.md#作業経路とブランチ) に従う。
 
 任意の成果物は [ファイルの役割](../../../tasks/README.md#ファイルの役割) に該当する記録が必要な場合だけ作る。コミット前後に `git status --short -- <task-dir>` を確認し、公開可能な成果物だけをコミットに含める。ステージした差分・ファイル名・索引・コミットの件名・本文も公開範囲に従うか点検する。実値を伏字にしても、特定環境の運用事実が残っていれば公開しない。
 

@@ -4,9 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 9 件 / blocked 3 件）
+## 進行中タスク（open 8 件 / blocked 3 件）
 
-### open（未完） — 9 件
+### open（未完） — 8 件
 
 | カテゴリ                                      | タスク                                                                                                                                     | タイトル                                            | 依存状況                                                                                                                                                                                 |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,7 +18,6 @@
 | [multimodal-asr](./multimodal-asr/index.md)   | [task-261124002927-asr-llm-recovery](./multimodal-asr/task-261124002927-asr-llm-recovery/task.md)                                          | 同じ認識文で後段モデルの意図理解と聞き返しを比べる  | `task-261124002926-asr-llm-memory` (open), `task-261126011808-gemma-multimodal-comparison` (open)                                                                                        |
 | [multimodal-asr](./multimodal-asr/index.md)   | [task-261126011808-gemma-multimodal-comparison](./multimodal-asr/task-261126011808-gemma-multimodal-comparison/task.md)                    | Gemmaの転写と音声直接返答を共有構成も含めて比較する | `task-261124002926-asr-llm-memory` (open)                                                                                                                                                |
 | [task-management](./task-management/index.md) | [task-261126230739-split-task-readme-reference-sections](./task-management/task-261126230739-split-task-readme-reference-sections/task.md) | タスク管理READMEの詳細規定を分割し参照負荷を下げる  | なし（着手可）                                                                                                                                                                           |
-| [task-management](./task-management/index.md) | [task-261126230739-streamline-normal-task-completion](./task-management/task-261126230739-streamline-normal-task-completion/task.md)       | 通常変更のタスク完了準備を単一コマンドにまとめる    | 解決済み（着手可）                                                                                                                                                                       |
 
 ### blocked（停止中） — 3 件
 
@@ -56,6 +55,6 @@
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
 | [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 65   | 71   |
-| [task-management](./task-management/index.md)                               | 2    | 0      | 39   | 41   |
+| [task-management](./task-management/index.md)                               | 1    | 0      | 40   | 41   |
 
 <!-- AUTOGEN:tasks END -->

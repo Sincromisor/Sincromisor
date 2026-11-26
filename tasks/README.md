@@ -243,6 +243,7 @@ closed_at: null
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `npm run tasks:new -- <category> "<title>" [--slug=<slug>] [--depends=a,b]` | 新規タスクを作る（新設カテゴリは `--allow-new-category` が必要）                        |
 | `npm run tasks:set -- <task-dir> key=value ...`                             | `meta.yaml` を一定の形式で更新する                                                      |
+| `npm run tasks:done -- <task-dir> [attempts=1]`                             | 通常変更の完了準備（状態更新・タスクMarkdown整形・索引更新・検査）を一括実行する        |
 | `npm run tasks:index`                                                       | ルート `tasks/index.md` とカテゴリ別 `index.md` を生成する                              |
 | `npm run tasks:index:check`                                                 | ルート・カテゴリ別の `index.md` が最新か検証する                                        |
 | `npm run tasks:check`                                                       | タスクディレクトリと `meta.yaml` の整合性を検証する                                     |
@@ -267,10 +268,7 @@ closed_at: null
 
 ```sh
 npm run tasks:new -- task-management "タスク規則を更新" --slug=update-task-rules
-npm run tasks:set -- tasks/task-management/task-260601153000-update-task-rules review=APPROVED reviewed_sha=7c45421
-npm run tasks:set -- tasks/task-management/task-260601153000-update-task-rules status=done verdict=PASS attempts=1
-npm run tasks:index
-npm run tasks:check
+npm run tasks:done -- tasks/task-management/task-260601153000-update-task-rules
 ```
 
 `tasks:check:frontend-structure` は `sincromisor-frontend/src/**/*.ts` と `*.tsx` を対象に、既存の 300 行超ファイルを一覧として標準出力へ表示する。`git diff main --name-only -- sincromisor-frontend/src` で取得した変更済み TS/TSX ファイルだけは厳格に検証し、300 行を超える場合は失敗する。段階的な分割を阻害しないため、既存巨大ファイルの一覧は単独では失敗扱いにしない。
@@ -285,7 +283,7 @@ npm run tasks:check
 | 統合変更     | 複数コンポーネント、設定、文書の同期                                           | 必要な結合確認。並行作業や未コミット変更との分離が必要な場合だけ専用ワークツリー |
 | 高リスク変更 | セキュリティ、データ損失、公開通信契約、本番切替、複数の所有者が関わる状態機械 | 専用ワークツリー、独立レビュー・評価、全体ゲートと必要な実環境確認               |
 
-通常変更では `tasks:set status=done verdict=PASS attempts=1` と `tasks:index` を実行し、実装、タスク記録、索引を同じコミットに含める。専用の終了・索引再生成コミットは作らない。
+通常変更では `npm run tasks:done -- <task-dir>` を実行し、実装、タスク記録、索引を同じコミットに含める。専用の終了・索引再生成コミットは作らない。
 
 専用ワークツリーを使う場合は、独立評価も同じワークツリーのコミット済み差分を使い、評価専用ワークツリーは作らない。
 
@@ -338,9 +336,7 @@ RTC 第 3 段階で使った個別の所有権表や指標表を、無関係な�
 通常変更では、コミット前に次を実行する。
 
 ```sh
-npm run tasks:index
-npm run tasks:index:check
-npm run tasks:check
+npm run tasks:done -- <task-dir>
 ```
 
 ## 確認コマンド

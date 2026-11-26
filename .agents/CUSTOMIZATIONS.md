@@ -78,8 +78,8 @@
 
 ## 趣味開発に合わせた作業手順
 
-- 対象ファイル: `AGENTS.md`、`tasks/README.md`、`tasks/AUTHORING-CHECKLIST.md`、`documents/rules/source-comments.md`、`.claude/commands/*.md`、`.claude/agents/*.md`、`scripts/tasks/newTask.mjs`
-- 上流との差分: 通常の変更は現在のワークツリーで直接進め、対象を絞った確認と1コミットで完了する。専用ワークツリー、サブエージェント、独立評価、リポジトリ全体の検査は、分離が必要な統合作業または高リスク変更に限る。
+- 対象ファイル: `AGENTS.md`、`tasks/README.md`、`tasks/AUTHORING-CHECKLIST.md`、`documents/rules/source-comments.md`、`.claude/commands/*.md`、`.claude/agents/*.md`、`scripts/tasks/newTask.mjs`、`scripts/tasks/doneTask.mjs`
+- 上流との差分: 通常の変更は現在のワークツリーで直接進め、対象を絞った確認と `npm run tasks:done -- <task-dir>` による一括完了準備を経て1コミットで完了する。専用ワークツリー、サブエージェント、独立評価、リポジトリ全体の検査は、分離が必要な統合作業または高リスク変更に限る。
 - 理由: Sincromisorは個人の趣味開発であり、通常は変更を素早く届けることを優先するため。ただし、セキュリティ、データ損失防止、公開契約、明示的に要求された評価は必須条件のままとする。
 - 本番コードの変更では、ソースコメントの確認を常に必須とする。変更した全シンボルと、変更の理解に直接必要な範囲を点検し、必須コメントの欠落や陳腐化があれば完了しない。省くのは監査台帳の作成であり、コメント点検の義務は維持する。
 - 更新時の確認: 生成済みの指示が、通常の変更に専用ワークツリー、`npm run gate`、独立評価を要求しないことを確認する。
