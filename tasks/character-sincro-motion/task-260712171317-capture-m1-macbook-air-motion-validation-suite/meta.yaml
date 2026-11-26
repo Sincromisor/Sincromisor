@@ -1,7 +1,8 @@
 id: task-260712171317-capture-m1-macbook-air-motion-validation-suite
 title: M1 MacBook Airでジェスチャーの基準値を取得
 category: character-sincro-motion
-status: open
+status: blocked
+blocked_reason: M1 MacBook Air実機の内蔵カメラによる120秒収録環境待ち
 depends_on:
   - task-260712074348-record-per-frame-gesture-and-total-tracker-durations
 superseded_by: null

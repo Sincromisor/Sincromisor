@@ -5,8 +5,8 @@
 
 ## タスクのメタデータ互換性
 
-- 対象ファイル: `scripts/tasks/lib.mjs`、`scripts/tasks/setMeta.mjs`、`scripts/tasks/newTask.mjs`、`scripts/tasks/checkTasks.mjs`、既存の `tasks/**/meta.yaml`
-- 上流との差分: 上流の `reviewed_sha` を追加しつつ、`legacy_ids` を保持する。`legacy_ids` は上流と互換性のある独自の追加フィールドとして残し、新規タスクにも `legacy_ids: []` を設定して、直ちに `tasks:check` を通過できるようにする。
+- 対象ファイル: `scripts/tasks/lib.mjs`、`scripts/tasks/setMeta.mjs`、`scripts/tasks/newTask.mjs`、`scripts/tasks/checkTasks.mjs`、`scripts/tasks/nextTasks.mjs`、既存の `tasks/**/meta.yaml`
+- 上流との差分: 上流の `reviewed_sha` を追加しつつ、`legacy_ids` と `status=blocked` 時のみ出力する任意の `blocked_reason` を保持する。`legacy_ids` は上流と互換性のある独自の追加フィールドとして残し、新規タスクにも `legacy_ids: []` を設定して、直ちに `tasks:check` を通過できるようにする。`nextTasks.mjs` は `--category` による絞り込みと `blocked_reason` の表示に対応する。
 - 理由: 移行済みの旧タスクIDと履歴参照を有効に保つため。
 - 更新時の確認: `npm run tasks:check` を実行し、`legacy_ids` と `reviewed_sha` の両方が検証されることを確認する。
 

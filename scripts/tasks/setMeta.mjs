@@ -61,6 +61,7 @@ async function main() {
 
     let statusBecameClosed = false;
     let closedAtTouched = false;
+    let blockedReasonTouched = false;
 
     for (const pair of pairs) {
         const eq = pair.indexOf("=");
@@ -80,6 +81,10 @@ async function main() {
                 meta.status = rawValue;
                 break;
             }
+            case "blocked_reason":
+                meta.blocked_reason = nullish ? null : rawValue;
+                blockedReasonTouched = true;
+                break;
             case "review":
                 if (!nullish && !["APPROVED", "NEEDS_REVISION"].includes(rawValue)) {
                     fail(`review は APPROVED|NEEDS_REVISION|null: ${rawValue}`);
@@ -147,6 +152,14 @@ async function main() {
                 break;
             }
         }
+    }
+
+    // blocked 以外の状態へ遷移した場合は、明示指定がなければ停止理由を自動消去する。
+    if (meta.status !== "blocked") {
+        if (blockedReasonTouched && meta.blocked_reason !== null) {
+            fail("blocked_reason は status=blocked のときのみ設定できます");
+        }
+        meta.blocked_reason = null;
     }
 
     // done/superseded 化したのに closed_at 未指定なら当日を自動設定

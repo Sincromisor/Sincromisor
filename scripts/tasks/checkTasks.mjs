@@ -169,6 +169,11 @@ for (const task of taskDirs) {
         addIssue(issues, taskId, "title には内容を説明する日本語が必要です");
     }
     if (!isStatus(raw.status)) addIssue(issues, taskId, `status must be one of ${formatAllowed(STATUSES)}`);
+    if ("blocked_reason" in raw && !isStringOrNull(raw.blocked_reason)) {
+        addIssue(issues, taskId, "blocked_reason must be a string or null");
+    } else if (typeof raw.blocked_reason === "string" && raw.blocked_reason.trim() === "") {
+        addIssue(issues, taskId, "blocked_reason must not be an empty string");
+    }
     if (!Array.isArray(raw.depends_on)) addIssue(issues, taskId, "depends_on must be an array");
     if (!isStringOrNull(raw.superseded_by)) addIssue(issues, taskId, "superseded_by must be a string or null");
     if (raw.review != null && !isReview(raw.review)) addIssue(issues, taskId, `review must be ${formatAllowed(REVIEWS)} or null`);
@@ -195,6 +200,9 @@ for (const task of taskDirs) {
     if (meta.closed_at && !isDateString(meta.closed_at)) addIssue(issues, taskId, "closed_at must use YYYY-MM-DD");
     if (meta.status === "superseded" && !meta.superseded_by) addIssue(issues, taskId, "status=superseded requires superseded_by");
     if (meta.superseded_by && meta.status !== "superseded") addIssue(issues, taskId, "superseded_by is only valid with status=superseded");
+    if (meta.blocked_reason && meta.status !== "blocked") {
+        addIssue(issues, taskId, "blocked_reason is only valid with status=blocked");
+    }
 
     for (const fileName of REQUIRED_FILES) {
         if (!existsSync(join(task.dir, fileName))) addIssue(issues, taskId, `missing ${fileName}`);

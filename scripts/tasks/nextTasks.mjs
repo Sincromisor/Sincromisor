@@ -5,9 +5,10 @@
  * **依存が解決済みで今すぐ着手できるか**まで判定し、推奨順に並べる。`/run-task` の前段に置く想定。
  * Node / Bun 両対応・依存は yaml のみ。
  *
- *   node scripts/tasks/nextTasks.mjs                # READY / WAITING / BLOCKED を表示し、先頭に推奨1件
- *   node scripts/tasks/nextTasks.mjs --ready-only   # 即実行可（READY）のみ表示
- *   node scripts/tasks/nextTasks.mjs --json         # 機械可読（エージェント連携・/run-task への自動チェーン用）
+ *   node scripts/tasks/nextTasks.mjs                          # READY / WAITING / BLOCKED を表示し、先頭に推奨1件
+ *   node scripts/tasks/nextTasks.mjs --category=task-management # 指定カテゴリに絞って抽出（カンマ区切り可）
+ *   node scripts/tasks/nextTasks.mjs --ready-only             # 即実行可（READY）のみ表示
+ *   node scripts/tasks/nextTasks.mjs --json                   # 機械可読（エージェント連携・/run-task への自動チェーン用）
  *
  * 状態（実装コード・meta.yaml）は一切変更しない。データモデルは scripts/tasks/lib.mjs を再利用する。
  */
@@ -29,6 +30,56 @@ const READY_KIND_LABEL = {
     rerun: "再実装候補（前回 FAIL）",
 };
 
+/**
+ * CLI 引数から出力形式とカテゴリ絞り込み条件を解析する。
+ *
+ * `--category=a,b` と `--category a,b` の双方を受け付ける。
+ * @param {string[]} argv
+ * @returns {{ json: boolean, readyOnly: boolean, categories: Set<string> | null }}
+ */
+export function parseNextArgs(argv) {
+    let json = false;
+    let readyOnly = false;
+    const catList = [];
+
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === "--json") {
+            json = true;
+        } else if (arg === "--ready-only") {
+            readyOnly = true;
+        } else if (arg === "--category") {
+            const next = argv[i + 1];
+            if (!next || next.startsWith("--")) {
+                throw new Error("--category にはカテゴリ名を指定してください");
+            }
+            catList.push(
+                ...next
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+            );
+            i++;
+        } else if (arg.startsWith("--category=")) {
+            const raw = arg.slice("--category=".length);
+            const items = raw
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+            if (items.length === 0) {
+                throw new Error("--category= にはカテゴリ名を指定してください");
+            }
+            catList.push(...items);
+        }
+    }
+
+    return {
+        json,
+        readyOnly,
+        categories: catList.length > 0 ? new Set(catList) : null,
+    };
+}
+
 /** 依存先の done 充足状況を調べる（done 以外＝cancelled/superseded/blocked/open/missing は未充足扱い） */
 function assessDeps(meta, byId) {
     const unmet = [];
@@ -44,11 +95,19 @@ function classifyReadyKind(meta) {
     return meta.verdict === "FAIL" ? "rerun" : "run";
 }
 
-function assess(tasks) {
+/**
+ * 全タスクの依存マップを使って着手可否を判定し、必要なら指定カテゴリへ絞り込む。
+ *
+ * 他カテゴリのタスクへ依存している場合も正しく解決できるよう、`byId` は絞り込み前の全タスクから構築する。
+ * @param {import("./lib.mjs").DiscoveredTask[]} tasks
+ * @param {Set<string> | null} [categories]
+ */
+function assess(tasks, categories = null) {
     const byId = new Map(tasks.map((t) => [t.meta.id, t.meta]));
     const out = [];
     for (const t of tasks) {
         const m = t.meta;
+        if (categories && !categories.has(m.category)) continue;
         if (m.status === "blocked") {
             out.push({ task: t, readiness: "blocked", readyKind: null, unmetDeps: [] });
             continue;
@@ -129,6 +188,9 @@ function renderText(assessments, readyOnly) {
         for (const a of blocked) {
             lines.push(`  - [${a.task.meta.category}] ${a.task.meta.id}`);
             lines.push(`        ${a.task.meta.title}`);
+            if (a.task.meta.blocked_reason) {
+                lines.push(`        停止理由: ${a.task.meta.blocked_reason}`);
+            }
         }
         lines.push("");
     }
@@ -144,6 +206,7 @@ function toJson(assessments) {
         category: a.task.meta.category,
         readiness: a.readiness,
         readyKind: a.readyKind,
+        blocked_reason: a.task.meta.blocked_reason ?? null,
         review: a.task.meta.review,
         verdict: a.task.meta.verdict,
         attempts: a.task.meta.attempts,
@@ -169,20 +232,27 @@ function toJson(assessments) {
 }
 
 async function main() {
-    const json = process.argv.includes("--json");
-    const readyOnly = process.argv.includes("--ready-only");
+    let opts;
+    try {
+        opts = parseNextArgs(process.argv.slice(2));
+    } catch (error) {
+        console.error(`エラー: ${error.message}`);
+        process.exit(1);
+    }
     const tasks = await discoverTasks();
-    const assessments = assess(tasks);
+    const assessments = assess(tasks, opts.categories);
 
-    if (json) {
+    if (opts.json) {
         const result = toJson(assessments);
-        const filtered = readyOnly
+        const filtered = opts.readyOnly
             ? { recommended: result.recommended, ready: result.ready }
             : result;
         console.log(JSON.stringify(filtered, null, 2));
         return;
     }
-    console.log(renderText(assessments, readyOnly));
+    console.log(renderText(assessments, opts.readyOnly));
 }
 
-await main();
+if (import.meta.main) {
+    await main();
+}

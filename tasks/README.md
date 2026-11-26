@@ -204,6 +204,7 @@ closed_at: null
 
 - 終端状態は `done`, `cancelled`, `superseded` とする。
 - 終端状態に変更すると、`closed_at` が未指定なら当日の日付が自動で設定される。
+- `blocked` では必要に応じて `blocked_reason` に停止理由・解除条件を記録する。`blocked` 以外の状態へ移ると自動で消去される。
 - `review` は `APPROVED` または `NEEDS_REVISION`、`verdict` は `PASS` または `FAIL` とする。
 - `reviewed_sha` は過去タスクと外部ツール向けの互換フィールドである。通常の `/run-task` は現在のコードを直接確認し、この値をゲート条件に使わない。
 - `review` と `verdict` は `status` と分け、二重管理を避ける。
@@ -250,7 +251,7 @@ closed_at: null
 | `npm run tasks:migrate:legacy`                                              | 旧 `documents/tasks` レイアウトの移行計画を適用せずに表示する                           |
 | `npm run tasks:migrate:legacy -- --apply`                                   | 旧 `documents/tasks` レイアウトを `tasks/` へ移行する                                   |
 | `npm run tasks:migrate:reviewed-sha`                                        | 既存 `meta.yaml` へ `reviewed_sha` を付与する計画を適用せずに表示する                   |
-| `npm run tasks:next`                                                        | 依存が解けて実行できる次タスクを表示する                                                |
+| `npm run tasks:next [-- --category=<category>]`                             | 依存が解けて実行できる次タスクを表示する（カテゴリ絞り込み可）                          |
 | `npm run tasks:close -- <task-dir> verdict=PASS attempts=1`                 | メタデータを更新し、自タスクディレクトリの完了処理コミットを行う                        |
 | `npm run tasks:reindex`                                                     | 全カテゴリ `index.md` を再生成し、変更があればコミットする                              |
 | `npm run git:hooks:install`                                                 | コミットメッセージ検査用のGitフックを有効にする                                         |

@@ -2,6 +2,7 @@ id: task-261101110037-dialogue-endpoint-evaluation
 title: MediaPipeの入力窓と対話の発話終端の評価基準を確定する
 category: performance
 status: blocked
+blocked_reason: サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち
 depends_on: []
 superseded_by: null
 review: APPROVED

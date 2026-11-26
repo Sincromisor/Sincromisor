@@ -2,6 +2,7 @@ id: task-261107202017-smart-turn-quality
 title: 発話終端の実音声比較と採用基準を整備する
 category: performance
 status: blocked
+blocked_reason: 利用許可済みの日本語実音声録音と事前注釈の準備待ち
 depends_on:
   - task-261107202016-server-smart-turn
   - task-261107202016-server-owned-voice-gate

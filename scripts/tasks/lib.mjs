@@ -45,6 +45,7 @@ const STATUS_RANK = { open: 0, blocked: 1, done: 2, cancelled: 3, superseded: 4 
  * @property {string} title
  * @property {string} category
  * @property {"open"|"blocked"|"done"|"cancelled"|"superseded"} status
+ * @property {string|null} [blocked_reason]  `status=blocked` 時の停止理由・解除条件（非 blocked 時は null / 出力省略）
  * @property {string[]} depends_on  依存タスクの id 配列
  * @property {string|null} superseded_by
  * @property {string|null} review   APPROVED | NEEDS_REVISION | null
@@ -53,7 +54,7 @@ const STATUS_RANK = { open: 0, blocked: 1, done: 2, cancelled: 3, superseded: 4 
  * @property {number} attempts      再実装ループ回数
  * @property {string|null} created_at
  * @property {string|null} closed_at
- * @property {Record<string, unknown>} [extra]  既知 12 フィールド以外のトップレベルキー（保全用）
+ * @property {Record<string, unknown>} [extra]  既知フィールド以外のトップレベルキー（保全用）
  */
 
 /** 既知のトップレベルキー（この順序が stringifyMeta の決定的出力順になる）。 */
@@ -62,6 +63,7 @@ export const KNOWN_META_KEYS = [
     "title",
     "category",
     "status",
+    "blocked_reason",
     "depends_on",
     "superseded_by",
     "review",
@@ -112,6 +114,10 @@ export async function readMeta(metaPath) {
         title: typeof raw.title === "string" ? raw.title : id,
         category: typeof raw.category === "string" ? raw.category : basename(dirname(dir)),
         status,
+        blocked_reason:
+            typeof raw.blocked_reason === "string" && raw.blocked_reason.trim() !== ""
+                ? raw.blocked_reason
+                : null,
         depends_on: Array.isArray(raw.depends_on) ? raw.depends_on.map(String) : [],
         superseded_by: typeof raw.superseded_by === "string" ? raw.superseded_by : null,
         review: typeof raw.review === "string" ? raw.review : null,
@@ -136,6 +142,7 @@ export function stringifyMeta(meta) {
         title: meta.title,
         category: meta.category,
         status: meta.status,
+        ...(meta.blocked_reason ? { blocked_reason: meta.blocked_reason } : {}),
         depends_on: meta.depends_on,
         superseded_by: meta.superseded_by,
         review: meta.review,
