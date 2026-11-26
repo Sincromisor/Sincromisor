@@ -47,8 +47,8 @@
 
 ## 原本文書へのリンク
 
-- 対象ファイル: `.claude/agents/*.md`、`.claude/commands/*.md`、`tasks/AUTHORING-CHECKLIST.md`、`AGENTS.md`、`tasks/README.md`
-- 上流との差分: 参照先を `AGENTS.md`、`README.md`、`documents/design/`、`documents/rules/`、`tasks/README.md` とする。
+- 対象ファイル: `.claude/agents/*.md`、`.claude/commands/*.md`、`tasks/AUTHORING-CHECKLIST.md`、`AGENTS.md`、`tasks/README.md`、`tasks/publication-boundary.md`、`tasks/commit-convention.md`、`tasks/workflow-reference.md`
+- 上流との差分: 参照先を `AGENTS.md`、`README.md`、`documents/design/`、`documents/rules/`、`tasks/README.md`、および分割した `tasks/*.md` 参照文書とする。
 - 理由: Sincromisorのプロジェクト説明、設計、コーディング規約の原本であるため。
 - 更新時の確認: 生成済みスキルに、古い汎用文書のパスや複数のパッケージ管理ツールの例が残っていないか確認する。
 
@@ -86,8 +86,8 @@
 
 ## 評価タスクの目的と完了判断
 
-- 対象ファイル: `tasks/README.md`、`tasks/AUTHORING-CHECKLIST.md`、`.claude/commands/new-task.md`、`.claude/commands/run-task.md`、`.claude/agents/*.md`
-- 上流との差分: 調査・比較・評価では、[評価タスクの完了判断](../tasks/README.md#調査比較評価タスクの完了判断) を起票・着手・完了に適用する。完了済みの関連判断も読み、候補・条件・結論とユーザーが判断したい問いを照合する。
+- 対象ファイル: `tasks/README.md`、`tasks/workflow-reference.md`、`tasks/AUTHORING-CHECKLIST.md`、`.claude/commands/new-task.md`、`.claude/commands/run-task.md`、`.claude/agents/*.md`
+- 上流との差分: 調査・比較・評価では、[評価タスクの完了判断](../tasks/workflow-reference.md#調査比較評価タスクの完了判断) を起票・着手・完了に適用する。完了済みの関連判断も読み、候補・条件・結論とユーザーが判断したい問いを照合する。
 - 理由: 作業量を抑える過程で評価目的が縮小され、手元の候補だけの試行や、必要な測定が欠けた結果のまま完了してしまうことを防ぐため。
 - 更新時の確認: 必要な測定を終えた否定的な結論と、資材不足などによる未測定を区別することを確認する。通常の局所変更の検査範囲は広げず、`npm run gen:codex` と `npm run gen:codex:check` で生成物を同期する。
 
@@ -101,8 +101,8 @@
 
 ## タスク成果物の公開範囲
 
-- 対象ファイル: `AGENTS.md`、`tasks/README.md`、`tasks/AUTHORING-CHECKLIST.md`、`.claude/commands/*.md`、`.claude/agents/*.md`、`scripts/tasks/lib.mjs`、`scripts/tasks/newTask.mjs`、`scripts/tasks/checkTasks.mjs`、`scripts/tasks/closeTask.mjs`、`documents/rules/coding-md.md`
+- 対象ファイル: `AGENTS.md`、`tasks/README.md`、`tasks/publication-boundary.md`、`tasks/AUTHORING-CHECKLIST.md`、`.claude/commands/*.md`、`.claude/agents/*.md`、`scripts/tasks/lib.mjs`、`scripts/tasks/newTask.mjs`、`scripts/tasks/checkTasks.mjs`、`scripts/tasks/closeTask.mjs`、`documents/rules/coding-md.md`
 - 上流との差分: タスク名、メタデータ、タスク本文、独立確認の記録、添付資料、索引、コミットの件名・本文に同じ公開範囲を適用する。閲覧制限のある調査記録は元のサービスまたは既存のGit管理外領域で扱い、残リスクの記録義務を公開の許可とは解釈しない。`tasks:check` と `tasks:close` の双方で `findPrivateArtifacts` を共有し、動画・画像・未加工再生記録・`artifacts/private/`・5 MiB超の成果物を拒否する。
 - 理由: 公開リポジトリの作業記録が、取得元のアクセス制限を超える情報共有にならないようにするため。
 - 開発用デプロイ環境の記録は、伏字化、役割名への置換、集計を行っても公開しない。ルートREADMEは利用検討者向けとし、文書整理の依頼を公開の許可とは解釈しない。起票前とステージ後に本文・参照先・メタデータ・コミット文面を点検する。
-- 更新時の確認: 起票・実装・独立確認・完了処理の各手順が `tasks/README.md` の「公開成果物と非公開検証原本」を参照し、通常の直接コミット（`npm run tasks:check`）と専用ワークツリー経路（`npm run tasks:close`）の双方に同じ基準が適用されることを確認する。生成後は `npm run gen:codex:check` で同期を検証する。
+- 更新時の確認: 起票・実装・独立確認・完了処理の各手順が `tasks/publication-boundary.md`（およびアンカー互換の `tasks/README.md#公開成果物と非公開検証原本`）を参照し、通常の直接コミット（`npm run tasks:check`）と専用ワークツリー経路（`npm run tasks:close`）の双方に同じ基準が適用されることを確認する。生成後は `npm run gen:codex:check` で同期を検証する。
