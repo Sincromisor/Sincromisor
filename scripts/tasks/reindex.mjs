@@ -35,9 +35,11 @@ function capture(argv) {
     return execFileSync(argv[0], argv.slice(1), { encoding: "utf8" });
 }
 
-/** 既存する全カテゴリ index.md のパスを列挙する（git add 対象を限定するため）。 */
+/** 既存するルート index.md と全カテゴリ index.md のパスを列挙する（git add 対象を限定するため）。 */
 async function listIndexPaths() {
     const out = [];
+    const rootIndex = join(TASKS_ROOT, "index.md");
+    if (existsSync(rootIndex)) out.push(rootIndex);
     for (const cat of await listDirs(TASKS_ROOT)) {
         const p = join(TASKS_ROOT, cat, "index.md");
         if (existsSync(p)) out.push(p);
@@ -55,7 +57,7 @@ async function main() {
     if (dryRun) {
         console.log("[dry-run] 実行予定:");
         console.log(`  ${node} ${join(SCRIPTS_DIR, "genIndex.mjs")}`);
-        console.log(`  git add <変更のあった ${TASKS_ROOT}/*/index.md>`);
+        console.log(`  git add <変更のあった ${TASKS_ROOT}/index.md および ${TASKS_ROOT}/*/index.md>`);
         console.log("  git commit  （変更がある場合のみ）");
         console.log("\n[dry-run] コミットメッセージ:");
         console.log(`${subject}\n\n${body}`);

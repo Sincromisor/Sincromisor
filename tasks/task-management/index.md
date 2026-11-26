@@ -11,15 +11,14 @@ Codex での作業効率化、タスク管理刷新、サブエージェント�
 
 ## タスク一覧（自動生成 / 全 41 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
 | タスク                                                                                                                     | タイトル                                           | 判定 | 依存                                                                                                 |
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------- |
-| [task-261126230739-generate-root-active-task-index](./task-261126230739-generate-root-active-task-index/task.md)           | 全カテゴリを横断する進行中タスク索引を自動生成する | —    | `task-261126230718-unify-script-tests-node-runner`                                                   |
 | [task-261126230739-split-task-readme-reference-sections](./task-261126230739-split-task-readme-reference-sections/task.md) | タスク管理READMEの詳細規定を分割し参照負荷を下げる | —    | —                                                                                                    |
 | [task-261126230739-streamline-normal-task-completion](./task-261126230739-streamline-normal-task-completion/task.md)       | 通常変更のタスク完了準備を単一コマンドにまとめる   | —    | `task-261126230718-check-private-task-artifacts`, `task-261126230718-unify-script-tests-node-runner` |
 
-### done（完了） — 38 件
+### done（完了） — 39 件
 
 | タスク                                                                                                                                               | タイトル                                                           | 判定    | 依存                                                                                                                                                                                                                                                                                |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -60,6 +59,7 @@ Codex での作業効率化、タスク管理刷新、サブエージェント�
 | [task-261126230738-check-task-dependency-graph](./task-261126230738-check-task-dependency-graph/task.md)                                             | タスク依存関係の循環参照と無効な依存先を検査する                   | ✅ PASS | —                                                                                                                                                                                                                                                                                   |
 | [task-261126230738-refine-next-tasks-and-blocked-reason](./task-261126230738-refine-next-tasks-and-blocked-reason/task.md)                           | 次タスク抽出のカテゴリ絞り込みと停止理由の記録・表示を整える       | ✅ PASS | `task-261126230718-unify-script-tests-node-runner`                                                                                                                                                                                                                                  |
 | [task-261126230739-cleanup-task-branches-and-legacy-scripts](./task-261126230739-cleanup-task-branches-and-legacy-scripts/task.md)                   | 残存ワークツリーブランチ・旧移行スクリプト・カテゴリ検証を整理する | ✅ PASS | `task-261126230718-unify-script-tests-node-runner`                                                                                                                                                                                                                                  |
+| [task-261126230739-generate-root-active-task-index](./task-261126230739-generate-root-active-task-index/task.md)                                     | 全カテゴリを横断する進行中タスク索引を自動生成する                 | ✅ PASS | `task-261126230718-unify-script-tests-node-runner`                                                                                                                                                                                                                                  |
 | [task-261126230739-optimize-task-metrics-collection](./task-261126230739-optimize-task-metrics-collection/task.md)                                   | タスク実績集計のGit履歴走査を高速化し集計対象を整える              | ✅ PASS | —                                                                                                                                                                                                                                                                                   |
 
 <!-- AUTOGEN:tasks END -->

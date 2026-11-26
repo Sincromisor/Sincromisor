@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * 各カテゴリの `<TASKS_ROOT>/<category>/index.md` 内の AUTOGEN ブロックを、
- * 配下タスクの `meta.yaml` から再生成する。
+ * 各カテゴリの `<TASKS_ROOT>/<category>/index.md` およびルート `<TASKS_ROOT>/index.md` 内の
+ * AUTOGEN ブロックを、配下タスクの `meta.yaml` から再生成する。
  *
  *   node scripts/tasks/genIndex.mjs           # 生成（差し替え）
- *   node scripts/tasks/genIndex.mjs --check    # 差分があれば exit 1（CI 用、書き込まない）
- *   bun  scripts/tasks/genIndex.mjs            # Bun でも同じ
+ *   node scripts/tasks/genIndex.mjs --check   # 差分があれば exit 1（CI 用、書き込まない）
  *
- * 既存 index.md の手書き前文（設計の出発点・各種設計表など）は温存し、
- * マーカー間のタスク一覧だけを差し替える。マーカーが無ければ末尾に追記する。
+ * 既存 index.md の手書き前文は温存し、マーカー間の自動生成ブロックだけを差し替える。
+ * ルート `<TASKS_ROOT>/index.md` には非終端タスク（open / blocked）の横断一覧とカテゴリ別集計のみを出力し、
+ * 完了済みの個別タスクは各カテゴリの `index.md` へ委ねる。
  */
 
 import { existsSync } from "node:fs";
@@ -56,15 +56,12 @@ function padDisplay(value, width) {
     return value + " ".repeat(Math.max(0, width - displayWidth(value)));
 }
 
-function renderTable(indexPath, tasks) {
-    const rows = [["タスク", "タイトル", "判定", "依存"]];
-    for (const t of tasks) {
-        const link = relLink(indexPath, t.taskMdPath);
-        const m = t.meta;
-        const verdict = m.verdict ? (m.verdict === "PASS" ? "✅ PASS" : `❌ ${m.verdict}`) : "—";
-        const deps = m.depends_on.length ? m.depends_on.map((d) => `\`${d}\``).join(", ") : "—";
-        rows.push([`[${mdCell(m.id)}](${link})`, mdCell(m.title), verdict, mdCell(deps)]);
-    }
+/**
+ * 任意の行配列（先頭行がヘッダー）を Prettier 互換の幅揃え Markdown 表へ整形する。
+ * @param {string[][]} rows
+ * @returns {string}
+ */
+function formatMarkdownTable(rows) {
     const widths = rows[0].map((_, column) =>
         Math.max(...rows.map((row) => displayWidth(row[column])), 3),
     );
@@ -74,14 +71,26 @@ function renderTable(indexPath, tasks) {
     return [renderRow(rows[0]), separator, ...rows.slice(1).map(renderRow)].join("\n");
 }
 
-function renderBlock(indexPath, tasks) {
+function renderCategoryTable(indexPath, tasks) {
+    const rows = [["タスク", "タイトル", "判定", "依存"]];
+    for (const t of tasks) {
+        const link = relLink(indexPath, t.taskMdPath);
+        const m = t.meta;
+        const verdict = m.verdict ? (m.verdict === "PASS" ? "✅ PASS" : `❌ ${m.verdict}`) : "—";
+        const deps = m.depends_on.length ? m.depends_on.map((d) => `\`${d}\``).join(", ") : "—";
+        rows.push([`[${mdCell(m.id)}](${link})`, mdCell(m.title), verdict, mdCell(deps)]);
+    }
+    return formatMarkdownTable(rows);
+}
+
+function renderCategoryBlock(indexPath, tasks) {
     const sorted = [...tasks].sort((a, b) => sortByStatusThenId(a.meta, b.meta));
     const sections = [];
     for (const status of STATUSES) {
         const inStatus = sorted.filter((t) => t.meta.status === status);
         if (inStatus.length === 0) continue;
         sections.push(
-            `### ${STATUS_LABEL[status]} — ${inStatus.length} 件\n\n${renderTable(indexPath, inStatus)}`,
+            `### ${STATUS_LABEL[status]} — ${inStatus.length} 件\n\n${renderCategoryTable(indexPath, inStatus)}`,
         );
     }
     const body = sections.length ? sections.join("\n\n") : "_(タスクなし)_";
@@ -89,10 +98,119 @@ function renderBlock(indexPath, tasks) {
     return `${START}\n\n## タスク一覧（自動生成 / 全 ${total} 件）\n\n${body}\n\n${END}`;
 }
 
+function formatOpenDependencyStatus(meta, byId) {
+    if (meta.depends_on.length === 0) return "なし（着手可）";
+    const unmet = meta.depends_on.filter((depId) => byId.get(depId)?.status !== "done");
+    if (unmet.length === 0) return "解決済み（着手可）";
+    return unmet
+        .map((depId) => `\`${depId}\` (${byId.get(depId)?.status ?? "missing"})`)
+        .join(", ");
+}
+
+function formatBlockedStatusDetail(meta, byId) {
+    const parts = [];
+    if (meta.blocked_reason) parts.push(meta.blocked_reason);
+    const unmet = meta.depends_on.filter((depId) => byId.get(depId)?.status !== "done");
+    if (unmet.length > 0) {
+        parts.push(
+            unmet
+                .map((depId) => `\`${depId}\` (${byId.get(depId)?.status ?? "missing"})`)
+                .join(", "),
+        );
+    }
+    return parts.length > 0 ? parts.join(" / ") : "—";
+}
+
+/**
+ * ルート `<TASKS_ROOT>/index.md` 用の横断進行中一覧とカテゴリ別集計ブロックを生成する。
+ *
+ * @param {string} rootIndexPath
+ * @param {import("./lib.mjs").DiscoveredTask[]} allTasks
+ * @param {Array<[string, import("./lib.mjs").DiscoveredTask[]]>} sortedCategories
+ * @returns {string}
+ */
+function renderRootBlock(rootIndexPath, allTasks, sortedCategories) {
+    const byId = new Map(allTasks.map((t) => [t.meta.id, t.meta]));
+    const byCatThenId = (a, b) =>
+        a.meta.category.localeCompare(b.meta.category) || a.meta.id.localeCompare(b.meta.id);
+
+    const openTasks = allTasks.filter((t) => t.meta.status === "open").sort(byCatThenId);
+    const blockedTasks = allTasks.filter((t) => t.meta.status === "blocked").sort(byCatThenId);
+
+    const activeSections = [];
+    if (openTasks.length > 0) {
+        const rows = [["カテゴリ", "タスク", "タイトル", "依存状況"]];
+        for (const t of openTasks) {
+            const m = t.meta;
+            const catLink = relLink(rootIndexPath, join(TASKS_ROOT, m.category, "index.md"));
+            const taskLink = relLink(rootIndexPath, t.taskMdPath);
+            rows.push([
+                `[${mdCell(m.category)}](${catLink})`,
+                `[${mdCell(m.id)}](${taskLink})`,
+                mdCell(m.title),
+                mdCell(formatOpenDependencyStatus(m, byId)),
+            ]);
+        }
+        activeSections.push(`### open（未完） — ${openTasks.length} 件\n\n${formatMarkdownTable(rows)}`);
+    }
+
+    if (blockedTasks.length > 0) {
+        const rows = [["カテゴリ", "タスク", "タイトル", "停止理由・依存"]];
+        for (const t of blockedTasks) {
+            const m = t.meta;
+            const catLink = relLink(rootIndexPath, join(TASKS_ROOT, m.category, "index.md"));
+            const taskLink = relLink(rootIndexPath, t.taskMdPath);
+            rows.push([
+                `[${mdCell(m.category)}](${catLink})`,
+                `[${mdCell(m.id)}](${taskLink})`,
+                mdCell(m.title),
+                mdCell(formatBlockedStatusDetail(m, byId)),
+            ]);
+        }
+        activeSections.push(
+            `### blocked（停止中） — ${blockedTasks.length} 件\n\n${formatMarkdownTable(rows)}`,
+        );
+    }
+
+    const activeBody =
+        activeSections.length > 0 ? activeSections.join("\n\n") : "_(進行中タスクなし)_";
+
+    const catRows = [["カテゴリ", "未完", "停止中", "完了", "合計"]];
+    for (const [category, catTasks] of sortedCategories) {
+        const catLink = relLink(rootIndexPath, join(TASKS_ROOT, category, "index.md"));
+        const openCount = catTasks.filter((t) => t.meta.status === "open").length;
+        const blockedCount = catTasks.filter((t) => t.meta.status === "blocked").length;
+        const doneCount = catTasks.filter((t) => t.meta.status === "done").length;
+        catRows.push([
+            `[${mdCell(category)}](${catLink})`,
+            String(openCount),
+            String(blockedCount),
+            String(doneCount),
+            String(catTasks.length),
+        ]);
+    }
+    const catBody =
+        sortedCategories.length > 0 ? formatMarkdownTable(catRows) : "_(カテゴリなし)_";
+
+    return [
+        START,
+        "",
+        `## 進行中タスク（open ${openTasks.length} 件 / blocked ${blockedTasks.length} 件）`,
+        "",
+        activeBody,
+        "",
+        `## カテゴリ別集計（全 ${sortedCategories.length} カテゴリ / 全 ${allTasks.length} 件）`,
+        "",
+        catBody,
+        "",
+        END,
+    ].join("\n");
+}
+
 /** 既存本文にブロックを差し込む。マーカーがあれば置換、無ければ末尾追記。 */
-function spliceBlock(existing, category, block) {
+function spliceBlock(existing, defaultHeader, block) {
     if (existing == null) {
-        return `# ${category} タスク一覧\n\n${block}\n`;
+        return `${defaultHeader}\n\n${block}\n`;
     }
     const starts = [existing.indexOf(START), existing.indexOf(LEGACY_START)].filter((i) => i !== -1);
     const s = starts.length ? Math.min(...starts) : -1;
@@ -104,6 +222,22 @@ function spliceBlock(existing, category, block) {
     }
     const trimmed = existing.replace(/\s+$/, "");
     return `${trimmed}\n\n${block}\n`;
+}
+
+async function syncIndexFile(indexPath, defaultHeader, block, itemCountLabel, check) {
+    const existing = existsSync(indexPath) ? await readFile(indexPath, "utf8") : null;
+    const next = spliceBlock(existing, defaultHeader, block);
+    if (next === existing) {
+        console.log(`= ${indexPath} (変更なし, ${itemCountLabel})`);
+        return false;
+    }
+    if (check) {
+        console.log(`✗ ${indexPath} は最新ではありません（${itemCountLabel}）`);
+    } else {
+        await writeFile(indexPath, next, "utf8");
+        console.log(`✓ ${indexPath} を更新（${itemCountLabel}）`);
+    }
+    return true;
 }
 
 async function main() {
@@ -123,22 +257,41 @@ async function main() {
         }
     }
 
+    const sortedCategories = [...byCategory.entries()].sort(([a], [b]) => a.localeCompare(b));
     let changed = 0;
-    for (const [category, catTasks] of [...byCategory.entries()].sort()) {
-        const indexPath = join(TASKS_ROOT, category, "index.md");
-        const existing = existsSync(indexPath) ? await readFile(indexPath, "utf8") : null;
-        const block = renderBlock(indexPath, catTasks);
-        const next = spliceBlock(existing, category, block);
-        if (next === existing) {
-            console.log(`= ${indexPath} (変更なし, ${catTasks.length} 件)`);
-            continue;
-        }
+
+    const rootIndexPath = join(TASKS_ROOT, "index.md");
+    const rootHeader =
+        "# タスク索引\n\n全カテゴリを横断する進行中タスクとカテゴリ別件数を示す。運用手順は [タスク管理](README.md) を参照する。";
+    const rootBlock = renderRootBlock(rootIndexPath, tasks, sortedCategories);
+    const activeCount = tasks.filter(
+        (t) => t.meta.status === "open" || t.meta.status === "blocked",
+    ).length;
+    if (
+        await syncIndexFile(
+            rootIndexPath,
+            rootHeader,
+            rootBlock,
+            `進行中 ${activeCount} 件 / 全 ${tasks.length} 件`,
+            check,
+        )
+    ) {
         changed++;
-        if (check) {
-            console.log(`✗ ${indexPath} は最新ではありません（${catTasks.length} 件）`);
-        } else {
-            await writeFile(indexPath, next, "utf8");
-            console.log(`✓ ${indexPath} を更新（${catTasks.length} 件）`);
+    }
+
+    for (const [category, catTasks] of sortedCategories) {
+        const indexPath = join(TASKS_ROOT, category, "index.md");
+        const block = renderCategoryBlock(indexPath, catTasks);
+        if (
+            await syncIndexFile(
+                indexPath,
+                `# ${category} タスク一覧`,
+                block,
+                `${catTasks.length} 件`,
+                check,
+            )
+        ) {
+            changed++;
         }
     }
 

@@ -102,11 +102,13 @@ Refs: task-260601153000-example
 ## レイアウト
 
 ```text
-tasks/<category>/
-  task-<id>-<slug>/
-    task.md
-    meta.yaml
+tasks/
   index.md
+  <category>/
+    task-<id>-<slug>/
+      task.md
+      meta.yaml
+    index.md
 ```
 
 `tasks:new` は `task.md` と `meta.yaml` だけを生成し、`tasks:check` もこの2ファイルを必須とする。`review.md`、`impl.md`、`eval.md`、`acceptance/`、`artifacts/` は実際の記録・成果物が必要になったときに作る。空の雛形やディレクトリ保持用の `.gitkeep` は新規作成しない。
@@ -115,7 +117,7 @@ tasks/<category>/
 - `<id>` は新規タスクでは `%y%m%d%H%M%S` を使う。移行タスクでは `1006` など既存 ID を保持してよい。
 - `<slug>` は英数字とハイフンで書く。
 - 正規 ID はディレクトリ名と一致する `task-<id>-<slug>` とする。
-- `index.md` は `tasks:index` が自動生成する。手書きの前文は残せるが、AUTOGEN ブロック内は編集しない。
+- `tasks/index.md`（全カテゴリ横断の進行中一覧とカテゴリ別集計）と各 `<category>/index.md` は `tasks:index` が自動生成する。手書きの前文は残せるが、AUTOGEN ブロック内は編集しない。
 
 ## ファイルの役割
 
@@ -241,8 +243,8 @@ closed_at: null
 | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `npm run tasks:new -- <category> "<title>" [--slug=<slug>] [--depends=a,b]` | 新規タスクを作る（新設カテゴリは `--allow-new-category` が必要）                        |
 | `npm run tasks:set -- <task-dir> key=value ...`                             | `meta.yaml` を一定の形式で更新する                                                      |
-| `npm run tasks:index`                                                       | カテゴリ別 `index.md` を生成する                                                        |
-| `npm run tasks:index:check`                                                 | `index.md` が最新か検証する                                                             |
+| `npm run tasks:index`                                                       | ルート `tasks/index.md` とカテゴリ別 `index.md` を生成する                              |
+| `npm run tasks:index:check`                                                 | ルート・カテゴリ別の `index.md` が最新か検証する                                        |
 | `npm run tasks:check`                                                       | タスクディレクトリと `meta.yaml` の整合性を検証する                                     |
 | `npm run tasks:test`                                                        | タスク管理・周辺スクリプトの単体テストを一括実行する                                    |
 | `npm run tasks:check:frontend-structure`                                    | フロントエンドの TS/TSX で 300 行超のファイルを一覧表示し、変更ファイルは厳格に検証する |

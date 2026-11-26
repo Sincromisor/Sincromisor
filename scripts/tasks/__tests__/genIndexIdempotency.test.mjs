@@ -7,15 +7,14 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 /**
- * genIndex.mjs の冪等性を担保する: 直列 reindex（tasks:reindex）が何度走っても収束し、
- * 既に最新な index.md には書き込まない（= close から分離した index コミットが空転しない）。
- *
- * genIndex.mjs は TASKS_ROOT（既定 "tasks"）を cwd 相対に走査するため、隔離した一時
- * ディレクトリに fixture を置き、その cwd でスクリプトを subprocess 実行して挙動を観測する。
+ * genIndex.mjs の冪等性とルート横断索引（tasks/index.md）の構造・Prettier 互換性を担保する。
  */
 
 const TASKS_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
+const REPO_ROOT = dirname(dirname(TASKS_DIR));
 const GEN_INDEX = join(TASKS_DIR, "genIndex.mjs");
+const PRETTIER = join(REPO_ROOT, "node_modules", ".bin", "prettier");
+const PRETTIER_CONFIG = join(REPO_ROOT, ".prettierrc.json");
 
 let tmp;
 
@@ -26,21 +25,26 @@ afterEach(() => {
     rmSync(tmp, { recursive: true, force: true });
 });
 
-function writeMeta(taskDir, id, category) {
+function writeMeta(taskDir, id, category, overrides = {}) {
     mkdirSync(taskDir, { recursive: true });
+    const status = overrides.status ?? "open";
+    const isTerminal = ["done", "cancelled", "superseded"].includes(status);
     const meta = [
         `id: ${id}`,
-        `title: ${id}`,
+        `title: ${overrides.title ?? `タスク ${id}`}`,
         `category: ${category}`,
-        "status: open",
-        "depends_on: []",
+        `status: ${status}`,
+        ...(overrides.blocked_reason ? [`blocked_reason: ${overrides.blocked_reason}`] : []),
+        overrides.depends_on?.length
+            ? `depends_on:\n${overrides.depends_on.map((d) => `  - ${d}`).join("\n")}`
+            : "depends_on: []",
         "superseded_by: null",
         "review: null",
         "reviewed_sha: null",
-        "verdict: null",
-        "attempts: 0",
+        `verdict: ${status === "done" ? "PASS" : "null"}`,
+        "attempts: 1",
         "created_at: 2026-06-17",
-        "closed_at: null",
+        `closed_at: ${isTerminal ? "2026-06-17" : "null"}`,
         "",
     ].join("\n");
     writeFileSync(join(taskDir, "meta.yaml"), meta);
@@ -50,34 +54,75 @@ function writeMeta(taskDir, id, category) {
 function run(args) {
     const res = spawnSync(process.execPath, [GEN_INDEX, ...args], {
         cwd: tmp,
-        stdio: "ignore",
+        encoding: "utf8",
     });
     assert.ifError(res.error);
-    return { exitCode: res.status ?? -1 };
+    return { exitCode: res.status ?? -1, stdout: res.stdout, stderr: res.stderr };
 }
 
-describe("genIndex 冪等性（直列 reindex の収束）", () => {
-    test("生成 → 再生成で index.md の内容が一致（差分ゼロ）", () => {
-        writeMeta(join(tmp, "tasks", "chore", "task-260101000000-a"), "task-260101000000-a", "chore");
-        const indexPath = join(tmp, "tasks", "chore", "index.md");
+describe("genIndex 冪等性とルート横断索引", () => {
+    test("生成 → 再生成で tasks/index.md と各カテゴリ index.md の内容が一致し Prettier 互換である", () => {
+        writeMeta(
+            join(tmp, "tasks", "chore", "task-260101000000-open"),
+            "task-260101000000-open",
+            "chore",
+            { title: "進行中の作業", status: "open" },
+        );
+        writeMeta(
+            join(tmp, "tasks", "chore", "task-260101000001-blocked"),
+            "task-260101000001-blocked",
+            "chore",
+            {
+                title: "機材待ちの作業",
+                status: "blocked",
+                blocked_reason: "実機環境待ち",
+            },
+        );
+        writeMeta(
+            join(tmp, "tasks", "docs", "task-260101000002-done"),
+            "task-260101000002-done",
+            "docs",
+            { title: "完了済みの文書更新", status: "done" },
+        );
+
+        const rootIndexPath = join(tmp, "tasks", "index.md");
+        const catIndexPath = join(tmp, "tasks", "chore", "index.md");
 
         assert.equal(run([]).exitCode, 0);
-        const afterFirst = readFileSync(indexPath, "utf8");
+        const rootFirst = readFileSync(rootIndexPath, "utf8");
+        const catFirst = readFileSync(catIndexPath, "utf8");
 
+        // ルート索引は進行中タスクとカテゴリ別集計を含み、完了済み個別タスクは展開しない。
+        assert.ok(rootFirst.includes("task-260101000000-open"));
+        assert.ok(rootFirst.includes("task-260101000001-blocked"));
+        assert.ok(rootFirst.includes("実機環境待ち"));
+        assert.ok(!rootFirst.includes("task-260101000002-done"));
+        assert.ok(rootFirst.includes("[docs](./docs/index.md)"));
+
+        // 手書き前文を追記してもマーカー外が保持され、再生成で収束する。
         assert.equal(run([]).exitCode, 0);
-        const afterSecond = readFileSync(indexPath, "utf8");
+        assert.equal(readFileSync(rootIndexPath, "utf8"), rootFirst);
+        assert.equal(readFileSync(catIndexPath, "utf8"), catFirst);
 
-        assert.equal(afterSecond, afterFirst);
+        // Prettier の Markdown 整形規則と矛盾しないことを確認する。
+        const prettierRes = spawnSync(
+            PRETTIER,
+            ["--config", PRETTIER_CONFIG, "--check", rootIndexPath, catIndexPath],
+            { encoding: "utf8" },
+        );
+        assert.ifError(prettierRes.error);
+        assert.equal(prettierRes.status, 0, prettierRes.stderr || prettierRes.stdout);
     });
 
-    test("生成済みなら --check は exit 0（変更なし）", () => {
+    test("生成済みなら --check は exit 0、ルートまたはカテゴリ index.md が未更新なら exit 1", () => {
         writeMeta(join(tmp, "tasks", "chore", "task-260101000000-a"), "task-260101000000-a", "chore");
-        run([]);
+        assert.equal(run(["--check"]).exitCode, 1);
+
+        assert.equal(run([]).exitCode, 0);
         assert.equal(run(["--check"]).exitCode, 0);
-    });
 
-    test("未生成なら --check は exit 1（古い index を検出）", () => {
-        writeMeta(join(tmp, "tasks", "chore", "task-260101000000-a"), "task-260101000000-a", "chore");
+        // ルート tasks/index.md だけが削除・未更新になった場合も --check が検出する。
+        rmSync(join(tmp, "tasks", "index.md"));
         assert.equal(run(["--check"]).exitCode, 1);
     });
 });
