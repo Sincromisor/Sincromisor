@@ -9,9 +9,9 @@ Codex での作業効率化、タスク管理刷新、サブエージェント�
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 42 件）
+## タスク一覧（自動生成 / 全 43 件）
 
-### done（完了） — 42 件
+### done（完了） — 43 件
 
 | タスク                                                                                                                                               | タイトル                                                             | 判定    | 依存                                                                                                                                                                                                                                                                                |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,5 +57,6 @@ Codex での作業効率化、タスク管理刷新、サブエージェント�
 | [task-261126230739-split-task-readme-reference-sections](./task-261126230739-split-task-readme-reference-sections/task.md)                           | タスク管理READMEの詳細規定を分割し参照負荷を下げる                   | ✅ PASS | —                                                                                                                                                                                                                                                                                   |
 | [task-261126230739-streamline-normal-task-completion](./task-261126230739-streamline-normal-task-completion/task.md)                                 | 通常変更のタスク完了準備を単一コマンドにまとめる                     | ✅ PASS | `task-261126230718-check-private-task-artifacts`, `task-261126230718-unify-script-tests-node-runner`                                                                                                                                                                                |
 | [task-261127000226-check-markdown-link-anchors](./task-261127000226-check-markdown-link-anchors/task.md)                                             | リンク検査に見出しアンカー検証と検査モードを追加し雛形参照を更新する | ✅ PASS | —                                                                                                                                                                                                                                                                                   |
+| [task-261127005356-refine-commit-message-convention](./task-261127005356-refine-commit-message-convention/task.md)                                   | コミットメッセージ規約の整理とAgentトレーラー対応                    | ✅ PASS | —                                                                                                                                                                                                                                                                                   |
 
 <!-- AUTOGEN:tasks END -->

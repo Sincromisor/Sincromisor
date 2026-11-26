@@ -33,11 +33,17 @@ export const TERMINAL_STATUSES = ["done", "cancelled", "superseded"];
 
 /** タスク名に日本語の文字が少なくとも1文字含まれるか判定する。 */
 export function hasJapaneseText(value) {
-    return /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(value);
+	return /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(value);
 }
 
 // 一覧表示の並び順: 対応が必要なもの（open→blocked）を先頭、終端をその後ろ。
-const STATUS_RANK = { open: 0, blocked: 1, done: 2, cancelled: 3, superseded: 4 };
+const STATUS_RANK = {
+	open: 0,
+	blocked: 1,
+	done: 2,
+	cancelled: 3,
+	superseded: 4,
+};
 
 /**
  * @typedef {Object} TaskMeta
@@ -59,19 +65,19 @@ const STATUS_RANK = { open: 0, blocked: 1, done: 2, cancelled: 3, superseded: 4 
 
 /** 既知のトップレベルキー（この順序が stringifyMeta の決定的出力順になる）。 */
 export const KNOWN_META_KEYS = [
-    "id",
-    "title",
-    "category",
-    "status",
-    "blocked_reason",
-    "depends_on",
-    "superseded_by",
-    "review",
-    "reviewed_sha",
-    "verdict",
-    "attempts",
-    "created_at",
-    "closed_at",
+	"id",
+	"title",
+	"category",
+	"status",
+	"blocked_reason",
+	"depends_on",
+	"superseded_by",
+	"review",
+	"reviewed_sha",
+	"verdict",
+	"attempts",
+	"created_at",
+	"closed_at",
 ];
 
 /**
@@ -80,13 +86,13 @@ export const KNOWN_META_KEYS = [
  * @returns {Record<string, unknown>}
  */
 function collectExtra(raw) {
-    const known = new Set(KNOWN_META_KEYS);
-    /** @type {Record<string, unknown>} */
-    const extra = {};
-    for (const key of Object.keys(raw)) {
-        if (!known.has(key)) extra[key] = raw[key];
-    }
-    return extra;
+	const known = new Set(KNOWN_META_KEYS);
+	/** @type {Record<string, unknown>} */
+	const extra = {};
+	for (const key of Object.keys(raw)) {
+		if (!known.has(key)) extra[key] = raw[key];
+	}
+	return extra;
 }
 
 /**
@@ -99,35 +105,38 @@ function collectExtra(raw) {
 
 /** @returns {value is "open"|"blocked"|"done"|"cancelled"|"superseded"} */
 export function isStatus(value) {
-    return typeof value === "string" && STATUSES.includes(value);
+	return typeof value === "string" && STATUSES.includes(value);
 }
 
 /** meta.yaml を読み、欠落フィールドは安全なデフォルトで補完する。 */
 export async function readMeta(metaPath) {
-    const raw = yamlParse(await readFile(metaPath, "utf8")) ?? {};
-    const dir = dirname(metaPath);
-    const id = typeof raw.id === "string" ? raw.id : basename(dir);
-    const status = isStatus(raw.status) ? raw.status : "open";
-    const extra = collectExtra(raw);
-    return {
-        id,
-        title: typeof raw.title === "string" ? raw.title : id,
-        category: typeof raw.category === "string" ? raw.category : basename(dirname(dir)),
-        status,
-        blocked_reason:
-            typeof raw.blocked_reason === "string" && raw.blocked_reason.trim() !== ""
-                ? raw.blocked_reason
-                : null,
-        depends_on: Array.isArray(raw.depends_on) ? raw.depends_on.map(String) : [],
-        superseded_by: typeof raw.superseded_by === "string" ? raw.superseded_by : null,
-        review: typeof raw.review === "string" ? raw.review : null,
-        reviewed_sha: typeof raw.reviewed_sha === "string" ? raw.reviewed_sha : null,
-        verdict: typeof raw.verdict === "string" ? raw.verdict : null,
-        attempts: typeof raw.attempts === "number" ? raw.attempts : 0,
-        created_at: typeof raw.created_at === "string" ? raw.created_at : null,
-        closed_at: typeof raw.closed_at === "string" ? raw.closed_at : null,
-        ...(Object.keys(extra).length > 0 ? { extra } : {}),
-    };
+	const raw = yamlParse(await readFile(metaPath, "utf8")) ?? {};
+	const dir = dirname(metaPath);
+	const id = typeof raw.id === "string" ? raw.id : basename(dir);
+	const status = isStatus(raw.status) ? raw.status : "open";
+	const extra = collectExtra(raw);
+	return {
+		id,
+		title: typeof raw.title === "string" ? raw.title : id,
+		category:
+			typeof raw.category === "string" ? raw.category : basename(dirname(dir)),
+		status,
+		blocked_reason:
+			typeof raw.blocked_reason === "string" && raw.blocked_reason.trim() !== ""
+				? raw.blocked_reason
+				: null,
+		depends_on: Array.isArray(raw.depends_on) ? raw.depends_on.map(String) : [],
+		superseded_by:
+			typeof raw.superseded_by === "string" ? raw.superseded_by : null,
+		review: typeof raw.review === "string" ? raw.review : null,
+		reviewed_sha:
+			typeof raw.reviewed_sha === "string" ? raw.reviewed_sha : null,
+		verdict: typeof raw.verdict === "string" ? raw.verdict : null,
+		attempts: typeof raw.attempts === "number" ? raw.attempts : 0,
+		created_at: typeof raw.created_at === "string" ? raw.created_at : null,
+		closed_at: typeof raw.closed_at === "string" ? raw.closed_at : null,
+		...(Object.keys(extra).length > 0 ? { extra } : {}),
+	};
 }
 
 /**
@@ -136,29 +145,29 @@ export async function readMeta(metaPath) {
  * `extra` が空（既知フィールドのみ）の場合の出力は現行と完全一致する（既存 task への回帰なし）。
  */
 export function stringifyMeta(meta) {
-    // 明示的な順序でオブジェクトを組む（yaml.stringify は挿入順を保つ）
-    const ordered = {
-        id: meta.id,
-        title: meta.title,
-        category: meta.category,
-        status: meta.status,
-        ...(meta.blocked_reason ? { blocked_reason: meta.blocked_reason } : {}),
-        depends_on: meta.depends_on,
-        superseded_by: meta.superseded_by,
-        review: meta.review,
-        reviewed_sha: meta.reviewed_sha,
-        verdict: meta.verdict,
-        attempts: meta.attempts,
-        created_at: meta.created_at,
-        closed_at: meta.closed_at,
-    };
-    // 既知キーの後に独自フィールド（extra）を出現順で追加する
-    if (meta.extra) {
-        for (const key of Object.keys(meta.extra)) {
-            if (!(key in ordered)) ordered[key] = meta.extra[key];
-        }
-    }
-    return yamlStringify(ordered);
+	// 明示的な順序でオブジェクトを組む（yaml.stringify は挿入順を保つ）
+	const ordered = {
+		id: meta.id,
+		title: meta.title,
+		category: meta.category,
+		status: meta.status,
+		...(meta.blocked_reason ? { blocked_reason: meta.blocked_reason } : {}),
+		depends_on: meta.depends_on,
+		superseded_by: meta.superseded_by,
+		review: meta.review,
+		reviewed_sha: meta.reviewed_sha,
+		verdict: meta.verdict,
+		attempts: meta.attempts,
+		created_at: meta.created_at,
+		closed_at: meta.closed_at,
+	};
+	// 既知キーの後に独自フィールド（extra）を出現順で追加する
+	if (meta.extra) {
+		for (const key of Object.keys(meta.extra)) {
+			if (!(key in ordered)) ordered[key] = meta.extra[key];
+		}
+	}
+	return yamlStringify(ordered);
 }
 
 /**
@@ -170,14 +179,14 @@ export function stringifyMeta(meta) {
  * @returns {Promise<string[]>}
  */
 export async function readCustomFields(pkgPath = "package.json") {
-    try {
-        const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
-        const fields = pkg?.taskMeta?.customFields;
-        if (!Array.isArray(fields)) return [];
-        return fields.filter((f) => typeof f === "string");
-    } catch {
-        return [];
-    }
+	try {
+		const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+		const fields = pkg?.taskMeta?.customFields;
+		if (!Array.isArray(fields)) return [];
+		return fields.filter((f) => typeof f === "string");
+	} catch {
+		return [];
+	}
 }
 
 /**
@@ -193,23 +202,23 @@ export async function readCustomFields(pkgPath = "package.json") {
  * @returns {string[]}
  */
 export function buildCloseCommitPaths(taskDir) {
-    return [taskDir.replace(/\/+$/, "")];
+	return [taskDir.replace(/\/+$/, "")];
 }
 
 /** close commit に含めてはならない非公開・raw artifact の拡張子。 */
 const PRIVATE_ARTIFACT_EXTENSIONS = new Set([
-    ".avi",
-    ".m4v",
-    ".mkv",
-    ".mov",
-    ".mp4",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".webp",
-    ".webm",
-    ".ndjson",
-    ".jsonl",
+	".avi",
+	".m4v",
+	".mkv",
+	".mov",
+	".mp4",
+	".png",
+	".jpg",
+	".jpeg",
+	".webp",
+	".webm",
+	".ndjson",
+	".jsonl",
 ]);
 
 /** 公開タスク成果物としてレビューなしに扱える最大サイズ（5 MiB）。 */
@@ -228,19 +237,20 @@ export const MAX_PUBLIC_TASK_ARTIFACT_BYTES = 5 * 1024 * 1024;
  * @returns {string|null} 拒否理由。公開可能なら null
  */
 export function getPrivateTaskArtifactReason(path, sizeBytes) {
-    const normalized = path.replaceAll("\\", "/").toLowerCase();
-    if (!normalized.includes("/artifacts/")) return null;
-    if (normalized.includes("/artifacts/private/")) return "private artifact directory";
+	const normalized = path.replaceAll("\\", "/").toLowerCase();
+	if (!normalized.includes("/artifacts/")) return null;
+	if (normalized.includes("/artifacts/private/"))
+		return "private artifact directory";
 
-    const compressedBase = normalized.replace(/\.(gz|bz2|xz|zst)$/, "");
-    const extension = compressedBase.slice(compressedBase.lastIndexOf("."));
-    if (PRIVATE_ARTIFACT_EXTENSIONS.has(extension)) {
-        return `private/raw artifact extension: ${extension}`;
-    }
-    if (sizeBytes > MAX_PUBLIC_TASK_ARTIFACT_BYTES) {
-        return `public artifact exceeds ${MAX_PUBLIC_TASK_ARTIFACT_BYTES} bytes`;
-    }
-    return null;
+	const compressedBase = normalized.replace(/\.(gz|bz2|xz|zst)$/, "");
+	const extension = compressedBase.slice(compressedBase.lastIndexOf("."));
+	if (PRIVATE_ARTIFACT_EXTENSIONS.has(extension)) {
+		return `private/raw artifact extension: ${extension}`;
+	}
+	if (sizeBytes > MAX_PUBLIC_TASK_ARTIFACT_BYTES) {
+		return `public artifact exceeds ${MAX_PUBLIC_TASK_ARTIFACT_BYTES} bytes`;
+	}
+	return null;
 }
 
 /**
@@ -253,18 +263,18 @@ export function getPrivateTaskArtifactReason(path, sizeBytes) {
  * @returns {Promise<string[]>} `<path> (<reason>)` 形式の違反一覧（違反なしなら空配列）
  */
 export async function findPrivateArtifacts(dir) {
-    const violations = [];
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) {
-            violations.push(...(await findPrivateArtifacts(path)));
-        } else if (entry.isFile()) {
-            const { size } = await stat(path);
-            const reason = getPrivateTaskArtifactReason(path, size);
-            if (reason) violations.push(`${path} (${reason})`);
-        }
-    }
-    return violations;
+	const violations = [];
+	for (const entry of await readdir(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) {
+			violations.push(...(await findPrivateArtifacts(path)));
+		} else if (entry.isFile()) {
+			const { size } = await stat(path);
+			const reason = getPrivateTaskArtifactReason(path, size);
+			if (reason) violations.push(`${path} (${reason})`);
+		}
+	}
+	return violations;
 }
 
 /**
@@ -289,14 +299,14 @@ const CLOSE_ARTIFACT_CANDIDATES = ["task.md", "eval.md", "impl.md"];
  * @returns {string}
  */
 function formatCloseArtifactRefs(taskDir, explicitFiles) {
-    const files =
-        explicitFiles ??
-        CLOSE_ARTIFACT_CANDIDATES.filter((name) => existsSync(join(taskDir, name)));
-    const names = files.length > 0 ? files : ["task.md"];
-    const formatted = names.map((name) => `\`${taskDir}/${name}\``);
-    if (formatted.length === 1) return formatted[0];
-    if (formatted.length === 2) return `${formatted[0]}と${formatted[1]}`;
-    return formatted.join("、");
+	const files =
+		explicitFiles ??
+		CLOSE_ARTIFACT_CANDIDATES.filter((name) => existsSync(join(taskDir, name)));
+	const names = files.length > 0 ? files : ["task.md"];
+	const formatted = names.map((name) => `\`${taskDir}/${name}\``);
+	if (formatted.length === 1) return formatted[0];
+	if (formatted.length === 2) return `${formatted[0]}と${formatted[1]}`;
+	return formatted.join("、");
 }
 
 /**
@@ -308,20 +318,20 @@ function formatCloseArtifactRefs(taskDir, explicitFiles) {
  * @returns {Promise<string|null>}
  */
 export async function readCommitTemplate(pkgPath = "package.json") {
-    try {
-        const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
-        const tpl = pkg?.taskClose?.commitTemplate;
-        return typeof tpl === "string" ? tpl : null;
-    } catch {
-        return null;
-    }
+	try {
+		const pkg = JSON.parse(await readFile(pkgPath, "utf8"));
+		const tpl = pkg?.taskClose?.commitTemplate;
+		return typeof tpl === "string" ? tpl : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
  * 完了処理コミットの本文を返す。
  *
- * 自動生成する本文も手書きと同じ規約に従い、判定、試行回数、確認、残る判断事項を
- * 一段落の日本語散文にまとめる。`Refs:`だけは履歴検索用のフッターとして分離する。
+ * 自動生成する本文も手書きと同じ規約に従い、判定、試行回数、実在する成果物参照を
+ * 簡潔な日本語で記し、`Refs:` を履歴検索用のフッターとして分離する。
  *
  * `template` を渡すと既定本文の代わりにプレースホルダーを展開した文字列を返す。
  * 利用可能なプレースホルダー: `{id}` / `{verdict}` / `{attempts}` / `{taskDir}` / `{artifacts}`。
@@ -331,79 +341,79 @@ export async function readCommitTemplate(pkgPath = "package.json") {
  * @returns {string}
  */
 export function buildCloseCommitBody(facts, template) {
-    const taskDir = facts.taskDir.replace(/\/+$/, "");
-    const artifacts = formatCloseArtifactRefs(taskDir, facts.artifactFiles);
-    if (template != null) {
-        return template
-            .replaceAll("{id}", facts.id)
-            .replaceAll("{verdict}", facts.verdict)
-            .replaceAll("{attempts}", String(facts.attempts))
-            .replaceAll("{taskDir}", taskDir)
-            .replaceAll("{artifacts}", artifacts);
-    }
-    return (
-        `タスクの最終判定を${facts.verdict}（試行${facts.attempts}回）として記録し、成果物を同期した。` +
-        `\`npm run tasks:check\`で確認し、詳細は${artifacts}を参照する。` +
-        `\n\nRefs: ${facts.id}`
-    );
+	const taskDir = facts.taskDir.replace(/\/+$/, "");
+	const artifacts = formatCloseArtifactRefs(taskDir, facts.artifactFiles);
+	if (template != null) {
+		return template
+			.replaceAll("{id}", facts.id)
+			.replaceAll("{verdict}", facts.verdict)
+			.replaceAll("{attempts}", String(facts.attempts))
+			.replaceAll("{taskDir}", taskDir)
+			.replaceAll("{artifacts}", artifacts);
+	}
+	return (
+		`タスクの最終判定を${facts.verdict}（試行${facts.attempts}回）として記録し、成果物を同期した。` +
+		`詳細は${artifacts}を参照する。` +
+		`\n\nRefs: ${facts.id}`
+	);
 }
 
 /** 全カテゴリ配下の `task-*` ディレクトリを走査して DiscoveredTask[] を返す。 */
 export async function discoverTasks(root = TASKS_ROOT) {
-    /** @type {DiscoveredTask[]} */
-    const out = [];
-    for (const category of await listDirs(root)) {
-        const catDir = join(root, category);
-        for (const name of await listDirs(catDir)) {
-            if (!name.startsWith("task-")) continue;
-            const dir = join(catDir, name);
-            const metaPath = join(dir, "meta.yaml");
-            if (!existsSync(metaPath)) continue;
-            const meta = await readMeta(metaPath);
-            out.push({ meta, metaPath, dir, taskMdPath: join(dir, "task.md") });
-        }
-    }
-    out.sort((a, b) => a.meta.id.localeCompare(b.meta.id));
-    return out;
+	/** @type {DiscoveredTask[]} */
+	const out = [];
+	for (const category of await listDirs(root)) {
+		const catDir = join(root, category);
+		for (const name of await listDirs(catDir)) {
+			if (!name.startsWith("task-")) continue;
+			const dir = join(catDir, name);
+			const metaPath = join(dir, "meta.yaml");
+			if (!existsSync(metaPath)) continue;
+			const meta = await readMeta(metaPath);
+			out.push({ meta, metaPath, dir, taskMdPath: join(dir, "task.md") });
+		}
+	}
+	out.sort((a, b) => a.meta.id.localeCompare(b.meta.id));
+	return out;
 }
 
 /** あるディレクトリ直下のサブディレクトリ名一覧（存在しなければ空配列）。 */
 export async function listDirs(dir) {
-    try {
-        const entries = await readdir(dir, { withFileTypes: true });
-        return entries.filter((e) => e.isDirectory()).map((e) => e.name);
-    } catch {
-        return [];
-    }
+	try {
+		const entries = await readdir(dir, { withFileTypes: true });
+		return entries.filter((e) => e.isDirectory()).map((e) => e.name);
+	} catch {
+		return [];
+	}
 }
 
 export function sortByStatusThenId(a, b) {
-    const r = STATUS_RANK[a.status] - STATUS_RANK[b.status];
-    return r !== 0 ? r : a.id.localeCompare(b.id);
+	const r = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+	return r !== 0 ? r : a.id.localeCompare(b.id);
 }
 
 /** マークダウンのテーブルセルで安全に使えるようパイプ等をエスケープ。 */
 export function mdCell(s) {
-    return s.replace(/\|/g, "\\|").replace(/\n+/g, " ").trim();
+	return s.replace(/\|/g, "\\|").replace(/\n+/g, " ").trim();
 }
 
 /** `from` ファイルから `to` ファイルへの POSIX 相対リンク（`./` 始まりを保証）。 */
 export function relLink(fromFile, toFile) {
-    let rel = relative(dirname(fromFile), toFile).split("\\").join("/");
-    if (!rel.startsWith(".")) rel = `./${rel}`;
-    return rel;
+	let rel = relative(dirname(fromFile), toFile).split("\\").join("/");
+	if (!rel.startsWith(".")) rel = `./${rel}`;
+	return rel;
 }
 
 /** ディレクトリを作成してからテキストを書き込む（mkdir -p 相当）。 */
 export async function writeFileEnsured(filePath, content) {
-    const { mkdir } = await import("node:fs/promises");
-    await mkdir(dirname(filePath), { recursive: true });
-    await writeFile(filePath, content, "utf8");
+	const { mkdir } = await import("node:fs/promises");
+	await mkdir(dirname(filePath), { recursive: true });
+	await writeFile(filePath, content, "utf8");
 }
 
 /** YYYY-MM-DD（ローカル日付。newTask の timestamp と同じくローカル時刻基準）。 */
 export function today() {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+	const d = new Date();
+	const p = (n) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }

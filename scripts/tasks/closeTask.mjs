@@ -20,8 +20,8 @@
  *
  * コミットメッセージ:
  * - 件名は日本語の定型文とし、タスクIDと判定を含める。
- * - 本文は判定、試行回数、確認、残る判断事項を一段落の日本語散文にまとめ、`Refs:`だけを
- *   履歴検索用のフッターとして分離する。
+ * - 本文は判定、試行回数、成果物参照を簡潔な日本語にまとめ、`Refs:` フッターを付与する
+ *   （エージェント実行時は `prepare-commit-msg` フックが `Agent:` フッターを自動補完する）。
  * - 本文形式は展開先 `package.json`（作業ディレクトリ）の `taskClose.commitTemplate` で上書き
  *   できる。プレースホルダー: `{id}` / `{verdict}` / `{attempts}` / `{taskDir}` / `{artifacts}`。未設定 /
  *   不在 / 解析失敗時は既定本文へ戻す（完了処理を止めない）。
@@ -32,114 +32,126 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-    buildCloseCommitBody,
-    buildCloseCommitPaths,
-    findPrivateArtifacts,
-    readCommitTemplate,
-    readMeta,
+	buildCloseCommitBody,
+	buildCloseCommitPaths,
+	findPrivateArtifacts,
+	readCommitTemplate,
+	readMeta,
 } from "./lib.mjs";
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 
 function fail(msg) {
-    console.error(`エラー: ${msg}`);
-    process.exit(1);
+	console.error(`エラー: ${msg}`);
+	process.exit(1);
 }
 
 /** @param {string[]} argv */
 function run(argv) {
-    execFileSync(argv[0], argv.slice(1), { stdio: "inherit" });
+	execFileSync(argv[0], argv.slice(1), { stdio: "inherit" });
 }
 
 /** @param {string[]} argv @returns {string} */
 function capture(argv) {
-    return execFileSync(argv[0], argv.slice(1), { encoding: "utf8" });
+	return execFileSync(argv[0], argv.slice(1), { encoding: "utf8" });
 }
 
 async function main() {
-    const args = process.argv.slice(2);
-    const dryRun = args.includes("--dry-run");
-    const positional = args.filter((a) => a !== "--dry-run");
-    const [taskDirRaw, ...pairs] = positional;
-    if (!taskDirRaw) {
-        fail("使い方: closeTask.mjs <task-dir> verdict=PASS|FAIL attempts=<n> [--dry-run]");
-    }
-    const taskDir = taskDirRaw.replace(/\/+$/, "");
+	const args = process.argv.slice(2);
+	const dryRun = args.includes("--dry-run");
+	const positional = args.filter((a) => a !== "--dry-run");
+	const [taskDirRaw, ...pairs] = positional;
+	if (!taskDirRaw) {
+		fail(
+			"使い方: closeTask.mjs <task-dir> verdict=PASS|FAIL attempts=<n> [--dry-run]",
+		);
+	}
+	const taskDir = taskDirRaw.replace(/\/+$/, "");
 
-    const metaPath = join(taskDir, "meta.yaml");
-    if (!existsSync(metaPath)) fail(`meta.yaml が見つかりません: ${metaPath}`);
+	const metaPath = join(taskDir, "meta.yaml");
+	if (!existsSync(metaPath)) fail(`meta.yaml が見つかりません: ${metaPath}`);
 
-    let verdict = null;
-    let attempts = null;
-    for (const pair of pairs) {
-        const eq = pair.indexOf("=");
-        const key = eq === -1 ? pair : pair.slice(0, eq);
-        const value = eq === -1 ? "" : pair.slice(eq + 1);
-        if (key === "verdict") {
-            if (value !== "PASS" && value !== "FAIL") fail(`verdict は PASS|FAIL: ${value}`);
-            verdict = value;
-        } else if (key === "attempts") {
-            const n = Number(value);
-            if (!Number.isInteger(n) || n < 0) fail(`attempts は 0 以上の整数: ${value}`);
-            attempts = n;
-        } else {
-            fail(`未知の引数: ${pair}（verdict= / attempts= / --dry-run のみ受け付ける）`);
-        }
-    }
-    if (verdict === null) fail("verdict=PASS|FAIL を指定してください");
-    if (attempts === null) fail("attempts=<n> を指定してください");
+	let verdict = null;
+	let attempts = null;
+	for (const pair of pairs) {
+		const eq = pair.indexOf("=");
+		const key = eq === -1 ? pair : pair.slice(0, eq);
+		const value = eq === -1 ? "" : pair.slice(eq + 1);
+		if (key === "verdict") {
+			if (value !== "PASS" && value !== "FAIL")
+				fail(`verdict は PASS|FAIL: ${value}`);
+			verdict = value;
+		} else if (key === "attempts") {
+			const n = Number(value);
+			if (!Number.isInteger(n) || n < 0)
+				fail(`attempts は 0 以上の整数: ${value}`);
+			attempts = n;
+		} else {
+			fail(
+				`未知の引数: ${pair}（verdict= / attempts= / --dry-run のみ受け付ける）`,
+			);
+		}
+	}
+	if (verdict === null) fail("verdict=PASS|FAIL を指定してください");
+	if (attempts === null) fail("attempts=<n> を指定してください");
 
-    const meta = await readMeta(metaPath);
-    const privateArtifacts = await findPrivateArtifacts(taskDir);
-    if (privateArtifacts.length > 0) {
-        fail(
-            [
-                "非公開またはrawの検証artifactがtask配下にあります。",
-                `work/private-artifacts/${meta.id}/ へ移し、taskにはtasks/publication-boundary.mdの公開範囲を満たす記録だけを残してください:`,
-                ...privateArtifacts.map((path) => `  - ${path}`),
-            ].join("\n"),
-        );
-    }
-    // FAIL は open のまま（再実装候補として残す）
-    const setArgs =
-        verdict === "PASS"
-            ? ["status=done", "verdict=PASS", `attempts=${attempts}`]
-            : ["verdict=FAIL", `attempts=${attempts}`];
-    const subject =
-        verdict === "PASS"
-            ? `chore(tasks): ${meta.id}をPASSとして完了`
-            : `chore(tasks): ${meta.id}のFAIL判定を記録`;
-    const template = await readCommitTemplate();
-    const body = buildCloseCommitBody({ id: meta.id, verdict, attempts, taskDir }, template);
+	const meta = await readMeta(metaPath);
+	const privateArtifacts = await findPrivateArtifacts(taskDir);
+	if (privateArtifacts.length > 0) {
+		fail(
+			[
+				"非公開またはrawの検証artifactがtask配下にあります。",
+				`work/private-artifacts/${meta.id}/ へ移し、taskにはtasks/publication-boundary.mdの公開範囲を満たす記録だけを残してください:`,
+				...privateArtifacts.map((path) => `  - ${path}`),
+			].join("\n"),
+		);
+	}
+	// FAIL は open のまま（再実装候補として残す）
+	const setArgs =
+		verdict === "PASS"
+			? ["status=done", "verdict=PASS", `attempts=${attempts}`]
+			: ["verdict=FAIL", `attempts=${attempts}`];
+	const subject =
+		verdict === "PASS"
+			? `chore(tasks): ${meta.id}をPASSとして完了`
+			: `chore(tasks): ${meta.id}のFAIL判定を記録`;
+	const template = await readCommitTemplate();
+	const body = buildCloseCommitBody(
+		{ id: meta.id, verdict, attempts, taskDir },
+		template,
+	);
 
-    const node = process.execPath; // 呼び出し元と同じランタイム（node / bun）で子スクリプトを回す
-    // close のコミット対象は自タスクディレクトリのみ（index.md は tasks:reindex が別途扱う）
-    const commitPaths = buildCloseCommitPaths(taskDir);
-    const steps = [
-        [node, join(SCRIPTS_DIR, "setMeta.mjs"), taskDir, ...setArgs],
-        // コミット本文に記す `npm run tasks:check` の事実性を担保するため、更新後の整合性を検査する。
-        [node, join(SCRIPTS_DIR, "checkTasks.mjs")],
-        ["git", "add", ...commitPaths],
-        // `body`は改行・記号を含むため引数配列でそのまま渡す（シェル補間を経由しない）。
-        ["git", "commit", "-m", subject, "-m", body],
-    ];
-    if (dryRun) {
-        console.log("[dry-run] 実行予定:");
-        for (const s of steps) console.log(`  ${s.join(" ")}`);
-        console.log("\n[dry-run] コミットメッセージ:");
-        console.log(subject);
-        console.log("");
-        console.log(body);
-        return;
-    }
+	const node = process.execPath; // 呼び出し元と同じランタイム（node / bun）で子スクリプトを回す
+	// close のコミット対象は自タスクディレクトリのみ（index.md は tasks:reindex が別途扱う）
+	const commitPaths = buildCloseCommitPaths(taskDir);
+	const steps = [
+		[node, join(SCRIPTS_DIR, "setMeta.mjs"), taskDir, ...setArgs],
+		// 完了コミット確定前にタスク構造・依存関係・公開範囲の整合性を検証する。
+		[node, join(SCRIPTS_DIR, "checkTasks.mjs")],
+		["git", "add", ...commitPaths],
+		// `body`は改行・記号を含むため引数配列でそのまま渡す（シェル補間を経由しない）。
+		["git", "commit", "-m", subject, "-m", body],
+	];
+	if (dryRun) {
+		console.log("[dry-run] 実行予定:");
+		for (const s of steps) console.log(`  ${s.join(" ")}`);
+		console.log("\n[dry-run] コミットメッセージ:");
+		console.log(subject);
+		console.log("");
+		console.log(body);
+		return;
+	}
 
-    run(steps[0]);
-    run(steps[1]);
-    run(steps[2]);
-    const staged = capture(["git", "diff", "--cached", "--name-only"]).trim();
-    if (!staged) fail("コミット対象の差分がありません（meta は既に同じ値の可能性）");
-    run(steps[3]);
-    console.log(`\n完了処理: ${meta.id}（verdict=${verdict} attempts=${attempts}）`);
+	run(steps[0]);
+	run(steps[1]);
+	run(steps[2]);
+	const staged = capture(["git", "diff", "--cached", "--name-only"]).trim();
+	if (!staged)
+		fail("コミット対象の差分がありません（meta は既に同じ値の可能性）");
+	run(steps[3]);
+	console.log(
+		`\n完了処理: ${meta.id}（verdict=${verdict} attempts=${attempts}）`,
+	);
 }
 
 await main();

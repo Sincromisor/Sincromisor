@@ -27,57 +27,59 @@ const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** @param {string[]} argv */
 function run(argv) {
-    execFileSync(argv[0], argv.slice(1), { stdio: "inherit" });
+	execFileSync(argv[0], argv.slice(1), { stdio: "inherit" });
 }
 
 /** @param {string[]} argv @returns {string} */
 function capture(argv) {
-    return execFileSync(argv[0], argv.slice(1), { encoding: "utf8" });
+	return execFileSync(argv[0], argv.slice(1), { encoding: "utf8" });
 }
 
 /** 既存するルート index.md と全カテゴリ index.md のパスを列挙する（git add 対象を限定するため）。 */
 async function listIndexPaths() {
-    const out = [];
-    const rootIndex = join(TASKS_ROOT, "index.md");
-    if (existsSync(rootIndex)) out.push(rootIndex);
-    for (const cat of await listDirs(TASKS_ROOT)) {
-        const p = join(TASKS_ROOT, cat, "index.md");
-        if (existsSync(p)) out.push(p);
-    }
-    return out;
+	const out = [];
+	const rootIndex = join(TASKS_ROOT, "index.md");
+	if (existsSync(rootIndex)) out.push(rootIndex);
+	for (const cat of await listDirs(TASKS_ROOT)) {
+		const p = join(TASKS_ROOT, cat, "index.md");
+		if (existsSync(p)) out.push(p);
+	}
+	return out;
 }
 
 async function main() {
-    const dryRun = process.argv.includes("--dry-run");
-    const node = process.execPath; // 呼び出し元と同じランタイム（node / bun）で子スクリプトを回す
-    const subject = "chore(tasks): タスク索引を更新";
-    const body =
-        "完了したタスクを一覧へ反映するため、全カテゴリの生成索引を更新した。索引生成が正常に完了したことを確認し、既知の残リスクはない。";
+	const dryRun = process.argv.includes("--dry-run");
+	const node = process.execPath; // 呼び出し元と同じランタイム（node / bun）で子スクリプトを回す
+	const subject = "chore(tasks): タスク索引を更新";
+	const body =
+		"タスクの状態変更を一覧へ反映するため、ルートと全カテゴリの生成索引を更新した。";
 
-    if (dryRun) {
-        console.log("[dry-run] 実行予定:");
-        console.log(`  ${node} ${join(SCRIPTS_DIR, "genIndex.mjs")}`);
-        console.log(`  git add <変更のあった ${TASKS_ROOT}/index.md および ${TASKS_ROOT}/*/index.md>`);
-        console.log("  git commit  （変更がある場合のみ）");
-        console.log("\n[dry-run] コミットメッセージ:");
-        console.log(`${subject}\n\n${body}`);
-        return;
-    }
+	if (dryRun) {
+		console.log("[dry-run] 実行予定:");
+		console.log(`  ${node} ${join(SCRIPTS_DIR, "genIndex.mjs")}`);
+		console.log(
+			`  git add <変更のあった ${TASKS_ROOT}/index.md および ${TASKS_ROOT}/*/index.md>`,
+		);
+		console.log("  git commit  （変更がある場合のみ）");
+		console.log("\n[dry-run] コミットメッセージ:");
+		console.log(`${subject}\n\n${body}`);
+		return;
+	}
 
-    // 全カテゴリ index.md を再生成（冪等。差分が無ければ書き込まない）
-    run([node, join(SCRIPTS_DIR, "genIndex.mjs")]);
+	// 全カテゴリ index.md を再生成（冪等。差分が無ければ書き込まない）
+	run([node, join(SCRIPTS_DIR, "genIndex.mjs")]);
 
-    // index.md だけを stage（タスク dir 等の無関係な差分は巻き込まない）
-    const indexPaths = await listIndexPaths();
-    if (indexPaths.length > 0) run(["git", "add", ...indexPaths]);
-    const staged = capture(["git", "diff", "--cached", "--name-only"]).trim();
-    if (!staged) {
-        console.log("\nreindex: index.md に変更はありません（コミットなし）");
-        return;
-    }
+	// index.md だけを stage（タスク dir 等の無関係な差分は巻き込まない）
+	const indexPaths = await listIndexPaths();
+	if (indexPaths.length > 0) run(["git", "add", ...indexPaths]);
+	const staged = capture(["git", "diff", "--cached", "--name-only"]).trim();
+	if (!staged) {
+		console.log("\nreindex: index.md に変更はありません（コミットなし）");
+		return;
+	}
 
-    run(["git", "commit", "-m", subject, "-m", body]);
-    console.log(`\nreindex 完了: 以下の index.md をコミットしました\n${staged}`);
+	run(["git", "commit", "-m", subject, "-m", body]);
+	console.log(`\nreindex 完了: 以下の index.md をコミットしました\n${staged}`);
 }
 
 await main();

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node scripts/git/prepareCommitMessage.mjs "$1" "$2" "$3"
