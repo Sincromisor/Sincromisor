@@ -50,3 +50,21 @@ def test_join_empty_failure_and_missing() -> None:
         compare(manifest, [*rows, rows[0]])
     with pytest.raises(ValueError, match="標本または原稿"):
         compare(manifest, [{**rows[0], "pcm_sha256": "different"}])
+
+
+def test_noise_transcription_and_missing_are_separate() -> None:
+    ref = {"source": "人工雑音", "reference": "", "samples": 16000, "pcm_sha256": "abc"}
+    manifest = dict.fromkeys(("quiet", "spurious", "missing"), ref)
+    rows = [
+        {**ref, "case": name, "status": "ok", "raw": raw, "elapsed_seconds": 0.25}
+        for name, raw in (("quiet", ""), ("spurious", "。"))
+    ]
+    clips, totals = compare(manifest, rows)
+    assert totals["noise_output"] == 1
+    assert totals["noise_count"] == 2
+    assert totals["characters"] == 0
+    assert totals["cer"] is None
+    assert totals["rtf"] == 0.25
+    assert totals["missing_or_failed"] == 1
+    assert clips["quiet"]["raw"] == ""
+    assert clips["missing"]["status"] == "missing"

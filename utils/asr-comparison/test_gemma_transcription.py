@@ -1,11 +1,14 @@
 """長尺の末尾、原稿の混入、空文と欠測の扱いが変わると比較が崩れるため検査する。"""
 
 import base64
+import hashlib
 import io
 import wave
+from pathlib import Path
 
+import pytest
 from asr_score import score
-from gemma_transcription import PROMPT, RATE, request_body
+from gemma_transcription import PROMPT, RATE, checked_pcm, request_body
 
 
 def test_full_audio_only() -> None:
@@ -29,3 +32,21 @@ def test_error_counts() -> None:
     assert score("はい。", "")["deletions"] == 2
     assert score("虹色", "緑色")["substitutions"] == 1
     assert score("はい", "はいはい")["insertions"] == 2
+
+
+def test_empty_reference_is_reserved_for_noise(tmp_path: Path) -> None:
+    pcm = b"\x00\x01" * 12
+    (tmp_path / "noise.pcm").write_bytes(pcm)
+    with wave.open(str(tmp_path / "noise.wav"), "wb") as wav:
+        wav.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        wav.writeframes(pcm)
+    ref = {
+        "reference": "",
+        "samples": 12,
+        "pcm_sha256": hashlib.sha256(pcm).hexdigest(),
+    }
+    assert checked_pcm(tmp_path, "noise", ref, noise_only=True) == pcm
+    with pytest.raises(ValueError, match="原稿"):
+        checked_pcm(tmp_path, "noise", ref)
+    with pytest.raises(ValueError, match="標本"):
+        checked_pcm(tmp_path, "noise", {**ref, "samples": 11}, noise_only=True)

@@ -46,6 +46,24 @@ python utils/asr-comparison/gemma_transcription.py \
 
 [共通の採点処理](asr_score.py)は NFKC 正規化後に空白と Unicode の句読点を除く。語の読みや表記は置き換えない。文字誤り率は採点できた発話の置換・削除・挿入の合計を、同じ発話の正解総文字数で割る。指示への返事や繰り返しも全文を採点し、空の確定文は全文削除とする。入力や通信の失敗は理由を保存し、採点から除く。
 
+## 現行NeMoとDeNA版Parakeetを比較する
+
+共通13音声に「うん」「ううん」、自己紹介の低音量版（振幅を0.1倍）とささやき版、3秒の人工雑音を加える。VOICEVOX:ずんだもんの通常（スタイル3）とささやき（22）を使う。ささやきには [VOICEVOX VVM 0.17.0](https://github.com/VOICEVOX/voicevox_vvm/releases/tag/0.17.0) の `5.vvm` が必要になる。生成は一度だけ行い、両モデルへ同じディレクトリを渡す。
+
+Linuxの単一GPU環境で、下記の逐次測定と同じ認識サービス用Python・CPU・GPU計測手段を使う。[現行NeMoの固定リビジョン](https://huggingface.co/reazon-research/reazonspeech-nemo-v2/tree/33693408be76b7cba9fd4a7546a0a8772430211b) の重みを認識ワーカーが参照するオフラインキャッシュに、[DeNA版の固定リビジョン](https://huggingface.co/dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue/tree/839ce2508439c6865394a18f0e0899eec925fe3d) の `.nemo` をローカルファイルに準備する。試行中はGPUの割当と他の負荷をそろえる。以下の `$TRIALS` は所有者だけがアクセスできる既存ディレクトリで、各出力先には新しい名前を指定する。
+
+```sh
+python utils/asr-comparison/dialogue_inputs.py "$COMMON_INPUTS" "$TRIALS/dialogue" --engine "$VOICEVOX_ORIGIN"
+export HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES=0 OMP_NUM_THREADS=6
+python utils/asr-comparison/recognizer_trial.py parakeet "$TRIALS/dialogue" "$TRIALS/parakeet" --model "$PARAKEET_NEMO" --warmup-case question
+python utils/asr-comparison/recognizer_trial.py nemo "$TRIALS/dialogue" "$TRIALS/nemo" --warmup-case question
+python utils/asr-comparison/compare_dialogue.py "$TRIALS/dialogue/manifest.json" "$TRIALS/nemo" "$TRIALS/parakeet" "$TRIALS/comparison.json"
+```
+
+各モデルを別プロセスで読み込み、同じ推論スレッドで `question` の全長を一度復号する。約1秒の待機値を採ってから、生成記録の順に500 ms単位で累積PCMを再認識する。Parakeetは配布重みのSHA-256と復元後のTDT復号を検査する。集計時にも重み、GPU、ウォームアップ、各入力の原稿・標本数・PCMハッシュを照合する。
+
+`comparison.json` の `clips` に発話別の未補正確定文・採点・初回字幕・確定遅延・実時間係数・資源の観測ピークを保存する。初回字幕の中央値は終端前に空でない暫定文を得た入力だけで求める。雑音だけの入力はCERの分母から外し、空文で成功した本数と、句読点を含め何か出力した本数を区別する。資源の集計は1論理CPUを100%とする使用率、プロセスRSS（バイト）、GPU全体のメモリ使用量（MiB）で、読み込み前のGPU使用量と認識中の実際の標本間隔も保存する。欠測があれば理由を確認してから比較を判断する。
+
 ## 三方式の確定文と処理性能を比較する
 
 同じ `manifest.json` と WAV・PCM を使い、試行を一方式ずつ実行する。NeMo は現行の認識サービス用 Python 環境と取得済み ReazonSpeech モデル、Kodama は[CPU 試験で固定したモデルと推論環境](../../tasks/multimodal-asr/task-261123214536-cpu-caption-probe/task.md)を使う。Linux の procfs・cgroup v2 と、先頭 GPU の使用量を読める `nvidia-smi` が必要である。Gemma の試行を再利用するときは、入力・機材・同時実行数を確認する。各出力先には存在しないディレクトリを指定する。

@@ -27,10 +27,13 @@ SETTINGS = {
 RATE = 16000
 
 
-def checked_pcm(inputs: Path, name: str, record: dict) -> bytes:
+def checked_pcm(
+    inputs: Path, name: str, record: dict, *, noise_only: bool = False
+) -> bytes:
     """採点前に原稿の存在、WAVの形式・全標本、比較用PCMと生成記録の一致を検査する。"""
-    if not isinstance(record.get("reference"), str) or not record["reference"]:
-        raise ValueError("正解原稿がない。現行の生成器で共通音声を準備すること")
+    reference = record.get("reference")
+    if not isinstance(reference, str) or (reference == "") != noise_only:
+        raise ValueError("発話には正解原稿、雑音のみの入力には空の原稿が必要")
     with wave.open(str(inputs / f"{name}.wav"), "rb") as wav:
         if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (RATE, 1, 2):
             raise ValueError("共通WAVの形式が異なる")

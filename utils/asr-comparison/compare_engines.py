@@ -17,6 +17,7 @@ def compare(manifest: dict, rows: list[dict]) -> tuple[dict, dict]:
     totals = dict.fromkeys(
         ("characters", "substitutions", "deletions", "insertions"), 0
     )
+    noise_count = noise_output = 0
     processing = duration = 0.0
     indexed = {row["case"]: row for row in rows}
     if len(indexed) != len(rows) or indexed.keys() - manifest.keys():
@@ -31,10 +32,15 @@ def compare(manifest: dict, rows: list[dict]) -> tuple[dict, dict]:
         if row["status"] != "ok":
             clips[name] = {"status": row["status"], "error": row["error"]}
             continue
-        result = score(ref["reference"], row["raw"])
+        if ref.get("source") == "人工雑音" and ref["reference"] == "":
+            noise_count += 1
+            noise_output += bool(row["raw"])
+            result = None
+        else:
+            result = score(ref["reference"], row["raw"])
+            for key in totals:
+                totals[key] += result[key]
         clips[name] = {"status": "ok", "raw": row["raw"], "score": result}
-        for key in totals:
-            totals[key] += result[key]
         duration += ref["samples"] / 16000
         processing += row["elapsed_seconds"]
         times.append(row.get("final_latency_seconds", row["elapsed_seconds"]))
@@ -43,8 +49,10 @@ def compare(manifest: dict, rows: list[dict]) -> tuple[dict, dict]:
     errors = totals["substitutions"] + totals["deletions"] + totals["insertions"]
     return clips, {
         **totals,
-        "cer": errors / totals["characters"] if times else None,
+        "cer": errors / totals["characters"] if totals["characters"] else None,
         "success": len(times),
+        "noise_count": noise_count,
+        "noise_output": noise_output,
         "missing_or_failed": len(manifest) - len(times),
         "audio_seconds": duration,
         "processing_seconds": processing,

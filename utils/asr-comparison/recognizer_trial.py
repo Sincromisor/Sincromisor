@@ -1,4 +1,4 @@
-"""NeMoとKodamaを別プロセスで各一回起動し、同じ逐次入力で字幕・処理時間・資源を測る。"""
+"""認識器を個別に起動し、同じ逐次入力で字幕・処理時間・資源を測る。"""
 
 import argparse
 import hashlib
@@ -24,6 +24,12 @@ def load(
     engine: str, model: Path | None
 ) -> tuple[Callable[[], Callable[[bytes, bool], str]], dict]:
     """認識器は試行で共有し、差分を受ける関数とその状態は発話ごとに作り直す。"""
+    if engine == "parakeet":
+        from parakeet_trial import load_parakeet
+
+        if model is None:
+            raise ValueError("DeNA版の.nemoファイルが必要")
+        return load_parakeet(model)
     if engine == "kodama":
         from cpu_caption_probe import CaptionModel, caption_decoder
 
@@ -58,6 +64,8 @@ def load(
     )
     if not isinstance(asset, str) or os.environ.get("HF_HUB_OFFLINE") != "1":
         raise ValueError("NeMoは準備済みのモデルをオフラインで使う")
+    with Path(asset).open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
     worker = SpeechRecognizerNemoWorker()
     param = next(worker.s2t.model.parameters())
     if param.device.type != "cuda":
@@ -82,6 +90,9 @@ def load(
     return new_decoder, {
         "model": "reazon-research/reazonspeech-nemo-v2",
         "revision": Path(asset).parent.name,
+        "sha256": digest,
+        "decoder": "RNN-T",
+        "strategy": worker.s2t.model.cfg.decoding.strategy,
         "dtype": str(param.dtype),
         "gpu_device": str(param.device),
         "dictionary": False,
@@ -114,6 +125,10 @@ def hardware(gpu: str, total: int, before: int) -> dict:
     return {
         "gpu": gpu,
         "gpu_total_mib": total,
+        "gpu_uuid": subprocess.check_output(
+            ["nvidia-smi", "-i", "0", "--query-gpu=uuid", "--format=csv,noheader"],
+            text=True,
+        ).strip(),
         "gpu_before_load_mib": before,
         "ram_total_kib": read_pairs(Path("/proc/meminfo"))["MemTotal"],
         "allowed_cpus": sorted(os.sched_getaffinity(0)),
@@ -161,17 +176,20 @@ def measure(
         "rtf": final["processing_seconds"] / duration,
         "events": events,
         "resources": usage(samples),
-        "score": score(reference, final["text"]),
+        "score": score(reference, final["text"]) if reference else None,
     }
 
 
 def main() -> None:
     """負荷の測定と転写を並行し、素材の照合や推論が失敗した発話にも行を残す。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("engine", choices=["kodama", "nemo"])
+    parser.add_argument("engine", choices=["kodama", "nemo", "parakeet"])
     parser.add_argument("inputs", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--model", type=Path)
+    parser.add_argument(
+        "--warmup-case", help="指定した共通入力を全長で一度認識してから測る"
+    )
     args = parser.parse_args()
     manifest = json.loads((args.inputs / "manifest.json").read_text())
     if not manifest:
@@ -180,33 +198,51 @@ def main() -> None:
     args.output.mkdir(exist_ok=False)
     gpu, total, before = gpu_info()
     factory, config = load(args.engine, args.model)
-    idle = [sample_process()]
-    time.sleep(1)
-    idle.append(sample_process())
-    (args.output / "run.json").write_text(
-        json.dumps(
-            {
-                "engine": args.engine,
-                "config": config,
-                "hardware": hardware(gpu, total, before),
-                "concurrency": 1,
-                "idle": usage(idle),
-            },
-            indent=2,
-        )
-    )
     failures = 0
     with (
         (args.output / "clips.jsonl").open("x") as stream,
         ThreadPoolExecutor(max_workers=1) as pool,
     ):
+        if args.warmup_case:
+            warmup = checked_pcm(
+                args.inputs, args.warmup_case, manifest[args.warmup_case]
+            )
+            pool.submit(factory(), warmup, True).result()
+        idle = [sample_process()]
+        time.sleep(1)
+        idle.append(sample_process())
+        (args.output / "run.json").write_text(
+            json.dumps(
+                {
+                    "engine": args.engine,
+                    "config": config,
+                    "hardware": hardware(gpu, total, before),
+                    "concurrency": 1,
+                    "warmup_case": args.warmup_case,
+                    "idle": usage(idle),
+                },
+                indent=2,
+            )
+        )
         for name, record in manifest.items():
             duration = record["samples"] / 16000
             row = {"case": name, **record, "audio_seconds": duration}
             try:
-                pcm = checked_pcm(args.inputs, name, record)
+                pcm = checked_pcm(
+                    args.inputs,
+                    name,
+                    record,
+                    noise_only=record.get("source") == "人工雑音",
+                )
                 row.update(measure(pool, pcm, factory(), record["reference"]))
-            except (OSError, EOFError, wave.Error, ValueError, RuntimeError) as exc:
+            except (
+                OSError,
+                EOFError,
+                wave.Error,
+                TypeError,
+                ValueError,
+                RuntimeError,
+            ) as exc:
                 failures += 1
                 row.update(status="error", error=str(exc))
             print(json.dumps(row, ensure_ascii=False), file=stream, flush=True)

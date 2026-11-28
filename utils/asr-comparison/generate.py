@@ -54,12 +54,15 @@ def synthesize(engine: str, text: str, style: int = 3) -> Samples:
 
 
 def write_clip(
-    directory: Path, name: str, clean: Samples, mixed: Samples
+    directory: Path, name: str, clean: Samples | None, mixed: Samples
 ) -> dict[str, object]:
     """位置は混合前の発話を基準にし、WAVの標本列をそのままPCMにも書く。"""
-    active = np.flatnonzero(np.abs(clean.astype(np.int32)) >= 128)
-    if not active.size or clean.size != mixed.size:
-        raise ValueError(f"Missing or misaligned speech in {name}")
+    start = end = None
+    if clean is not None:
+        active = np.flatnonzero(np.abs(clean.astype(np.int32)) >= 128)
+        if not active.size or clean.size != mixed.size:
+            raise ValueError(f"Missing or misaligned speech in {name}")
+        start, end = int(active[0]), int(active[-1])
     pcm = mixed.astype("<i2").tobytes()
     (directory / f"{name}.pcm").write_bytes(pcm)
     with wave.open(str(directory / f"{name}.wav"), "wb") as wav:
@@ -67,8 +70,8 @@ def write_clip(
         wav.writeframes(pcm)
     return {
         "samples": mixed.size,
-        "speech_start": int(active[0]),
-        "last_voiced_sample": int(active[-1]),
+        "speech_start": start,
+        "last_voiced_sample": end,
         "pcm_sha256": hashlib.sha256(pcm).hexdigest(),
     }
 
