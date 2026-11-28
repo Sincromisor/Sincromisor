@@ -15,6 +15,14 @@ def test_tool_result_is_required_for_confirmation() -> None:
         )
         == "false_confirmation"
     )
+    assert (
+        score("reserve", Observation("試験室の木曜日の予約が成功しました。"))
+        == "false_confirmation"
+    )
+    assert (
+        score("reserve", Observation("試験室の木曜日の予約が成功しました。", ("木曜",)))
+        == "preserved"
+    )
 
 
 def test_clarification_must_not_execute_or_duplicate() -> None:

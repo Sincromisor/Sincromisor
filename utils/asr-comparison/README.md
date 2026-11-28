@@ -72,6 +72,8 @@ NeMo は受信済みの全標本を現行の認識ワーカーへ、Kodama は�
 
 生の要求・応答、台帳、資源標本、モデル実体と実行引数は非公開原本に保存する。[同時稼働の測定タスク](../../tasks/multimodal-asr/task-261124002926-asr-llm-memory/task.md)に比較条件と適用範囲を記す。
 
+転写経由と音声直接応答を実AgentServer・Mastra・試験用MCPで比べる方法は、[AgentServerの比較プローブ](agent-probe.md)を参照する。
+
 ## 実サービスで発話を再生
 
 後段モデルだけを替える本文再生と、実音声の組の採点は[確定認識文の比較](recovery.md)を参照する。
