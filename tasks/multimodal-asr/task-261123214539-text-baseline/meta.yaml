@@ -6,6 +6,8 @@ depends_on:
   - task-261124002927-asr-llm-recovery
   - task-261126011808-browser-measurement-validity
   - task-261123215127-browser-measurement
+  - task-261123214537-recognizer-layouts
+  - task-261128180226-gemma-recognizer-integration
 superseded_by: null
 review: null
 reviewed_sha: null

@@ -1,5 +1,6 @@
 /** 生モデル応答・MCP結果・保存済み履歴を照合し、輸送成功と品質を分離する。 */
 import assert from "node:assert/strict";
+import { z } from "zod";
 
 function text(content) {
 	if (typeof content === "string") return content;
@@ -112,16 +113,34 @@ export function checkEvidence(turn) {
 		})),
 	);
 	assert.deepEqual(
-		tools.map((tool) => tool.args),
+		tools.filter((tool) => !tool.result.error).map((tool) => tool.args),
 		turn.calls.map((call) => call.args),
 	);
+	turn.rejectedCalls = [];
 	for (const tool of tools) {
 		assert.equal(tool.state, "result");
-		assert.equal(tool.result.isError, false);
-		const result = JSON.parse(
-			tool.result.content.find((part) => part.type === "text").text,
-		);
-		assert.deepEqual(result, { ok: true, ...tool.args });
+		if (tool.result.error) {
+			// 入力検証で止まった要求もモデルの判断として残し、会話の継続を確認する。
+			const spec = turn.requests[0].body.tools.find(
+				(entry) => entry.function.name === tool.toolName,
+			);
+			assert(tool.result.validationErrors && spec, "未知のツール失敗");
+			assert(
+				!z.fromJSONSchema(spec.function.parameters).safeParse(tool.args)
+					.success,
+			);
+			turn.rejectedCalls.push({
+				id: tool.toolCallId,
+				name: tool.toolName,
+				args: tool.args,
+			});
+		} else {
+			assert.equal(tool.result.isError, false);
+			const result = JSON.parse(
+				tool.result.content.find((part) => part.type === "text").text,
+			);
+			assert.deepEqual(result, { ok: true, ...tool.args });
+		}
 		const next = turn.requests
 			.flatMap((request) => request.body.messages)
 			.filter(

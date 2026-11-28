@@ -16,19 +16,19 @@ NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダ�
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 24 件）
+## タスク一覧（自動生成 / 全 25 件）
 
 ### open（未完） — 5 件
 
-| タスク                                                                                 | タイトル                                           | 判定 | 依存                                                                                                                                                         |
-| -------------------------------------------------------------------------------------- | -------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)         | CPU認識器を接続し確定字幕と録音を保存する          | —    | `task-261124002927-asr-llm-recovery`                                                                                                                         |
-| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md) | 配置に応じて認識器の起動・監視・接続先をそろえる   | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`                                                                                    |
-| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)   | 実測からチャットの構成を選び切り戻しを確かめる     | —    | `task-261123214539-text-baseline`, `task-261124002927-asr-llm-recovery`, `task-261126011808-gemma-multimodal-comparison`, `task-261124002926-asr-llm-memory` |
-| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)           | 選んだ認識器と後段モデルを実ブラウザーで確認する   | —    | `task-261124002927-asr-llm-recovery`, `task-261126011808-browser-measurement-validity`, `task-261123215127-browser-measurement`                              |
-| [task-261124002927-asr-llm-recovery](./task-261124002927-asr-llm-recovery/task.md)     | 同じ認識文で後段モデルの意図理解と聞き返しを比べる | —    | `task-261124002926-asr-llm-memory`, `task-261126011808-gemma-multimodal-comparison`                                                                          |
+| タスク                                                                                                     | タイトル                                         | 判定 | 依存                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)                             | CPU認識器を接続し確定字幕と録音を保存する        | —    | `task-261124002927-asr-llm-recovery`                                                                                                                                                                                      |
+| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md)                     | 配置に応じて認識器の起動・監視・接続先をそろえる | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`                                                                                                                                                 |
+| [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)                       | 実測からチャットの構成を選び切り戻しを確かめる   | —    | `task-261123214539-text-baseline`, `task-261124002927-asr-llm-recovery`, `task-261126011808-gemma-multimodal-comparison`, `task-261124002926-asr-llm-memory`                                                              |
+| [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)                               | 選んだ認識器と後段モデルを実ブラウザーで確認する | —    | `task-261124002927-asr-llm-recovery`, `task-261126011808-browser-measurement-validity`, `task-261123215127-browser-measurement`, `task-261123214537-recognizer-layouts`, `task-261128180226-gemma-recognizer-integration` |
+| [task-261128180226-gemma-recognizer-integration](./task-261128180226-gemma-recognizer-integration/task.md) | Gemma確定転写とCPU暫定字幕を既存チャットへつなぐ | —    | `task-261124002927-asr-llm-recovery`, `task-261123214536-cpu-recognizer`, `task-261123214537-recognizer-layouts`                                                                                                          |
 
-### done（完了） — 11 件
+### done（完了） — 12 件
 
 | タスク                                                                                                     | タイトル                                                  | 判定    | 依存                                                                                   |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
@@ -40,6 +40,7 @@ NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダ�
 | [task-261124000346-compare-asr-engines](./task-261124000346-compare-asr-engines/task.md)                   | 日本語認識の精度・処理性能・必要機材を三方式で比較する    | ✅ PASS | `task-261124000346-gemma-transcription`, `task-261123214536-cpu-caption-probe`         |
 | [task-261124000346-gemma-transcription](./task-261124000346-gemma-transcription/task.md)                   | Gemma 4の日本語文字起こしを共通音声で測る                 | ✅ PASS | `task-261123214535-comparison-inputs`                                                  |
 | [task-261124002926-asr-llm-memory](./task-261124002926-asr-llm-memory/task.md)                             | 認識器と後段モデルが同じ機材で動く条件を測る              | ✅ PASS | `task-261126011807-resource-aware-candidates`, `task-261124000346-compare-asr-engines` |
+| [task-261124002927-asr-llm-recovery](./task-261124002927-asr-llm-recovery/task.md)                         | 同じ認識文で後段モデルの意図理解と聞き返しを比べる        | ✅ PASS | `task-261124002926-asr-llm-memory`, `task-261126011808-gemma-multimodal-comparison`    |
 | [task-261126011807-resource-aware-candidates](./task-261126011807-resource-aware-candidates/task.md)       | 三系統の資源配分に合うモデル候補と比較条件を定める        | ✅ PASS | `task-261124000346-compare-asr-engines`                                                |
 | [task-261126011808-browser-measurement-validity](./task-261126011808-browser-measurement-validity/task.md) | ブラウザー計測の音声進行と時刻対応を検証する              | ✅ PASS | `task-261123215127-browser-measurement`                                                |
 | [task-261126011808-gemma-multimodal-comparison](./task-261126011808-gemma-multimodal-comparison/task.md)   | Gemmaの転写と音声直接返答を共有構成も含めて比較する       | ✅ PASS | `task-261124002926-asr-llm-memory`, `task-261123214536-gemma-audio-probe`              |

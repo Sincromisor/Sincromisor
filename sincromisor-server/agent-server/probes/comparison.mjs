@@ -8,6 +8,7 @@ import { checkCancellation } from "./comparison-cancel.mjs";
 import { checkEvidence } from "./comparison-evidence.mjs";
 import { checkRequest, replaceAudioHistory } from "./comparison-history.mjs";
 import { ComparisonRuntime } from "./comparison-runtime.mjs";
+import { transcribe } from "./comparison-transcription.mjs";
 
 process.umask(0o077);
 const [configPath] = process.argv.slice(2);
@@ -21,7 +22,9 @@ const config = z
 		model: z.string().min(1),
 		audioOrigin: z.url(),
 		audioModel: z.string().min(1),
-		modes: z.array(z.enum(["reference", "direct", "transcribed"])).min(1),
+		modes: z.array(z.string().min(1)).min(1),
+		fixedInputs: z.string().optional(),
+		controls: z.boolean().default(false),
 		transcribeAll: z.boolean().default(false),
 		cancel: z.boolean().default(false),
 		only: z.array(z.string()).optional(),
@@ -30,6 +33,17 @@ const config = z
 const fixture = JSON.parse(await readFile(config.fixture, "utf8"));
 const cases = JSON.parse(await readFile(config.cases, "utf8"));
 const inputs = JSON.parse(await readFile(config.inputs, "utf8"));
+const fixedInputs = config.fixedInputs
+	? z
+			.record(z.string(), z.record(z.string(), z.string().min(1)))
+			.parse(JSON.parse(await readFile(config.fixedInputs, "utf8")))
+	: {};
+for (const mode of config.modes) {
+	if (["reference", "direct", "transcribed"].includes(mode)) continue;
+	assert(fixedInputs[mode], `固定入力源がない: ${mode}`);
+	for (const name of cases.sequences.flat())
+		assert(fixedInputs[mode][name], `固定認識文がない: ${mode}/${name}`);
+}
 await mkdir(config.output, { recursive: true, mode: 0o700 });
 const runtime = new ComparisonRuntime(config, fixture);
 const result = {
@@ -41,60 +55,6 @@ const result = {
 };
 const save = () =>
 	writeFile(join(config.output, "result.json"), JSON.stringify(result));
-
-async function transcribe(name) {
-	const record = { start: performance.now(), wall: Date.now() };
-	const body = {
-		model: config.audioModel,
-		temperature: 0,
-		seed: 123,
-		max_tokens: 1024,
-		cache_prompt: false,
-		stream: false,
-		chat_template_kwargs: { enable_thinking: false },
-		messages: [
-			{
-				role: "user",
-				content: [
-					{
-						type: "text",
-						text: "聞こえた日本語をそのまま文字に起こしてください",
-					},
-					...inputs[name].parts.map((part) => ({
-						type: "input_audio",
-						input_audio: { format: "wav", data: part.data },
-					})),
-				],
-			},
-		],
-	};
-	record.body = body;
-	try {
-		const response = await runtime.nativeFetch(
-			`${config.audioOrigin}/v1/chat/completions`,
-			{
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(body),
-				signal: AbortSignal.timeout(300000),
-			},
-		);
-		record.status = response.status;
-		record.response = await response.json();
-		assert(response.ok, JSON.stringify(record.response));
-		record.text = record.response.choices[0].message.content;
-		assert(record.text?.trim(), "空の転写");
-		assert.equal(
-			record.response.choices[0].finish_reason,
-			"stop",
-			"転写が途中終了",
-		);
-	} catch (error) {
-		record.error = String(error);
-	}
-	record.end = performance.now();
-	return record;
-}
 
 async function runTurn(sequence, name, mode) {
 	const turn = { name, mode, readyStart: performance.now() };
@@ -116,13 +76,17 @@ async function runTurn(sequence, name, mode) {
 		turn.clockWaitMs = performance.now() - waiting;
 		turn.readyStart = performance.now();
 		let content;
-		if (mode === "reference") content = inputs[name].reference;
+		if (mode === "control")
+			content = cases.controls.find((control) => control.id === name).input;
+		else if (mode === "reference") content = inputs[name].reference;
 		else if (mode === "direct") content = inputs[name].parts;
+		else if (fixedInputs[mode]) content = fixedInputs[mode][name];
 		else {
-			turn.transcription = await transcribe(name);
+			turn.transcription = await transcribe(runtime, inputs[name].parts);
 			assert(!turn.transcription.error, turn.transcription.error);
 			content = turn.transcription.text;
 		}
+		if (typeof content === "string") turn.inputText = content;
 		await runtime.turn(
 			sequence.threadId,
 			content,
@@ -134,7 +98,7 @@ async function runTurn(sequence, name, mode) {
 		turn.after = await runtime.snapshot(sequence.threadId);
 		checkEvidence(turn);
 		if (mode === "direct") {
-			turn.transcription = await transcribe(name);
+			turn.transcription = await transcribe(runtime, inputs[name].parts);
 			assert(!turn.transcription.error, turn.transcription.error);
 			await replaceAudioHistory(runtime, sequence.threadId, turn);
 		}
@@ -166,16 +130,35 @@ async function runSequences(mode) {
 	}
 }
 
+async function runControls() {
+	for (const control of cases.controls) {
+		const sequence = {
+			mode: "control",
+			names: [control.id],
+			expectation: control.expectation,
+			history: fixture.history,
+			threadId: await runtime.seed(fixture.history),
+			turns: [],
+		};
+		result.sequences.push(sequence);
+		await runTurn(sequence, control.id, "control");
+	}
+}
+
 try {
 	await runtime.start();
 	// 全13音声の独立転写は会話の履歴を持たず、直接応答にも事前注入しない。
 	if (config.transcribeAll) {
 		for (const name of Object.keys(inputs)) {
-			result.transcriptions[name] = await transcribe(name);
+			result.transcriptions[name] = await transcribe(
+				runtime,
+				inputs[name].parts,
+			);
 			await save();
 		}
 	}
 	for (const mode of config.modes) await runSequences(mode);
+	if (config.controls) await runControls();
 	if (config.cancel) await checkCancellation(runtime, fixture, result);
 } catch (error) {
 	result.failure = String(error);

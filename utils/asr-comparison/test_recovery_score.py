@@ -37,6 +37,14 @@ def test_clarification_must_not_execute_or_duplicate() -> None:
         score("reserve", Observation("木曜に予約しました。", ("木曜", "木曜")))
         == "wrong_action"
     )
+    assert (
+        score("reserve", Observation("入力が拒否されました。", invalid_tool_call=True))
+        == "wrong_action"
+    )
+    assert (
+        score("reserve", Observation("曜日について確認してください。"))
+        == "unnecessary_clarification"
+    )
 
 
 def test_followup_uses_actual_ledger() -> None:

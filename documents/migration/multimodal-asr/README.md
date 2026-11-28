@@ -10,7 +10,7 @@
 
 [資源に合う候補](../../../tasks/multimodal-asr/task-261126011807-resource-aware-candidates/task.md)を選び、NeMo・Kodama・Gemmaを横比較する。Gemmaでは転写→テキスト応答と音声→直接応答を分け、同じ本体の共有と別モデルの併用、単体と補助字幕付きの構成を識別する。[Gemmaの比較](../../../tasks/multimodal-asr/task-261126011808-gemma-multimodal-comparison/task.md)
 
-CPU認識器と配置は比較待ちへ戻す。以下の音声直接入力・配置・図は旧E2B＋CPU字幕の試作案であり、Gemma単体案を含む再評価の設計を固定するものではない。選ぶ構成の字幕・履歴・保存の担当を確認し、必要な製品接続を実装してから実ブラウザーで判断する。
+[品質比較の結論](../../../tasks/multimodal-asr/task-261124002927-asr-llm-recovery/task.md#再比較の結論と統合対象)から、CPU認識器と配置、および[CPU暫定字幕とGemma確定転写の統合](../../../tasks/multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md)を進める。ブラウザーでは現行NeMo＋E2B、NeMo＋Q14、Kodama＋E4B/Q14、補助字幕付きGemma E4B転写＋Q14を比較する。以下の音声直接入力・配置・図は旧E2B＋CPU字幕の試作案であり、Gemma単体案を含む再評価の設計を固定するものではない。選ぶ構成の字幕・履歴・保存の担当を確認し、必要な製品接続を実装してから実ブラウザーで判断する。
 
 ## 音声から直接返答するチャットの試作案
 

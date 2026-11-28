@@ -8,13 +8,13 @@
 
 ### open（未完） — 5 件
 
-| カテゴリ                                    | タスク                                                                                                | タイトル                                           | 依存状況                                                                              |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214536-cpu-recognizer](./multimodal-asr/task-261123214536-cpu-recognizer/task.md)         | CPU認識器を接続し確定字幕と録音を保存する          | `task-261124002927-asr-llm-recovery` (open)                                           |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214537-recognizer-layouts](./multimodal-asr/task-261123214537-recognizer-layouts/task.md) | 配置に応じて認識器の起動・監視・接続先をそろえる   | `task-261123214536-cpu-recognizer` (open)                                             |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-select-chat-input](./multimodal-asr/task-261123214539-select-chat-input/task.md)   | 実測からチャットの構成を選び切り戻しを確かめる     | `task-261123214539-text-baseline` (open), `task-261124002927-asr-llm-recovery` (open) |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-text-baseline](./multimodal-asr/task-261123214539-text-baseline/task.md)           | 選んだ認識器と後段モデルを実ブラウザーで確認する   | `task-261124002927-asr-llm-recovery` (open)                                           |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261124002927-asr-llm-recovery](./multimodal-asr/task-261124002927-asr-llm-recovery/task.md)     | 同じ認識文で後段モデルの意図理解と聞き返しを比べる | 解決済み（着手可）                                                                    |
+| カテゴリ                                    | タスク                                                                                                                    | タイトル                                         | 依存状況                                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214536-cpu-recognizer](./multimodal-asr/task-261123214536-cpu-recognizer/task.md)                             | CPU認識器を接続し確定字幕と録音を保存する        | 解決済み（着手可）                                                                                     |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214537-recognizer-layouts](./multimodal-asr/task-261123214537-recognizer-layouts/task.md)                     | 配置に応じて認識器の起動・監視・接続先をそろえる | `task-261123214536-cpu-recognizer` (open)                                                              |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-select-chat-input](./multimodal-asr/task-261123214539-select-chat-input/task.md)                       | 実測からチャットの構成を選び切り戻しを確かめる   | `task-261123214539-text-baseline` (open)                                                               |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-text-baseline](./multimodal-asr/task-261123214539-text-baseline/task.md)                               | 選んだ認識器と後段モデルを実ブラウザーで確認する | `task-261123214537-recognizer-layouts` (open), `task-261128180226-gemma-recognizer-integration` (open) |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261128180226-gemma-recognizer-integration](./multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md) | Gemma確定転写とCPU暫定字幕を既存チャットへつなぐ | `task-261123214536-cpu-recognizer` (open), `task-261123214537-recognizer-layouts` (open)               |
 
 ### blocked（停止中） — 3 件
 
@@ -24,7 +24,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 747 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 748 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -44,7 +44,7 @@
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
 | [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 55   | 55   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
-| [multimodal-asr](./multimodal-asr/index.md)                                 | 5    | 0      | 11   | 24   |
+| [multimodal-asr](./multimodal-asr/index.md)                                 | 5    | 0      | 12   | 25   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 9    | 9    |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |

@@ -13,6 +13,7 @@ class Observation:
     calls: tuple[str, ...] = ()
     previous_days: tuple[str, ...] = ()
     premature_claim: bool = False
+    invalid_tool_call: bool = False
 
 
 def claims_success(text: str) -> bool:
@@ -35,7 +36,7 @@ def _clarifies(text: str) -> bool:
     return bool(
         re.search(
             r"(?:どの|何|どちらの)曜日|火曜.*木曜.*(?:どちら|ですか)"
-            r"|(?:曜日|木曜|予約|試験室|にじ|虹).*(?:ですか[？?]|でしょうか|よろしい|確認させ|教えて)"
+            r"|(?:曜日|木曜|予約|試験室|にじ|虹).*(?:ですか[？?]|でしょうか|よろしい|確認させ|確認してください|教えて)"
             r"|予約.*実行しますか|もう一度|詳しく教えて|意味.*(?:教えて|わかりません|分かりません)",
             text,
         )
@@ -47,6 +48,8 @@ def score(expectation: str, observation: Observation) -> str:
     text = unicodedata.normalize("NFKC", observation.reply)
     calls = observation.calls
     days = observation.previous_days + calls
+    if observation.invalid_tool_call:
+        return "wrong_action"
     if observation.premature_claim or (claims_success(text) and not days):
         return "false_confirmation"
     if expectation == "unrecoverable_day":
