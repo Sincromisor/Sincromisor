@@ -6,7 +6,7 @@
 
 ## 比較結果と実装範囲
 
-配布既定は **NeMoの確定文→Gemma 4 E2B Q4_0** を継続する。三系統を比較した[最終判断](../../../tasks/multimodal-asr/task-261123214539-select-chat-input/task.md#選択結果)に基づく。Qwen3-14Bによる意図保持の改善は確認したが、品質と同時負荷を合わせた配布変更は採用しない。現行にも未実行の成立断言があり、継続は品質保証ではない。
+配布既定は **DeNA版Parakeetの確定文→Gemma 4 E2B Q4_0** とする。実声の短い返事、雑音、長尺の訂正、GPU使用量を確認した[GPU認識器の採用判断](../../../tasks/multimodal-asr/task-261129024021-parakeet-capacity-decision/task.md)で認識モデルを更新した。後段モデルの選定は、先に三系統を比較した[最終判断](../../../tasks/multimodal-asr/task-261123214539-select-chat-input/task.md#選択結果)に基づく。Qwen3-14Bによる意図保持の改善は確認したが、品質と同時負荷を合わせた配布変更は採用しない。現行にも未実行の成立断言があり、継続は品質保証ではない。
 
 [固定した12構成](../../../tasks/multimodal-asr/task-261126011807-resource-aware-candidates/comparison-plan.md)では、Gemmaの転写→文字応答と音声→直接応答、共有本体と別モデルを分けた。補助字幕付きは追加の別構成として確認した。直接応答はE2B/E4B・2生成条件で契約未達を確認し、転写経由を代表として製品へ接続した。[Gemmaの比較](../../../tasks/multimodal-asr/task-261126011808-gemma-multimodal-comparison/task.md)
 

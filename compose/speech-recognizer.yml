@@ -8,8 +8,8 @@ services:
             context: ..
             dockerfile: ./Docker/speech-recognizer-nemo/Dockerfile
             args:
-                SINCRO_RECOGNIZER_MODEL: ${SINCRO_RECOGNIZER_MODEL-nemo}
-        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-${SINCRO_RECOGNIZER_MODEL-nemo}:latest
+                SINCRO_RECOGNIZER_MODEL: ${SINCRO_RECOGNIZER_MODEL-parakeet}
+        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-${SINCRO_RECOGNIZER_MODEL-parakeet}:latest
         pull_policy: build
         entrypoint: [sh, /with-s3-secret.sh]
         command: [uv, run, --no-sync, speech-recognizer-nemo/SpeechRecognizerNemoProcess.py]
@@ -26,7 +26,7 @@ services:
         networks:
             - sincromisor-net
         environment:
-            - SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL-nemo}
+            - SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL-parakeet}
             - SINCRO_LOG_CONVERSATION_ENABLED=${SINCRO_LOG_CONVERSATION_ENABLED-true}
             - SINCRO_RECOGNIZER_HOST=${SINCRO_RECOGNIZER_HOST}
             - SINCRO_RECOGNIZER_PORT=${SINCRO_RECOGNIZER_PORT}

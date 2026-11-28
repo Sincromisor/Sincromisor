@@ -14,10 +14,14 @@ def arguments(monkeypatch: pytest.MonkeyPatch) -> Args:
     return Args.argparse()
 
 
-def test_default_worker(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("SINCRO_RECOGNIZER_MODEL", raising=False)
+@pytest.mark.parametrize("model", [None, "nemo", "parakeet"])
+def test_selected_worker(monkeypatch: pytest.MonkeyPatch, model: str | None) -> None:
+    if model is None:
+        monkeypatch.delenv("SINCRO_RECOGNIZER_MODEL", raising=False)
+    else:
+        monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", model)
     args = arguments(monkeypatch)
-    assert args.model == "nemo"
+    assert args.model == (model or "parakeet")
     spec = spec_from_file_location(
         "process", Path(__file__).parents[1] / "SpeechRecognizerNemoProcess.py"
     )
@@ -25,10 +29,16 @@ def test_default_worker(monkeypatch: pytest.MonkeyPatch) -> None:
     assert spec.loader
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
-    with patch(
-        "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerNemoWorker"
-    ) as worker:
-        assert module.create_worker(args) is worker.return_value
+    with (
+        patch("speech_recognizer_nemo.parakeet_asset.resolve_parakeet") as resolve,
+        patch("speech_recognizer_nemo.parakeet_worker.ParakeetWorker") as parakeet,
+        patch(
+            "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerNemoWorker"
+        ) as nemo,
+    ):
+        worker = module.create_worker(args)
+        assert worker is (nemo if model == "nemo" else parakeet).return_value
+        assert resolve.call_count == (0 if model == "nemo" else 1)
 
 
 @pytest.mark.parametrize("option", ["CONTEXT_BIASING", "NBEST"])

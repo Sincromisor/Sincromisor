@@ -10,12 +10,7 @@ Webブラウザーで、かわいいキャラクターになっておしゃべ�
 ### サーバー側
 
 x86_64のLinuxサーバーと、NVIDIA GPU、CUDA 13対応ドライバー（580系以降）が必要です。
-使用するモードに応じて、次のVRAM容量を確保してください。
-
-| モード         | 必要なVRAM                               |
-| -------------- | ---------------------------------------- |
-| シンクロモード | NeMo用に4GB程度                          |
-| チャットモード | LLM用に追加で8GB程度。合計16GB以上が必要 |
+必要なVRAMは発話の長さや、同じGPUで動かす会話モデルによって変わります。配布のチャット構成（ParakeetとGemma 4 E2B Q4_0）は16 GB級のGPUで確認しています。同時1発話で70秒の訂正を含む試験では、GPU全体の使用量は最大9,192 MiBでした。[音声認識単体の測定](tasks/multimodal-asr/task-261129021358-compare-nemo-parakeet-asr/task.md)・[チャット構成の測定条件](tasks/multimodal-asr/task-261129024021-parakeet-capacity-decision/task.md)
 
 [Docker Engine](https://docs.docker.com/engine/install/ubuntu/)、[NVIDIA Driver（nvidia-open）](https://www.nvidia.com/en-us/drivers/)、[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)をインストールしてください。
 モデルやコンテナを初めて取得するときは、インターネット接続も必要です。
@@ -90,7 +85,7 @@ Linuxホストでは[journalの保存と読み取りの設定](documents/guides/
 
 ## GPU音声認識モデルを切り替える
 
-既定はReazonSpeechです。DeNA版Parakeetを使うには、`.env` の `SINCRO_RECOGNIZER_MODEL` を `parakeet` にし、`docker compose up -d --build speech-recognizer` で認識サービスを更新します。元に戻すには `nemo` に変更して同じコマンドを実行します。切替時は進行中の認識接続が切れます。
+新規導入時の既定はDeNA版Parakeetです。既存の `.env` に `SINCRO_RECOGNIZER_MODEL=nemo` がある環境では、引き続きReazonSpeechを使います。切り替えるには、この値を `parakeet` または `nemo` に変更し、`docker compose up -d --build speech-recognizer` で認識サービスを更新してください。切替時は進行中の認識接続が切れます。
 
 Parakeetでも確定文の固有名詞辞書補正を使えます。文脈バイアスとN-best再ランキングはReazonSpeech専用のため、Parakeetでは両方を無効にしてください。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
 

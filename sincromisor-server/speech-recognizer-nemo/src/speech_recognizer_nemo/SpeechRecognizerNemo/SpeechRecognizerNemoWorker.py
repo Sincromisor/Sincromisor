@@ -11,6 +11,7 @@ from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
 from sincro_recognizer.recognizer_post_processor import RecognizerPostProcessor
 
+from ..recognition_log import log_recognition
 from .SpeechRecognizerNemo import EncodedAudio, SpeechRecognizerNemo
 
 
@@ -119,24 +120,12 @@ class SpeechRecognizerNemoWorker:
         finally:
             # 取消時も実行側がここまで回収してから接続資源を閉じる。
             del encoded
-        ids = {
-            "session_id": sr_result.session_id,
-            "speech_id": sr_result.speech_id,
-            "sequence_id": sr_result.sequence_id,
-            "confirmed": sr_result.confirmed,
-        }
-        if self.log_conversation:
-            self.logger.info(
-                {"event": "recognition_result", **ids, "text": sr_result.result_text()}
-            )
-        self.logger.info(
-            {
-                "event": "recognition_processing",
-                **ids,
-                "outcome": "success",
-                "query_time": perf_counter() - start_t,
-                "voice_size": int(spe_result.voice.size),
-            }
+        log_recognition(
+            self.logger,
+            sr_result,
+            int(spe_result.voice.size),
+            perf_counter() - start_t,
+            log_conversation=self.log_conversation,
         )
         return sr_result, correction_trace
 

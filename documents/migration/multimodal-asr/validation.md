@@ -2,7 +2,7 @@
 
 ## 比較の結論と適用範囲
 
-三系統を比較した[全体の採否](../../../tasks/multimodal-asr/task-261123214539-select-chat-input/task.md)から、配布既定のNeMo＋E2Bを継続する。Q14による意図保持の改善と、認識誤り・未実行の成立断言・同時負荷を含めた配布採用の判断を分けた。現行継続は品質や容量を保証するものではない。
+三系統を比較した[全体の採否](../../../tasks/multimodal-asr/task-261123214539-select-chat-input/task.md)から、この比較時点ではNeMo＋E2Bを継続した。その後のGPU認識器の更新は[現在の配布構成](README.md#比較結果と実装範囲)を参照する。Q14による意図保持の改善と、認識誤り・未実行の成立断言・同時負荷を含めた配布採用の判断を分けた。現行継続は品質や容量を保証するものではない。
 
 [固定した候補](../../../tasks/multimodal-asr/task-261126011807-resource-aware-candidates/comparison-plan.md)でASR置換と後段強化を対照にし、[Gemmaの転写・直接応答](../../../tasks/multimodal-asr/task-261126011808-gemma-multimodal-comparison/task.md)を共有／別本体、単体／補助付きに分けて確認した。代表5構成は[実ブラウザー](../../../tasks/multimodal-asr/task-261123214539-text-baseline/task.md)で字幕・保存・実ツール・合成と再生まで測定した。一つのE2B設定の失敗をGemma全体の不適格へ一般化していない。
 

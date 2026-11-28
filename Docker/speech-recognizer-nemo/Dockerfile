@@ -2,7 +2,7 @@
 FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS builder
 
 # Composeからのモデル指定を依存導入前に検証する。
-ARG SINCRO_RECOGNIZER_MODEL=nemo
+ARG SINCRO_RECOGNIZER_MODEL=parakeet
 RUN test "$SINCRO_RECOGNIZER_MODEL" = nemo || test "$SINCRO_RECOGNIZER_MODEL" = parakeet || \
     { echo "未対応のSINCRO_RECOGNIZER_MODELです。nemoまたはparakeetを指定してください。" >&2; exit 1; }
 
@@ -109,7 +109,7 @@ ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
 
 ENV PATH=${SINCRO_USER_DIR}/.local/bin:${PATH}
-ARG SINCRO_RECOGNIZER_MODEL=nemo
+ARG SINCRO_RECOGNIZER_MODEL=parakeet
 ENV SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL}
 ENV SINCROMISOR_CONF=/opt/sincromisor/config.yml
 
@@ -186,5 +186,5 @@ RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server
 
 # 起動時は対象グループを含む導入済み環境をそのまま使う。
-# モデルはNeMoが永続キャッシュを優先して読み、欠損時だけ取得する。
+# 認識サービスはモデルの永続キャッシュを優先して読み、欠損時だけ取得する。
 CMD ["uv", "run", "--no-sync", "speech-recognizer-nemo/SpeechRecognizerNemoProcess.py"]

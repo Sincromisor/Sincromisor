@@ -6,7 +6,7 @@
 読みが一致する語の補正を基本とし、登録しただけであらゆる発音・文脈で認識が改善することは保証しない。
 同じ読みに複数の表記がある曖昧語は、根拠がないまま強制置換しない。音声合成の読み方を変える辞書ではない。
 
-NeMoの `speech-recognizer` を起動済みであることを前提とする。
+GPU認識サービス `speech-recognizer` を起動済みであることを前提とする。
 以下のコマンドは、音声認識サービスを動かすホストのリポジトリルートで実行する。分散配置ではフロントやRTCのホストではなく、認識サービスのホストで作業する。
 設定の受渡しは [Compose定義](../../compose/speech-recognizer.yml)、既定値は [設定例](../../examples/compose.env) を参照する。
 
@@ -52,7 +52,6 @@ CSVの内容は認識サービスが読み込み時に列名で検証する。
 対象ホストのルート `.env` に次を設定する。既定では固有名詞補正は無効である。
 
 ```dotenv
-SINCRO_RECOGNIZER_MODEL=nemo
 SINCRO_RECOGNIZER_PROPER_NOUN_ENABLE=true
 SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH=/opt/sincromisor/proper-noun-dictionaries/proper_nouns.csv
 ```
@@ -65,14 +64,15 @@ SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH=/opt/sincromisor/proper-noun-dictionarie
 | コンテナから読むCSV（`.env` に指定） | `/opt/sincromisor/proper-noun-dictionaries/proper_nouns.csv` |
 
 コンテナはホストの辞書ディレクトリを読み取り専用で参照する。`.env` にホスト側の相対パスを書かない。
-まず基本設定で試し、確定時の認識候補も補強したい場合に限って、次の任意設定を検討する。
+上の辞書補正はParakeetとReazonSpeechの両方で使える。確定時に認識候補の補強や再順位付けも使う場合は、ReazonSpeechを選び、必要な機能を有効にする。
 
 ```dotenv
+SINCRO_RECOGNIZER_MODEL=nemo
 SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_ENABLE=true
 SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_ENABLE=true
 ```
 
-前者は文脈による認識候補の補強、後者は上位候補の再順位付けを有効にする。CSVを読み込むための必須設定ではない。
+`CONTEXT_BIASING_ENABLE` は文脈による認識候補の補強、`NBEST_ENABLE` は上位候補の再順位付けを有効にする。CSVを読み込むための必須設定ではない。
 追加処理が入るため、実際に使う語と会話で効果を確認して選ぶ。
 
 ## サービスへ反映して確認する
@@ -107,5 +107,5 @@ Proper noun dictionary loaded: path=... rows=... enabled=... disabled=... skippe
 | 読みと曖昧語 | 発話の読みが登録と一致するか。同じ読みの別表記や曖昧語指定で、自動置換を抑えていないか。                               |
 
 `Proper noun dictionary is unavailable` や `Proper noun dictionary load failed` の原文を含むログがある場合は、その理由を確認する。
-辞書を読めなくても通常の認識は継続するため、サービスが起動したことだけを読込み成功としない。
+有効にしたCSVを読めないと、Parakeetは起動に失敗する。ReazonSpeechは辞書を無効にして認識を続けるため、読込み件数をログで確認する。
 実辞書や認識結果を共有資料へ転載せず、必要なら架空の小さな例で再現する。

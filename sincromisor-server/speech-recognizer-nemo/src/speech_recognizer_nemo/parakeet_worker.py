@@ -1,13 +1,18 @@
 """共通実行器から受け取った累積PCMを、共有GPUモデルでTDT復号する。"""
 
+import logging
 from dataclasses import asdict
 from pathlib import Path
+from time import perf_counter
 from traceback import clear_frames
 
 import numpy as np
+from sincro_config import SincromisorLoggerConfig
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
 from sincro_recognizer.recognizer_post_processor import RecognizerPostProcessor
+
+from .recognition_log import log_recognition
 
 
 class ParakeetWorker:
@@ -27,6 +32,8 @@ class ParakeetWorker:
             or not model.decoding.durations
         ):
             raise ValueError("ParakeetのGPU上のTDT復号を確認できません")
+        self.logger = logging.getLogger("sincro.ParakeetWorker")
+        self.log_conversation = SincromisorLoggerConfig.conversation_enabled()
         self.model = model
         self.post_processor = RecognizerPostProcessor(dictionary)
 
@@ -41,6 +48,7 @@ class ParakeetWorker:
         self, request: SpeechExtractorResult
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
         """到着済みの全標本から字幕を作り、確定時だけ辞書補正と保存用記録を返す。"""
+        start = perf_counter()
         try:
             audio = request.voice.astype(np.float32) / 32768.0
             (hypothesis,) = self.model.transcribe(
@@ -61,16 +69,24 @@ class ParakeetWorker:
                 confirmed=request.confirmed,
                 result=[(text, None)],
             )
+            trace = None
             if request.confirmed and self.post_processor.enabled:
                 corrected = self.post_processor.apply(result.result)
                 result.result = list(corrected.corrected_result)
-                return result, {
+                trace = {
                     **asdict(corrected),
                     "decode_path": "baseline",
                     "model": "parakeet",
                 }
-            return result, None
         except BaseException as error:
             # 失敗を実行器へ伝える際に、復号処理のフレームがGPUテンソルを保持するのを防ぐ。
             clear_frames(error.__traceback__)
             raise
+        log_recognition(
+            self.logger,
+            result,
+            int(request.voice.size),
+            perf_counter() - start,
+            log_conversation=self.log_conversation,
+        )
+        return result, trace

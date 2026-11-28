@@ -32,7 +32,7 @@ NeMoのキャッシュとは分離し、配置の切替でキャッシュを削�
 
 ## モデルキャッシュ
 
-認識サービスのNeMoは `load_model()` → `from_pretrained()`でモデルを解決する。
+ReazonSpeechを選択した認識サービスは `load_model()` → `from_pretrained()`でモデルを解決する。
 `refresh_cache=False`の既定動作により、Hugging Faceのキャッシュ内の
 `reazon-research/reazonspeech-nemo-v2`の `reazonspeech-nemo-v2.nemo`を先に調べ、
 見つかった場合は取得APIを呼ばない。見つからない場合だけNeMoとHugging Faceの取得処理へ進む。
@@ -45,7 +45,7 @@ NeMoのキャッシュとは分離し、配置の切替でキャッシュを削�
 root以外が所有する既存キャッシュと配下のファイルの所有者・権限は変更しない。
 モデルの再帰的な所有者変更やキャッシュ削除は行わない。
 
-ParakeetはNVIDIAの日本語モデルをDeNAが追加学習した重みを使う。取得元・帰属・利用条件（CC BY 4.0）は[固定版のモデルカード](https://huggingface.co/dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue/blob/839ce2508439c6865394a18f0e0899eec925fe3d/README_JA.md)を参照する。
+配布既定のParakeetはNVIDIAの日本語モデルをDeNAが追加学習した重みを使う。取得元・帰属・利用条件（CC BY 4.0）は[固定版のモデルカード](https://huggingface.co/dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue/blob/839ce2508439c6865394a18f0e0899eec925fe3d/README_JA.md)を参照する。
 初回はHubキャッシュに固定版の `parakeet-tdt_ctc-0.6b-ja-dialogue.nemo` を取得し、毎回[固定SHA-256](../../../sincromisor-server/speech-recognizer-nemo/src/speech_recognizer_nemo/parakeet_asset.py)と照合する。不一致なら起動を中止し、キャッシュを保持する。
 オフラインで使う場合は、接続可能な環境で同じ版を一度取得し、`huggingface/hub/models--dena-ai--parakeet-tdt_ctc-0.6b-ja-dialogue/` を `blobs/` と `snapshots/` のリンク関係を保って同じ位置へコピーする。事前配置後は外部接続を必要としない。
 

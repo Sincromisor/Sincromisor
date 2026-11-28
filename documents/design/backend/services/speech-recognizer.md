@@ -3,7 +3,7 @@
 ## 要約
 
 - SpeechRecognizerは抽出済み音声区間をテキストへ変換する下流サービスである。
-- GPUのNeMo、CPUのKodama、CPU暫定字幕付きGemma確定転写を別サービスとして提供する。GPUサービスは `SINCRO_RECOGNIZER_MODEL` でReazonSpeech（`nemo`、既定）またはDeNA版（`parakeet`）を選ぶ。
+- GPUのNeMo、CPUのKodama、CPU暫定字幕付きGemma確定転写を別サービスとして提供する。GPUサービスは `SINCRO_RECOGNIZER_MODEL` でDeNA版Parakeet（`parakeet`、既定）またはReazonSpeech（`nemo`）を選ぶ。
 - 固有名詞補強は取り組み計画と辞書契約に分離する。
 
 NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
@@ -89,7 +89,7 @@ CSVの作成・配置・設定・読込み確認は[固有名詞辞書の利用�
 
 ## 運用ログ
 
-NeMoの運用ログは`recognition_result`へ本文と会話・発話・シーケンスID、確定状態を記録する。`SINCRO_LOG_CONVERSATION_ENABLED=false`では本文イベントを出さず、処理時間と結果だけを残す。補正追跡の運用ログへの重複出力はしない。認識音声・結果ファイルとS3保存はこの設定の対象外である。
+両GPUモデルの運用ログは`recognition_result`へ本文と会話・発話・シーケンスID、確定状態を記録する。`SINCRO_LOG_CONVERSATION_ENABLED=false`では本文イベントを出さず、処理時間と結果だけを残す。補正追跡の運用ログへの重複出力はしない。認識音声・結果ファイルとS3保存はこの設定の対象外である。
 書式・例外情報・設定反映は[ログ基盤](../../infrastructure/logging.md#pythonのjsonl出力)を参照する。
 
 ## 参照

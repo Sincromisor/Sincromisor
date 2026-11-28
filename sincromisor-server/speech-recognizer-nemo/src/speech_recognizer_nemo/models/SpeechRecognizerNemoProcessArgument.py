@@ -8,7 +8,7 @@ from sincro_config import SincromisorArgumentParser
 class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
     """GPU認識サービスの起動設定とモデル固有の組合せを検証する。"""
 
-    model: Literal["nemo", "parakeet"] = "nemo"
+    model: Literal["nemo", "parakeet"] = "parakeet"
     host: str
     port: int
     public_bind_host: str
@@ -53,7 +53,7 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             parser=parser,
             cmd_name="--model",
             env_name="SINCRO_RECOGNIZER_MODEL",
-            default="nemo",
+            default="parakeet",
             help="GPU音声認識モデル（nemo / parakeet）",
         )
 

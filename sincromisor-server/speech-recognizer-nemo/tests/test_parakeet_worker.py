@@ -12,7 +12,8 @@ from sincro_recognizer.recognizer_post_processor import RecognizerPostProcessor
 from speech_recognizer_nemo.parakeet_worker import ParakeetWorker
 
 
-def test_cumulative_audio_and_correction() -> None:
+@pytest.mark.parametrize("log_conversation", [True, False])
+def test_cumulative_audio_and_correction(log_conversation: bool) -> None:
     model = Mock()
     model.transcribe.side_effect = [
         [""],
@@ -21,6 +22,9 @@ def test_cumulative_audio_and_correction() -> None:
         RuntimeError("推論失敗"),
     ]
     worker = object.__new__(ParakeetWorker)
+    logger = Mock()
+    worker.logger = logger
+    worker.log_conversation = log_conversation
     worker.model = model
     dictionary = ProperNounDictionary.load_from_csv(
         Path(__file__).parent / "fixtures/proper_nouns.csv"
@@ -43,6 +47,15 @@ def test_cumulative_audio_and_correction() -> None:
             confirmed=final,
         )
         result, trace = session.recognize(request)
+        rows = [call.args[0] for call in logger.info.call_args_list]
+        assert rows[-1]["event"] == "recognition_processing"
+        assert rows[-1]["voice_size"] == len(samples)
+        assert ["text" in row for row in rows] == (
+            [True, False] if log_conversation else [False]
+        )
+        if log_conversation:
+            assert rows[0]["text"] == expected
+        logger.reset_mock()
         audio = model.transcribe.call_args.args[0][0]
         np.testing.assert_array_equal(
             audio, np.asarray(samples, dtype=np.float32) / 32768, strict=True
