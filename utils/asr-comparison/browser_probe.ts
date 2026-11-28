@@ -131,8 +131,10 @@ async function synchronizeClock(page: Page) {
 const args = process.argv.slice(2);
 const overlap = args.includes("--overlap");
 const fakeAudioOutput = args.includes("--fake-audio-output");
+const overlapOnPhrase = args.includes("--overlap-on-phrase");
 const [origin, inputDirectory, outputPath, ...requested] = args.filter(
-	(a) => a !== "--overlap" && a !== "--fake-audio-output",
+	(a) =>
+		!["--overlap", "--fake-audio-output", "--overlap-on-phrase"].includes(a),
 );
 const fixtures = requested.length ? requested : ["name", "recall"];
 if (
@@ -193,11 +195,14 @@ async function run(): Promise<void> {
 				const clock = await synchronizeClock(page);
 				clocksBefore.push(clock, clock);
 				await page.evaluate(
-					([first, second]) => {
-						window.sincroBrowserProbe.armNext(second);
+					({ clips: [first, second], trigger }) => {
+						window.sincroBrowserProbe.armNext(second, trigger);
 						window.sincroBrowserProbe.send(first);
 					},
-					clips.map((c) => c.pcm),
+					{
+						clips: clips.map((c) => c.pcm),
+						trigger: overlapOnPhrase ? ("phrase" as const) : ("audio" as const),
+					},
 				);
 				await page.waitForFunction(
 					() =>
@@ -239,6 +244,7 @@ async function run(): Promise<void> {
 					{
 						version: 2,
 						audio_output: fakeAudioOutput ? "fake" : "system",
+						overlap_trigger: overlapOnPhrase ? "phrase" : "audio",
 						mode: overlap ? "overlap" : "serial",
 						clock_host_id: (
 							await readFile("/proc/sys/kernel/random/boot_id", "utf8")

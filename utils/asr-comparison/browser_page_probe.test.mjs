@@ -4,9 +4,9 @@ import { test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 import { installBrowserProbe } from "./browser_page_probe.ts";
 
-function fixture() {
+function fixture(initiallyLoud = true, sendImmediately = true) {
 	let now = 1_000;
-	let loud = true;
+	let loud = initiallyLoud;
 	let frame;
 	const nodes = new Map();
 	const listeners = new Map();
@@ -111,7 +111,7 @@ function fixture() {
 	const telop = peer.createDataChannel("telop_ch");
 	listeners.get("playing")({ target: new AudioElement() });
 	const probe = context.window.sincroBrowserProbe;
-	probe.send([0, 0]);
+	if (sendImmediately) probe.send([0, 0]);
 	function receive(type, message, speechId = 0) {
 		const id = type === "user" ? "input" : "reply";
 		nodes.set(`#sincroChatBox article[data-message-id="${id}"] p`, message);
@@ -129,6 +129,15 @@ function fixture() {
 		receive,
 		telop(message, speechId = 0) {
 			telop.emit({ speech_id: speechId, message });
+		},
+		loud() {
+			loud = true;
+			frame();
+		},
+		reconnect() {
+			const peer = new Peer();
+			peer.createDataChannel("text_ch");
+			peer.createDataChannel("telop_ch");
 		},
 		quiet() {
 			loud = false;
@@ -189,4 +198,44 @@ test("重複入力は第一声を観測したフレーム内で開始する", ()
 		f.probe.read()[0].audio_start.browser_ms,
 	);
 	assert.equal(f.probe.read()[1].audio_start, null);
+});
+
+test("本文で次入力を始めても、次応答前の第一声は先行応答へ記録する", () => {
+	const f = fixture(false);
+	f.probe.armNext([0, 0], "phrase");
+	f.receive("assistant", "先行の返答。");
+	assert.equal(f.probe.read().length, 2);
+	assert.equal(f.probe.read()[0].audio_start, null);
+	f.loud();
+	assert.ok(f.probe.read()[0].audio_start);
+	assert.equal(f.probe.read()[1].audio_start, null);
+});
+
+test("次応答が始まった後の混合音を先行応答の第一声にしない", () => {
+	const f = fixture(false);
+	f.probe.armNext([0, 0], "phrase");
+	f.receive("assistant", "先行の返答。");
+	f.receive("user", "次の質問", 1);
+	f.receive("assistant", "次の返答。", 1);
+	f.loud();
+	assert.equal(f.probe.read()[0].audio_start, null);
+	assert.equal(f.probe.read()[1].audio_start, null);
+});
+
+test("本文を合図にする場合も句読点だけでは次入力を始めない", () => {
+	const f = fixture(false);
+	f.probe.armNext([0, 0], "phrase");
+	f.receive("assistant", "…😊");
+	assert.equal(f.probe.read().length, 1);
+	f.receive("assistant", "…😊こんにちは。");
+	assert.equal(f.probe.read().length, 2);
+});
+
+test("最初の入力より前の再接続も最初のofferとは別の試行として拒否する", () => {
+	const f = fixture(false, false);
+	assert.ok(f.probe.ready());
+	f.reconnect();
+	assert.throws(() => f.probe.ready(), /RTC session changed/);
+	assert.throws(() => f.probe.send([0, 0]), /RTC session changed/);
+	assert.equal(f.probe.read().length, 0);
 });

@@ -161,6 +161,7 @@ def main() -> None:
         )
     # 出力先は呼出元の申告でなく、実際に渡すブラウザー設定を比較条件にする。
     conditions["audio_output"] = "fake" if args.fake_audio_output else "system"
+    conditions["overlap_trigger"] = "phrase" if args.overlap_on_phrase else "audio"
     (output / "conditions.json").write_text(
         json.dumps(conditions, ensure_ascii=False, indent=2)
     )
@@ -192,7 +193,7 @@ def main() -> None:
         for line in (output / "resources.jsonl").read_text().splitlines()
     ]
     joined = join_turns(run, events, Path(args.database), samples, calls)
-    overlap = overlap_evidence(run, events)
+    overlap = overlap_evidence(run, events, samples)
     paired = None
     reference_error = None
     if args.overlap:
@@ -232,7 +233,8 @@ def main() -> None:
                 or not overlap
                 or not overlap["previous_playback_continued"]
                 or not overlap["recognition_during_previous_playback"]
-                or overlap["synthesis_recognition_overlap_ms"] is None
+                or overlap["synthesis_recognition_observed_overlap_ms"] is None
+                or overlap["synthesis_recognition_observed_overlap_ms"] <= 0
                 or not overlap["receive_continuity"]
             )
         )
@@ -249,6 +251,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--conditions", required=True, type=Path)
     parser.add_argument("--overlap", action="store_true")
     parser.add_argument("--fake-audio-output", action="store_true")
+    parser.add_argument("--overlap-on-phrase", action="store_true")
     parser.add_argument("--serial-reference", type=Path)
     parser.add_argument("--gpu-command", default=shutil.which("nvidia-smi"))
     parser.add_argument("fixtures", nargs="*", default=["name", "recall"])
@@ -285,6 +288,7 @@ def _capture_browser(
                 *args.fixtures,
                 *(["--overlap"] if args.overlap else []),
                 *(["--fake-audio-output"] if args.fake_audio_output else []),
+                *(["--overlap-on-phrase"] if args.overlap_on_phrase else []),
             ]
         ) as browser:
             try:

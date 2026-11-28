@@ -5,7 +5,7 @@ import type { TurnObservation, WireText } from "./browser_observation_types.ts";
 type BrowserProbe = {
 	ready(): boolean;
 	send(samples: number[]): number;
-	armNext(pcm: number[]): void;
+	armNext(pcm: number[], trigger?: "audio" | "phrase"): void;
 	done(): boolean;
 	read(): TurnObservation[];
 };
@@ -25,17 +25,33 @@ export function installBrowserProbe(): void {
 	const turns: TurnObservation[] = [];
 	const connectionStates: { browser_ms: number; state: string }[] = [];
 	let nextInput: number[] | undefined;
+	let nextTrigger: "audio" | "phrase" = "audio";
 	let lastActivity = 0;
 	let lastPlaybackSample = 0;
 	const channels = new Map<string, RTCDataChannel>();
 	const pending = new Map<string, { payload: WireText; received: number }>();
 	let connection: RTCPeerConnection | undefined;
+	let connectionChanged = false;
 	let replayConnection: RTCPeerConnection | undefined;
 	let observedAudio: HTMLAudioElement | undefined;
 	const analyser = audio.createAnalyser();
 	analyser.fftSize = 2048;
 	const samples = new Float32Array(analyser.fftSize);
 	const readTurn = () => turns.at(-1);
+
+	/** 本文の受信直後にも呼び、描画待ちで短い合成処理を逃さない。 */
+	function sendArmedInput(): void {
+		const turn = readTurn();
+		if (
+			nextInput &&
+			turn?.input_observation.ended &&
+			(nextTrigger === "phrase" ? turn.last_readable_phrase : turn.audio_start)
+		) {
+			const pcm = nextInput;
+			nextInput = undefined;
+			window.sincroBrowserProbe.send(pcm);
+		}
+	}
 
 	function receiveText(payload: WireText, received: number): void {
 		const turn =
@@ -79,12 +95,15 @@ export function installBrowserProbe(): void {
 		}
 		lastActivity = received;
 		pending.set(payload.message_id, { payload, received });
+		if (nextTrigger === "phrase") sendArmedInput();
 	}
 
 	const nativeCreateDataChannel = RTCPeerConnection.prototype.createDataChannel;
 	RTCPeerConnection.prototype.createDataChannel = function (label, options) {
 		const channel = nativeCreateDataChannel.call(this, label, options);
 		if (label !== "text_ch" && label !== "telop_ch") return channel;
+		// 開始前の自動再接続も、最初のoffer・履歴・音声取得と別の会話になる。
+		if (connection && connection !== this) connectionChanged = true;
 		if (connection !== this)
 			this.addEventListener("connectionstatechange", () => {
 				connectionStates.push({
@@ -206,9 +225,16 @@ export function installBrowserProbe(): void {
 		lastPlaybackSample = now;
 		turn.playback.push({ browser_ms: now, peak });
 		if (peak < 0.002) return;
-		// 混合された返却波形に発話IDはない。重複条件の第2応答へ帰属させない。
-		if (!turn.overlapping && turn.first_phrase)
-			turn.audio_start ??= {
+		// 本文を合図に次入力を始めると、先行応答の音声が後から届く。
+		// 次応答の本文・テロップがまだない間だけ先行応答へ帰属させる。
+		// 混合後の波形は、どちらの第一声にも流用しない。
+		const audibleTurn = !turn.overlapping
+			? turn
+			: turns.length === 2 && !turn.first_phrase && !turn.first_telop
+				? turns[0]
+				: undefined;
+		if (audibleTurn?.first_phrase && audibleTurn.speech_id !== null)
+			audibleTurn.audio_start ??= {
 				browser_ms: now,
 				peak,
 				window_ms: (samples.length * 1000) / audio.sampleRate,
@@ -222,24 +248,21 @@ export function installBrowserProbe(): void {
 		paintText(now);
 		samplePlayback(now);
 		// 制御側の時計同期やIPCを挟むと短い応答が終わるため、同じフレームで次を送る。
-		if (
-			nextInput &&
-			readTurn()?.input_observation.ended &&
-			readTurn()?.audio_start
-		) {
-			const pcm = nextInput;
-			nextInput = undefined;
-			window.sincroBrowserProbe.send(pcm);
-		}
+		sendArmedInput();
 		requestAnimationFrame(observeFrame);
 	}
 
-	const ready = () =>
-		input.ready() &&
-		connection?.connectionState === "connected" &&
-		channels.get("text_ch")?.readyState === "open" &&
-		channels.get("telop_ch")?.readyState === "open" &&
-		observedAudio !== undefined;
+	const ready = () => {
+		if (connectionChanged)
+			throw new Error("RTC session changed before playback");
+		return (
+			input.ready() &&
+			connection?.connectionState === "connected" &&
+			channels.get("text_ch")?.readyState === "open" &&
+			channels.get("telop_ch")?.readyState === "open" &&
+			observedAudio !== undefined
+		);
+	};
 	requestAnimationFrame(observeFrame);
 	window.sincroBrowserProbe = {
 		ready,
@@ -310,8 +333,9 @@ export function installBrowserProbe(): void {
 					),
 			);
 		},
-		armNext: (pcm) => {
+		armNext: (pcm, trigger = "audio") => {
 			nextInput = pcm;
+			nextTrigger = trigger;
 		},
 		read: () => turns,
 	};
