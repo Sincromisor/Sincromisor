@@ -134,8 +134,8 @@ AgentServerは独立したコンテキストの `.dockerignore`を使う。
 
 S3には検証用構成を含めSeaweedFSを使う。MinIOは利用対象から除外し、旧Compose・Docker定義は削除済みである。
 
-NeMoサービスのモデル指定は `SINCRO_RECOGNIZER_MODEL=nemo`のみ対応する。
-以前の `nue`指定は非互換となり、ビルドでは依存導入前に拒否する。配布イメージも `nemo`を選ぶ。
+GPUサービスの `SINCRO_RECOGNIZER_MODEL` は `nemo`（配布既定）または `parakeet`。同じ値をビルド時と起動時に渡す。
+以前の `nue`指定は非互換となり、ビルドでは依存導入前に拒否する。切替と復帰は[利用手順](../../../README.md#gpu音声認識モデルを切り替える)を参照する。
 `service-initializer`はモデルキャッシュの書込み権限とサービス間認証を準備し、
 認識・テキスト処理・AgentServerが正常終了を待つ。
 会話モデルの取得は `chat`専用の `llama-model-initializer`に分け、

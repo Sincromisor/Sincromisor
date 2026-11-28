@@ -3,8 +3,8 @@ FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS builder
 
 # Composeからのモデル指定を依存導入前に検証する。
 ARG SINCRO_RECOGNIZER_MODEL=nemo
-RUN test "$SINCRO_RECOGNIZER_MODEL" = nemo || \
-    { echo "未対応のSINCRO_RECOGNIZER_MODELです。nemoを指定してください。" >&2; exit 1; }
+RUN test "$SINCRO_RECOGNIZER_MODEL" = nemo || test "$SINCRO_RECOGNIZER_MODEL" = parakeet || \
+    { echo "未対応のSINCRO_RECOGNIZER_MODELです。nemoまたはparakeetを指定してください。" >&2; exit 1; }
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
@@ -109,6 +109,8 @@ ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
 
 ENV PATH=${SINCRO_USER_DIR}/.local/bin:${PATH}
+ARG SINCRO_RECOGNIZER_MODEL=nemo
+ENV SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL}
 ENV SINCROMISOR_CONF=/opt/sincromisor/config.yml
 
 ENV SINCRO_RECOGNIZER_HOST=0.0.0.0

@@ -3,7 +3,7 @@
 ## 要約
 
 - SpeechRecognizerは抽出済み音声区間をテキストへ変換する下流サービスである。
-- GPUのNeMo、CPUのKodama、CPU暫定字幕付きGemma確定転写を別サービスとして提供する。既存NeMoコンテナの `SINCRO_RECOGNIZER_MODEL`は `nemo`のみ受け付ける。
+- GPUのNeMo、CPUのKodama、CPU暫定字幕付きGemma確定転写を別サービスとして提供する。GPUサービスは `SINCRO_RECOGNIZER_MODEL` でReazonSpeech（`nemo`、既定）またはDeNA版（`parakeet`）を選ぶ。
 - 固有名詞補強は取り組み計画と辞書契約に分離する。
 
 NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
@@ -25,6 +25,8 @@ NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設�
 - 音声区間を暫定 / 確定結果へ変換する。
 - 必要に応じて確定結果に後処理を適用する。
 - 結果をTextProcessorへ渡せるmsgpackモデルとして返す。
+
+Parakeetは固定重みをGPU上に一度復元し、要求ごとの累積PCMをTDTで全文認識する。空文を含め本文のスコアは `nil` とし、辞書補正は確定時だけ適用する。文脈バイアス・N-best再ランキングを指定した場合は起動時に拒否する。サービス登録名・保存経路は両モデルで共通である。
 
 ## 差分音声の受信
 

@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 3 件）
+## 進行中タスク（open 2 件 / blocked 3 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
-| カテゴリ                                    | タスク                                                                                                                | タイトル                                                              | 依存状況                                      |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-capacity-decision](./multimodal-asr/task-261129024021-parakeet-capacity-decision/task.md) | 会話モデルと同居するParakeetのGPU使用量を測り配布既定の採否を判断する | `task-261129024021-parakeet-dialogue` (open)  |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-dialogue](./multimodal-asr/task-261129024021-parakeet-dialogue/task.md)                   | Parakeetで実声の短い返事と雑音・長尺のブラウザー字幕を確認する        | `task-261129024021-parakeet-selection` (open) |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-selection](./multimodal-asr/task-261129024021-parakeet-selection/task.md)                 | 既存のGPU認識サービスでParakeetを選択できるようにする                 | 解決済み（着手可）                            |
+| カテゴリ                                    | タスク                                                                                                                | タイトル                                                              | 依存状況                                     |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------- |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-capacity-decision](./multimodal-asr/task-261129024021-parakeet-capacity-decision/task.md) | 会話モデルと同居するParakeetのGPU使用量を測り配布既定の採否を判断する | `task-261129024021-parakeet-dialogue` (open) |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-dialogue](./multimodal-asr/task-261129024021-parakeet-dialogue/task.md)                   | Parakeetで実声の短い返事と雑音・長尺のブラウザー字幕を確認する        | 解決済み（着手可）                           |
 
 ### blocked（停止中） — 3 件
 
@@ -42,7 +41,7 @@
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
 | [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 55   | 55   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
-| [multimodal-asr](./multimodal-asr/index.md)                                 | 3    | 0      | 20   | 31   |
+| [multimodal-asr](./multimodal-asr/index.md)                                 | 2    | 0      | 21   | 31   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 9    | 9    |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |

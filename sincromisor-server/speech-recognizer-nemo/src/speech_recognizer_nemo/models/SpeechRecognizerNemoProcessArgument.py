@@ -1,9 +1,14 @@
 from argparse import ArgumentParser
+from typing import Literal, Self
 
+from pydantic import model_validator
 from sincro_config import SincromisorArgumentParser
 
 
 class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
+    """GPU認識サービスの起動設定とモデル固有の組合せを検証する。"""
+
+    model: Literal["nemo", "parakeet"] = "nemo"
     host: str
     port: int
     public_bind_host: str
@@ -18,9 +23,39 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
     proper_noun_nbest_enable: bool
     proper_noun_nbest_beam_size: int
 
+    @model_validator(mode="after")
+    def validate_decoder_options(self) -> Self:
+        """ReazonSpeech専用の復号を要求したままParakeetを起動するのを防ぐ。"""
+        if self.model == "parakeet":
+            incompatible = [
+                name
+                for enabled, name in (
+                    (
+                        self.proper_noun_context_biasing_enable,
+                        "SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_ENABLE",
+                    ),
+                    (
+                        self.proper_noun_nbest_enable,
+                        "SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_ENABLE",
+                    ),
+                )
+                if enabled
+            ]
+            if incompatible:
+                raise ValueError("Parakeetで使えない設定: " + ", ".join(incompatible))
+        return self
+
     @classmethod
     def set_args(cls, parser: ArgumentParser) -> None:
+        """共通引数にモデル選択と認識サービスの設定を加える。"""
         super().set_args(parser=parser)
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--model",
+            env_name="SINCRO_RECOGNIZER_MODEL",
+            default="nemo",
+            help="GPU音声認識モデル（nemo / parakeet）",
+        )
 
         default_bind_port: int = 8003
 
@@ -127,4 +162,3 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             default=4,
             help="Beam size for confirmed-only N-best reranking(default: 4)",
         )
-        return

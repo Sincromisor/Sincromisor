@@ -9,7 +9,7 @@ class RecognitionSession(Protocol):
     """一つの接続だけが使う認識状態。実行器が推論を直列化する。"""
 
     def recognize(
-        self, request: SpeechExtractorResult
+        self, request: SpeechExtractorResult, /
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
         """累積音声から全文仮説を返す。確定後は発話状態を解放する。"""
         ...

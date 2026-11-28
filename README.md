@@ -88,6 +88,12 @@ Linuxホストでは[journalの保存と読み取りの設定](documents/guides/
 
 既定のモデルを変更するには、サーバー上の`sincromisor-frontend/public/characters/default.vrm`を差し替えてください。
 
+## GPU音声認識モデルを切り替える
+
+既定はReazonSpeechです。DeNA版Parakeetを使うには、`.env` の `SINCRO_RECOGNIZER_MODEL` を `parakeet` にし、`docker compose up -d --build speech-recognizer` で認識サービスを更新します。元に戻すには `nemo` に変更して同じコマンドを実行します。切替時は進行中の認識接続が切れます。
+
+Parakeetでも確定文の固有名詞辞書補正を使えます。文脈バイアスとN-best再ランキングはReazonSpeech専用のため、Parakeetでは両方を無効にしてください。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
+
 ## 音声認識の固有名詞辞書を追加する
 
 名前や作品名の読み方を辞書に登録できます。

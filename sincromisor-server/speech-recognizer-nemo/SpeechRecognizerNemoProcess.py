@@ -23,6 +23,35 @@ from speech_recognizer_nemo.models import SpeechRecognizerNemoProcessArgument
 
 if TYPE_CHECKING:
     from sincro_recognizer.recognizer_execution import RecognizerExecution
+    from sincro_recognizer.recognizer_worker import RecognitionModel
+
+
+def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel:
+    """実行器の推論スレッドで、選択したモデルの重みと辞書だけを準備する。"""
+    if args.model == "parakeet":
+        from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
+        from speech_recognizer_nemo.parakeet_asset import resolve_parakeet
+        from speech_recognizer_nemo.parakeet_worker import ParakeetWorker
+
+        dictionary = ProperNounDictionary.empty()
+        if args.proper_noun_enable:
+            if not args.proper_noun_dict_path:
+                raise ValueError("SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH が必要です")
+            dictionary = ProperNounDictionary.load_from_csv_with_logger(
+                args.proper_noun_dict_path, logging.getLogger("sincro.ParakeetWorker")
+            )
+        return ParakeetWorker(resolve_parakeet(), dictionary)
+
+    from speech_recognizer_nemo.SpeechRecognizerNemo import SpeechRecognizerNemoWorker
+
+    return SpeechRecognizerNemoWorker(
+        proper_noun_enable=args.proper_noun_enable,
+        proper_noun_dict_path=args.proper_noun_dict_path,
+        proper_noun_context_biasing_enable=args.proper_noun_context_biasing_enable,
+        proper_noun_context_biasing_beam_size=args.proper_noun_context_biasing_beam_size,
+        proper_noun_nbest_enable=args.proper_noun_nbest_enable,
+        proper_noun_nbest_beam_size=args.proper_noun_nbest_beam_size,
+    )
 
 
 class SpeechRecognizerNemoProcess:
@@ -44,9 +73,6 @@ class SpeechRecognizerNemoProcess:
         from sincro_recognizer.recognizer_s3_client import (
             SpeechRecognizerS3Client,
         )
-        from speech_recognizer_nemo.SpeechRecognizerNemo import (
-            SpeechRecognizerNemoWorker,
-        )
 
         if not self.__args.consul_agent_host or not self.__args.consul_agent_port:
             raise RuntimeError(
@@ -64,7 +90,6 @@ class SpeechRecognizerNemoProcess:
             public_bind_host=self.__args.public_bind_host,
             public_bind_port=self.__args.public_bind_port,
         )
-        self.sd_reporter.start()
 
         def create_s3() -> SpeechRecognizerS3Client | None:
             """保存専用スレッドから発見し、接続と独立したHTTPプールを生成する。"""
@@ -89,21 +114,15 @@ class SpeechRecognizerNemoProcess:
         )
         try:
             speech_recognizer = RecognizerExecution(
-                partial(
-                    SpeechRecognizerNemoWorker,
-                    proper_noun_enable=self.__args.proper_noun_enable,
-                    proper_noun_dict_path=self.__args.proper_noun_dict_path,
-                    proper_noun_context_biasing_enable=self.__args.proper_noun_context_biasing_enable,
-                    proper_noun_context_biasing_beam_size=self.__args.proper_noun_context_biasing_beam_size,
-                    proper_noun_nbest_enable=self.__args.proper_noun_nbest_enable,
-                    proper_noun_nbest_beam_size=self.__args.proper_noun_nbest_beam_size,
-                ),
+                partial(create_worker, self.__args),
                 storage=storage,
             )
         except BaseException:
             storage.close()
             raise
         try:
+            # 重みの取得・照合・復元が完了してから利用側へ登録する。
+            self.sd_reporter.start()
             uvicorn.run(
                 self.create_app(speech_recognizer),
                 host=self.__args.host,
