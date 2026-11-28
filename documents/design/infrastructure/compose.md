@@ -36,16 +36,17 @@ READMEは起動と利用できる機能を案内し、内部のモデル形式�
 
 `SINCRO_RECOGNIZER_LAYOUT`を起動対象、Goの新規・再接続先、提供する会話モード、bandogの監視対象に共通で使う。未指定時は`current`とする。
 
-| 配置       | 起動する認識器 | chat | sincro     |
-| ---------- | -------------- | ---- | ---------- |
-| `current`  | NeMo           | NeMo | NeMo       |
-| `cpu-chat` | CPU            | CPU  | 提供しない |
-| `hybrid`   | NeMoとCPU      | CPU  | NeMo       |
+| 配置         | 起動する認識器   | chat  | sincro     |
+| ------------ | ---------------- | ----- | ---------- |
+| `current`    | NeMo             | NeMo  | NeMo       |
+| `cpu-chat`   | CPU              | CPU   | 提供しない |
+| `hybrid`     | NeMoとCPU        | CPU   | NeMo       |
+| `gemma-chat` | CPU補助付きGemma | Gemma | 提供しない |
 
-ルートの`include.path`が両サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
+ルートの`include.path`が各サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
 配置ファイルは`!override`で認識器と専用Consulエージェントのプロファイルを置換する。
 非選択のサービスは内部用`recognizer-disabled`だけに属し、`full`や`backend`から起動・ビルドされない。
-両定義を保持するため、`compose/distributed.yml`の公開ポート設定を重ねてもサービス定義が欠けない。
+各定義を保持するため、`compose/distributed.yml`の公開ポート設定を重ねてもサービス定義が欠けない。
 未知の配置は対応するファイルがなく構成解決に失敗する。
 この結合には`!override`対応のDocker Compose 2.24.4以降を使う（[公式の結合仕様](https://docs.docker.com/reference/compose-file/merge/)）。
 
@@ -60,12 +61,16 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 分散時は管理IPv4と8006を使う。固定モデルはイメージに含め、空のモデル用ボリュームを重ねない。
 辞書、録音保存、S3認証は共通設定を使う。CPUにはGPUの予約を付けない。
 
+Gemmaは`SpeechRecognizerGemma`として登録し、内部待受8003・分散公開8007を使う。`SINCRO_GEMMA_RECOGNIZER_HOST/PORT`と`PUBLIC_BIND_HOST/PORT`を分け、分散時は後者へ管理IPv4と8007を指定する。専用Consulのgossipは8323を使う。CPU補助は同サービス内に含み、独立CPU・NeMoは起動しない。
+
+`gemma-chat`は転写専用`llama-transcriber`と`transcriber-model-initializer`も`full/backend`へ含める。固定E4B本体・専用投影器・4096文脈・1枠を返答用LLMと分け、`/health`が通ってから認識器を起動する。保存領域は`SINCRO_GEMMA_RECOGNIZER_MODEL_DIR`で指定する。転写用URLと本体は返答用モデルの設定変更に追随しない。旧配置の停止では、不要になった転写サーバーも停止対象に含める。
+
 ## チャット用LLM
 
 `compose/llama-server.yml`は `chat`専用で、`full` / `backend` / `rtc`単独の起動範囲を増やさない。
 `full,chat`を選ぶと既存サービスにLLMとAgentServerを加え、TextProcessorのchat入口がMastraへ接続する。
 内部待受は `0.0.0.0:8080`、OpenAI互換URLは `http://llama-server:8080/v1`、
-モデル識別子は `gemma-4-E2B-it`。ホストへポートを公開しない。
+既定のモデル識別子は `gemma-4-E2B-it`。ホストへポートを公開しない。
 
 公式CUDA 13イメージのダイジェストと推論設定の正本は `examples/compose.env`と `compose/llama-server.yml`。
 NVIDIA GPUを1台予約し、`--n-gpu-layers 99`でモデル全層を配置する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
@@ -74,9 +79,19 @@ NVIDIA GPUを1台予約し、`--n-gpu-layers 99`でモデル全層を配置す�
 同じHTTP確認を `consul-agent-chat`からも行い、bandogはAgentServerとLLMの両方を必須監視する。
 登録と配置プロファイルに依存しない監視の詳細は[Consul設計](consul.md#bandogによる全体監視)を参照する。
 
-`llama-model-initializer`が保存先を自動作成し、モデルを欠損時だけ取得・検証する。
+`llama-model-initializer`が保存先を自動作成し、欠損モデルを取得し、既存モデルも固定ハッシュで検証する。
 llama-serverはその正常終了を待つ。固定リビジョンと保存条件は
 [チャット用GGUF](storage.md#チャット用gguf)を参照する。
+
+返答本体の`SINCRO_LLAMA_MODEL_FILE`と`SINCRO_AGENT_LLM_MODEL`は次の組で指定する。後者をllamaのAPI別名にも渡す。初期化は不一致を拒否し、公開済みエージェントがあってもモデルと接続先はコード定義が環境設定から決める。指示・ツール・履歴の保存内容は維持する。配布既定はE2Bのままである。
+
+| 本体ファイル               | API別名          |
+| -------------------------- | ---------------- |
+| `gemma-4-E2B-it-Q4_0.gguf` | `gemma-4-E2B-it` |
+| `gemma-4-E4B-it-Q4_0.gguf` | `gemma-4-E4B-it` |
+| `Qwen3-14B-Q4_K_M.gguf`    | `Qwen3-14B`      |
+
+**設定互換性の変更**: 任意名の空でないファイルだけを受け入れる旧動作を廃止する。未登録本体は起動を拒否し、既存ファイルは変更しない。固定資産の対応表は`Docker/service-initializer/model-assets.sh`を正本とする。
 
 ## 管理者用Mastra
 

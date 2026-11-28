@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from pathlib import Path
+from typing import ClassVar
 
 from pydantic import Field
 from sincro_config import SincromisorArgumentParser
@@ -9,6 +10,8 @@ from sincro_config import SincromisorArgumentParser
 
 class CPUSettings(SincromisorArgumentParser):
     """共有の保存・辞書設定と、CPUモデルの固定資材の場所を保持する。"""
+
+    public_bind_default: ClassVar[str] = "speech-recognizer-cpu"
 
     host: str
     port: int = Field(gt=0, le=65535)
@@ -31,7 +34,7 @@ class CPUSettings(SincromisorArgumentParser):
             (
                 "public-bind-host",
                 "SINCRO_RECOGNIZER_PUBLIC_BIND_HOST",
-                "speech-recognizer-cpu",
+                cls.public_bind_default,
             ),
             ("public-bind-port", "SINCRO_RECOGNIZER_PUBLIC_BIND_PORT", 8003),
             (
@@ -51,5 +54,5 @@ class CPUSettings(SincromisorArgumentParser):
                 cmd_name=f"--{name}",
                 env_name=environment,
                 default=default,
-                help=f"CPU recognizer {name}",
+                help=f"認識サービスの{name}",
             )

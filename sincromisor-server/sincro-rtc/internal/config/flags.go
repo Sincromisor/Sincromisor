@@ -39,7 +39,7 @@ func newFlags(cfg *Config) *flag.FlagSet {
 	flags.StringVar(&cfg.Interface, "interface", "", "required: network interface used for ICE candidates")
 	flags.DurationVar(&cfg.GatherTimeout, "gather-timeout", defaultGatherTimeout, "ICE gathering timeout")
 	// 省略時はゼロ値の現行配置を使う。明示した値は待受開始前に検証する。
-	flags.Func("recognizer-layout", "recognizer layout: current (default), cpu-chat or hybrid", func(value string) error {
+	flags.Func("recognizer-layout", "recognizer layout: current (default), cpu-chat, gemma-chat or hybrid", func(value string) error {
 		layout, err := ParseRecognizerLayout(value)
 		if err == nil {
 			cfg.RecognizerLayout = layout

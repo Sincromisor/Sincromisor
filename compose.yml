@@ -12,6 +12,7 @@ include:
     - path:
           - compose/speech-recognizer.yml
           - compose/speech-recognizer-cpu.yml
+          - compose/speech-recognizer-gemma.yml
           - compose/recognizer-layouts/${SINCRO_RECOGNIZER_LAYOUT:-current}.yml
     - compose/text-processor.yml
     - compose/llama-server.yml

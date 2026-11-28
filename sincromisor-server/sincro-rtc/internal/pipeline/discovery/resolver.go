@@ -31,6 +31,8 @@ const (
 	ServiceRecognizer Service = "SpeechRecognizer"
 	// ServiceRecognizerCPU はCPU認識器の探索名であり、共通の縮退先を使わない。
 	ServiceRecognizerCPU Service = "SpeechRecognizerCPU"
+	// ServiceRecognizerGemma はGemma確定転写の探索名であり、共通の縮退先を使わない。
+	ServiceRecognizerGemma Service = "SpeechRecognizerGemma"
 	// ServiceProcessor は TextProcessor の discovery 名である。
 	ServiceProcessor Service = "TextProcessor"
 	// ServiceSynthesizer は VoiceSynthesizer の discovery 名である。
@@ -88,7 +90,7 @@ type Resolver interface {
 }
 
 // ResolverConfig はConsul探索と既存4サービス用の共通縮退先を定める。
-// CPU認識器にはこの縮退先を適用しない。
+// CPU・Gemma認識器にはこの縮退先を適用しない。
 //
 // ConsulBaseURL の空文字は意図的な無効化を表し、設定する場合は安全な http(s) origin のみを許可する。
 // RequestTimeoutはconstructorで検証し、fallbackは実際に必要になったResolveでservice名付きerrorへ変換する。
@@ -156,7 +158,7 @@ func NewResolver(cfg ResolverConfig, client *http.Client, choose func(int) (int,
 }
 
 // Resolve は正常な登録を一様選択する。既存サービスは探索失敗時に共通の縮退先を使う。
-// CPU認識器には同名パスのNeMoへの誤接続を防ぐため、Consulの正常登録を必須とする。
+// CPU・Gemma認識器には同名パスのNeMoへの誤接続を防ぐため、Consulの正常登録を必須とする。
 //
 // 未設定 Consul、lookup failure（worker endpoint不正を含む）、0件は Endpoint.FallbackReason で区別する。
 // 未知service、縮退不可、fallback不正、chooserの契約違反をerrorとして返し、response body、service payload、
@@ -251,7 +253,7 @@ func lookupFailureReason(err error) FallbackReason {
 
 // fallbackEndpoint は既存の共通入口へ縮退できるサービスだけを返す。
 func (r *resolver) fallbackEndpoint(service Service, reason FallbackReason) (Endpoint, error) {
-	if service == ServiceRecognizerCPU {
+	if service == ServiceRecognizerCPU || service == ServiceRecognizerGemma {
 		return Endpoint{Source: EndpointSourceConsul, FallbackReason: reason}, fmt.Errorf("resolve service %s: healthy Consul registration required (%s)", service, reason)
 	}
 	if err := validateHost(r.fallback.Host); err != nil || r.fallback.Port == 0 {
@@ -307,7 +309,7 @@ func validateHost(host string) error {
 
 func validService(service Service) bool {
 	switch service {
-	case ServiceExtractor, ServiceRecognizer, ServiceRecognizerCPU, ServiceProcessor, ServiceSynthesizer:
+	case ServiceExtractor, ServiceRecognizer, ServiceRecognizerCPU, ServiceRecognizerGemma, ServiceProcessor, ServiceSynthesizer:
 		return true
 	default:
 		return false

@@ -37,6 +37,8 @@
 通常のPion `sincro-rtc`の`statuses`は`{sessions, session_limit, ready, draining}`を返し、GET以外を
 405とする。セッション終了時に登録簿から自動除去するため、状態変更を行う`cleanup` GETは通常契約に含めない。
 
+`gemma-chat`配置が返す会話モードは`chat`だけであり、`sincro`のOfferは拒否する。`text_ch`の利用者メッセージはCPUの暫定字幕からGemmaの確定文へ同じ発言として更新する。チャネル名とJSON形式は変えず、確定字幕と後段へ渡す認識文を一致させる。
+
 ## DataChannelの接続交渉
 
 - フロントエンドが `RTCPeerConnection.createDataChannel()`を呼び出す開始側であり、バックエンドは同一通信路内の接続交渉で作成されたチャネルを受理する。

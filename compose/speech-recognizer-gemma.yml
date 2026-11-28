@@ -1,0 +1,168 @@
+services:
+    speech-recognizer-gemma:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles:
+            - recognizer-disabled
+        build:
+            context: ..
+            dockerfile: ./Docker/speech-recognizer-gemma/Dockerfile
+        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-gemma:latest
+        pull_policy: build
+        entrypoint: [sh, /with-s3-secret.sh]
+        command: [uv, run, --no-sync, python, -m, speech_recognizer_gemma.process]
+        volumes:
+            - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro
+            - s3-auth:/run/sincromisor-s3-auth:ro
+            - ../Docker/service-initializer/with-s3-secret.sh:/with-s3-secret.sh:ro
+        networks:
+            - sincromisor-net
+        environment:
+            - SINCRO_GEMMA_RECOGNIZER_URL=http://llama-transcriber:8080/v1
+            - SINCRO_GEMMA_RECOGNIZER_TIMEOUT=${SINCRO_GEMMA_RECOGNIZER_TIMEOUT:-300}
+            - SINCRO_CPU_RECOGNIZER_MODEL_DIR=${SINCRO_CPU_RECOGNIZER_MODEL_DIR:-/opt/sincromisor/models/kodama}
+            - SINCRO_LOG_CONVERSATION_ENABLED=${SINCRO_LOG_CONVERSATION_ENABLED-true}
+            - SINCRO_RECOGNIZER_HOST=${SINCRO_GEMMA_RECOGNIZER_HOST:-0.0.0.0}
+            - SINCRO_RECOGNIZER_PORT=${SINCRO_GEMMA_RECOGNIZER_PORT:-8003}
+            - SINCRO_RECOGNIZER_PUBLIC_BIND_HOST=${SINCRO_GEMMA_RECOGNIZER_PUBLIC_BIND_HOST:-speech-recognizer-gemma}
+            - SINCRO_RECOGNIZER_PUBLIC_BIND_PORT=${SINCRO_GEMMA_RECOGNIZER_PUBLIC_BIND_PORT:-8003}
+            - SINCRO_CONSUL_AGENT_HOST=consul-agent-recognizer-gemma
+            - SINCRO_CONSUL_AGENT_PORT=8500
+            - SINCRO_S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY}
+            - SINCRO_S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY}
+            - SINCRO_RECOGNIZER_VOICE_LOG_DIR=${SINCRO_RECOGNIZER_VOICE_LOG_DIR}
+            - SINCRO_RECOGNIZER_PROPER_NOUN_ENABLE=${SINCRO_RECOGNIZER_PROPER_NOUN_ENABLE}
+            - SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH=${SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH}
+        restart: unless-stopped
+        depends_on:
+            llama-transcriber:
+                condition: service_healthy
+            service-initializer:
+                condition: service_completed_successfully
+            # バケットと認証の準備を待つ。モデル取得の完了とは独立して扱う。
+            s3-bootstrap:
+                condition: service_completed_successfully
+            consul-agent-recognizer-gemma:
+                condition: service_healthy
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "curl",
+                    "-f",
+                    "http://localhost:${SINCRO_GEMMA_RECOGNIZER_PORT:-8003}/api/v1/SpeechRecognizerGemma/statuses",
+                ]
+            # 固定資材はイメージに含め、起動時の検証とモデル読込みを待つ。
+            start_period: 2m
+            interval: 10s
+            timeout: 5s
+            retries: 15
+
+    consul-agent-recognizer-gemma:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles:
+            - recognizer-disabled
+        image: hashicorp/consul:2.1.0
+        command:
+            [
+                "agent",
+                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
+                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
+                "-serf-lan-port=8323",
+                "-client=0.0.0.0",
+            ]
+        volumes:
+            - ../Docker/speech-recognizer-gemma/consul-transcriber-service.json:/consul/config/transcriber.json:ro
+            - consul-agent-recognizer-gemma-data:/consul/data
+        networks:
+            - sincromisor-net
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD", "consul", "members"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    llama-transcriber:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles: [recognizer-disabled]
+        restart: unless-stopped
+        image: ghcr.io/ggml-org/llama.cpp@sha256:dfe42bda81c6bd53df864dfcf65e2423e9703f9991c238cfa7aaa893063e2977
+        entrypoint: [sh, /start-llama.sh]
+        environment:
+            SINCRO_LLAMA_MODEL_FILE: gemma-4-E4B-it-Q4_0.gguf
+            SINCRO_AGENT_LLM_MODEL: gemma-4-E4B-it
+            SINCRO_LLAMA_AUDIO_PROBE: "true"
+            SINCRO_LOG_CONVERSATION_ENABLED: ${SINCRO_LOG_CONVERSATION_ENABLED-true}
+        command:
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8080"
+            - --model
+            - /models/gemma-4-E4B-it-Q4_0.gguf
+            - --alias
+            - gemma-4-E4B-it
+            - --ctx-size
+            - "4096"
+            - --threads
+            - "6"
+            - --n-gpu-layers
+            - "99"
+            - --parallel
+            - "1"
+            - --fit
+            - "off"
+            - --no-context-shift
+            - --jinja
+            - --reasoning
+            - "off"
+        volumes:
+            - ../Docker/service-initializer/model-assets.sh:/model-assets.sh:ro
+            - ../Docker/logging/start-llama.sh:/start-llama.sh:ro
+            # 取得処理だけに書込みを許可し、推論時は読み取り専用にする。
+            - type: bind
+              source: ${SINCRO_GEMMA_RECOGNIZER_MODEL_DIR:-../volumes/gemma-recognizer-models}
+              target: /models
+              read_only: true
+              bind:
+                  create_host_path: true
+        depends_on:
+            transcriber-model-initializer:
+                condition: service_completed_successfully
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: 1
+                          capabilities: [gpu]
+        networks: [sincromisor-net]
+        healthcheck:
+            # 採用イメージに含まれるcurlで、モデルのロード中は失敗させる。
+            test: [CMD, curl, --fail, --silent, http://localhost:8080/health]
+            start_period: 120s
+            interval: 10s
+            timeout: 5s
+            retries: 12
+
+    transcriber-model-initializer:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles: [recognizer-disabled]
+        image: curlimages/curl:8.23.0
+        user: "0:0"
+        entrypoint: [sh, /initialize.sh, llama]
+        environment:
+            SINCRO_LLAMA_AUDIO_PROBE: "true"
+            SINCRO_AGENT_LLM_MODEL: gemma-4-E4B-it
+            SINCRO_LLAMA_MODEL_FILE: gemma-4-E4B-it-Q4_0.gguf
+        volumes:
+            - ../Docker/service-initializer/initialize.sh:/initialize.sh:ro
+            - ../Docker/service-initializer/model-assets.sh:/model-assets.sh:ro
+            - ${SINCRO_GEMMA_RECOGNIZER_MODEL_DIR:-../volumes/gemma-recognizer-models}:/models
+        restart: "no"
+
+volumes:
+    consul-agent-recognizer-gemma-data:
+
+networks:
+    sincromisor-net:

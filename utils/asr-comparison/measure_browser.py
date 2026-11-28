@@ -159,6 +159,8 @@ def main() -> None:
         raise ValueError(
             "指示・履歴・ツール・生成・キャッシュ・初期化・モデルの比較条件が必要"
         )
+    # 出力先は呼出元の申告でなく、実際に渡すブラウザー設定を比較条件にする。
+    conditions["audio_output"] = "fake" if args.fake_audio_output else "system"
     (output / "conditions.json").write_text(
         json.dumps(conditions, ensure_ascii=False, indent=2)
     )
@@ -246,6 +248,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--calls-url", required=True)
     parser.add_argument("--conditions", required=True, type=Path)
     parser.add_argument("--overlap", action="store_true")
+    parser.add_argument("--fake-audio-output", action="store_true")
     parser.add_argument("--serial-reference", type=Path)
     parser.add_argument("--gpu-command", default=shutil.which("nvidia-smi"))
     parser.add_argument("fixtures", nargs="*", default=["name", "recall"])
@@ -281,6 +284,7 @@ def _capture_browser(
                 str(browser_file),
                 *args.fixtures,
                 *(["--overlap"] if args.overlap else []),
+                *(["--fake-audio-output"] if args.fake_audio_output else []),
             ]
         ) as browser:
             try:

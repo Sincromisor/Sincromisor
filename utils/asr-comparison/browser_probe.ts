@@ -130,8 +130,9 @@ async function synchronizeClock(page: Page) {
 
 const args = process.argv.slice(2);
 const overlap = args.includes("--overlap");
+const fakeAudioOutput = args.includes("--fake-audio-output");
 const [origin, inputDirectory, outputPath, ...requested] = args.filter(
-	(a) => a !== "--overlap",
+	(a) => a !== "--overlap" && a !== "--fake-audio-output",
 );
 const fixtures = requested.length ? requested : ["name", "recall"];
 if (
@@ -139,12 +140,12 @@ if (
 	!inputDirectory ||
 	!outputPath ||
 	fixtures.length < 1 ||
-	fixtures.length > 2 ||
+	fixtures.length > 3 ||
 	(overlap && fixtures.length !== 2) ||
 	fixtures.some((fixture) => !/^[a-z\d]+(?:-[a-z\d]+)*$/.test(fixture))
 ) {
 	throw new Error(
-		"Usage: browser_probe.ts <origin> <fixture-directory> <private-output.json> [<first-fixture> <second-fixture>]",
+		"Usage: browser_probe.ts <origin> <fixture-directory> <private-output.json> [<first-fixture> <second-fixture> <third-fixture>]",
 	);
 }
 const url = new URL(origin);
@@ -167,6 +168,8 @@ async function run(): Promise<void> {
 		args: [
 			"--use-fake-device-for-media-stream",
 			"--use-fake-ui-for-media-stream",
+			// 物理出力を測らない場合も、ブラウザーのPCM再生処理は動かす。
+			...(fakeAudioOutput ? ["--disable-audio-output"] : []),
 		],
 		ignoreDefaultArgs: ["--mute-audio"],
 	});
@@ -215,7 +218,8 @@ async function run(): Promise<void> {
 					await page.waitForFunction(
 						() => window.sincroBrowserProbe.done(),
 						undefined,
-						{ timeout: 90_000 },
+						// 入力の再生時間を応答待ちの90秒へ算入しない。
+						{ timeout: (clip.input.samples / SampleRate) * 1000 + 90_000 },
 					);
 					clocksAfter.push(await synchronizeClock(page));
 				}
@@ -234,6 +238,7 @@ async function run(): Promise<void> {
 				JSON.stringify(
 					{
 						version: 2,
+						audio_output: fakeAudioOutput ? "fake" : "system",
 						mode: overlap ? "overlap" : "serial",
 						clock_host_id: (
 							await readFile("/proc/sys/kernel/random/boot_id", "utf8")

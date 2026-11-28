@@ -87,24 +87,13 @@ S3のバケット・認証準備は `s3-bootstrap`が担い、認識と音声合
 
 ## チャット用GGUF
 
-`llama-model-initializer`がGemma 4 E2Bの指示調整済みテキストモデルを自動取得し、
-Git管理外の `volumes/llama-models`に保存する。保存先はComposeが作成する。
-取得元は [ggml-org/gemma-4-E2B-it-GGUF](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/tree/b4243c156154b6dca9324415f8c7ccc098b4aed1)、
-固定リビジョンは `b4243c156154b6dca9324415f8c7ccc098b4aed1`、ファイルは `gemma-4-E2B-it-Q4_0.gguf`、量子化はQ4_0である（2026-09-15確認）。
-通常の文字入力は投影器の自動読込みを無効にする。
-音声試験で `SINCRO_LLAMA_AUDIO_PROBE=true` を指定すると、同じリビジョンの `mmproj-gemma-4-E2B-it-Q8_0.gguf` も取得・照合する。
-投影器のSHA-256は `9406f99c16d68cda4f1f0552192dcc99021ea1fc6d2fd50b1dc3ccf30d04b292`。試験では本体も上記の固定ファイルに限る。
+`llama-model-initializer`は選択したE2B/E4B Q4_0またはQwen3-14B Q4_K_Mを取得・照合する。固定リポジトリ、リビジョン、SHA-256、本体と投影器の対応表は[`model-assets.sh`](../../../Docker/service-initializer/model-assets.sh)に一元化する。ファイル名とAPI別名の組は[Compose設計](compose.md#チャット用llm)を参照する。
 
-`SINCRO_LLAMA_MODEL_DIR`を `/models`へ読み取り専用でマウントする。
-相対パスは `compose/`を基準とし、別の保存先には絶対パスを使う。
-初期化コンテナだけに保存先の書込みを許可する。
-取得中は `.part`に保存し、SHA-256が
-`8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52`
-と一致した場合だけ最終ファイル名へ変更する。
-既存モデルも同じ値で検証し、通信失敗や不一致では初期化を失敗させてllama-serverの起動を止める。
-不一致の既存ファイルは上書きしない。途中の `.part`は次回起動で再取得する。
-管理者が `SINCRO_LLAMA_MODEL_FILE`に別名を指定した場合は、配置済みの空でないファイルを使う。
-保存先を維持すれば、コンテナ再作成でも同じモデルを外部取得なしで読み込む。
+返答用は`SINCRO_LLAMA_MODEL_DIR`（既定`volumes/llama-models`）、Gemma転写用は`SINCRO_GEMMA_RECOGNIZER_MODEL_DIR`（既定`volumes/gemma-recognizer-models`）を使う。相対パスは`compose/`を基準とし、Composeが保存先を作成する。各初期化コンテナだけに書込みを許可し、推論サービスには`/models`へ読み取り専用でマウントする。
+
+取得中は`.part`へ保存し、固定SHA-256の一致後だけ最終名へ変更する。既存資産も同じ値で照合し、不一致・通信失敗・未登録ファイル・別名の不一致では起動を拒否する。破損した既存ファイルを上書きせず、途中ファイルは次回取得で置き換える。任意名のファイルの存在だけで起動する旧設定は受け入れない。
+
+文字返答では投影器の自動読込みを無効にする。音声比較の`SINCRO_LLAMA_AUDIO_PROBE=true`は選択したGemma本体と同じ固定版のQ8投影器を取得・照合して使い、Q14への指定は拒否する。転写用の初期化はE4B Q4_0と専用Q8投影器を必ず照合する。CPU補助モデルはGemmaサービスのイメージ内に含み、認識録音・結果の保存は共通契約に従う。
 
 ## サービス間の認証
 

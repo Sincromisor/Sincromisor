@@ -45,12 +45,14 @@
 | `cpu-chat`（チャット専用試作） | `chat`             | `SpeechRecognizerCPU`                                           |
 | `hybrid`（両モード試作）       | `chat`、`sincro`   | `chat` は `SpeechRecognizerCPU`、`sincro` は `SpeechRecognizer` |
 
+`gemma-chat`は`chat`だけを提供し、探索先を`SpeechRecognizerGemma`に固定する。同サービスのKodama暫定字幕とGemma E4B確定転写を使い、確定文以降は既存の文字応答経路へ接続する。専用転写LLMと返答LLMは分離する。[実装契約](../../design/backend/services/speech-recognizer.md#gemma確定転写とcpu暫定字幕)を正本とし、上記の旧直接入力案と区別する。
+
 ### 認識器の起動・監視への受け渡し
 
-起動・監視・実接続も上表に従う。Composeは両認識サービスの定義を保持し、配置ごとの`!override`で
+起動・監視・実接続も上表に従う。Composeは各認識サービスの定義を保持し、配置ごとの`!override`で
 選択した認識器と専用Consulエージェントだけを`full` / `backend`へ含める。
 設定例、分散時の公開先、旧配置の停止方法は[Compose設計](../../design/infrastructure/compose.md#認識器の配置)を参照する。
-分散配置では各ホストに同じ配置値を渡す。CPUが不在の場合はNeMoへ代替接続せず、接続・監視とも失敗とする。
+分散配置では各ホストに同じ配置値を渡す。CPU・Gemmaが不在の場合はNeMoへ代替接続せず、接続・監視とも失敗とする。
 [Consul設計](../../design/infrastructure/consul.md#認識器の探索)に登録・探索・監視の契約を定める。
 
 NeMo停止による資源の変化はチャット専用配置で測り、両モードの試作では常駐するNeMoも含めて測る。

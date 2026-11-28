@@ -21,7 +21,7 @@ type Recognizer struct {
 // NewRecognizer は設定と依存を検証し、通信前の接続を作る。
 // 接続先のパスと1 MiBの上限は通信契約として固定する。
 func NewRecognizer(cfg Config, resolver discovery.Resolver, logger *slog.Logger) (*Recognizer, error) {
-	if cfg.RecognizerService != discovery.ServiceRecognizer && cfg.RecognizerService != discovery.ServiceRecognizerCPU {
+	if cfg.RecognizerService != discovery.ServiceRecognizer && cfg.RecognizerService != discovery.ServiceRecognizerCPU && cfg.RecognizerService != discovery.ServiceRecognizerGemma {
 		return nil, errors.New("recognizer discovery service is not supported")
 	}
 	results := make(chan protocol.RecognizerResult)

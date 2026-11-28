@@ -11,6 +11,7 @@ consul_dns_check(){
 case "${SINCRO_RECOGNIZER_LAYOUT:-current}" in
     current) recognizers="SpeechRecognizer" ;;
     cpu-chat) recognizers="SpeechRecognizerCPU" ;;
+    gemma-chat) recognizers="SpeechRecognizerGemma LlamaTranscriber" ;;
     hybrid) recognizers="SpeechRecognizer SpeechRecognizerCPU" ;;
     *) echo 1 > /services.status; echo "unknown recognizer layout" >&2; exit 1 ;;
 esac

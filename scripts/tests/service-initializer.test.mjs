@@ -139,8 +139,17 @@ test ! -e /models/gemma-4-E2B-it-Q4_0.gguf
 mv /models/gemma-4-E2B-it-Q4_0.gguf.part /models/gemma-4-E2B-it-Q4_0.gguf
 if sh /initialize.sh llama; then exit 1; fi
 test "$(cat /models/gemma-4-E2B-it-Q4_0.gguf)" = corrupt
+# E4B/Q14も存在だけでは受け入れず、別名不一致と破損を拒否する。
+for pair in gemma-4-E4B-it-Q4_0.gguf:gemma-4-E4B-it Qwen3-14B-Q4_K_M.gguf:Qwen3-14B; do
+    file=\${pair%%:*}; alias=\${pair#*:}
+    printf corrupt > "/models/$file"
+    if SINCRO_LLAMA_MODEL_FILE="$file" sh /initialize.sh llama; then exit 1; fi
+    if SINCRO_LLAMA_MODEL_FILE="$file" SINCRO_AGENT_LLM_MODEL="$alias" sh /initialize.sh llama; then exit 1; fi
+    test "$(cat "/models/$file")" = corrupt
+done
 printf custom > /models/custom.gguf
-SINCRO_LLAMA_MODEL_FILE=custom.gguf sh /initialize.sh llama
+if SINCRO_LLAMA_MODEL_FILE=custom.gguf sh /initialize.sh llama; then exit 1; fi
+test "$(cat /models/custom.gguf)" = custom
 if SINCRO_LLAMA_MODEL_FILE=missing.gguf sh /initialize.sh llama; then exit 1; fi
 if SINCRO_LLAMA_MODEL_FILE=../custom.gguf sh /initialize.sh llama; then exit 1; fi
 `;
@@ -158,6 +167,8 @@ if SINCRO_LLAMA_MODEL_FILE=../custom.gguf sh /initialize.sh llama; then exit 1; 
 			"-v",
 			`${resolve("Docker/service-initializer/initialize.sh")}:/initialize.sh:ro`,
 			"-v",
+			`${resolve("Docker/service-initializer/model-assets.sh")}:/model-assets.sh:ro`,
+			"-v",
 			`${resolve("Docker/service-initializer/with-token.sh")}:/with-token.sh:ro`,
 			"curlimages/curl:8.12.1",
 			"-c",
@@ -174,7 +185,6 @@ if SINCRO_LLAMA_MODEL_FILE=../custom.gguf sh /initialize.sh llama; then exit 1; 
 		"secret_validate",
 		"model_download",
 		"model_checksum",
-		"model_exists",
 		"model_name",
 	]) {
 		assert(
@@ -202,6 +212,8 @@ test("秘密の保存先への書込拒否を固定段階として記録する",
 			"type=tmpfs,destination=/auth,tmpfs-mode=0555",
 			"-v",
 			`${resolve("Docker/service-initializer/initialize.sh")}:/initialize.sh:ro`,
+			"-v",
+			`${resolve("Docker/service-initializer/model-assets.sh")}:/model-assets.sh:ro`,
 			"curlimages/curl:8.12.1",
 			"/initialize.sh",
 			"s3",

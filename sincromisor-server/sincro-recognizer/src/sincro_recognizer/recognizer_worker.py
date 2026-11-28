@@ -25,3 +25,17 @@ class RecognitionModel(Protocol):
     def new_session(self) -> RecognitionSession:
         """モデル操作をせず状態だけ生成する。返した状態は接続終了で破棄される。"""
         ...
+
+
+class RecognitionExecution(Protocol):
+    """接続から見た非同期認識境界。同期CPU処理と取消可能なHTTP処理を同じ入口で扱う。"""
+
+    def new_session(self) -> RecognitionSession:
+        """接続終了まで一つの接続だけが所有する逐次状態を作る。"""
+        ...
+
+    async def recognize(
+        self, session: RecognitionSession, spe_result: SpeechExtractorResult
+    ) -> SpeechRecognizerResult:
+        """累積音声の借用が終わってから戻る。取消時も使用中の処理を回収する。"""
+        ...

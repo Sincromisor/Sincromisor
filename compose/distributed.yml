@@ -17,6 +17,9 @@ services:
     speech-recognizer-cpu:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8006:${SINCRO_CPU_RECOGNIZER_PORT:-8003}/tcp
+    speech-recognizer-gemma:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8007:${SINCRO_GEMMA_RECOGNIZER_PORT:-8003}/tcp
     text-processor:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8004:8004/tcp
@@ -43,6 +46,10 @@ services:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8322:8322/tcp
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8322:8322/udp
+    consul-agent-recognizer-gemma:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8323:8323/tcp
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8323:8323/udp
     consul-agent-processor:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8315:8315/tcp

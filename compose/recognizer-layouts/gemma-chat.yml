@@ -1,0 +1,18 @@
+# GemmaサービスがCPU暫定字幕も所有し、独立したCPU認識器は起動しない。
+services:
+    speech-recognizer:
+        profiles: !override [recognizer-disabled]
+    consul-agent-recognizer:
+        profiles: !override [recognizer-disabled]
+    speech-recognizer-cpu:
+        profiles: !override [recognizer-disabled]
+    consul-agent-recognizer-cpu:
+        profiles: !override [recognizer-disabled]
+    speech-recognizer-gemma:
+        profiles: !override [full, backend]
+    consul-agent-recognizer-gemma:
+        profiles: !override [full, backend]
+    llama-transcriber:
+        profiles: !override [full, backend]
+    transcriber-model-initializer:
+        profiles: !override [full, backend]

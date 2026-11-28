@@ -72,3 +72,44 @@ test("llama-serverはchat専用で固定イメージと読み取り専用モデ�
 		assert(llama.healthcheck.test.includes("--fail"));
 	}
 });
+
+for (const [file, model] of [
+	["gemma-4-E4B-it-Q4_0.gguf", "gemma-4-E4B-it"],
+	["Qwen3-14B-Q4_K_M.gguf", "Qwen3-14B"],
+]) {
+	test(`返答モデル${model}の本体とAPI別名を一致させる`, () => {
+		const { services } = JSON.parse(
+			execFileSync(
+				"docker",
+				[
+					"compose",
+					"--env-file",
+					"examples/compose.env",
+					"config",
+					"--format",
+					"json",
+				],
+				{
+					encoding: "utf8",
+					env: {
+						...process.env,
+						COMPOSE_PROFILES: "chat",
+						SINCRO_LLAMA_MODEL_FILE: file,
+						SINCRO_AGENT_LLM_MODEL: model,
+					},
+				},
+			),
+		);
+		const llama = services["llama-server"];
+		assert(llama.command.includes(`/models/${file}`));
+		assert.equal(llama.command[llama.command.indexOf("--alias") + 1], model);
+		assert.equal(
+			services["llama-model-initializer"].environment.SINCRO_AGENT_LLM_MODEL,
+			model,
+		);
+		assert.equal(
+			services["agent-server"].environment.SINCRO_AGENT_LLM_MODEL,
+			model,
+		);
+	});
+}

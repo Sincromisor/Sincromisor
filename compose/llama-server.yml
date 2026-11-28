@@ -7,6 +7,8 @@ services:
         image: ${SINCRO_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp@sha256:dfe42bda81c6bd53df864dfcf65e2423e9703f9991c238cfa7aaa893063e2977}
         entrypoint: [sh, /start-llama.sh]
         environment:
+            SINCRO_LLAMA_MODEL_FILE: ${SINCRO_LLAMA_MODEL_FILE:-gemma-4-E2B-it-Q4_0.gguf}
+            SINCRO_AGENT_LLM_MODEL: ${SINCRO_AGENT_LLM_MODEL:-gemma-4-E2B-it}
             SINCRO_LLAMA_AUDIO_PROBE: ${SINCRO_LLAMA_AUDIO_PROBE:-false}
             SINCRO_LOG_CONVERSATION_ENABLED: ${SINCRO_LOG_CONVERSATION_ENABLED-true}
         command:
@@ -17,7 +19,7 @@ services:
             - --model
             - /models/${SINCRO_LLAMA_MODEL_FILE:-gemma-4-E2B-it-Q4_0.gguf}
             - --alias
-            - gemma-4-E2B-it
+            - ${SINCRO_AGENT_LLM_MODEL:-gemma-4-E2B-it}
             - --ctx-size
             - ${SINCRO_LLAMA_CTX_SIZE:-4096}
             - --threads
@@ -30,6 +32,7 @@ services:
             - --reasoning
             - "off"
         volumes:
+            - ../Docker/service-initializer/model-assets.sh:/model-assets.sh:ro
             - ../Docker/logging/start-llama.sh:/start-llama.sh:ro
             # 取得処理だけに書込みを許可し、推論時は読み取り専用にする。
             - type: bind

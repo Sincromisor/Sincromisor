@@ -1,17 +1,32 @@
 [
-    {
-        "layout": "current",
-        "conversationModes": ["chat", "sincro"],
-        "recognizers": {"chat": "SpeechRecognizer", "sincro": "SpeechRecognizer"}
-    },
-    {
-        "layout": "cpu-chat",
-        "conversationModes": ["chat"],
-        "recognizers": {"chat": "SpeechRecognizerCPU"}
-    },
-    {
-        "layout": "hybrid",
-        "conversationModes": ["chat", "sincro"],
-        "recognizers": {"chat": "SpeechRecognizerCPU", "sincro": "SpeechRecognizer"}
-    }
+	{
+		"layout": "current",
+		"conversationModes": ["chat", "sincro"],
+		"recognizers": {
+			"chat": "SpeechRecognizer",
+			"sincro": "SpeechRecognizer"
+		}
+	},
+	{
+		"layout": "cpu-chat",
+		"conversationModes": ["chat"],
+		"recognizers": {
+			"chat": "SpeechRecognizerCPU"
+		}
+	},
+	{
+		"layout": "hybrid",
+		"conversationModes": ["chat", "sincro"],
+		"recognizers": {
+			"chat": "SpeechRecognizerCPU",
+			"sincro": "SpeechRecognizer"
+		}
+	},
+	{
+		"layout": "gemma-chat",
+		"recognizers": {
+			"chat": "SpeechRecognizerGemma"
+		},
+		"conversationModes": ["chat"]
+	}
 ]

@@ -22,7 +22,7 @@ AgentServer・llama-server・専用Consulエージェントは `restart: unless-
 
 - `SINCRO_AGENT_ADMIN_TOKEN`: 管理者トークン。未指定なら初期化コンテナが生成・保存した値を使う。明示する場合は32文字以上を必須とする。
 - `SINCRO_AGENT_LLM_URL`: `http://llama-server:8080/v1`。
-- `SINCRO_AGENT_LLM_MODEL`: `gemma-4-E2B-it`。
+- `SINCRO_AGENT_LLM_MODEL`: 既定は`gemma-4-E2B-it`。配布構成でE4B/Q14へ変更する際は[本体とAPI別名の対応](../../infrastructure/compose.md#チャット用llm)に従う。
 - `SINCRO_AGENT_DB_URL`: Compose内で `file:/data/mastra.db`に固定する。
 
 既定の `.env`は `full,chat`を選び、`docker compose up`でモデル取得と認証準備を自動実行する。
@@ -53,7 +53,7 @@ SimpleAuthはEmailを利用者識別に使わず、トークンで管理者を�
 資格情報をURL、モデルの指示、ログ、公開検証資料へ入れない。
 Editorの下書きは公開前の通常APIへ反映せず、Publish後に反映する。
 コードの標準指示は日本語会話と任意の先頭表情コード `^N`。省略時は既存契約の標準表情になる。
-Gemmaで必須の本文形式がツール選択を妨げることを確認したため、ツール呼出しへ表情コードを強制しない。Editorの既定動作を使い、公開済み設定があればそれを優先する。
+Gemmaで必須の本文形式がツール選択を妨げることを確認したため、ツール呼出しへ表情コードを強制しない。Editorの既定動作を使い、指示とツールには公開済み設定を優先する。コード定義エージェントではモデル編集を有効にしていないため、モデルと接続先は`SINCRO_AGENT_LLM_MODEL/URL`から構築する。保存済みモデルの値はこの選択を上書きしない。返答本体を切り替えても既存の指示・ツール・履歴は維持する。
 初期化で保存済み指示を上書きしない。エージェントID `sincromisor-character`、モデルと実行設定はコード側に置く。
 
 ## 管理者トークンの変更

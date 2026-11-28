@@ -1,0 +1,14 @@
+{
+	"service": {
+		"id": "llama-transcriber",
+		"name": "LlamaTranscriber",
+		"address": "llama-transcriber",
+		"port": 8080,
+		"tags": ["compose-internal"],
+		"check": {
+			"http": "http://llama-transcriber:8080/health",
+			"interval": "10s",
+			"timeout": "5s"
+		}
+	}
+}

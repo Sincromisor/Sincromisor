@@ -107,7 +107,7 @@
 
 ## 廃止予定と削除済み
 
-- 音声認識は[NeMoとCPUのKodama](backend/services/speech-recognizer.md)を別サービスとして提供し、入力・保存・表層補正を `sincro-recognizer` で共用する。
+- 音声認識は[NeMo、Kodama、CPU補助付きGemma転写](backend/services/speech-recognizer.md)を別サービスとして提供し、入力・保存・表層補正を `sincro-recognizer` で共用する。
 - Babylon.jsの旧ページと関連実装・依存は削除済み。現行描画はThree.js + VRM 1.0を使う。
 - MinIOは利用対象から除外し、旧Compose・Docker定義も削除済み。S3には検証用構成を含めSeaweedFSを使う。現在の保存領域は[保存領域の設計](infrastructure/storage.md)を参照する。
 

@@ -9,10 +9,10 @@ from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from starlette.websockets import WebSocketState
 
 from .recognition_connection import recognize_connection
-from .recognizer_execution import RecognizerExecution
+from .recognizer_worker import RecognitionExecution
 
 
-def create_recognizer_app(execution: RecognizerExecution, worker_type: str) -> FastAPI:
+def create_recognizer_app(execution: RecognitionExecution, worker_type: str) -> FastAPI:
     """ロード済み実行器だけを公開する。モデル・保存の終了は起動側が所有する。"""
     sessions = 0
     logger = logging.getLogger(f"sincro.{worker_type}")

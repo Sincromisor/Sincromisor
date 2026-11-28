@@ -85,6 +85,10 @@ node --experimental-strip-types utils/asr-comparison/browser_probe.ts \
   "$SINCRO_TRIAL_ORIGIN" work.agents/asr-inputs work.agents/browser-trial.json
 ```
 
+直列再生は1〜3発話を受け付け、質問→長文訂正→確認を同じ接続で観測できる。各発話の待機期限は入力の再生時間に応答待ち90秒を加える。重複再生は二発話に限定する。
+
+物理出力機器を使わずブラウザー内の非無音PCMまでを測る場合は、`browser_probe.ts`または`measure_browser.py`へ`--fake-audio-output`を渡す。Chromiumの試験用出力を使い、結果の`audio_output`に条件を残す。入力の完送・音声時計・受信統計・非無音再生の確認は省略せず、比較対象と重複試験の直列対照でも出力条件をそろえる。物理スピーカーまでの遅延や聴感の評価には使わない。
+
 既定では上表の `name` → `recall` を同じセッションで再生する。試験専用の予約ツールを公開した環境では、末尾に `weekday followup` を指定できる。1素材だけの指定もできる。疑似マイクのAudioWorkletが元のWAVを16 kHzで実送出し、処理済み標本数と有声音の音声フレーム位置を報告する。先の応答の確定本文と最後の読み上げ可能な句のテロップに続き、返却音の静音が2秒に達してから次のWAVへ進む。[固定応答のRTC試験](../../sincromisor-server/sincro-rtc/internal/rtcintegration/README.md)は個別に実行できる。
 
 絵文字・句読点だけの末尾句は、本文側・テロップ側の両方で読み上げ完了の照合から除き、文字・数字を含む最後の句を待つ。返答全体の確定と再生後の静音の確認は省略しない。

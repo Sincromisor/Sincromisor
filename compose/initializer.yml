@@ -33,9 +33,11 @@ services:
         entrypoint: [sh, /initialize.sh, llama]
         environment:
             SINCRO_LLAMA_AUDIO_PROBE: ${SINCRO_LLAMA_AUDIO_PROBE:-false}
+            SINCRO_AGENT_LLM_MODEL: ${SINCRO_AGENT_LLM_MODEL:-gemma-4-E2B-it}
             SINCRO_LLAMA_MODEL_FILE: ${SINCRO_LLAMA_MODEL_FILE:-gemma-4-E2B-it-Q4_0.gguf}
         volumes:
             - ../Docker/service-initializer/initialize.sh:/initialize.sh:ro
+            - ../Docker/service-initializer/model-assets.sh:/model-assets.sh:ro
             - ${SINCRO_LLAMA_MODEL_DIR:-../volumes/llama-models}:/models
         restart: "no"
 

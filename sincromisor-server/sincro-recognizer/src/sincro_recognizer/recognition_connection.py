@@ -10,7 +10,7 @@ from sincro_models import SpeechExtractorResult
 from .recognition_input import RecognitionInput
 
 if TYPE_CHECKING:
-    from .recognizer_execution import RecognizerExecution
+    from .recognizer_worker import RecognitionExecution
 
 # Goの要求上限とExtractorの送信期限へ合わせる。超過は本文なしで接続異常を記録する。
 MAX_REQUEST_BYTES = 1 << 20
@@ -19,7 +19,7 @@ SEND_TIMEOUT_SECONDS = 5
 
 async def recognize_connection(
     ws: WebSocket,
-    execution: RecognizerExecution,
+    execution: RecognitionExecution,
     diagnostic: WebSocketDiagnostics,
 ) -> None:
     """受信を止めず、処理側だけが累積音声を所有する。どちらかの失敗で全タスクを回収する。"""
@@ -61,7 +61,7 @@ async def _receive(
 async def _recognize(
     ws: WebSocket,
     incoming: asyncio.Queue[bytes],
-    execution: RecognizerExecution,
+    execution: RecognitionExecution,
     diagnostic: WebSocketDiagnostics,
 ) -> None:
     """一要求ずつ認識・保存受渡し・送信する。取消時も実行器の回収後に音声を解放する。"""

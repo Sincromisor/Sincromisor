@@ -23,16 +23,18 @@
 - Pion RTCは `RTCSignalingServer`として同一ホストの `consul-agent-rtc`へ、
   `SINCRO_PION_SERVICE_BIND_HOST`で解決したアドレスと`/health/ready`確認（10秒間隔、5秒時間切れ、重大状態になってから10分後に登録解除）を登録する。`draining`開始直後に解除する。
 - Goパイプライン調停器はSpeechExtractor / SpeechRecognizer / TextProcessor / VoiceSynthesizerの到達先を解決する。
-- 既存のサービスはConsulが使えない場合に代替処理ホスト / ポートを使う。CPU認識器は正常なConsul登録を必須とする。
+- 既存のサービスはConsulが使えない場合に代替処理ホスト / ポートを使う。CPU・Gemma認識器は正常なConsul登録を必須とする。
 
 ## 認識器の探索
 
 NeMoは`SpeechRecognizer`、CPUは`SpeechRecognizerCPU`として登録する。CPUはモデル検証と読込みを終えてから登録し、
-`/api/v1/SpeechRecognizerCPU/statuses`で死活確認する。WebSocketは両者とも`/api/v1/SpeechRecognizer/recognize`を使う。
+`/api/v1/SpeechRecognizerCPU/statuses`で死活確認する。WebSocketは全認識器とも`/api/v1/SpeechRecognizer/recognize`を使う。
 Goは配置と会話モードから選んだサービスを、接続世代ごとに`passing=true`で探索する。
-CPUが未登録、異常、またはConsulに到達できない場合は接続失敗とし、既存の回復処理へ渡す。
-共通の代替接続先は同じパスをNeMoへ転送するため、CPUでは使わない。
+CPU・Gemmaが未登録、異常、またはConsulに到達できない場合は接続失敗とし、既存の回復処理へ渡す。
+共通の代替接続先は同じパスをNeMoへ転送するため、CPU・Gemmaでは使わない。
 4接続の世代管理で使う認識段階の論理名は`SpeechRecognizer`を維持する。
+
+Gemmaは`SpeechRecognizerGemma`として専用エージェントへ登録し、`/api/v1/SpeechRecognizerGemma/statuses`で確認する。同エージェントに転写用`LlamaTranscriber`も登録し、`llama-transcriber:8080/health`を監視する。返答用`LlamaServer`とは登録名・接続先を分ける。
 
 ## VOICEVOXの登録と終了
 
@@ -79,7 +81,7 @@ Consul DNS応答を10秒ごとに確認する。未登録・critical・DNS到達
 配置ホストのプロファイルによる監視の省略はしない。`full` / `backend` / `external`単独でbandogを起動した場合も、
 別配置を含めてchatサービスがConsulへ登録されていなければunhealthyとなる。
 
-認識器の監視名だけは`SINCRO_RECOGNIZER_LAYOUT`に従う。`current`はNeMo、`cpu-chat`はCPU、`hybrid`は両方を必須とする。
+認識器の監視名だけは`SINCRO_RECOGNIZER_LAYOUT`に従う。`current`はNeMo、`cpu-chat`はCPU、`hybrid`は両方を必須とする。`gemma-chat`は`SpeechRecognizerGemma`と`LlamaTranscriber`を必須とし、NeMoと独立CPUの不在を許す。
 CPU専用ではNeMoの不在を異常に数えず、CPUの不在は異常となる。未知の配置値は異常状態を残して監視を終了する。
 
 登録設定の追加・変更を既存環境へ反映するときは、リポジトリのルートで次を実行する。
@@ -100,20 +102,21 @@ docker compose restart bandog
 
 サーバーのRPC TCP 8300とLAN gossip TCP/UDP 8301は管理経路で到達可能にする。エージェントは固定のLAN gossipポートを使う。
 
-| エージェント | ポート       |
-| ------------ | ------------ |
-| RTC          | TCP/UDP 8311 |
-| フロント     | TCP/UDP 8312 |
-| 音声区間抽出 | TCP/UDP 8313 |
-| NeMo音声認識 | TCP/UDP 8314 |
-| テキスト処理 | TCP/UDP 8315 |
-| 音声合成     | TCP/UDP 8316 |
-| Redis        | TCP/UDP 8317 |
-| S3           | TCP/UDP 8318 |
-| チャット     | TCP/UDP 8319 |
-| ログ収集     | TCP/UDP 8320 |
-| 中央ログ     | TCP/UDP 8321 |
-| CPU音声認識  | TCP/UDP 8322 |
+| エージェント  | ポート       |
+| ------------- | ------------ |
+| RTC           | TCP/UDP 8311 |
+| フロント      | TCP/UDP 8312 |
+| 音声区間抽出  | TCP/UDP 8313 |
+| NeMo音声認識  | TCP/UDP 8314 |
+| テキスト処理  | TCP/UDP 8315 |
+| 音声合成      | TCP/UDP 8316 |
+| Redis         | TCP/UDP 8317 |
+| S3            | TCP/UDP 8318 |
+| チャット      | TCP/UDP 8319 |
+| ログ収集      | TCP/UDP 8320 |
+| 中央ログ      | TCP/UDP 8321 |
+| CPU音声認識   | TCP/UDP 8322 |
+| Gemma音声認識 | TCP/UDP 8323 |
 
 各エージェントは `SINCRO_CONSUL_SERVER_HOST:8301`へ参加する。DNSの8600と参加先8301は同じサーバーを指す。
 RTCのHTTP 8500はComposeネットワーク内の `sincro-rtc`だけが使い、ホストへ公開しない。

@@ -4,8 +4,8 @@ import "fmt"
 
 // RecognizerLayout は会話モードごとの認識器を定める。ゼロ値は現行の両モード配置を表す。
 type RecognizerLayout struct {
-	cpuChat  bool
-	chatOnly bool
+	chatService string
+	chatOnly    bool
 }
 
 // ParseRecognizerLayout は配布設定の識別子だけを受け付け、誤記による意図しない配置を防ぐ。
@@ -14,9 +14,11 @@ func ParseRecognizerLayout(value string) (RecognizerLayout, error) {
 	case "current":
 		return RecognizerLayout{}, nil
 	case "cpu-chat":
-		return RecognizerLayout{cpuChat: true, chatOnly: true}, nil
+		return RecognizerLayout{chatService: "SpeechRecognizerCPU", chatOnly: true}, nil
+	case "gemma-chat":
+		return RecognizerLayout{chatService: "SpeechRecognizerGemma", chatOnly: true}, nil
 	case "hybrid":
-		return RecognizerLayout{cpuChat: true}, nil
+		return RecognizerLayout{chatService: "SpeechRecognizerCPU"}, nil
 	default:
 		return RecognizerLayout{}, fmt.Errorf("unknown recognizer layout %q", value)
 	}
@@ -27,8 +29,8 @@ func ParseRecognizerLayout(value string) (RecognizerLayout, error) {
 func (layout RecognizerLayout) RecognizerFor(mode string) string {
 	switch mode {
 	case "chat":
-		if layout.cpuChat {
-			return "SpeechRecognizerCPU"
+		if layout.chatService != "" {
+			return layout.chatService
 		}
 		return "SpeechRecognizer"
 	case "sincro":
