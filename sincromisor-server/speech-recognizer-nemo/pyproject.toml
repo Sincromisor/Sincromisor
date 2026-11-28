@@ -21,6 +21,7 @@ dependencies = [
     "setproctitle>=1.3.8",
     "reazonspeech-nemo-asr",
     "nemo-toolkit[asr]>=3.0.0,<4",
+    "huggingface-hub>=2.4.0",
     "boto3>=1.44.3",
 ]
 
