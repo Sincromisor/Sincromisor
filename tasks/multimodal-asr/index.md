@@ -4,7 +4,7 @@
 
 NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダル機能を同じ機材で横比較する。ASRのGPU占有を減らしてより能力の高いモデルへ資源を回す効果と、Gemmaの転写・音声直接応答の可能性を調べる。認識誤りを含む意図理解、必要な聞き返し、誤操作、字幕・履歴・保存・音声、資源と待ち時間を判断材料にする。
 
-現行のNeMo＋E2Bは評価中の暫定既定である。既存の測定結果と実装修正は再利用するが、三系統の採否は未完了とする。[全体の比較表と完了条件](./task-261123214539-select-chat-input/task.md)・[移行設計](../../documents/migration/multimodal-asr/README.md)
+[三系統の比較と採否](./task-261123214539-select-chat-input/task.md)に続き、GPU認識器を同じ会話条件で比較した。[Parakeetの配布採用の判断](./task-261129024021-parakeet-capacity-decision/task.md)に短い返事、雑音、長尺の訂正、GPUの余力をまとめた。[移行設計](../../documents/migration/multimodal-asr/README.md)
 
 ## 着手順と判断
 
@@ -18,13 +18,7 @@ NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダ�
 
 ## タスク一覧（自動生成 / 全 31 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                                 | タイトル                                                              | 判定 | 依存                                  |
-| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ---- | ------------------------------------- |
-| [task-261129024021-parakeet-capacity-decision](./task-261129024021-parakeet-capacity-decision/task.md) | 会話モデルと同居するParakeetのGPU使用量を測り配布既定の採否を判断する | —    | `task-261129024021-parakeet-dialogue` |
-
-### done（完了） — 22 件
+### done（完了） — 23 件
 
 | タスク                                                                                                     | タイトル                                                               | 判定    | 依存                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -47,6 +41,7 @@ NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダ�
 | [task-261128180226-gemma-recognizer-integration](./task-261128180226-gemma-recognizer-integration/task.md) | Gemma確定転写とCPU暫定字幕を既存チャットへつなぐ                       | ✅ PASS | `task-261124002927-asr-llm-recovery`, `task-261123214536-cpu-recognizer`, `task-261123214537-recognizer-layouts`                                                                                                          |
 | [task-261129021358-compare-nemo-parakeet-asr](./task-261129021358-compare-nemo-parakeet-asr/task.md)       | 現行NeMoとDeNA版Parakeetの音声認識精度・遅延・リソース消費量を比較する | ✅ PASS | —                                                                                                                                                                                                                         |
 | [task-261129024020-parakeet-model-cache](./task-261129024020-parakeet-model-cache/task.md)                 | DeNA版Parakeetの固定重みを認識サービスのキャッシュで準備する           | ✅ PASS | `task-261129021358-compare-nemo-parakeet-asr`                                                                                                                                                                             |
+| [task-261129024021-parakeet-capacity-decision](./task-261129024021-parakeet-capacity-decision/task.md)     | 会話モデルと同居するParakeetのGPU使用量を測り配布既定の採否を判断する  | ✅ PASS | `task-261129024021-parakeet-dialogue`                                                                                                                                                                                     |
 | [task-261129024021-parakeet-dialogue](./task-261129024021-parakeet-dialogue/task.md)                       | Parakeetで実声の短い返事と雑音・長尺のブラウザー字幕を確認する         | ✅ PASS | `task-261129024021-parakeet-selection`                                                                                                                                                                                    |
 | [task-261129024021-parakeet-selection](./task-261129024021-parakeet-selection/task.md)                     | 既存のGPU認識サービスでParakeetを選択できるようにする                  | ✅ PASS | `task-261129024020-parakeet-model-cache`, `task-261129024021-parakeet-worker`                                                                                                                                             |
 | [task-261129024021-parakeet-worker](./task-261129024021-parakeet-worker/task.md)                           | 累積音声をTDTで認識するParakeetワーカーを追加する                      | ✅ PASS | `task-261129021358-compare-nemo-parakeet-asr`                                                                                                                                                                             |
