@@ -1,0 +1,15 @@
+id: task-261126011808-gemma-multimodal-comparison
+title: Gemmaの転写と音声直接返答を共有構成も含めて比較する
+category: multimodal-asr
+status: open
+depends_on:
+  - task-261124002926-asr-llm-memory
+  - task-261123214536-gemma-audio-probe
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-26
+closed_at: null
+legacy_ids: []

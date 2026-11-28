@@ -3,12 +3,13 @@ title: 認識器と後段モデルが同じ機材で動く条件を測る
 category: multimodal-asr
 status: done
 depends_on:
+  - task-261126011807-resource-aware-candidates
   - task-261124000346-compare-asr-engines
 superseded_by: null
-review: null
+review: APPROVED
 reviewed_sha: null
 verdict: PASS
-attempts: 2
+attempts: 3
 created_at: 2026-11-24
-closed_at: 2026-11-24
+closed_at: 2026-11-28
 legacy_ids: []

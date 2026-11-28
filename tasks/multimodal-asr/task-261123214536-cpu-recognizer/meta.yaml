@@ -1,7 +1,7 @@
 id: task-261123214536-cpu-recognizer
 title: CPU認識器を接続し確定字幕と録音を保存する
 category: multimodal-asr
-status: cancelled
+status: open
 depends_on:
   - task-261124002927-asr-llm-recovery
 superseded_by: null
@@ -10,5 +10,5 @@ reviewed_sha: null
 verdict: null
 attempts: 0
 created_at: 2026-11-23
-closed_at: 2026-11-25
+closed_at: null
 legacy_ids: []

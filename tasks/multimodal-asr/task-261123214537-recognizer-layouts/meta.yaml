@@ -1,7 +1,7 @@
 id: task-261123214537-recognizer-layouts
 title: 配置に応じて認識器の起動・監視・接続先をそろえる
 category: multimodal-asr
-status: cancelled
+status: open
 depends_on:
   - task-261123214536-cpu-recognizer
   - task-261123214536-mode-capabilities
@@ -11,5 +11,5 @@ reviewed_sha: null
 verdict: null
 attempts: 0
 created_at: 2026-11-23
-closed_at: 2026-11-25
+closed_at: null
 legacy_ids: []

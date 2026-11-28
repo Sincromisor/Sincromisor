@@ -20,6 +20,6 @@
 
 [配置ごとの要件](../../../documents/migration/multimodal-asr/README.md#配置とモード選択)・[Compose 設計](../../../documents/design/infrastructure/compose.md)・[Consul 設計](../../../documents/design/infrastructure/consul.md)・[現在の認識器接続](../../../sincromisor-server/sincro-rtc/internal/pipeline/client/recognizer.go)
 
-## 取りやめの判断
+## 再開と着手条件
 
-[後段モデルの比較](../task-261124002927-asr-llm-recovery/task.md#後続へ渡す判断)で、製品結合試験へ進める組をNeMo＋E4Bとした。CPU認識器を使わないため、本タスクは実装せず取りやめる。CPU認識器の動作不成立を理由とした判断ではない。
+2026-11-26に取りやめを取り消し、比較待ちの `open` に戻す。NeMo＋E4Bのみを統合対象にした旧判断では、CPUによる余裕を後段強化に使う問いを満たしていなかった。実装は[三系統の品質比較](../task-261124002927-asr-llm-recovery/task.md)が必要な役割を確定してから着手する。確定文用・補助字幕用の違いに応じて仕様と依存を更新する。再び不要と判断する場合は、[全体の比較表](../task-261123214539-select-chat-input/task.md)に目的に沿う除外根拠を残す。
