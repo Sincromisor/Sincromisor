@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
+
 	"github.com/coder/websocket"
 
 	pclient "github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/client"
@@ -210,7 +212,7 @@ func newWebSocketCoordinator(
 ) (*Coordinator, *integrationWaiter) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	factory, err := pclient.NewSetFactory(harness.resolver, logger, func() time.Time {
+	factory, err := pclient.NewSetFactory(config.RecognizerLayout{}, harness.resolver, logger, func() time.Time {
 		return time.Unix(1_700_000_000, 125_000_000)
 	})
 	if err != nil {

@@ -7,6 +7,14 @@ consul_dns_check(){
     nslookup -type=A "${1}.service.consul." "${CONSUL_DNS_ADDR}" >/dev/null 2>&1
 }
 
+# 配置はRTCと同じ値を使い、未対応値では正常な監視結果を出さない。
+case "${SINCRO_RECOGNIZER_LAYOUT:-current}" in
+    current) recognizers="SpeechRecognizer" ;;
+    cpu-chat) recognizers="SpeechRecognizerCPU" ;;
+    hybrid) recognizers="SpeechRecognizer SpeechRecognizerCPU" ;;
+    *) echo 1 > /services.status; echo "unknown recognizer layout" >&2; exit 1 ;;
+esac
+
 # 固定サービス名だけをJSONへ埋め、配置ホストは収集側が付ける。
 # 前回値は一時ファイルに保持し、再起動後は全対象を初回として記録する。
 state_dir=$(mktemp -d)
@@ -14,7 +22,7 @@ trap 'rm -rf "$state_dir"' EXIT
 while true; do
     SERVICE_FAILURE=0
     for service in consul RTCSignalingServer SincroFrontend SincroRedis SincroS3 \
-        SincroVoiceVox SpeechExtractor SpeechRecognizer TextProcessor VoiceSynthesizer \
+        SincroVoiceVox SpeechExtractor $recognizers TextProcessor VoiceSynthesizer \
         AgentServer LlamaServer SincroLogCollector SincroLogRouter SincroLogs SincroLogObserver; do
         status=passing
         if ! consul_dns_check "$service"; then

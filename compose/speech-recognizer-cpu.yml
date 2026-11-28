@@ -1,0 +1,86 @@
+services:
+    speech-recognizer-cpu:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles:
+            - full
+            - backend
+        build:
+            context: ..
+            dockerfile: ./Docker/speech-recognizer-cpu/Dockerfile
+        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-cpu:latest
+        pull_policy: build
+        entrypoint: [sh, /with-s3-secret.sh]
+        command: [uv, run, --no-sync, python, -m, speech_recognizer_cpu.process]
+        volumes:
+            - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro
+            - s3-auth:/run/sincromisor-s3-auth:ro
+            - ../Docker/service-initializer/with-s3-secret.sh:/with-s3-secret.sh:ro
+        networks:
+            - sincromisor-net
+        environment:
+            - SINCRO_CPU_RECOGNIZER_MODEL_DIR=${SINCRO_CPU_RECOGNIZER_MODEL_DIR:-/opt/sincromisor/models/kodama}
+            - SINCRO_LOG_CONVERSATION_ENABLED=${SINCRO_LOG_CONVERSATION_ENABLED-true}
+            - SINCRO_RECOGNIZER_HOST=${SINCRO_CPU_RECOGNIZER_HOST:-0.0.0.0}
+            - SINCRO_RECOGNIZER_PORT=${SINCRO_CPU_RECOGNIZER_PORT:-8003}
+            - SINCRO_RECOGNIZER_PUBLIC_BIND_HOST=${SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_HOST:-speech-recognizer-cpu}
+            - SINCRO_RECOGNIZER_PUBLIC_BIND_PORT=${SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_PORT:-8003}
+            - SINCRO_CONSUL_AGENT_HOST=consul-agent-recognizer-cpu
+            - SINCRO_CONSUL_AGENT_PORT=8500
+            - SINCRO_S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY}
+            - SINCRO_S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY}
+            - SINCRO_RECOGNIZER_VOICE_LOG_DIR=${SINCRO_RECOGNIZER_VOICE_LOG_DIR}
+            - SINCRO_RECOGNIZER_PROPER_NOUN_ENABLE=${SINCRO_RECOGNIZER_PROPER_NOUN_ENABLE}
+            - SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH=${SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH}
+        restart: unless-stopped
+        depends_on:
+            service-initializer:
+                condition: service_completed_successfully
+            # バケットと認証の準備を待つ。モデル取得の完了とは独立して扱う。
+            s3-bootstrap:
+                condition: service_completed_successfully
+            consul-agent-recognizer-cpu:
+                condition: service_healthy
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "curl",
+                    "-f",
+                    "http://localhost:${SINCRO_CPU_RECOGNIZER_PORT:-8003}/api/v1/SpeechRecognizerCPU/statuses",
+                ]
+            # 固定資材はイメージに含め、起動時の検証とモデル読込みを待つ。
+            start_period: 2m
+            interval: 10s
+            timeout: 5s
+            retries: 15
+
+    consul-agent-recognizer-cpu:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles:
+            - full
+            - backend
+        image: hashicorp/consul:2.1.0
+        command:
+            [
+                "agent",
+                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
+                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
+                "-serf-lan-port=8322",
+                "-client=0.0.0.0",
+            ]
+        volumes:
+            - consul-agent-recognizer-cpu-data:/consul/data
+        networks:
+            - sincromisor-net
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD", "consul", "members"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+volumes:
+    consul-agent-recognizer-cpu-data:
+
+networks:
+    sincromisor-net:

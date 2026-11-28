@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
-| カテゴリ                                    | タスク                                                                                                                    | タイトル                                         | 依存状況                                                                                               |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214537-recognizer-layouts](./multimodal-asr/task-261123214537-recognizer-layouts/task.md)                     | 配置に応じて認識器の起動・監視・接続先をそろえる | 解決済み（着手可）                                                                                     |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-select-chat-input](./multimodal-asr/task-261123214539-select-chat-input/task.md)                       | 実測からチャットの構成を選び切り戻しを確かめる   | `task-261123214539-text-baseline` (open)                                                               |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-text-baseline](./multimodal-asr/task-261123214539-text-baseline/task.md)                               | 選んだ認識器と後段モデルを実ブラウザーで確認する | `task-261123214537-recognizer-layouts` (open), `task-261128180226-gemma-recognizer-integration` (open) |
-| [multimodal-asr](./multimodal-asr/index.md) | [task-261128180226-gemma-recognizer-integration](./multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md) | Gemma確定転写とCPU暫定字幕を既存チャットへつなぐ | `task-261123214537-recognizer-layouts` (open)                                                          |
+| カテゴリ                                    | タスク                                                                                                                    | タイトル                                         | 依存状況                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-select-chat-input](./multimodal-asr/task-261123214539-select-chat-input/task.md)                       | 実測からチャットの構成を選び切り戻しを確かめる   | `task-261123214539-text-baseline` (open)                |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261123214539-text-baseline](./multimodal-asr/task-261123214539-text-baseline/task.md)                               | 選んだ認識器と後段モデルを実ブラウザーで確認する | `task-261128180226-gemma-recognizer-integration` (open) |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261128180226-gemma-recognizer-integration](./multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md) | Gemma確定転写とCPU暫定字幕を既存チャットへつなぐ | 解決済み（着手可）                                      |
 
 ### blocked（停止中） — 3 件
 
@@ -43,7 +42,7 @@
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
 | [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 55   | 55   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
-| [multimodal-asr](./multimodal-asr/index.md)                                 | 4    | 0      | 13   | 25   |
+| [multimodal-asr](./multimodal-asr/index.md)                                 | 3    | 0      | 14   | 25   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 9    | 9    |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |

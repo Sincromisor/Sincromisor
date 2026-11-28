@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/discovery"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
 )
@@ -58,15 +59,16 @@ type SetFactory interface {
 }
 
 // NewSetFactory は本番用factoryを作る。resolverはserviceごとに異なるendpointを選択でき、
-// nowはExtractor初期化だけに用いる。
-func NewSetFactory(resolver discovery.Resolver, logger *slog.Logger, now func() time.Time) (SetFactory, error) {
+// layoutは新規・再接続に共通の認識器割当、nowはExtractor初期化に用いる。
+func NewSetFactory(layout config.RecognizerLayout, resolver discovery.Resolver, logger *slog.Logger, now func() time.Time) (SetFactory, error) {
 	if resolver == nil || logger == nil || now == nil {
 		return nil, errors.New("pipeline client set dependencies must not be nil")
 	}
-	return &setFactory{resolver: resolver, logger: logger, now: now}, nil
+	return &setFactory{layout: layout, resolver: resolver, logger: logger, now: now}, nil
 }
 
 type setFactory struct {
+	layout   config.RecognizerLayout
 	resolver discovery.Resolver
 	logger   *slog.Logger
 	now      func() time.Time

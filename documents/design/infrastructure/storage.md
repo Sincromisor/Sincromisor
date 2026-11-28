@@ -22,6 +22,14 @@
 - SeaweedFS
     - 認識音声・認識結果と音声合成キャッシュを保存する。運用ログはVictoriaLogsへ保存する。
 
+## CPU認識器のモデル
+
+CPU認識器はKodamaの固定資材をイメージ内の`/opt/sincromisor/models/kodama`へ配置する。
+ビルドと起動時にハッシュを確認し、起動時には取得しない。モデル用の永続マウントは不要である。
+`SINCRO_CPU_RECOGNIZER_MODEL_DIR`を変更する場合も固定資材一式が必要で、空のディレクトリでは起動を失敗させる。
+NeMoのキャッシュとは分離し、配置の切替でキャッシュを削除しない。
+認識JSONと音声は既存と同じ保存処理・S3バケットを使う。
+
 ## モデルキャッシュ
 
 認識サービスのNeMoは `load_model()` → `from_pretrained()`でモデルを解決する。

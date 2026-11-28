@@ -45,36 +45,15 @@
 | `cpu-chat`（チャット専用試作） | `chat`             | `SpeechRecognizerCPU`                                           |
 | `hybrid`（両モード試作）       | `chat`、`sincro`   | `chat` は `SpeechRecognizerCPU`、`sincro` は `SpeechRecognizer` |
 
-現在切り替わるのは会話モードの提供可否である。CPU認識器の起動・監視と、Goから実際にその認識器を呼ぶ処理は未実装であり、対応タスクは比較待ちである。配布構成で会話するときは `current` を使う。
-
 ### 認識器の起動・監視への受け渡し
 
-以下はCPU構成を選んだ場合に具体化する参考案である。
+起動・監視・実接続も上表に従う。Composeは両認識サービスの定義を保持し、配置ごとの`!override`で
+選択した認識器と専用Consulエージェントだけを`full` / `backend`へ含める。
+設定例、分散時の公開先、旧配置の停止方法は[Compose設計](../../design/infrastructure/compose.md#認識器の配置)を参照する。
+分散配置では各ホストに同じ配置値を渡す。CPUが不在の場合はNeMoへ代替接続せず、接続・監視とも失敗とする。
+[Consul設計](../../design/infrastructure/consul.md#認識器の探索)に登録・探索・監視の契約を定める。
 
-現行の [NeMo](../../../compose/speech-recognizer.yml) は `full` と `backend` の両方で起動する。試作配置の導入時には、両認識サービスの `profiles` を次のファイルから継承する。NeMo は `extends.service: ${SINCRO_RECOGNIZER_LAYOUT:-current}-nemo`、CPU は末尾を `-cpu` として参照する。サービス本体に付いている `full` と `backend` は継承先へ移す。残すとプロファイルが結合され、チャット専用でもNeMoが起動する。
-
-```yaml
-# 認識サービスの extends.file から参照する配置別の定義案
-services:
-    current-nemo: &enabled { profiles: [full, backend] }
-    current-cpu: &disabled { profiles: [asr-inactive] }
-    cpu-chat-nemo: *disabled
-    cpu-chat-cpu: *enabled
-    hybrid-nemo: *enabled
-    hybrid-cpu: *enabled
-```
-
-利用者はホストの役割に応じて既存の `COMPOSE_PROFILES` を指定する。認識器用に有効化する追加プロファイルはない。`asr-inactive` は通常起動に含めない内部用の値である。分散配置では各ホストに同じ配置値を渡す。[監視プロセス](../../../Docker/consul/bandog.sh)には `SINCRO_RECOGNIZER_LAYOUT` を環境変数で渡し、上表のサービス名を重複を除いて必須監視する。
-
-配布用設定とこの継承案を組み合わせ、CPUの定義を構成検査用の仮サービスに置き換えて `docker compose config` を確認した。表は各プロファイルで選ばれた認識サービスを示す。抽出・合成・保存・Consulを含むその他のサービス集合は、同じホスト役割の現行構成と一致した。
-
-| 配置値     | `full,chat`             | `backend,chat`          | `rtc` |
-| ---------- | ----------------------- | ----------------------- | ----- |
-| `current`  | `speech-recognizer`     | `speech-recognizer`     | なし  |
-| `cpu-chat` | `speech-recognizer-cpu` | `speech-recognizer-cpu` | なし  |
-| `hybrid`   | 両方                    | 両方                    | なし  |
-
-Goを含む構成では起動引数、監視を含む構成では監視用の環境変数にも各行と同じ配置値が展開された。CPUサービスと監視処理を実装した段階で、Consulへの登録・実接続と照合する。NeMo停止によるVRAMの削減はチャット専用配置で測り、両モードの試作では常駐するNeMoも含めて測る。
+NeMo停止による資源の変化はチャット専用配置で測り、両モードの試作では常駐するNeMoも含めて測る。
 
 ## リアルタイム処理の範囲
 

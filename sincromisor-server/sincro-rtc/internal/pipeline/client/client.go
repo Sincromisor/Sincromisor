@@ -25,7 +25,7 @@ type Service string
 const (
 	// ServiceExtractor は discovery.ServiceExtractor と同じ wire service 名である。
 	ServiceExtractor Service = Service(discovery.ServiceExtractor)
-	// ServiceRecognizer は discovery.ServiceRecognizer と同じ wire service 名である。
+	// ServiceRecognizer は配置によらず認識段階を識別する論理名である。
 	ServiceRecognizer Service = Service(discovery.ServiceRecognizer)
 	// ServiceProcessor は discovery.ServiceProcessor と同じ wire service 名である。
 	ServiceProcessor Service = Service(discovery.ServiceProcessor)
@@ -67,11 +67,13 @@ type Event struct {
 // duration は test で短縮できるよう正数を受ける。production 既定値は dial=5s、write=5s、
 // close=2sであり、read/write limit は service 固定で公開しない。
 type Config struct {
-	SessionID    string
-	TalkMode     string
-	DialTimeout  time.Duration
-	WriteTimeout time.Duration
-	CloseTimeout time.Duration
+	// RecognizerService は配置から選んだ探索名であり、他の段階では使用しない。
+	RecognizerService discovery.Service
+	SessionID         string
+	TalkMode          string
+	DialTimeout       time.Duration
+	WriteTimeout      time.Duration
+	CloseTimeout      time.Duration
 }
 
 // production既定値はDefaultConfigだけが組み立て、各constructorはtest overrideを含め正数か検証する。
@@ -87,11 +89,12 @@ const (
 // 明示overrideできるが、zero/負数はconstructorで拒否される。
 func DefaultConfig(sessionID, talkMode string) Config {
 	return Config{
-		SessionID:    sessionID,
-		TalkMode:     talkMode,
-		DialTimeout:  defaultDialTimeout,
-		WriteTimeout: defaultWriteTimeout,
-		CloseTimeout: defaultCloseTimeout,
+		RecognizerService: discovery.ServiceRecognizer,
+		SessionID:         sessionID,
+		TalkMode:          talkMode,
+		DialTimeout:       defaultDialTimeout,
+		WriteTimeout:      defaultWriteTimeout,
+		CloseTimeout:      defaultCloseTimeout,
 	}
 }
 

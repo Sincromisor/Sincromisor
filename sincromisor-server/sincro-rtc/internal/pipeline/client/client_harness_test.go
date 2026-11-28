@@ -114,7 +114,8 @@ func fixture(t *testing.T, name string) []byte {
 
 func testConfig(talkMode string) Config {
 	return Config{
-		SessionID: "fixture-session", TalkMode: talkMode,
+		RecognizerService: discovery.ServiceRecognizer,
+		SessionID:         "fixture-session", TalkMode: talkMode,
 		DialTimeout: time.Second, WriteTimeout: time.Second,
 		CloseTimeout: time.Second,
 	}

@@ -18,16 +18,15 @@ NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダ�
 
 ## タスク一覧（自動生成 / 全 25 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
 | タスク                                                                                                     | タイトル                                         | 判定 | 依存                                                                                                                                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md)                     | 配置に応じて認識器の起動・監視・接続先をそろえる | —    | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`                                                                                                                                                 |
 | [task-261123214539-select-chat-input](./task-261123214539-select-chat-input/task.md)                       | 実測からチャットの構成を選び切り戻しを確かめる   | —    | `task-261123214539-text-baseline`, `task-261124002927-asr-llm-recovery`, `task-261126011808-gemma-multimodal-comparison`, `task-261124002926-asr-llm-memory`                                                              |
 | [task-261123214539-text-baseline](./task-261123214539-text-baseline/task.md)                               | 選んだ認識器と後段モデルを実ブラウザーで確認する | —    | `task-261124002927-asr-llm-recovery`, `task-261126011808-browser-measurement-validity`, `task-261123215127-browser-measurement`, `task-261123214537-recognizer-layouts`, `task-261128180226-gemma-recognizer-integration` |
 | [task-261128180226-gemma-recognizer-integration](./task-261128180226-gemma-recognizer-integration/task.md) | Gemma確定転写とCPU暫定字幕を既存チャットへつなぐ | —    | `task-261124002927-asr-llm-recovery`, `task-261123214536-cpu-recognizer`, `task-261123214537-recognizer-layouts`                                                                                                          |
 
-### done（完了） — 13 件
+### done（完了） — 14 件
 
 | タスク                                                                                                     | タイトル                                                  | 判定    | 依存                                                                                   |
 | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------- |
@@ -36,6 +35,7 @@ NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダ�
 | [task-261123214536-cpu-recognizer](./task-261123214536-cpu-recognizer/task.md)                             | CPU認識器を接続し確定字幕と録音を保存する                 | ✅ PASS | `task-261124002927-asr-llm-recovery`                                                   |
 | [task-261123214536-gemma-audio-probe](./task-261123214536-gemma-audio-probe/task.md)                       | 対応する投影器でGemmaの音声理解とツール呼び出しを確かめる | ✅ PASS | `task-261123214535-comparison-inputs`                                                  |
 | [task-261123214536-mode-capabilities](./task-261123214536-mode-capabilities/task.md)                       | 会話モードの提供可否をGoと設定画面で共有する              | ✅ PASS | —                                                                                      |
+| [task-261123214537-recognizer-layouts](./task-261123214537-recognizer-layouts/task.md)                     | 配置に応じて認識器の起動・監視・接続先をそろえる          | ✅ PASS | `task-261123214536-cpu-recognizer`, `task-261123214536-mode-capabilities`              |
 | [task-261123215127-browser-measurement](./task-261123215127-browser-measurement/task.md)                   | 実サービスのブラウザー会話を自動再生し比較指標を採取する  | ✅ PASS | `task-261123214535-comparison-inputs`                                                  |
 | [task-261124000346-compare-asr-engines](./task-261124000346-compare-asr-engines/task.md)                   | 日本語認識の精度・処理性能・必要機材を三方式で比較する    | ✅ PASS | `task-261124000346-gemma-transcription`, `task-261123214536-cpu-caption-probe`         |
 | [task-261124000346-gemma-transcription](./task-261124000346-gemma-transcription/task.md)                   | Gemma 4の日本語文字起こしを共通音声で測る                 | ✅ PASS | `task-261123214535-comparison-inputs`                                                  |

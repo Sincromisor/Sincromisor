@@ -3,11 +3,18 @@ package client
 import (
 	"context"
 	"errors"
+
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/discovery"
 )
 
 // Connect は4 serviceを順に接続し、途中の失敗時は構築済み接続を逆順に閉じる。
 func (f *setFactory) Connect(ctx context.Context, sessionID, talkMode string) (result Set, err error) {
 	cfg := DefaultConfig(sessionID, talkMode)
+	// 提供しないモードは通信前に拒否し、再接続も同じ配置から選び直す。
+	cfg.RecognizerService = discovery.Service(f.layout.RecognizerFor(talkMode))
+	if cfg.RecognizerService == "" {
+		return nil, errors.New("talk mode has no recognizer in this layout")
+	}
 	connectCtx, cancel := context.WithCancel(ctx)
 	set := &connectionSet{cancel: cancel, closeDone: make(chan struct{})}
 	// 後続のresolve/dialが取消で終わっても、最初の公開前切断を原因として返す。

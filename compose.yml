@@ -8,7 +8,11 @@ include:
     - compose/frontend.yml
     - compose/sincro-rtc.yml
     - compose/speech-extractor.yml
-    - compose/speech-recognizer.yml
+    # 配置別ファイルはプロファイルを置換し、非選択の認識器をfull/backendから外す。
+    - path:
+          - compose/speech-recognizer.yml
+          - compose/speech-recognizer-cpu.yml
+          - compose/recognizer-layouts/${SINCRO_RECOGNIZER_LAYOUT:-current}.yml
     - compose/text-processor.yml
     - compose/llama-server.yml
     - compose/agent-server.yml

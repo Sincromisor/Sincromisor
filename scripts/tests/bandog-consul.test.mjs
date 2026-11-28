@@ -16,8 +16,8 @@ test("bandogはチャット基盤の未登録・異常を検知し、復旧後�
 	const bandog = `${network}-bandog`;
 	const agent = `${network}-agent`;
 	const llama = `${network}-llama`;
-	const image = "hashicorp/consul:latest";
-	const mockImage = "ghcr.io/sincromisor/agent-server:latest";
+	const image = "hashicorp/consul:2.1.0";
+	const mockImage = "node:24.21.0-bookworm-slim";
 	// 既存ローカルイメージだけを使い、実サービスの停止やモデル取得を避ける。
 	const api = (path) =>
 		docker("exec", consul, "wget", "-qO-", `http://127.0.0.1:8500/v1/${path}`);
@@ -178,3 +178,126 @@ test("bandogはチャット基盤の未登録・異常を検知し、復旧後�
 		docker("network", "rm", network);
 	}
 });
+
+// 実際のConsul DNSで、CPU専用配置はNeMo不在を許し、CPU不在を異常にする。
+for (const layout of ["current", "cpu-chat", "hybrid"]) {
+	test(`bandogの認識器監視は${layout}に従う`, { timeout: 180000 }, async () => {
+		const prefix = `bandog-layout-${process.pid}-${layout}`;
+		const consul = `${prefix}-consul`,
+			monitor = `${prefix}-monitor`;
+		const image = "hashicorp/consul:2.1.0";
+		const wait = async (count) => {
+			for (let i = 0; i < 45; i++) {
+				try {
+					if (
+						docker("exec", monitor, "cat", "/services.status") === String(count)
+					)
+						return;
+				} catch {}
+				await setTimeout(1000);
+			}
+			assert.fail(`配置${layout}の異常件数が${count}にならない`);
+		};
+		const register = (name) => {
+			docker(
+				"exec",
+				consul,
+				"sh",
+				"-c",
+				'printf "%s" "$1" > /tmp/service.json',
+				"sh",
+				JSON.stringify({ service: { name, address: "127.0.0.1", port: 80 } }),
+			);
+			docker(
+				"exec",
+				consul,
+				"consul",
+				"services",
+				"register",
+				"/tmp/service.json",
+			);
+		};
+		docker("network", "create", prefix);
+		try {
+			docker(
+				"run",
+				"-d",
+				"--pull=never",
+				"--name",
+				consul,
+				"--network",
+				prefix,
+				image,
+				"agent",
+				"-dev",
+				"-client=0.0.0.0",
+			);
+			for (let i = 0; i < 30; i++) {
+				try {
+					docker("exec", consul, "consul", "members");
+					break;
+				} catch {
+					await setTimeout(1000);
+				}
+			}
+			for (const name of [
+				"RTCSignalingServer",
+				"SincroFrontend",
+				"SincroRedis",
+				"SincroS3",
+				"SincroVoiceVox",
+				"SpeechExtractor",
+				"TextProcessor",
+				"VoiceSynthesizer",
+				"AgentServer",
+				"LlamaServer",
+				"SincroLogCollector",
+				"SincroLogRouter",
+				"SincroLogs",
+				"SincroLogObserver",
+			])
+				register(name);
+			const recognizers =
+				layout === "current"
+					? ["SpeechRecognizer"]
+					: layout === "cpu-chat"
+						? ["SpeechRecognizerCPU"]
+						: ["SpeechRecognizer", "SpeechRecognizerCPU"];
+			for (const name of recognizers) register(name);
+			docker(
+				"run",
+				"-d",
+				"--pull=never",
+				"--name",
+				monitor,
+				"--network",
+				prefix,
+				"-e",
+				`CONSUL_DNS_ADDR=${consul}:8600`,
+				"-e",
+				`SINCRO_RECOGNIZER_LAYOUT=${layout}`,
+				"-v",
+				`${resolve("Docker/consul/bandog.sh")}:/bandog.sh:ro`,
+				image,
+				"sh",
+				"/bandog.sh",
+			);
+			await wait(0);
+			const target = recognizers.at(-1);
+			docker(
+				"exec",
+				consul,
+				"consul",
+				"services",
+				"deregister",
+				`-id=${target}`,
+			);
+			await wait(1);
+			register(target);
+			await wait(0);
+		} finally {
+			docker("rm", "-f", monitor, consul);
+			docker("network", "rm", prefix);
+		}
+	});
+}

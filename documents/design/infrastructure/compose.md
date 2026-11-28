@@ -32,6 +32,34 @@ READMEは起動と利用できる機能を案内し、内部のモデル形式�
 対象を確認してから起動する。`COMPOSE_PROFILES`が空でプロファイルも指定しなければ、起動対象は0件となる。
 `--profile`と環境変数の併用時の選択範囲は、起動前に `config --services`で確認する。
 
+## 認識器の配置
+
+`SINCRO_RECOGNIZER_LAYOUT`を起動対象、Goの新規・再接続先、提供する会話モード、bandogの監視対象に共通で使う。未指定時は`current`とする。
+
+| 配置       | 起動する認識器 | chat | sincro     |
+| ---------- | -------------- | ---- | ---------- |
+| `current`  | NeMo           | NeMo | NeMo       |
+| `cpu-chat` | CPU            | CPU  | 提供しない |
+| `hybrid`   | NeMoとCPU      | CPU  | NeMo       |
+
+ルートの`include.path`が両サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
+配置ファイルは`!override`で認識器と専用Consulエージェントのプロファイルを置換する。
+非選択のサービスは内部用`recognizer-disabled`だけに属し、`full`や`backend`から起動・ビルドされない。
+両定義を保持するため、`compose/distributed.yml`の公開ポート設定を重ねてもサービス定義が欠けない。
+未知の配置は対応するファイルがなく構成解決に失敗する。
+この結合には`!override`対応のDocker Compose 2.24.4以降を使う（[公式の結合仕様](https://docs.docker.com/reference/compose-file/merge/)）。
+
+ホストの役割を指定する既存の`COMPOSE_PROFILES`は維持する。配置専用の追加プロファイル指定は不要で、
+抽出・合成・保存・初期化・ログ収集の選択は変わらない。チャットには引き続き`chat`も指定する。
+配置を変更するときは旧配置で不要になる認識器と専用エージェントを停止してから新配置を起動する。
+プロファイル変更だけでは既に動いている旧サービスは停止しない。モデル保存領域の削除は不要である。
+
+CPUは`SpeechRecognizerCPU`として専用エージェントへ登録する。内部待受は8003、分散時のホスト公開は8006で、
+NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス内の共通待受設定へ渡し、
+`SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_HOST/PORT`にはGoとConsulから到達できる登録先を指定する。
+分散時は管理IPv4と8006を使う。固定モデルはイメージに含め、空のモデル用ボリュームを重ねない。
+辞書、録音保存、S3認証は共通設定を使う。CPUにはGPUの予約を付けない。
+
 ## チャット用LLM
 
 `compose/llama-server.yml`は `chat`専用で、`full` / `backend` / `rtc`単独の起動範囲を増やさない。
@@ -91,13 +119,13 @@ AgentServerは独立したコンテキストの `.dockerignore`を使う。
 
 S3には検証用構成を含めSeaweedFSを使う。MinIOは利用対象から除外し、旧Compose・Docker定義は削除済みである。
 
-音声認識モデルの指定は `SINCRO_RECOGNIZER_MODEL=nemo`のみ対応する。
+NeMoサービスのモデル指定は `SINCRO_RECOGNIZER_MODEL=nemo`のみ対応する。
 以前の `nue`指定は非互換となり、ビルドでは依存導入前に拒否する。配布イメージも `nemo`を選ぶ。
 `service-initializer`はモデルキャッシュの書込み権限とサービス間認証を準備し、
 認識・テキスト処理・AgentServerが正常終了を待つ。
 会話モデルの取得は `chat`専用の `llama-model-initializer`に分け、
 `backend`単独起動でLLMの取得を要求しない。初期化は既存のcurlイメージとシェルで行う。
-認識モデルは認識サービスが欠損時に取得するため、初回の死活確認には30分の準備時間を設ける。
+NeMoモデルは認識サービスが欠損時に取得するため、初回の死活確認には30分の準備時間を設ける。
 S3用の `s3-credential-initializer`は別ボリュームへキーを生成する。
 `s3-bootstrap`はその正常終了を待って選択されたキーをS3へ反映し、署名付き要求で認証を確認する。
 認識と音声合成は `s3-bootstrap`の正常終了を待ち、同じキーで接続する。

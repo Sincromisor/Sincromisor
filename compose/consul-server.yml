@@ -45,6 +45,7 @@ services:
             - ../Docker/consul/bandog.sh:/bandog.sh:ro
         command: ["/bin/sh", "/bandog.sh"]
         environment:
+            - SINCRO_RECOGNIZER_LAYOUT=${SINCRO_RECOGNIZER_LAYOUT:-current}
             - CONSUL_DNS_ADDR=${SINCRO_CONSUL_SERVER_HOST}:8600
         deploy:
             restart_policy:

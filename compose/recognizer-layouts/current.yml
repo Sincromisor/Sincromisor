@@ -1,0 +1,10 @@
+# 通常のホスト役割は維持し、認識器と専用Consulエージェントを同時に切り替える。
+services:
+    speech-recognizer:
+        profiles: !override [full, backend]
+    consul-agent-recognizer:
+        profiles: !override [full, backend]
+    speech-recognizer-cpu:
+        profiles: !override [recognizer-disabled]
+    consul-agent-recognizer-cpu:
+        profiles: !override [recognizer-disabled]
