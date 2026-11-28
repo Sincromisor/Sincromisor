@@ -16,7 +16,17 @@ NeMo＋後段モデル、Kodama＋後段モデル、Gemmaのマルチモーダ�
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 26 件）
+## タスク一覧（自動生成 / 全 31 件）
+
+### open（未完） — 5 件
+
+| タスク                                                                                                 | タイトル                                                              | 判定 | 依存                                                                          |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ---- | ----------------------------------------------------------------------------- |
+| [task-261129024020-parakeet-model-cache](./task-261129024020-parakeet-model-cache/task.md)             | DeNA版Parakeetの固定重みを認識サービスのキャッシュで準備する          | —    | `task-261129021358-compare-nemo-parakeet-asr`                                 |
+| [task-261129024021-parakeet-capacity-decision](./task-261129024021-parakeet-capacity-decision/task.md) | 会話モデルと同居するParakeetのGPU使用量を測り配布既定の採否を判断する | —    | `task-261129024021-parakeet-dialogue`                                         |
+| [task-261129024021-parakeet-dialogue](./task-261129024021-parakeet-dialogue/task.md)                   | Parakeetで実声の短い返事と雑音・長尺のブラウザー字幕を確認する        | —    | `task-261129024021-parakeet-selection`                                        |
+| [task-261129024021-parakeet-selection](./task-261129024021-parakeet-selection/task.md)                 | 既存のGPU認識サービスでParakeetを選択できるようにする                 | —    | `task-261129024020-parakeet-model-cache`, `task-261129024021-parakeet-worker` |
+| [task-261129024021-parakeet-worker](./task-261129024021-parakeet-worker/task.md)                       | 累積音声をTDTで認識するParakeetワーカーを追加する                     | —    | `task-261129021358-compare-nemo-parakeet-asr`                                 |
 
 ### done（完了） — 18 件
 

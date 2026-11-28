@@ -4,7 +4,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 3 件）
+## 進行中タスク（open 5 件 / blocked 3 件）
+
+### open（未完） — 5 件
+
+| カテゴリ                                    | タスク                                                                                                                | タイトル                                                              | 依存状況                                                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024020-parakeet-model-cache](./multimodal-asr/task-261129024020-parakeet-model-cache/task.md)             | DeNA版Parakeetの固定重みを認識サービスのキャッシュで準備する          | 解決済み（着手可）                                                                          |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-capacity-decision](./multimodal-asr/task-261129024021-parakeet-capacity-decision/task.md) | 会話モデルと同居するParakeetのGPU使用量を測り配布既定の採否を判断する | `task-261129024021-parakeet-dialogue` (open)                                                |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-dialogue](./multimodal-asr/task-261129024021-parakeet-dialogue/task.md)                   | Parakeetで実声の短い返事と雑音・長尺のブラウザー字幕を確認する        | `task-261129024021-parakeet-selection` (open)                                               |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-selection](./multimodal-asr/task-261129024021-parakeet-selection/task.md)                 | 既存のGPU認識サービスでParakeetを選択できるようにする                 | `task-261129024020-parakeet-model-cache` (open), `task-261129024021-parakeet-worker` (open) |
+| [multimodal-asr](./multimodal-asr/index.md) | [task-261129024021-parakeet-worker](./multimodal-asr/task-261129024021-parakeet-worker/task.md)                       | 累積音声をTDTで認識するParakeetワーカーを追加する                     | 解決済み（着手可）                                                                          |
 
 ### blocked（停止中） — 3 件
 
@@ -14,7 +24,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 749 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 754 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -34,7 +44,7 @@
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
 | [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 55   | 55   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
-| [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 18   | 26   |
+| [multimodal-asr](./multimodal-asr/index.md)                                 | 5    | 0      | 18   | 31   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 9    | 9    |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |

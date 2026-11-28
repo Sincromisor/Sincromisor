@@ -1,0 +1,14 @@
+id: task-261129024020-parakeet-model-cache
+title: DeNA版Parakeetの固定重みを認識サービスのキャッシュで準備する
+category: multimodal-asr
+status: open
+depends_on:
+  - task-261129021358-compare-nemo-parakeet-asr
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-11-29
+closed_at: null
+legacy_ids: []
