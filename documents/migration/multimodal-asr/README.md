@@ -2,15 +2,17 @@
 
 ## 目的
 
-日本語を文字に起こす認識器として、NeMo、CPU 認識器、Gemma 4 E2B を比較する。まず同じ発話の正解原稿と認識文を照合し、認識処理の時間と必要な機材を測る。認識器が占有する GPU メモリを減らす目的の一つは、同じ機材でより大きな Gemma 4 や別のローカル言語モデルを後段に使うことである。実際に同時稼働できる組について、認識精度の差が意図理解・聞き返し・応答待ちにどう表れるかを比較して決める。[音声認識器の比較方法](validation.md#音声認識器の選定)
+日本語を文字に起こす認識器として、NeMo、CPU 認識器、Gemma 4 E2B/E4B を比較する。まず同じ発話の正解原稿と認識文を照合し、認識処理の時間と必要な機材を測る。認識器が占有する GPU メモリを減らす目的の一つは、同じ機材でより大きな Gemma 4 や別のローカル言語モデルを後段に使うことである。実際に同時稼働できる組について、認識精度の差が意図理解・聞き返し・応答待ちにどう表れるかを比較して決める。[音声認識器の比較方法](validation.md#音声認識器の選定)
 
-## 再評価の範囲
+## 比較結果と実装範囲
 
-配布既定は **NeMoの確定文→Gemma 4 E2B Q4_0** である。これは評価中の暫定継続であり、三系統を比較し終えた採否ではない。E2B/E4Bの限定した測定は保持し、CPUで空いたGPU予算を使う強化候補と、Gemmaのマルチモーダル機能の比較を続ける。[全体の比較表と完了条件](../../../tasks/multimodal-asr/task-261123214539-select-chat-input/task.md)
+配布既定は **NeMoの確定文→Gemma 4 E2B Q4_0** を継続する。三系統を比較した[最終判断](../../../tasks/multimodal-asr/task-261123214539-select-chat-input/task.md#選択結果)に基づく。Qwen3-14Bによる意図保持の改善は確認したが、品質と同時負荷を合わせた配布変更は採用しない。現行にも未実行の成立断言があり、継続は品質保証ではない。
 
-[資源に合う候補](../../../tasks/multimodal-asr/task-261126011807-resource-aware-candidates/task.md)を選び、NeMo・Kodama・Gemmaを横比較する。Gemmaでは転写→テキスト応答と音声→直接応答を分け、同じ本体の共有と別モデルの併用、単体と補助字幕付きの構成を識別する。[Gemmaの比較](../../../tasks/multimodal-asr/task-261126011808-gemma-multimodal-comparison/task.md)
+[固定した12構成](../../../tasks/multimodal-asr/task-261126011807-resource-aware-candidates/comparison-plan.md)では、Gemmaの転写→文字応答と音声→直接応答、共有本体と別モデルを分けた。補助字幕付きは追加の別構成として確認した。直接応答はE2B/E4B・2生成条件で契約未達を確認し、転写経由を代表として製品へ接続した。[Gemmaの比較](../../../tasks/multimodal-asr/task-261126011808-gemma-multimodal-comparison/task.md)
 
-[品質比較の結論](../../../tasks/multimodal-asr/task-261124002927-asr-llm-recovery/task.md#再比較の結論と統合対象)から、CPU認識器と配置、および[CPU暫定字幕とGemma確定転写の統合](../../../tasks/multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md)を進める。ブラウザーでは現行NeMo＋E2B、NeMo＋Q14、Kodama＋E4B/Q14、補助字幕付きGemma E4B転写＋Q14を比較する。以下の音声直接入力・配置・図は旧E2B＋CPU字幕の試作案であり、Gemma単体案を含む再評価の設計を固定するものではない。選ぶ構成の字幕・履歴・保存の担当を確認し、必要な製品接続を実装してから実ブラウザーで判断する。
+CPU認識器・配置と、[CPU暫定字幕とGemma確定転写](../../../tasks/multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md)は実装済みである。[実ブラウザー比較](../../../tasks/multimodal-asr/task-261123214539-text-baseline/task.md)で、NeMo＋E2B/Q14、Kodama＋E4B/Q14、補助字幕付きGemma E4B転写＋Q14を、字幕・履歴・録音・実ツール・合成と再生まで確認した。初期化・キャッシュ条件、欠測と採用原本を分け、無効試行をモデルの不適格へ数えていない。
+
+以下の音声直接入力・図は旧E2B＋CPU字幕の試作案として保持する。実装済みのGemma経路は専用サービスによる確定転写であり、この直接入力案を製品採用したものではない。
 
 ## 音声から直接返答するチャットの試作案
 
@@ -59,7 +61,7 @@ NeMo停止による資源の変化はチャット専用配置で測り、両モ�
 
 ## リアルタイム処理の範囲
 
-試作には現行のGo/PionとMastraの標準HTTP経路を使う。システムが発話の終端を判定した時点で音声をまとめてGemmaへ渡し、生成できた部分から返答を出力する。Mastraからモデルへの音声転送とツール往復は模擬モデルで確認した。[会話試験の結果](validation.md#会話経路で確認した結果)に基づき、旧E2B設定での直接返答案は見送った。現在は候補と条件を再選定し、転写を経由する案と直接返答する案の両方を評価する。
+試作には現行のGo/PionとMastraの標準HTTP経路を使う。システムが発話の終端を判定した時点で音声をまとめてGemmaへ渡し、生成できた部分から返答を出力する。Mastraからモデルへの音声転送とツール往復は模擬モデルで確認した。[会話試験の結果](validation.md#会話経路で確認した結果)に基づき、旧E2B設定での直接返答案は見送った。再比較でも転写経由と直接返答を分け、固定条件での直接返答は採用を見送った。転写経由の製品接続は上記の実装範囲を参照する。
 
 第一声までの時間は、利用者の最後の有声音からシステムが発話の終端を判定するまでと、その判定からブラウザーで返答の再生が始まるまでに分けて測る。後者の待ち時間の主な原因が音声の一括処理にあると分かった場合は、発話中から音声を順次GPUへ送る方式と比較する。
 
@@ -67,8 +69,8 @@ llama.cpp上流では2026年11月9日にGemma 4の逐次音声入力が統合さ
 
 発話途中の言い直しを反映できるよう、逐次入力でもMastraがツールを実行するのは、システムが利用者の発話の終端を判定した後とする。利用者の割り込みでキャラクターの発声を止めるには、生成中の返答を取り消し、合成を待っている句を破棄する必要がある。すでにブラウザーに届いた返答音声も、再生中なら停止し、再生待ちなら破棄する。
 
-## モデルと実装後の文書
+## モデルと実装契約
 
-ローカルで使っているGemma本体と同じリビジョンから、音声入力用の投影器（`mmproj`）を追加で取得し、動作を確認する。候補としている投影器のQ8版は配布ファイルのサイズが557 MBである。VRAM使用量の増減は、投影器・推論バッファ・会話履歴を含めてGPU全体で測る。[モデルの配布ファイル](https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/tree/b4243c156154b6dca9324415f8c7ccc098b4aed1)（2026-11-23参照）・[現行のモデル取得と保存](../../design/infrastructure/storage.md)
+返答モデルは、登録済みの固定版・量子化・SHA-256とAPI別名の組で選択する。Gemma確定転写には専用の本体・対応投影器を使い、返答側のモデルと混同しない。任意ファイル指定から登録済み資材へ制限した設定上の非互換と選択方法は[モデル取得・保存](../../design/infrastructure/storage.md)と[Compose](../../design/infrastructure/compose.md)を参照する。
 
-実装採用時には、[Goと下流サービスの契約](../../design/contracts/audio-pipeline-websocket.md)、[フロントエンドのRTC契約](../../design/contracts/frontend-rtc.md)、[TextProcessor](../../design/backend/services/text-processor.md)、[AgentServer](../../design/backend/services/agent-server.md)、[Compose](../../design/infrastructure/compose.md)に確定した動作を反映する。
+現在の動作は[Goと下流サービス](../../design/contracts/audio-pipeline-websocket.md)、[フロントエンドのRTC](../../design/contracts/frontend-rtc.md)、[認識サービス](../../design/backend/services/speech-recognizer.md)、[TextProcessor](../../design/backend/services/text-processor.md)、[AgentServer](../../design/backend/services/agent-server.md)に反映済みである。
