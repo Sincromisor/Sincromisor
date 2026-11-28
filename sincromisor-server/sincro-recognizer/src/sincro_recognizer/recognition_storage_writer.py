@@ -10,7 +10,7 @@ from pathlib import Path
 from sincro_config.runtime_diagnostics import failure_fields
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 
-from .SpeechRecognizerNemo.SpeechRecognizerS3Client import SpeechRecognizerS3Client
+from .recognizer_s3_client import SpeechRecognizerS3Client
 
 
 class RecognitionStorageWriter:

@@ -1,0 +1,124 @@
+================================================================================
+NOTICE
+================================================================================
+
+Copyright (c) 2026 yousan (https://huggingface.co/ayousanz)
+
+This model is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This NOTICE file is provided under Section 4(d) of the Apache License 2.0 and
+must be retained in redistributions of this model or works derived from it.
+
+
+--------------------------------------------------------------------------------
+1. BASE MODEL ATTRIBUTION  (required - MIT)
+--------------------------------------------------------------------------------
+
+This model was produced by full fine-tuning of:
+
+    moonshine-ai/moonshine-streaming-small
+    https://huggingface.co/moonshine-ai/moonshine-streaming-small
+    License: MIT
+    sha: 2c036506f23a09c18df5a50057599ba6d9280999
+
+    (Formerly published as UsefulSensors/moonshine-streaming-small. The Hugging
+    Face organization was renamed to moonshine-ai; the old id redirects to the
+    new one. The weights and the MIT license are unchanged - verified 2026-08-22.
+    Training for this model used those same weights.)
+
+The tokenizer and the model architecture are carried over from that model
+without modification, so MIT-licensed material from Useful Sensors, Inc. is
+redistributed as part of this repository. The MIT License requires that its
+copyright and permission notice accompany such redistribution:
+
+    MIT License
+
+    Copyright (c) 2025 Useful Sensors, Inc. (dba Moonshine AI)
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+
+--------------------------------------------------------------------------------
+2. WHAT WAS CHANGED  (required - Apache License 2.0, Section 4(b))
+--------------------------------------------------------------------------------
+
+Relative to the base model, the following was changed:
+
+  - All weights were updated by full fine-tuning on Japanese speech
+    (ReazonSpeech v2 "all", 35,000 hours, 2 epochs).
+  - No change was made to the architecture, the vocabulary, or the tokenizer.
+  - ONNX / ORT graphs were newly exported from the fine-tuned weights and are
+    distributed alongside them.
+
+Nothing else in the base model was modified.
+
+
+--------------------------------------------------------------------------------
+3. TRAINING DATA ATTRIBUTION
+--------------------------------------------------------------------------------
+
+    ReazonSpeech v2 (reazon-research/reazonspeech)
+    https://huggingface.co/datasets/reazon-research/reazonspeech
+    License: Community Data License Agreement - Sharing, Version 1.0
+             (CDLA-Sharing-1.0)
+
+No other corpus was used to train the distributed weights.
+
+CDLA-Sharing-1.0 Section 3.5 states: "This Agreement imposes no obligations or
+restrictions on Your Use or Publication of Results." Trained model weights are
+Results within the meaning of Section 1.11. This attribution is therefore given
+as good practice, not as a license obligation, and it does NOT place
+CDLA-Sharing-1.0 terms on users of this model.
+
+
+--------------------------------------------------------------------------------
+4. PATENT GRANT - SCOPE  (read this before relying on it)
+--------------------------------------------------------------------------------
+
+The patent license in Section 3 of the Apache License 2.0 is granted by the
+contributors to THIS work - that is, by the copyright holder named above, and it
+covers the contribution made here (the Japanese fine-tuning and the exported
+ONNX / ORT graphs).
+
+The base model is distributed under the MIT License, which is silent on patents.
+Useful Sensors, Inc. has therefore NOT granted any patent license covering the
+underlying Moonshine architecture, and no such grant is or can be conveyed by
+this repository. Do not read Apache-2.0 Section 3 as covering the base
+architecture.
+
+
+--------------------------------------------------------------------------------
+5. NAME AND TRADEMARK
+--------------------------------------------------------------------------------
+
+This is an INDEPENDENT model. It is not produced, endorsed, or supported by
+Moonshine AI / Useful Sensors, Inc.
+
+"Moonshine" is used in this repository only to identify the base model, as
+required for attribution under the MIT License. No trademark rights are claimed
+or granted, and neither the MIT License nor the Apache License 2.0 grants any
+trademark license.
+
+This model is NOT derived from the official Japanese Moonshine models
+(moonshine-tiny-ja / moonshine-base-ja) or from any of their converted or
+quantized variants. Those models are distributed under the Moonshine AI
+Community License (non-commercial, revocable) and were deliberately excluded
+from every part of the training lineage - initial weights, tokenizer, and
+decoder weights alike. They were used only as benchmark baselines, which that
+license explicitly permits ("evaluation and testing").

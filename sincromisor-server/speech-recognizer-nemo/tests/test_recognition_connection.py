@@ -5,9 +5,9 @@ import logging
 
 import pytest
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
-from speech_recognizer_nemo import recognition_connection
-from speech_recognizer_nemo.recognition_connection import recognize_connection
-from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
+from sincro_recognizer import recognition_connection
+from sincro_recognizer.recognition_connection import recognize_connection
+from sincro_recognizer.recognizer_execution import RecognizerExecution
 from starlette.websockets import WebSocketDisconnect
 from test_recognition_storage import request, result
 from test_recognizer_execution import Worker
@@ -58,6 +58,7 @@ def test_disconnect_cancels_running_recognition_and_waits_for_model(empty_frame)
                 assert isinstance(diag.error, WebSocketDisconnect)
                 assert diag.failure["operation"] == "receive"
             assert worker.decoding == "default"
+            assert worker.closed_sessions == 1
         finally:
             worker.release.set()
             await asyncio.gather(connection, return_exceptions=True)
@@ -76,7 +77,13 @@ def test_connection_bounds(monkeypatch, failure):
         diag = diagnostic()
 
         class Execution:
-            async def recognize(self, spe_result):
+            def close(self):
+                pass
+
+            def new_session(self):
+                return self
+
+            async def recognize(self, spe_result, session):
                 calls.append(spe_result)
                 if failure == "queue":
                     await blocker.wait()

@@ -34,14 +34,25 @@ func TestPythonGoldenFixturesDecodeWithProductionCodecs(t *testing.T) {
 		if err != nil {
 			t.Fatalf("DecodeRecognizerResult() error = %v", err)
 		}
-		expected := []RecognitionToken{{Text: "固定", Score: 0.875}, {Text: "文", Score: 0.5}}
+		a, b := 0.875, 0.5
+		expected := []RecognitionToken{{Text: "固定", Score: &a}, {Text: "文", Score: &b}}
 		if len(result.Result) != len(expected) {
 			t.Fatalf("len(Result) = %d, want %d", len(result.Result), len(expected))
 		}
 		for index := range expected {
-			if result.Result[index] != expected[index] {
+			if result.Result[index].Text != expected[index].Text || result.Result[index].Score == nil || *result.Result[index].Score != *expected[index].Score {
 				t.Fatalf("Result[%d] = %+v, want %+v", index, result.Result[index], expected[index])
 			}
+		}
+	})
+
+	t.Run("recognizer missing score", func(t *testing.T) {
+		result, err := DecodeRecognizerResult(readFixture(t, "recognizer_missing_score.msgpack"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Result) != 2 || result.Result[0].Text != "欠測" || result.Result[0].Score != nil || result.Result[1].Score == nil || *result.Result[1].Score != 0 {
+			t.Fatalf("missing and zero scores were conflated: %+v", result.Result)
 		}
 	})
 

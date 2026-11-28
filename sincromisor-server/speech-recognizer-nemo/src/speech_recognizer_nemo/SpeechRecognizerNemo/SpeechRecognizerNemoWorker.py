@@ -8,9 +8,9 @@ from typing import Any
 
 from sincro_config import SincromisorLoggerConfig
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
+from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
+from sincro_recognizer.recognizer_post_processor import RecognizerPostProcessor
 
-from .ProperNounDictionary import ProperNounDictionary
-from .RecognizerPostProcessor import RecognizerPostProcessor
 from .SpeechRecognizerNemo import EncodedAudio, SpeechRecognizerNemo
 
 
@@ -80,6 +80,13 @@ class SpeechRecognizerNemoWorker:
             )
         self.__log_proper_noun_feature_guards()
         self.logger.info("SpeechRecognizerWorker is initialized.")
+
+    def new_session(self) -> SpeechRecognizerNemoWorker:
+        """NeMoは要求ごとに全音声を処理するため、接続固有の復号状態を持たない。"""
+        return self
+
+    def close(self) -> None:
+        """接続固有の状態はない。共有モデルの解放は実行器の終了に委ねる。"""
 
     def recognize(
         self,
@@ -489,7 +496,7 @@ class SpeechRecognizerNemoWorker:
         *,
         encoded: EncodedAudio,
         post_process_result: Any,
-        current_result: tuple[tuple[str, float], ...],
+        current_result: tuple[tuple[str, float | None], ...],
         current_decode_path: str,
     ) -> dict[str, Any] | None:
         """N-best 候補群を辞書観点で再採点し、baseline より良い候補があれば採用する。"""
@@ -674,7 +681,7 @@ class SpeechRecognizerNemoWorker:
     def __build_candidate_trace(
         self,
         *,
-        candidate_result: tuple[tuple[str, float], ...],
+        candidate_result: tuple[tuple[str, float | None], ...],
         raw_text: str,
         post_process_result: Any,
     ) -> dict[str, Any]:
@@ -760,14 +767,16 @@ class SpeechRecognizerNemoWorker:
         return resolved_candidates
 
     @staticmethod
-    def __result_text(result: tuple[tuple[str, float], ...]) -> str:
+    def __result_text(result: tuple[tuple[str, float | None], ...]) -> str:
         """候補列から終端記号を除いたテキストを得る。"""
         return "".join(text for text, _score in result if text != "</s>")
 
     @staticmethod
-    def __primary_score(result: tuple[tuple[str, float], ...]) -> float:
+    def __primary_score(result: tuple[tuple[str, float | None], ...]) -> float:
         """候補列の先頭実テキストの score を代表値として取り出す。"""
         for text, score in result:
             if text != "</s>":
+                if score is None:
+                    raise ValueError("NeMo reranking requires numeric model scores")
                 return float(score)
         return 0.0

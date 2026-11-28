@@ -3,16 +3,16 @@
 ## 要約
 
 - SpeechRecognizerは抽出済み音声区間をテキストへ変換する下流サービスである。
-- NeMoで音声を認識する。コンテナの `SINCRO_RECOGNIZER_MODEL`は `nemo`のみ受け付ける。
+- GPUのNeMoとCPUのKodamaを別サービスとして提供する。既存NeMoコンテナの `SINCRO_RECOGNIZER_MODEL`は `nemo`のみ受け付ける。
 - 固有名詞補強は取り組み計画と辞書契約に分離する。
 
-コンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
+NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
 
 ## 対象範囲
 
 - 対象
     - SpeechRecognizerサービス境界
-    - NeMo音声認識処理の認識結果
+    - NeMo / Kodama音声認識処理の認識結果
     - 確定 / 暫定の扱い
     - 固有名詞補強との接続点
 - 非対象
@@ -37,6 +37,20 @@ Recognizerでも16kHz・モノラル・int16・2バイトと配列の整合、�
 累積PCMは保存側の単独上限と同じ64MiBまでとし、倍増する確保容量も上限内に収める。確定要求の処理終了後は確保した音声を解放する。これらは資源保護の上限であり、GPUで処理可能な長さや認識品質を保証しない。長い音声を黙って切り捨てたり、途中で別発話へ分割したりしない。
 
 受信と認識は同じ接続のTaskGroupで進め、推論待ち中も相手の切断を検出する。受信フレームはGoと同じ1MiB、先読みは1件まで、送信待ちは5秒を上限とする。形式・順序違反と上限超過は接続異常として記録し、Goの既存の世代回復へ渡す。正常なGo経路の差分結合とMessagePack形式は維持する。
+
+## CPU認識と共通処理
+
+`SpeechRecognizerCPU`はKodamaのCPUサービスであり、状態確認は `/api/v1/SpeechRecognizerCPU/statuses`、認識WebSocketは既存と同じ `/api/v1/SpeechRecognizer/recognize` を使う。Consulの登録名をNeMoの `SpeechRecognizer` と分ける。起動配置とGoの探索切替は[配置タスク](../../../../tasks/multimodal-asr/task-261123214537-recognizer-layouts/task.md)で統合する。
+
+入力の累積・接続管理・推論実行器・辞書の表層補正・保存担当は `sincro-recognizer` パッケージに置き、NeMoやTorchを依存に含めない。CPU専用パッケージは `speech-recognizer-cpu`、イメージは `Docker/speech-recognizer-cpu/Dockerfile` から作る。NeMo専用の文脈補強・N-best再デコードはNeMoパッケージに残す。
+
+Kodamaは `ayousanz/kodama-ja-streaming-small@71287e980fff51b1d185c9ab93d5597766aa4e05` の浮動小数点符号器・cross-KVと動的INT8復号器を使う。全ONNX本体・外部重み・tokenizerを固定SHA-256で照合し、CPUExecutionProvider、演算内4・演算間1スレッドに限定する。資材の取得は明示的な準備またはイメージビルド時だけ行い、起動時はローカル照合で失敗させる。`SINCRO_CPU_RECOGNIZER_MODEL_DIR` は資材ディレクトリである。
+
+接続ごとに復号関数・確定済み接頭辞・処理済み標本数を持つ。共通入力が貸す累積PCMの未処理末尾だけを追加するため、差分結合で通番が飛んでも音声を二重投入しない。5秒以上の未確定区間に120ms以上の静音があれば、その中点まで内部復号を確定して接頭辞へ連結する。これは内部の認識区間であり、要求の発話IDと録音の単位は変えない。前後の0.5秒余白と音声長に応じた貪欲生成上限は比較プローブの条件を維持する。
+
+暫定は全文仮説で、空でも同じ識別情報の応答を返す。確定時だけ辞書の表層補正を適用し、完全なPCMと補正後の結果を共通保存担当へ一回渡す。スコアは[欠測契約](../../contracts/audio-pipeline-websocket.md#認識スコアの欠測)に従う。推論例外を最後の暫定文へ置き換えず、接続失敗としてGoへ伝える。確定後は発話状態を初期化し、切断時は実行中推論の回収後に接続固有のPCM・復号状態を閉じる。同じ会話IDの再接続でも状態を共有しない。
+
+CPUで辞書を有効にした場合はCSVの設定・読込み失敗を起動エラーとする。Sudachi初期化失敗時の補正無効化と診断は共通の既存契約に従う。NeMo固有の再デコード設定はCPU側で使わない。
 
 ## 固有名詞認識の補強
 
@@ -63,7 +77,7 @@ CSVの作成・配置・設定・読込み確認は[固有名詞辞書の利用�
 
 ## 運用ログ
 
-認識の運用ログは`recognition_result`へ本文と会話・発話・シーケンスID、確定状態を記録する。`SINCRO_LOG_CONVERSATION_ENABLED=false`では本文イベントを出さず、処理時間と結果だけを残す。補正追跡の運用ログへの重複出力はしない。認識音声・結果ファイルとS3保存はこの設定の対象外である。
+NeMoの運用ログは`recognition_result`へ本文と会話・発話・シーケンスID、確定状態を記録する。`SINCRO_LOG_CONVERSATION_ENABLED=false`では本文イベントを出さず、処理時間と結果だけを残す。補正追跡の運用ログへの重複出力はしない。認識音声・結果ファイルとS3保存はこの設定の対象外である。
 書式・例外情報・設定反映は[ログ基盤](../../infrastructure/logging.md#pythonのjsonl出力)を参照する。
 
 ## 参照

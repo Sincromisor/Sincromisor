@@ -48,6 +48,9 @@ def test_service_entry_diagnostics(
             with diagnostic.operation("send"):
                 await ws.send_bytes(b"secret-audio")
 
+        def new_session(self):
+            return SimpleNamespace(close=lambda: None)
+
         async def recognize(self, **kwargs):
             return SimpleNamespace(to_msgpack=lambda: b"secret-audio")
 

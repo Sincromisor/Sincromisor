@@ -696,7 +696,7 @@ class EncodedReuseTests(unittest.TestCase):
         import asyncio
         import threading
 
-        from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
+        from sincro_recognizer.recognizer_execution import RecognizerExecution
 
         async def run():
             loop = asyncio.get_running_loop()
@@ -724,7 +724,9 @@ class EncodedReuseTests(unittest.TestCase):
                 confirmed=False,
                 voice=np.zeros(8, dtype=np.int16),
             )
-            pending = asyncio.create_task(execution.recognize(request))
+            pending = asyncio.create_task(
+                execution.recognize(execution.worker, request)
+            )
             try:
                 await asyncio.wait_for(started.wait(), 2)
                 pending.cancel()
@@ -735,7 +737,7 @@ class EncodedReuseTests(unittest.TestCase):
                 with self.assertRaises(asyncio.CancelledError):
                     await pending
                 self.assertIsNone(fake.encoded_refs[0]())
-                await execution.recognize(request)
+                await execution.recognize(execution.worker, request)
                 self.assertEqual(len(fake.encoded_refs), 2)
                 self.assertTrue(all(ref() is None for ref in fake.encoded_refs))
             finally:

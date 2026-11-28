@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 from sincro_models import SpeechExtractorResult
-from speech_recognizer_nemo.recognition_storage_writer import RecognitionStorageWriter
+from sincro_recognizer.recognition_storage_writer import RecognitionStorageWriter
 from test_recognition_storage import request, result
 
 
@@ -37,7 +37,7 @@ def test_s3_preparation_failure_keeps_local_and_retries_next_job(
         return s3
 
     monkeypatch.setattr(
-        "speech_recognizer_nemo.recognition_storage_writer.shutil.which", lambda _: None
+        "sincro_recognizer.recognition_storage_writer.shutil.which", lambda _: None
     )
     writer = RecognitionStorageWriter(str(tmp_path), prepare)
     for sequence in (1, 2):
@@ -64,7 +64,7 @@ def test_encoder_failure_preserves_json_trace_and_wav(
     s3 = S3()
     writer = RecognitionStorageWriter(str(tmp_path), lambda: s3)
     monkeypatch.setattr(
-        "speech_recognizer_nemo.recognition_storage_writer.shutil.which",
+        "sincro_recognizer.recognition_storage_writer.shutil.which",
         lambda _: "opusenc",
     )
 
@@ -94,7 +94,7 @@ def test_invalid_session_id_cannot_write_local(tmp_path, monkeypatch, session_id
     s3 = S3()
     writer = RecognitionStorageWriter(str(tmp_path / "records"), lambda: s3)
     monkeypatch.setattr(
-        "speech_recognizer_nemo.recognition_storage_writer.shutil.which", lambda _: None
+        "sincro_recognizer.recognition_storage_writer.shutil.which", lambda _: None
     )
     audio = request()
     audio.session_id = session_id
@@ -124,7 +124,7 @@ def test_existing_symlink_cannot_redirect_any_local_artifact(
         stamp = datetime.fromtimestamp(audio.start_at).strftime("%Y%m%d_%H%M%S.%f")
         (directory / f"{audio.speech_id:06d}_{stamp}{suffix}").symlink_to(protected)
     monkeypatch.setattr(
-        "speech_recognizer_nemo.recognition_storage_writer.shutil.which", lambda _: None
+        "sincro_recognizer.recognition_storage_writer.shutil.which", lambda _: None
     )
     s3 = S3()
     writer = RecognitionStorageWriter(str(root), lambda: s3)

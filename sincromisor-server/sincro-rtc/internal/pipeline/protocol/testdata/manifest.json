@@ -23,6 +23,18 @@
     "sha256": "8628ea174aa3fcc03465a0d258c224566f94c19f650e51c343973101d9418700",
     "wire_direction": "Python -> Go"
   },
+  "recognizer_missing_score.msgpack": {
+    "byte_length": 112,
+    "consumer": "Go RTC pipeline",
+    "major_fields": [
+      "speech_id",
+      "confirmed",
+      "result"
+    ],
+    "producer": "SpeechRecognizer",
+    "sha256": "26dca750fc545b33cfc033904f3a45ec36f454919fc39495f1767fe008b237d0",
+    "wire_direction": "Python -> Go"
+  },
   "recognizer_result.msgpack": {
     "byte_length": 120,
     "consumer": "Go RTC pipeline",

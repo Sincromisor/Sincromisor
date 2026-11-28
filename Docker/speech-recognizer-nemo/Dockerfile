@@ -77,6 +77,18 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/voice-synthesizer/.python-version \
     ${SINCRO_USER_DIR}/sincromisor-server/voice-synthesizer/
 
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/sincro-recognizer/pyproject.toml \
+    ./sincromisor-server/sincro-recognizer/README.md \
+    ./sincromisor-server/sincro-recognizer/.python-version \
+    ${SINCRO_USER_DIR}/sincromisor-server/sincro-recognizer/
+
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/speech-recognizer-cpu/pyproject.toml \
+    ./sincromisor-server/speech-recognizer-cpu/README.md \
+    ./sincromisor-server/speech-recognizer-cpu/.python-version \
+    ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-cpu/
+
 # ロックの整合性を検証し、外部依存だけを導入する。
 # ソース変更で外部依存を再導入しないよう、ワークスペースの導入は後段へ分ける。
 RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
@@ -155,6 +167,10 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-nemo
 
 USER ${SINCRO_USER_ID}
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/sincro-recognizer \
+    ${SINCRO_USER_DIR}/sincromisor-server/sincro-recognizer
+
 # ソース配置後もロックを検証してワークスペースを導入する。
 RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
     uv sync --locked --group speech-recognizer-nemo

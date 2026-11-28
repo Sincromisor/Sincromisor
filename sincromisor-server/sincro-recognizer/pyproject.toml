@@ -1,0 +1,18 @@
+[project]
+name = "sincro-recognizer"
+version = "2.0.0"
+description = "認識モデル共通の入力・補正・保存"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = ["sincro-config", "sincro-models", "numpy>=2.5.4,<3", "fastapi>=0.163.1", "uvicorn>=0.54.0", "websockets>=17.4", "boto3>=1.44.3", "sudachipy>=0.7.0", "sudachidict-full>=20261015"]
+
+[tool.uv.sources]
+sincro-config = { workspace = true }
+sincro-models = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sincro_recognizer"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

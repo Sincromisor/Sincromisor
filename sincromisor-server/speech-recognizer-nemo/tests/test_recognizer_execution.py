@@ -6,16 +6,24 @@ import threading
 
 import pytest
 from sincro_models import SpeechExtractorResult
-from speech_recognizer_nemo import recognizer_execution
-from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
+from sincro_recognizer import recognizer_execution
+from sincro_recognizer.recognizer_execution import RecognizerExecution
 
 
 class Worker:
+    def close(self):
+        assert self.decoding == "default"
+        self.closed_sessions += 1
+
+    def new_session(self):
+        return self
+
     def __init__(self):
         self.thread = threading.get_ident()
         self.started = threading.Event()
         self.release = threading.Event()
         self.calls = []
+        self.closed_sessions = 0
         self.decoding = "default"
 
     def recognize(self, request):
@@ -42,7 +50,8 @@ def test_serial_execution_cancellation_and_failure(caplog):
         try:
             running = asyncio.create_task(
                 execution.recognize(
-                    SpeechExtractorResult(start_at=0, session_id="first")
+                    execution.worker,
+                    SpeechExtractorResult(start_at=0, session_id="first"),
                 )
             )
             async with asyncio.timeout(3):
@@ -50,7 +59,8 @@ def test_serial_execution_cancellation_and_failure(caplog):
                     await asyncio.sleep(0.001)
             queued = asyncio.create_task(
                 execution.recognize(
-                    SpeechExtractorResult(start_at=0, session_id="cancelled")
+                    execution.worker,
+                    SpeechExtractorResult(start_at=0, session_id="cancelled"),
                 )
             )
             await asyncio.sleep(0)
@@ -68,14 +78,17 @@ def test_serial_execution_cancellation_and_failure(caplog):
             assert worker.decoding == "default"
             with pytest.raises(ValueError, match="decode failed"):
                 await execution.recognize(
-                    SpeechExtractorResult(start_at=0, session_id="failure")
+                    execution.worker,
+                    SpeechExtractorResult(start_at=0, session_id="failure"),
                 )
             assert await asyncio.gather(
                 execution.recognize(
-                    SpeechExtractorResult(start_at=0, session_id="second")
+                    execution.worker,
+                    SpeechExtractorResult(start_at=0, session_id="second"),
                 ),
                 execution.recognize(
-                    SpeechExtractorResult(start_at=0, session_id="third")
+                    execution.worker,
+                    SpeechExtractorResult(start_at=0, session_id="third"),
                 ),
             ) == ["second", "third"]
             assert worker.calls == ["first", "failure", "second", "third"]
@@ -85,7 +98,7 @@ def test_serial_execution_cancellation_and_failure(caplog):
         assert execution.worker is None
         with pytest.raises(RuntimeError, match="closed"):
             await execution.recognize(
-                SpeechExtractorResult(start_at=0, session_id="late")
+                execution.worker, SpeechExtractorResult(start_at=0, session_id="late")
             )
 
     asyncio.run(run())
@@ -102,6 +115,12 @@ def test_wait_and_execution_timing(monkeypatch, caplog, fail):
     monkeypatch.setattr(recognizer_execution, "perf_counter", lambda: next(ticks))
 
     class TimedWorker:
+        def close(self):
+            pass
+
+        def new_session(self):
+            return self
+
         def recognize(self, request):
             if fail:
                 raise ValueError("private-error")
@@ -119,9 +138,12 @@ def test_wait_and_execution_timing(monkeypatch, caplog, fail):
             )
             if fail:
                 with pytest.raises(ValueError, match="private-error"):
-                    await execution.recognize(request)
+                    await execution.recognize(execution.worker, request)
             else:
-                assert await execution.recognize(request) == "private-result"
+                assert (
+                    await execution.recognize(execution.worker, request)
+                    == "private-result"
+                )
         finally:
             execution.close()
 
@@ -149,13 +171,18 @@ def test_capacity_retains_cancelled_queue_slots_and_releases_audio(monkeypatch):
         execution = RecognizerExecution(Worker, max_pending=2)
         worker = execution.worker
         first = asyncio.create_task(
-            execution.recognize(SpeechExtractorResult(session_id="running", start_at=0))
+            execution.recognize(
+                execution.worker,
+                SpeechExtractorResult(session_id="running", start_at=0),
+            )
         )
         try:
             assert await asyncio.to_thread(worker.started.wait, 2)
             queued_request = SpeechExtractorResult(session_id="queued", start_at=0)
             reference = weakref.ref(queued_request)
-            queued = asyncio.create_task(execution.recognize(queued_request))
+            queued = asyncio.create_task(
+                execution.recognize(execution.worker, queued_request)
+            )
             await asyncio.sleep(0)
             queued.cancel()
             with pytest.raises(asyncio.CancelledError):
@@ -167,7 +194,8 @@ def test_capacity_retains_cancelled_queue_slots_and_releases_audio(monkeypatch):
             # 取消済み項目を実行器が回収するまで、再投入で内部キューを膨らませない。
             with pytest.raises(RuntimeError, match="capacity"):
                 await execution.recognize(
-                    SpeechExtractorResult(session_id="full", start_at=0)
+                    execution.worker,
+                    SpeechExtractorResult(session_id="full", start_at=0),
                 )
             worker.release.set()
             assert await first == "running"
@@ -180,11 +208,13 @@ def test_capacity_retains_cancelled_queue_slots_and_releases_audio(monkeypatch):
                 )
                 with pytest.raises(RuntimeError, match="submit failed"):
                     await execution.recognize(
-                        SpeechExtractorResult(session_id="rejected", start_at=0)
+                        execution.worker,
+                        SpeechExtractorResult(session_id="rejected", start_at=0),
                     )
             assert (
                 await execution.recognize(
-                    SpeechExtractorResult(session_id="later", start_at=0)
+                    execution.worker,
+                    SpeechExtractorResult(session_id="later", start_at=0),
                 )
                 == "later"
             )
@@ -192,6 +222,35 @@ def test_capacity_retains_cancelled_queue_slots_and_releases_audio(monkeypatch):
         finally:
             worker.release.set()
             await asyncio.gather(first, return_exceptions=True)
+            execution.close()
+
+    asyncio.run(run())
+
+
+def test_failed_inference_releases_borrowed_pcm_while_exception_is_retained():
+    import gc
+    import weakref
+
+    import numpy as np
+
+    class FailingWorker:
+        def recognize(self, request):
+            raise ValueError("inference failed")
+
+    async def run():
+        execution = RecognizerExecution(FailingWorker)
+        request = SpeechExtractorResult(
+            session_id="failed", start_at=0, voice=np.ones(8000, dtype=np.int16)
+        )
+        voice = weakref.ref(request.voice)
+        try:
+            with pytest.raises(ValueError, match="inference failed") as caught:
+                await execution.recognize(execution.worker, request)
+            del request
+            gc.collect()
+            assert caught.value is not None
+            assert voice() is None
+        finally:
             execution.close()
 
     asyncio.run(run())

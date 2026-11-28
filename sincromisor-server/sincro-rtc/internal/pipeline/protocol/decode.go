@@ -74,9 +74,13 @@ func decodeRecognizerResult(root map[string]any) (RecognizerResult, error) {
 		if !ok {
 			return result, fieldError(model, path+"[0]", "expected string")
 		}
-		score, ok := asFloat(tuple[1])
-		if !ok {
-			return result, fieldError(model, path+"[1]", "expected float")
+		var score *float64
+		if tuple[1] != nil {
+			value, ok := asFloat(tuple[1])
+			if !ok {
+				return result, fieldError(model, path+"[1]", "expected float or nil")
+			}
+			score = &value
 		}
 		result.Result[index] = RecognitionToken{Text: text, Score: score}
 	}

@@ -9,9 +9,9 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
-from speech_recognizer_nemo.recognition_storage import RecognitionStorage
-from speech_recognizer_nemo.recognition_storage_writer import RecognitionStorageWriter
-from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
+from sincro_recognizer.recognition_storage import RecognitionStorage
+from sincro_recognizer.recognition_storage_writer import RecognitionStorageWriter
+from sincro_recognizer.recognizer_execution import RecognizerExecution
 
 
 def request(sequence=1, confirmed=True, size=4):
@@ -61,22 +61,34 @@ def test_slow_storage_releases_model_and_copies_owned_data(max_jobs):
         trace = {"nested": [1]}
 
         class Worker:
+            def close(self):
+                pass
+
+            def new_session(self):
+                return self
+
             def recognize(self, audio):
                 return result(audio), trace
 
         execution = RecognizerExecution(Worker, storage=storage)
         try:
             audio = request()
-            output = await asyncio.wait_for(execution.recognize(audio), 2)
+            output = await asyncio.wait_for(
+                execution.recognize(execution.worker, audio), 2
+            )
             assert await asyncio.to_thread(writer.started.wait, 2)
             assert not writer.saved
             audio.voice[:] = 99
             output.result.clear()
             trace["nested"].append(2)
-            waiting = asyncio.create_task(execution.recognize(request(2)))
+            waiting = asyncio.create_task(
+                execution.recognize(execution.worker, request(2))
+            )
             await asyncio.sleep(0)
             # 保存枠が満杯でも次接続の推論・暫定認識は進む。
-            partial = await asyncio.wait_for(execution.recognize(request(3, False)), 2)
+            partial = await asyncio.wait_for(
+                execution.recognize(execution.worker, request(3, False)), 2
+            )
             assert partial.speech_id == 3
             assert not waiting.done()
             waiting.cancel()
@@ -112,6 +124,12 @@ def test_handoff_failure_preserves_recognition_and_releases_capacity(
         audio = request()
 
         class Worker:
+            def close(self):
+                pass
+
+            def new_session(self):
+                return self
+
             def recognize(self, audio):
                 return result(audio), None
 
@@ -125,7 +143,7 @@ def test_handoff_failure_preserves_recognition_and_releases_capacity(
                         ValueError("private failure")
                     ),
                 )
-                output = await execution.recognize(audio)
+                output = await execution.recognize(execution.worker, audio)
                 assert output.result_text() == "試験"
             assert storage.jobs == 0
             assert storage.bytes == 0
@@ -223,7 +241,7 @@ def test_local_and_s3_share_one_opus_encoding(tmp_path, monkeypatch):
             closed.append(True)
 
     monkeypatch.setattr(
-        "speech_recognizer_nemo.recognition_storage_writer.shutil.which",
+        "sincro_recognizer.recognition_storage_writer.shutil.which",
         lambda _: "opusenc",
     )
     writer = RecognitionStorageWriter(str(tmp_path), S3)
@@ -260,7 +278,7 @@ def test_local_failure_does_not_prevent_s3(monkeypatch, caplog):
     s3 = S3()
     writer = RecognitionStorageWriter("/private-test-path", lambda: s3)
     monkeypatch.setattr(
-        "speech_recognizer_nemo.recognition_storage_writer.shutil.which", lambda _: None
+        "sincro_recognizer.recognition_storage_writer.shutil.which", lambda _: None
     )
     monkeypatch.setattr(
         "pathlib.Path.mkdir",

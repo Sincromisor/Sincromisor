@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from speech_recognizer_nemo.SpeechRecognizerNemo import ProperNounDictionary
+from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
 
 
 class ProperNounDictionaryTest(unittest.TestCase):

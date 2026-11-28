@@ -42,6 +42,12 @@ FIXTURE_METADATA = {
         "wire_direction": "Python -> Go",
         "major_fields": ["speech_id", "confirmed", "result"],
     },
+    "recognizer_missing_score.msgpack": {
+        "producer": "SpeechRecognizer",
+        "consumer": "Go RTC pipeline",
+        "wire_direction": "Python -> Go",
+        "major_fields": ["speech_id", "confirmed", "result"],
+    },
     "text_processor_request.msgpack": {
         "producer": "Go RTC pipeline",
         "consumer": "TextProcessor",
@@ -149,6 +155,14 @@ def build_payloads() -> dict[str, bytes]:
             start_at=1_700_000_000.5,
             confirmed=True,
             result=[("固定", 0.875), ("文", 0.5)],
+        ).to_msgpack(),
+        "recognizer_missing_score.msgpack": SpeechRecognizerResult(
+            session_id="fixture-session",
+            speech_id=42,
+            sequence_id=7,
+            start_at=1_700_000_000.5,
+            confirmed=True,
+            result=[("欠測", None), ("零", 0.0)],
         ).to_msgpack(),
         "text_processor_request.msgpack": TextProcessorRequest(
             session_id="fixture-session",

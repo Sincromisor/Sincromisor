@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from speech_recognizer_nemo.recognition_input import RecognitionInput
+from sincro_recognizer.recognition_input import RecognitionInput
 from test_recognition_storage import request
 
 

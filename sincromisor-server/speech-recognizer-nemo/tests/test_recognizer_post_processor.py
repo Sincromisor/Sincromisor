@@ -5,10 +5,8 @@ from importlib import import_module
 from pathlib import Path
 from unittest.mock import patch
 
-from speech_recognizer_nemo.SpeechRecognizerNemo import (
-    ProperNounDictionary,
-    RecognizerPostProcessor,
-)
+from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
+from sincro_recognizer.recognizer_post_processor import RecognizerPostProcessor
 
 
 class FakeMorpheme:
@@ -47,18 +45,14 @@ class FakeTokenizer:
 
 class RecognizerPostProcessorTest(unittest.TestCase):
     def test_empty_dictionary_does_not_initialize_tokenizer(self) -> None:
-        module = import_module(
-            "speech_recognizer_nemo.SpeechRecognizerNemo.RecognizerPostProcessor"
-        )
+        module = import_module("sincro_recognizer.recognizer_post_processor")
         with patch.object(module, "SudachiDictionary") as dictionary:
             processor = RecognizerPostProcessor(ProperNounDictionary.empty())
         dictionary.assert_not_called()
         self.assertFalse(processor.enabled)
 
     def test_tokenizer_failure_disables_optional_correction(self) -> None:
-        module = import_module(
-            "speech_recognizer_nemo.SpeechRecognizerNemo.RecognizerPostProcessor"
-        )
+        module = import_module("sincro_recognizer.recognizer_post_processor")
         with (
             patch.object(module, "SudachiDictionary", side_effect=OSError("missing")),
             self.assertLogs("sincro.RecognizerPostProcessor", level="WARNING"),
@@ -100,6 +94,19 @@ class RecognizerPostProcessorTest(unittest.TestCase):
         self.assertEqual(len(result.matches), 1)
         self.assertEqual(result.matches[0].surface_after, "Sincromisor")
         self.assertEqual(result.deferred_matches, ())
+
+    def test_correction_preserves_missing_score_in_mixed_result(self) -> None:
+        tokenizer = FakeTokenizer(
+            {
+                "しんくろみそーるです": [
+                    FakeMorpheme("しんくろみそーる", "シンクロミソール"),
+                    FakeMorpheme("です", "デス", pos0="助動詞"),
+                ]
+            }
+        )
+        processor = RecognizerPostProcessor(self.dictionary, tokenizer=tokenizer)
+        result = processor.apply([("しんくろみそーる", None), ("です", 0.9)])
+        self.assertEqual(result.corrected_result, (("Sincromisorです", None),))
 
     def test_apply_does_not_replace_non_boundary_partial_match(self) -> None:
         tokenizer = FakeTokenizer(

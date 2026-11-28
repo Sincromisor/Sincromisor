@@ -1,3 +1,5 @@
+"""確定時の表層補正に用いる辞書CSVを読み、読みと候補の索引を作る。"""
+
 import csv
 import logging
 import unicodedata

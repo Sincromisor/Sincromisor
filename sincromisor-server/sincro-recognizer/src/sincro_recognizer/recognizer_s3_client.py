@@ -1,3 +1,5 @@
+"""認識結果と圧縮音声を既存のS3キーへ保存し、失敗を本文なしで記録する。"""
+
 import io
 import logging
 from datetime import datetime

@@ -1,8 +1,10 @@
+"""同じ読みを持つ固有名詞候補を文脈と優先順位で比較する。"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .ProperNounDictionary import ProperNounDictionaryEntry
+from .proper_noun_dictionary import ProperNounDictionaryEntry
 
 
 @dataclass(frozen=True)

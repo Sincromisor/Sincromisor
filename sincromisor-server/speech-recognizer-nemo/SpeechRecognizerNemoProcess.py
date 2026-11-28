@@ -1,6 +1,5 @@
 """共通JSONL設定でHTTP状態確認と音声パイプラインのWebSocket境界を起動する。"""
 
-import asyncio
 import logging
 import logging.config
 from functools import partial
@@ -8,8 +7,7 @@ from logging import Logger
 from typing import TYPE_CHECKING
 
 import uvicorn
-from fastapi import FastAPI, WebSocket
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 from setproctitle import setproctitle
 from sincro_config import (
     ServiceDescription,
@@ -17,40 +15,37 @@ from sincro_config import (
     ServiceDiscoveryReporter,
     SincromisorLoggerConfig,
 )
-from sincro_config.websocket_diagnostics import WebSocketDiagnostics
-from speech_recognizer_nemo.models import SpeechRecognizerNemoProcessArgument
-from speech_recognizer_nemo.recognition_connection import (
+from sincro_recognizer.recognition_connection import (
     MAX_REQUEST_BYTES,
-    recognize_connection,
 )
+from sincro_recognizer.recognizer_app import create_recognizer_app
+from speech_recognizer_nemo.models import SpeechRecognizerNemoProcessArgument
 
 if TYPE_CHECKING:
-    from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
-from starlette.websockets import WebSocketState
+    from sincro_recognizer.recognizer_execution import RecognizerExecution
 
 
 class SpeechRecognizerNemoProcess:
-    """サービス発見と接続数を管理し、接続処理の失敗を本文なしで記録する。"""
+    """NeMoの起動・サービス発見・実行器と保存担当の終了を管理する。"""
 
     def __init__(self, args: SpeechRecognizerNemoProcessArgument) -> None:
-        """検証済み起動設定を保持し、接続数を初期化する。"""
+        """検証済み起動設定を保持する。接続の生存期間は共通APIへ委ねる。"""
         self.__logger: Logger = logging.getLogger("sincro." + self.__class__.__name__)
         self.__logger.info("===== Starting SpeechRecognizerNemoProcess =====")
         self.__args: SpeechRecognizerNemoProcessArgument = args
-        self.__sessions: int = 0
 
     def start(self) -> None:
         """発見登録後にAPIを起動し、Uvicornでも共通ログ設定を維持する。"""
-        from speech_recognizer_nemo.recognition_storage import RecognitionStorage
-        from speech_recognizer_nemo.recognition_storage_writer import (
+        from sincro_recognizer.recognition_storage import RecognitionStorage
+        from sincro_recognizer.recognition_storage_writer import (
             RecognitionStorageWriter,
         )
-        from speech_recognizer_nemo.recognizer_execution import RecognizerExecution
+        from sincro_recognizer.recognizer_execution import RecognizerExecution
+        from sincro_recognizer.recognizer_s3_client import (
+            SpeechRecognizerS3Client,
+        )
         from speech_recognizer_nemo.SpeechRecognizerNemo import (
             SpeechRecognizerNemoWorker,
-        )
-        from speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerS3Client import (
-            SpeechRecognizerS3Client,
         )
 
         if not self.__args.consul_agent_host or not self.__args.consul_agent_port:
@@ -125,47 +120,8 @@ class SpeechRecognizerNemoProcess:
                 storage.close()
 
     def create_app(self, speech_recognizer: RecognizerExecution) -> FastAPI:
-        """準備済みの認識器を各接続に渡す。認識器と保存処理はstartが順に閉じる。"""
-        app = FastAPI()
-
-        @app.get("/api/v1/SpeechRecognizer/statuses")
-        async def get_status() -> JSONResponse:
-            """監視へ処理種別と現在の接続数だけを返す。"""
-            return JSONResponse(
-                {"worker_type": "SpeechRecognizer", "sessions": self.__sessions}
-            )
-
-        @app.websocket("/api/v1/SpeechRecognizer/recognize")
-        async def websocket_chat_endpoint(ws: WebSocket) -> None:
-            """接続単位の診断と後始末を所有し、要求処理の主原因を保持する。"""
-            # 本文を持つ要求の処理はワーカーへ委ね、ここでは接続の生存期間を管理する。
-            diagnostic = WebSocketDiagnostics(self.__logger)
-            diagnostic.start()
-            self.__sessions += 1
-            try:
-                with diagnostic.operation("accept"):
-                    await ws.accept()
-                await recognize_connection(ws, speech_recognizer, diagnostic)
-            except asyncio.CancelledError as error:
-                diagnostic.finish(error)
-                raise
-            except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
-                diagnostic.finish(error)
-            else:
-                diagnostic.finish()
-            finally:
-                self.__sessions -= 1
-                # 切断済みの接続は再度closeせず、後始末の失敗も主原因と別に記録する。
-                if (
-                    ws.client_state != WebSocketState.DISCONNECTED
-                    and ws.application_state != WebSocketState.DISCONNECTED
-                ):
-                    try:
-                        await ws.close()
-                    except Exception as error:  # noqa: BLE001  # reason: 接続境界で安全な原因を記録し、他接続へ例外を波及させない。
-                        diagnostic.cleanup_failed(error)
-
-        return app
+        """NeMoの登録名を共通の接続管理へ渡す。"""
+        return create_recognizer_app(speech_recognizer, "SpeechRecognizer")
 
 
 def main() -> None:

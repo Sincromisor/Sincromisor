@@ -26,6 +26,7 @@ dev = [
 full = [
     "speech-extractor",
     "speech-recognizer-nemo",
+    "speech-recognizer-cpu",
     "text-processor",
     "voice-synthesizer",
 ]
@@ -33,6 +34,8 @@ full = [
 speech-extractor = [
     "speech-extractor",
 ]
+
+speech-recognizer-cpu = ["speech-recognizer-cpu"]
 
 speech-recognizer-nemo = [
     "speech-recognizer-nemo",
@@ -77,6 +80,8 @@ constraint-dependencies = [
 
 [tool.uv.workspace]
 members = [
+    "sincromisor-server/sincro-recognizer",
+    "sincromisor-server/speech-recognizer-cpu",
     "sincromisor-server/sincro-config",
     "sincromisor-server/sincro-models",
     "sincromisor-server/speech-recognizer-nemo",
@@ -86,6 +91,8 @@ members = [
 ]
 
 [tool.uv.sources]
+sincro-recognizer = { workspace = true }
+speech-recognizer-cpu = { workspace = true }
 sincro-config = { workspace = true }
 sincro-models = { workspace = true }
 speech-extractor = { workspace = true }

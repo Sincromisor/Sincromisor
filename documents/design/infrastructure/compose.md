@@ -77,12 +77,12 @@ LLM設定と管理者が指定したトークンは `.env`から渡す。トー�
 GHCRへの月次更新は[コンテナイメージの公開](image-publishing.md)を参照する。
 
 フロントエンドは `npm ci`、Pythonサービスは `uv sync --locked`で管理済みロックに従う。
-Pythonの4サービスは公式イメージ `ghcr.io/astral-sh/uv:0.13.5`のバイナリを既存の `.local/bin`へ配置する。
+Pythonサービスは公式イメージ `ghcr.io/astral-sh/uv:0.13.5`のバイナリを既存の `.local/bin`へ配置する。
 依存宣言とロックが不整合ならビルドを失敗させる。Pythonはソース配置前に
 `--no-install-workspace`で外部依存だけを導入し、配置後に同じグループのワークスペースを導入する。
 起動時は `uv run --no-sync`でビルド済み環境を使う。
 ルートの `.dockerignore`でローカル依存・生成物・実設定・保存領域を除外する。
-Pythonは全メンバーの依存宣言を保持し、ソースは対象サービスと `sincro-config` / `sincro-models`だけを配置する。
+Pythonは全メンバーの依存宣言を保持し、ソースは対象サービスと `sincro-config` / `sincro-models`を配置する。認識サービスはモデルに依存しない `sincro-recognizer` も配置する。
 音声区間抽出はビルド時にSileroとSmart Turnの固定モデルを取得・検証し、ライセンスとともに配置する。
 モデルの版と準備方法は[音声区間抽出](../backend/services/speech-extractor.md#準備と検証)を参照する。
 AgentServerは独立したコンテキストの `.dockerignore`を使う。

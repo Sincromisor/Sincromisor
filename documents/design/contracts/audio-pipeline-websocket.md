@@ -75,7 +75,7 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SpeechExtractorInitializeRequest` | `session_id: string`、`start_at: float`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`                                                                                                                  |
 | `SpeechExtractorResult`            | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`voice: binary`、`voice_dtype: string`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`             |
-| `SpeechRecognizerResult`           | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`result: list<[string, float]>`                                                                                                        |
+| `SpeechRecognizerResult`           | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`result: list<[string, float \| nil]>`                                                                                                 |
 | `ChatMessage`                      | `speech_id: int64`、`message_id: string`、`message_type: string`、`speaker_id: string`、`speaker_name: string`、`expression_code: int64 \| nil`、`message: string`、`created_at: float`                                                      |
 | `ChatHistory`                      | `messages: list<ChatMessage>`                                                                                                                                                                                                                |
 | `TextProcessorRequest`             | `session_id: string`、`sequence_id: int64`、`confirmed: bool`、`history: ChatHistory`、`request_message: ChatMessage`                                                                                                                        |
@@ -85,6 +85,12 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 すべてのPython整数はGoの符号付き `int64`範囲で受理する。負の値は通信上の
 表現として許可するが、`int64`を超える符号なし整数は拒否する。
 `voice`はMessagePack文字列へ暗黙変換せずバイナリだけを受理する。
+
+### 認識スコアの欠測
+
+`result` の各要素は長さ2の配列を維持し、スコアだけに `nil` を許す。これは数値のみを受理する旧Go利用側への破壊的変更であり、認識サービス・Go復号・保存モデルを同時に更新する。NeMoは従来の数値、Kodamaは有意なスコアを持たないため `nil` を返す。空の暫定仮説も `["", nil]` として一応答を返す。
+
+Goは欠測と数値0を区別し、整数・文字列・不正な組の長さ・`nil` のリストは引き続き拒否する。本文抽出とTextProcessorへ渡す文字列はスコアに依存しない。辞書補正で一つでも欠測を含む本文をまとめた場合は補正後も欠測とし、ローカル/S3の `recognizedResult` もJSON `null` を保存する。
 
 ### 合成音声の区間転送
 

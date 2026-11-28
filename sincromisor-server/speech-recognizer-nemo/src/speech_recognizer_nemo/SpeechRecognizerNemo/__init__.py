@@ -1,23 +1,24 @@
-from .AmbiguityResolver import (
+from sincro_recognizer.ambiguity_resolver import (
     AmbiguityCandidate,
     AmbiguityContextHint,
     AmbiguityDecision,
     AmbiguityResolver,
 )
-from .ProperNounDictionary import (
+from sincro_recognizer.proper_noun_dictionary import (
     ProperNounDictionary,
     ProperNounDictionaryEntry,
     ProperNounDictionaryStats,
 )
-from .RecognizerPostProcessor import (
+from sincro_recognizer.recognizer_post_processor import (
     RecognizerPostProcessor,
     RecognizerPostProcessorDeferredMatch,
     RecognizerPostProcessorMatch,
     RecognizerPostProcessorResult,
 )
+from sincro_recognizer.recognizer_s3_client import SpeechRecognizerS3Client
+
 from .SpeechRecognizerNemo import SpeechRecognizerNemo
 from .SpeechRecognizerNemoWorker import SpeechRecognizerNemoWorker
-from .SpeechRecognizerS3Client import SpeechRecognizerS3Client
 
 __all__ = [
     "AmbiguityCandidate",
@@ -31,7 +32,7 @@ __all__ = [
     "RecognizerPostProcessorDeferredMatch",
     "RecognizerPostProcessorMatch",
     "RecognizerPostProcessorResult",
-    "SpeechRecognizerS3Client",
     "SpeechRecognizerNemo",
     "SpeechRecognizerNemoWorker",
+    "SpeechRecognizerS3Client",
 ]

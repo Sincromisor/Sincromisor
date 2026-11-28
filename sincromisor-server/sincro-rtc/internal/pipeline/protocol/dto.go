@@ -62,8 +62,8 @@ type RecognizerResult struct {
 type RecognitionToken struct {
 	// Text は認識された UTF-8 text である。
 	Text string
-	// Score は recognizer が返す信頼度である。codec は domain 上の範囲を制限しない。
-	Score float64
+	// Score はモデルのスコア。nil は欠測であり、数値の0とは区別する。
+	Score *float64
 }
 
 // ChatMessage は processor payload 内で request/response/history を表す最小 chat message である。

@@ -1,22 +1,22 @@
+"""認識本文を形態素境界で辞書補正し、曖昧な候補とスコア欠測を保持する。"""
+
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
 from typing import Any
 
-from .AmbiguityResolver import (
+from .ambiguity_resolver import (
     AmbiguityCandidate,
     AmbiguityContextHint,
     AmbiguityResolver,
 )
-from .ProperNounDictionary import ProperNounDictionary, ProperNounDictionaryEntry
+from .proper_noun_dictionary import ProperNounDictionary, ProperNounDictionaryEntry
 
 try:
     from sudachipy import Dictionary as _SudachiDictionary
     from sudachipy import SplitMode as _SudachiSplitMode
-except (
-    ImportError
-):  # pragma: no cover - dependency availability is verified in runtime env.
+except ImportError:  # pragma: no cover  # reason: 依存の利用可否は実行環境で確認する。
     SudachiDictionary: Any | None = None
     SudachiSplitMode: Any | None = None
 else:
@@ -42,8 +42,8 @@ class RecognizerPostProcessorResult:
 
     raw_text: str
     corrected_text: str
-    raw_result: tuple[tuple[str, float], ...]
-    corrected_result: tuple[tuple[str, float], ...]
+    raw_result: tuple[tuple[str, float | None], ...]
+    corrected_result: tuple[tuple[str, float | None], ...]
     matches: tuple[RecognizerPostProcessorMatch, ...]
     deferred_yomi: tuple[str, ...]
     deferred_matches: tuple[RecognizerPostProcessorDeferredMatch, ...]
@@ -109,7 +109,7 @@ class RecognizerPostProcessor:
 
     def apply(
         self,
-        result: list[tuple[str, float]] | tuple[tuple[str, float], ...],
+        result: list[tuple[str, float | None]] | tuple[tuple[str, float | None], ...],
     ) -> RecognizerPostProcessorResult:
         """N-best 形式の結果を受け取り、辞書補正後の結果と trace を返す。"""
         raw_result = tuple(result)
@@ -292,7 +292,7 @@ class RecognizerPostProcessor:
         )
 
     @staticmethod
-    def _result_text(result: tuple[tuple[str, float], ...]) -> str:
+    def _result_text(result: tuple[tuple[str, float | None], ...]) -> str:
         """`</s>` を除いた可視テキスト部分を結合する。"""
         return "".join(text for text, _score in result if text != "</s>")
 
@@ -300,8 +300,8 @@ class RecognizerPostProcessor:
     def _build_corrected_result(
         *,
         corrected_text: str,
-        raw_result: tuple[tuple[str, float], ...],
-    ) -> tuple[tuple[str, float], ...]:
+        raw_result: tuple[tuple[str, float | None], ...],
+    ) -> tuple[tuple[str, float | None], ...]:
         """補正後の文字列を、既存の result 形式へ戻す。"""
         raw_text = RecognizerPostProcessor._result_text(raw_result)
         if corrected_text == raw_text:
@@ -309,8 +309,13 @@ class RecognizerPostProcessor:
 
         # 補正後は token 単位のスコアを再計算できないため、既存候補の最低 score を代表値として使う。
         raw_scores = [score for text, score in raw_result if text != "</s>"]
-        corrected_score = min(raw_scores) if raw_scores else 1.0
-        corrected_result: list[tuple[str, float]] = []
+        # 一つでも欠測なら代表値も欠測とし、CPU結果へ架空の信頼度を付けない。
+        corrected_score = (
+            None
+            if any(score is None for score in raw_scores)
+            else min((score for score in raw_scores if score is not None), default=1.0)
+        )
+        corrected_result: list[tuple[str, float | None]] = []
         if corrected_text:
             corrected_result.append((corrected_text, corrected_score))
         corrected_result.extend(

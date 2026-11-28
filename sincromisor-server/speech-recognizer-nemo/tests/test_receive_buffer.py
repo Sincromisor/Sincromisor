@@ -36,7 +36,13 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
     received, sent, backing = [], [], []
 
     class Execution:
-        async def recognize(self, spe_result):
+        def close(self):
+            pass
+
+        def new_session(self):
+            return self
+
+        async def recognize(self, spe_result, session):
             voice = spe_result.voice
             assert voice.flags.writeable
             assert voice.flags.c_contiguous
@@ -114,8 +120,8 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
 
 @pytest.mark.parametrize("initialization_fails", [False, True])
 def test_recognizer_start_and_cleanup(monkeypatch, initialization_fails):
-    import speech_recognizer_nemo.recognition_storage as storage_module
-    import speech_recognizer_nemo.recognizer_execution as execution_module
+    import sincro_recognizer.recognition_storage as storage_module
+    import sincro_recognizer.recognizer_execution as execution_module
 
     monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
     import SpeechRecognizerNemoProcess as entry

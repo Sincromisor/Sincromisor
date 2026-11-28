@@ -66,23 +66,31 @@ async def _recognize(
 ) -> None:
     """一要求ずつ認識・保存受渡し・送信する。取消時も実行器の回収後に音声を解放する。"""
     audio = RecognitionInput()
-    while True:
-        pack = await incoming.get()
-        with diagnostic.operation("decode"):
-            request = SpeechExtractorResult.from_msgpack(pack)
-        del pack
-        diagnostic.ids = {
-            "session_id": request.session_id,
-            "speech_id": request.speech_id,
-            "sequence_id": request.sequence_id,
-        }
-        try:
-            with diagnostic.operation("process"):
-                audio.append(request)
-                result = await execution.recognize(spe_result=request)
-            with diagnostic.operation("send"):
-                async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
-                    await ws.send_bytes(result.to_msgpack())
-        finally:
-            audio.release_confirmed()
-            del request
+    session = execution.new_session()
+    try:
+        while True:
+            pack = await incoming.get()
+            with diagnostic.operation("decode"):
+                request = SpeechExtractorResult.from_msgpack(pack)
+            del pack
+            diagnostic.ids = {
+                "session_id": request.session_id,
+                "speech_id": request.speech_id,
+                "sequence_id": request.sequence_id,
+            }
+            try:
+                with diagnostic.operation("process"):
+                    audio.append(request)
+                    result = await execution.recognize(
+                        spe_result=request, session=session
+                    )
+                with diagnostic.operation("send"):
+                    async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
+                        await ws.send_bytes(result.to_msgpack())
+            finally:
+                audio.release_confirmed()
+                del request
+    finally:
+        # 実行器が開始済み推論を回収してから、例外の保持期間と無関係にPCMを解放する。
+        session.close()
+        del session, audio

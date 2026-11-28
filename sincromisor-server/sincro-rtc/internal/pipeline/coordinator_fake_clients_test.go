@@ -46,7 +46,7 @@ func newFakeSet(t *testing.T, sessionID string, speechID, sequenceID int64) *fak
 		recognizer.results <- protocol.RecognizerResult{
 			SessionID: value.SessionID, SpeechID: value.SpeechID, SequenceID: value.SequenceID,
 			StartAt: value.StartAt, Confirmed: value.Confirmed,
-			Result: []protocol.RecognitionToken{{Text: "fixture recognized", Score: 1}},
+			Result: []protocol.RecognitionToken{{Text: "fixture recognized"}},
 		}
 	}
 	processor.onRequest = func(request protocol.ProcessorRequest) {
