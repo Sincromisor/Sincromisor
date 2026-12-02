@@ -80,7 +80,7 @@ func (c *Coordinator) recognizerLoop(work *generationWork, recognizer Recognizer
 			}
 			// 暫定認識は表示だけを更新する。文章処理は確定にしか応答しないため、
 			// 履歴の複製・転送や、解放契機のない照合用要求を作らない。
-			if !accepted || !value.Confirmed {
+			if !accepted || !value.Confirmed || work.ctx.Err() != nil {
 				continue
 			}
 			request := protocol.ProcessorRequest{
@@ -126,7 +126,7 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 				c.runtimeFailure(work, pclient.ServiceProcessor, "publish_text", "backpressure_timeout", "speech_id", value.ResponseMessage.SpeechID)
 				return
 			}
-			if !accepted {
+			if !accepted || work.ctx.Err() != nil {
 				continue
 			}
 			if value.VoiceText != nil && *value.VoiceText != "" {
@@ -169,7 +169,7 @@ func (c *Coordinator) synthLoop(work *generationWork, synth SynthesizerClient) {
 // acceptSynthesisResult は世代判定と受理件数を同じ境界で確定し、遅着を別に数える。
 func (c *Coordinator) acceptSynthesisResult(work *generationWork) bool {
 	c.mu.Lock()
-	current := c.state == StateRunning && c.generation == work.number
+	current := c.runningGenerationLocked(work.number)
 	if current {
 		work.synthesisReceived++
 	}
@@ -209,7 +209,7 @@ func (c *Coordinator) publishSynth(generation uint64, value protocol.Synthesizer
 // 再初期化の予約で待機を解除する。すでに送信できた結果は、同じロックで世代を進める前に確定する。
 func enqueueOutputLocked[T any](c *Coordinator, generation uint64, service pclient.Service, target chan Output[T], value T) (bool, error) {
 	c.mu.Lock()
-	if c.state != StateRunning || c.generation != generation {
+	if !c.runningGenerationLocked(generation) {
 		c.mu.Unlock()
 		c.recordStaleDrop(service)
 		return false, nil

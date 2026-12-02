@@ -24,7 +24,7 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 		return
 	}
 	c.mu.Lock()
-	if c.state != StateRunning || c.generation != generation || c.resetting {
+	if !c.runningGenerationLocked(generation) {
 		c.mu.Unlock()
 		c.recordStaleDrop(service)
 		return
@@ -34,12 +34,8 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 		"stage", "pipeline_reset_requested", "session_id", c.sessionID,
 		"peer", string(service), "cause", cause, "generation", generation}
 	c.logger.Warn("pipeline_reset_requested", append(attrs, diagnostics...)...)
-	if err := c.transitionLocked(StateResetting); err != nil {
-		c.mu.Unlock()
-		return
-	}
-	// 新規入力を止め、配送枠を待つ旧世代を起こす。すでに枠を得た文字の履歴追加は
-	// 出力ロック内で完了し、その後に世代を進める。
+	// 予約時点で新規入力を止め、旧世代の配送待ちを解除する。
+	// 配送枠と取消が競合したときは、送信に成功した結果だけを世代切替の前に確定する。
 	c.work.cancel()
 	// 状態ロックを解放する前に再初期化の所有者を登録する。CloseもWait前に同じロックを取るため、
 	// WaitGroup.AddとWaitは競合しない。
@@ -72,6 +68,8 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 		c.wg.Done()
 		return
 	}
+	// この時点で旧世代の配送と履歴確定は完了し、以後は旧出力を受理しない。
+	_ = c.transitionLocked(StateResetting)
 	next, err := nextGeneration(c.generation)
 	if err != nil {
 		_ = c.transitionLocked(StateClosed)
@@ -153,9 +151,15 @@ func (c *Coordinator) notifyGeneration(generation uint64) {
 	c.generationChanges <- generation
 }
 
+// runningGenerationLocked は新しい仕事を受理できる世代を判定する。
+// 再初期化予約後は進行中の配送だけが出力ロック内で完了できる。
+func (c *Coordinator) runningGenerationLocked(generation uint64) bool {
+	return c.state == StateRunning && !c.resetting && c.generation == generation
+}
+
 func (c *Coordinator) isCurrentGeneration(generation uint64, service pclient.Service) bool {
 	c.mu.Lock()
-	current := c.state == StateRunning && c.generation == generation
+	current := c.runningGenerationLocked(generation)
 	c.mu.Unlock()
 	if !current {
 		c.recordStaleDrop(service)

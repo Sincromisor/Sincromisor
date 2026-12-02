@@ -61,7 +61,7 @@ func (c *Coordinator) acceptExtraction(
 	value protocol.ExtractorResult,
 ) (protocol.ExtractorResult, bool, error) {
 	c.mu.Lock()
-	if c.state != StateRunning || c.generation != generation {
+	if !c.runningGenerationLocked(generation) {
 		c.mu.Unlock()
 		c.recordStaleDrop(pclient.ServiceExtractor)
 		return protocol.ExtractorResult{}, false, nil

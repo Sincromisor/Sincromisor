@@ -35,7 +35,7 @@ func (c *Coordinator) SubmitPCM(frame []byte) error {
 		return errors.New("pipeline PCM frame must be exactly 640 bytes")
 	}
 	c.mu.Lock()
-	if c.state != StateRunning || c.work == nil {
+	if c.state != StateRunning || c.resetting || c.work == nil {
 		c.mu.Unlock()
 		return ErrPipelineUnavailable
 	}

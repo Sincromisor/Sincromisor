@@ -93,3 +93,27 @@ func TestResetDuringConfirmedTextPublication(t *testing.T) {
 		})
 	}
 }
+
+func TestResetReservesBeforeCommittingGeneration(t *testing.T) {
+	c := newTestCoordinator(t, &fakeFactory{t: t})
+	if err := c.Start(context.Background(), "history-barrier", "chat"); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	// 配送側が出力ロックを保持する間に再初期化を予約し、両者の確定順を固定する。
+	func() {
+		c.outputMu.Lock()
+		defer c.outputMu.Unlock()
+		go c.requestReset(1, pclient.ServiceProcessor, "test")
+		waitFor(t, func() bool { c.mu.Lock(); defer c.mu.Unlock(); return c.resetting })
+		if err := c.SubmitPCM(make([]byte, pcmFrameBytes)); err != ErrPipelineUnavailable {
+			t.Fatalf("reserved reset accepts input: %v", err)
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.state != StateRunning || c.generation != 1 || c.runningGenerationLocked(1) || c.work.ctx.Err() == nil {
+			t.Fatalf("invalid reservation: state=%s generation=%d", c.state, c.generation)
+		}
+	}()
+	waitForGeneration(t, c, 2)
+}
