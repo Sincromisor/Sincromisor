@@ -177,3 +177,35 @@ func TestInputObserverPanicClosesAndJoinsSession(t *testing.T) {
 	}
 	<-session.done
 }
+
+func TestPreviousRecoveryDeadlineCannotExpireNextAttempt(t *testing.T) {
+	clock := &fakeClock{}
+	manager, session := newManagedLifecycleSession(t, clock, blockingPipelineFactory{})
+	session.lifecycle.state = stateRunning
+	session.revision = newRevisionState(uuid.MustParse(rtcTestOfferRequestID), "offer-1", Answer{Revision: 1})
+	session.handleICEConnectionState(webrtc.ICEConnectionStateDisconnected)
+	oldGrace := clock.timer(0).callback
+	session.handleICEConnectionState(webrtc.ICEConnectionStateConnected)
+	session.handleICEConnectionState(webrtc.ICEConnectionStateDisconnected)
+	// Stopと競合して発火し、状態ロックを取るのが遅れた期限を先に実行する。
+	oldGrace()
+	if session.lifecycle.recovery != recoveryGrace {
+		t.Fatal("previous grace ended the current grace")
+	}
+	clock.timer(1).fire()
+	if session.lifecycle.recovery != recoveryNeedsRestart {
+		t.Fatal("current grace did not expire")
+	}
+	oldRestart := clock.timer(2).callback
+	if !session.commitUpdate(2, "offer-2", Answer{Revision: 2}) {
+		t.Fatal("update rejected")
+	}
+	session.handleICEConnectionState(webrtc.ICEConnectionStateFailed)
+	oldRestart()
+	if session.lifecycle.state != stateRunning {
+		t.Fatal("previous restart deadline closed the session")
+	}
+	clock.timer(3).fire()
+	waitSessionDone(t, session)
+	assertClosedSession(t, manager, session, "ice_restart_timeout")
+}
