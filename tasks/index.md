@@ -4,17 +4,7 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 5 件 / blocked 3 件）
-
-### open（未完） — 5 件
-
-| カテゴリ                            | タスク                                                                                                          | タイトル                                       | 依存状況       |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------- |
-| [sincro-rtc](./sincro-rtc/index.md) | [task-261203005323-extractor-resume-ids](./sincro-rtc/task-261203005323-extractor-resume-ids/task.md)           | 再接続した音声抽出器へ発話番号と通番を引き継ぐ | なし（着手可） |
-| [sincro-rtc](./sincro-rtc/index.md) | [task-261203005323-generation-history-commit](./sincro-rtc/task-261203005323-generation-history-commit/task.md) | 再初期化と文字出力の間で履歴の確定を同期する   | なし（着手可） |
-| [sincro-rtc](./sincro-rtc/index.md) | [task-261203005323-overlapping-turn-history](./sincro-rtc/task-261203005323-overlapping-turn-history/task.md)   | 発話が重なったときの確定履歴を保持する         | なし（着手可） |
-| [sincro-rtc](./sincro-rtc/index.md) | [task-261203005324-empty-websocket-input](./sincro-rtc/task-261203005324-empty-websocket-input/task.md)         | 空の音声処理要求を入力エラーとして扱う         | なし（着手可） |
-| [sincro-rtc](./sincro-rtc/index.md) | [task-261203005324-ice-recovery-timer](./sincro-rtc/task-261203005324-ice-recovery-timer/task.md)               | ICE復旧期限を切断ごとに識別する                | なし（着手可） |
+## 進行中タスク（open 0 件 / blocked 3 件）
 
 ### blocked（停止中） — 3 件
 
@@ -51,7 +41,7 @@
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
-| [sincro-rtc](./sincro-rtc/index.md)                                         | 5    | 0      | 65   | 76   |
+| [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 70   | 76   |
 | [task-management](./task-management/index.md)                               | 0    | 0      | 43   | 43   |
 
 <!-- AUTOGEN:tasks END -->
