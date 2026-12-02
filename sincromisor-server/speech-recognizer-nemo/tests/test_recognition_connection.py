@@ -18,7 +18,9 @@ def diagnostic():
 
 
 @pytest.mark.parametrize("empty_frame", [False, True])
-def test_disconnect_cancels_running_recognition_and_waits_for_model(empty_frame):
+def test_input_end_cancels_running_recognition_and_waits_for_model(empty_frame, caplog):
+    caplog.set_level(logging.INFO, logger="test.connection")
+
     async def run():
         execution = RecognizerExecution(Worker)
         worker = execution.worker
@@ -49,14 +51,15 @@ def test_disconnect_cancels_running_recognition_and_waits_for_model(empty_frame)
             await asyncio.sleep(0)
             assert not connection.done()
             worker.release.set()
-            if empty_frame:
+            with pytest.raises(ExceptionGroup) as exc_info:
                 await connection
-                assert diag.error is None
-            else:
-                with pytest.raises(ExceptionGroup):
-                    await connection
-                assert isinstance(diag.error, WebSocketDisconnect)
-                assert diag.failure["operation"] == "receive"
+            assert isinstance(
+                diag.error, ValueError if empty_frame else WebSocketDisconnect
+            )
+            assert diag.failure["operation"] == ("decode" if empty_frame else "receive")
+            diag.finish(exc_info.value)
+            event = caplog.records[-1].msg
+            assert event["outcome"] == ("failed" if empty_frame else "normal")
             assert worker.decoding == "default"
             assert worker.closed_sessions == 1
         finally:
@@ -67,7 +70,7 @@ def test_disconnect_cancels_running_recognition_and_waits_for_model(empty_frame)
     asyncio.run(run())
 
 
-@pytest.mark.parametrize("failure", ["oversize", "queue", "send"])
+@pytest.mark.parametrize("failure", ["empty", "oversize", "queue", "send"])
 def test_connection_bounds(monkeypatch, failure):
     monkeypatch.setattr(recognition_connection, "SEND_TIMEOUT_SECONDS", 0.01)
 
@@ -93,6 +96,8 @@ def test_connection_bounds(monkeypatch, failure):
             first = True
 
             async def receive_bytes(self):
+                if failure == "empty":
+                    return b""
                 if failure == "oversize":
                     return b"x" * (recognition_connection.MAX_REQUEST_BYTES + 1)
                 if self.first or failure == "queue":
@@ -106,9 +111,10 @@ def test_connection_bounds(monkeypatch, failure):
 
         with pytest.raises(ExceptionGroup):
             await asyncio.wait_for(recognize_connection(Socket(), Execution(), diag), 2)
-        if failure == "oversize":
+        if failure in {"empty", "oversize"}:
             assert not calls
             assert isinstance(diag.error, ValueError)
+            assert diag.failure["operation"] == "decode"
         elif failure == "queue":
             assert isinstance(diag.error, asyncio.QueueFull)
         else:

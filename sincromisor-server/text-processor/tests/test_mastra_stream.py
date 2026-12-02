@@ -10,6 +10,7 @@ import aiohttp
 import pytest
 from fastapi import WebSocketDisconnect
 from pydantic import ValidationError
+from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from sincro_models import (
     ChatHistory,
     ChatMessage,
@@ -303,8 +304,8 @@ def test_timeout_http_failure_and_long_tool_wait(caplog) -> None:
     assert events[2]["outcome"] == "success"
 
 
-@pytest.mark.parametrize("failure", ["disconnect", "send", "cancel"])
-def test_websocket_failure_closes_http(failure: str) -> None:
+@pytest.mark.parametrize("failure", ["disconnect", "empty", "send", "cancel"])
+def test_websocket_failure_closes_http(failure: str, caplog) -> None:
     """WebSocketの受信・送信失敗と親取消のいずれでもHTTP切断まで待つ。"""
 
     async def run() -> None:
@@ -320,6 +321,8 @@ def test_websocket_failure_closes_http(failure: str) -> None:
                 await sent.wait()
                 if failure == "disconnect":
                     raise WebSocketDisconnect(code=1000)
+                if failure == "empty":
+                    return b""
                 await asyncio.Future()
                 raise AssertionError("取消後は受信しない")
 
@@ -342,14 +345,29 @@ def test_websocket_failure_closes_http(failure: str) -> None:
             worker = MastraTextProcessorWorker(
                 url, "test-token", "sincromisor-character"
             )
-            task = asyncio.create_task(worker.communicate(WebSocket()))
+            caplog.set_level("INFO", logger=worker.logger.name)
+            diagnostic = WebSocketDiagnostics(worker.logger)
+            task = asyncio.create_task(worker.communicate(WebSocket(), diagnostic))
             await asyncio.wait_for(sent.wait(), 1)
             if failure == "cancel":
                 task.cancel()
-            with pytest.raises(
-                (WebSocketDisconnect, RuntimeError, asyncio.CancelledError)
-            ):
+            expected = {
+                "disconnect": WebSocketDisconnect,
+                "empty": ValueError,
+                "send": RuntimeError,
+                "cancel": asyncio.CancelledError,
+            }[failure]
+            with pytest.raises(expected) as exc_info:
                 await asyncio.wait_for(task, 1)
+            if failure in {"disconnect", "empty"}:
+                diagnostic.finish(exc_info.value)
+                event = caplog.records[-1].msg
+                assert event["operation"] == (
+                    "decode" if failure == "empty" else "receive"
+                )
+                assert event["outcome"] == (
+                    "failed" if failure == "empty" else "normal"
+                )
             await asyncio.wait_for(disconnected.wait(), 1)
             assert worker.mastra_client.session.closed
 
@@ -502,5 +520,30 @@ def test_session_creation_failure_is_preserved(monkeypatch):
         with pytest.raises(ValueError, match="session initialization failed"):
             await worker.communicate(None)
         assert worker.mastra_client.session is None
+
+    asyncio.run(run())
+
+
+def test_empty_request_is_decode_failure(caplog):
+    async def run():
+        worker = PokeTextProcessorWorker()
+        diagnostic = WebSocketDiagnostics(worker.logger)
+        caplog.set_level("INFO", logger=worker.logger.name)
+
+        class Socket:
+            async def receive_bytes(self):
+                return b""
+
+            async def send_bytes(self, _pack):
+                pytest.fail("empty request must not send")
+
+        with pytest.raises(
+            ValueError, match="Empty text processor request"
+        ) as exc_info:
+            await worker.communicate(Socket(), diagnostic)
+        diagnostic.finish(exc_info.value)
+        event = caplog.records[-1].msg
+        assert event["operation"] == "decode"
+        assert event["outcome"] == "failed"
 
     asyncio.run(run())

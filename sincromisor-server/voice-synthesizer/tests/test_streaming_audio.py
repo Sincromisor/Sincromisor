@@ -10,6 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 from sincro_models import VoiceSynthesizerChunk, VoiceSynthesizerRequest, VoiceVoxQuery
+from starlette.websockets import WebSocketDisconnect
 from voice_synthesizer.stream_delivery import deliver_stream
 from voice_synthesizer.voice_stream import StreamContext, stream_voice
 from voice_synthesizer.wav_stream import MAX_PCM_BYTES, iter_pcm
@@ -297,9 +298,11 @@ def test_production_worker_streams_before_http_eof(
             "fixture",
             cache_writer=writer,
         )
-        packs = [request_pack(), b""]
+        packs = [request_pack()]
 
         async def receive():
+            if not packs:
+                raise WebSocketDisconnect(1000)
             return packs.pop(0)
 
         async def send(packed):
@@ -324,7 +327,8 @@ def test_production_worker_streams_before_http_eof(
                     await asyncio.sleep(0)
                 release.set()
             if outcome == "complete":
-                await asyncio.wait_for(task, 3)
+                with pytest.raises(WebSocketDisconnect):
+                    await asyncio.wait_for(task, 3)
                 assert sent[-1].final
                 assert b"".join(c.pcm for c in sent) == b"\1\0" * 24001
                 assert [c.sequence for c in sent] == list(range(len(sent)))

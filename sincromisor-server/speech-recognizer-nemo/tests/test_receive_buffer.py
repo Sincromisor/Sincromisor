@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 from starlette.routing import WebSocketRoute
-from starlette.websockets import WebSocketState
+from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 
 @pytest.mark.parametrize("coalesced", [False, True])
@@ -65,7 +65,7 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
         application_state = WebSocketState.CONNECTED
 
         def __init__(self):
-            self.packs = [request.to_msgpack() for request in requests] + [b""]
+            self.packs = [request.to_msgpack() for request in requests]
             self.replies = asyncio.Queue()
             self.first = True
 
@@ -76,6 +76,8 @@ def test_receive_buffer_capacity_and_speech_ids(monkeypatch, coalesced):
             if not self.first:
                 await self.replies.get()
             self.first = False
+            if not self.packs:
+                raise WebSocketDisconnect(1000)
             return self.packs.pop(0)
 
         async def send_bytes(self, pack):

@@ -10,6 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 import requests
+from starlette.websockets import WebSocketDisconnect
 from voice_synthesizer.VoiceSynthesizer.VoiceSynthesizerWorker import (
     VoiceSynthesizerWorker,
 )
@@ -144,9 +145,11 @@ def test_worker_two_requests_use_one_session(endpoint, monkeypatch, fail):
     )
     result = TextProcessorResult.from_request(request, "assistant", "a", "a")
     result.append_response_message("人工本文")
-    packs = [result.to_msgpack(), result.to_msgpack(), b""]
+    packs = [result.to_msgpack(), result.to_msgpack()]
 
     async def receive():
+        if not packs:
+            raise WebSocketDisconnect(1000)
         return packs.pop(0)
 
     async def send(_pack):
@@ -173,11 +176,12 @@ def test_worker_two_requests_use_one_session(endpoint, monkeypatch, fail):
                     )
                 )
         else:
-            asyncio.run(
-                worker.communicate(
-                    SimpleNamespace(receive_bytes=receive, send_bytes=send)
+            with pytest.raises(WebSocketDisconnect):
+                asyncio.run(
+                    worker.communicate(
+                        SimpleNamespace(receive_bytes=receive, send_bytes=send)
+                    )
                 )
-            )
     finally:
         worker.close()
     create.assert_called_once()

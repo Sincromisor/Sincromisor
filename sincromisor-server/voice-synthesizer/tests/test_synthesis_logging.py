@@ -17,6 +17,7 @@ from botocore.response import StreamingBody
 from sincro_config import SincromisorLoggerConfig
 from sincro_config.SincromisorLoggerConfig import JsonLogFormatter
 from sincro_models import VoiceSynthesizerRequest
+from starlette.websockets import WebSocketDisconnect
 from voice_synthesizer.VoiceSynthesizer import VoiceCacheManager
 
 
@@ -308,20 +309,23 @@ def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog):
     result.append_response_message("人工本文")
     packs = [result.to_msgpack(), result.to_msgpack()]
     result.finalize()
-    packs.extend([result.to_msgpack(), b""])
+    packs.append(result.to_msgpack())
     sent = []
 
     async def receive_bytes():
+        if not packs:
+            raise WebSocketDisconnect(1000)
         return packs.pop(0)
 
     async def send_bytes(pack):
         sent.append(pack)
 
-    asyncio.run(
-        worker.communicate(
-            SimpleNamespace(receive_bytes=receive_bytes, send_bytes=send_bytes)
+    with pytest.raises(WebSocketDisconnect):
+        asyncio.run(
+            worker.communicate(
+                SimpleNamespace(receive_bytes=receive_bytes, send_bytes=send_bytes)
+            )
         )
-    )
     assert len(calls) == 2
     assert calls[0]["session_id"] == "session-a"
     assert calls[0]["sequence_id"] == 2
