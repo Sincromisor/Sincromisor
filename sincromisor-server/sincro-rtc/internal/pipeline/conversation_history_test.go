@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	pclient "github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/client"
 	"slices"
 	"testing"
 
@@ -35,5 +36,60 @@ func TestOverlappingTurnsKeepAllConfirmedMessages(t *testing.T) {
 	want = append(want, third.RequestMessage)
 	if !slices.Equal(third.History.Messages, want) {
 		t.Fatalf("third request history = %v, want %v", third.History.Messages, want)
+	}
+}
+
+func TestResetDuringConfirmedTextPublication(t *testing.T) {
+	for _, stage := range []string{"recognition", "response"} {
+		t.Run(stage, func(t *testing.T) {
+			f := &fakeFactory{t: t}
+			c := newTestCoordinator(t, f)
+			waiter := newControlledWaiter()
+			c.wait = waiter.wait
+			if err := c.Start(context.Background(), "history-reset", "chat"); err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			set := f.setAt(t, 0)
+			requests := make(chan protocol.ProcessorRequest, 1)
+			respond := set.processor.onRequest
+			set.processor.onRequest = func(r protocol.ProcessorRequest) { requests <- r }
+			synthesized := make(chan bool, 1)
+			set.synth.onResult = func(protocol.ProcessorResult) { synthesized <- true }
+			extraction := extractionForTest("history-reset", 1, 1, true, []byte{0, 0})
+			var request protocol.ProcessorRequest
+			if stage == "response" {
+				set.extractor.results <- extraction
+				receive(t, c.TextResults())
+				request = receive(t, requests)
+				waiter.discardOutputRequests(t, 1)
+			}
+			// 消費側を止め、対象の確定文字がキュー枠を待ち始めたところで切断する。
+			for range cap(c.textOut) {
+				c.textOut <- Output[protocol.ChatMessage]{Generation: 1}
+			}
+			if stage == "response" {
+				respond(request)
+			} else {
+				set.extractor.results <- extraction
+			}
+			waiter.discardOutputRequests(t, 1)
+			go c.requestReset(1, pclient.ServiceProcessor, "test")
+			waitForGeneration(t, c, 2)
+			c.mu.Lock()
+			history := cloneMessages(c.history)
+			c.mu.Unlock()
+			var want []protocol.ChatMessage
+			if stage == "response" {
+				want = []protocol.ChatMessage{request.RequestMessage}
+			}
+			if !slices.Equal(history, want) || len(c.textOut) != 0 || len(requests) != 0 || len(synthesized) != 0 {
+				t.Fatalf("history=%v, waiting text=%d requests=%d synthesis=%d", history, len(c.textOut), len(requests), len(synthesized))
+			}
+			// 同じ旧世代が後から出力ロックへ入っても、正常受理として次段へ返さない。
+			if _, accepted, err := c.publishText(1, pclient.ServiceProcessor, protocol.ChatMessage{}, true); err != nil || accepted {
+				t.Fatalf("late publication: accepted=%t err=%v", accepted, err)
+			}
+		})
 	}
 }

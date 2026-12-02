@@ -118,14 +118,14 @@ func TestCloseConvergesDuringResetAndBackpressure(t *testing.T) {
 		}
 		message := protocol.ChatMessage{SpeechID: 1, MessageID: "full"}
 		for range outputQueueCapacity {
-			if err := coordinator.publishText(1, pclient.ServiceProcessor, message); err != nil {
+			if _, _, err := coordinator.publishText(1, pclient.ServiceProcessor, message, false); err != nil {
 				t.Fatalf("fill output error = %v", err)
 			}
 		}
 		waiter.discardOutputRequests(t, outputQueueCapacity)
 		publishDone := make(chan error, 1)
 		go func() {
-			err := coordinator.publishText(1, pclient.ServiceProcessor, message)
+			_, _, err := coordinator.publishText(1, pclient.ServiceProcessor, message, false)
 			if err != nil {
 				coordinator.requestReset(1, pclient.ServiceProcessor, resetCauseRuntimeError)
 			}

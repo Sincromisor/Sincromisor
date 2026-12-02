@@ -73,19 +73,16 @@ func (c *Coordinator) recognizerLoop(work *generationWork, recognizer Recognizer
 				c.runtimeFailure(work, pclient.ServiceRecognizer, "recognition_message", "invalid_data", "speech_id", value.SpeechID)
 				return
 			}
-			if err := c.publishText(work.number, pclient.ServiceRecognizer, message); err != nil {
+			history, accepted, err := c.publishText(work.number, pclient.ServiceRecognizer, message, value.Confirmed)
+			if err != nil {
 				c.runtimeFailure(work, pclient.ServiceRecognizer, "publish_text", "backpressure_timeout", "speech_id", value.SpeechID)
 				return
 			}
 			// 暫定認識は表示だけを更新する。文章処理は確定にしか応答しないため、
 			// 履歴の複製・転送や、解放契機のない照合用要求を作らない。
-			if !value.Confirmed {
+			if !accepted || !value.Confirmed {
 				continue
 			}
-			c.mu.Lock()
-			c.history = append(c.history, message)
-			history := cloneMessages(c.history)
-			c.mu.Unlock()
 			request := protocol.ProcessorRequest{
 				SessionID: value.SessionID, SequenceID: value.SequenceID, Confirmed: value.Confirmed,
 				History: protocol.ChatHistory{Messages: history}, RequestMessage: message,
@@ -124,15 +121,13 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 				"sequence_id", value.SequenceID, "confirmed", value.Confirmed,
 				"end_of_response", value.EndOfResponse,
 				"voice_text_present", value.VoiceText != nil && *value.VoiceText != "")
-			if err = c.publishText(work.number, pclient.ServiceProcessor, value.ResponseMessage); err != nil {
+			_, accepted, err := c.publishText(work.number, pclient.ServiceProcessor, value.ResponseMessage, final)
+			if err != nil {
 				c.runtimeFailure(work, pclient.ServiceProcessor, "publish_text", "backpressure_timeout", "speech_id", value.ResponseMessage.SpeechID)
 				return
 			}
-			if final {
-				c.mu.Lock()
-				// 要求発行後に別の発話も確定し得る。検証済みの返答だけを現在の履歴に追加する。
-				c.history = append(c.history, value.ResponseMessage)
-				c.mu.Unlock()
+			if !accepted {
+				continue
 			}
 			if value.VoiceText != nil && *value.VoiceText != "" {
 				if err = synth.SendResult(work.ctx, value); err != nil {
@@ -185,44 +180,48 @@ func (c *Coordinator) acceptSynthesisResult(work *generationWork) bool {
 	return current
 }
 
-func (c *Coordinator) publishText(
-	generation uint64,
-	service pclient.Service,
-	value protocol.ChatMessage,
-) error {
-	return publish(c, generation, service, c.textOut, Output[protocol.ChatMessage]{Generation: generation, Value: value})
+// publishText は文字キューへの受理と確定履歴への追加を同じ順序で行う。
+// 確定認識ではその時点の要求履歴を返す。旧世代の破棄は accepted=false として次段にも伝える。
+func (c *Coordinator) publishText(generation uint64, service pclient.Service, message protocol.ChatMessage, confirmed bool) (history []protocol.ChatMessage, accepted bool, err error) {
+	c.outputMu.Lock()
+	defer c.outputMu.Unlock()
+	accepted, err = enqueueOutputLocked(c, generation, service, c.textOut, message)
+	if !accepted || !confirmed {
+		return nil, accepted, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.history = append(c.history, message)
+	if service == pclient.ServiceRecognizer {
+		history = cloneMessages(c.history)
+	}
+	return history, true, nil
 }
 
 func (c *Coordinator) publishSynth(generation uint64, value protocol.SynthesizerChunk) error {
-	return publish(c, generation, pclient.ServiceSynthesizer, c.synthOut,
-		Output[protocol.SynthesizerChunk]{Generation: generation, Value: value})
-}
-
-// publishと再初期化はoutputMuを外部向けの世代境界として共有する。生成側は境界内で状態を再確認し、
-// 再初期化側は境界を解放する前に世代を進めて旧envelopeを除去する。
-func publish[T any](
-	c *Coordinator,
-	generation uint64,
-	service pclient.Service,
-	target chan Output[T],
-	value Output[T],
-) error {
 	c.outputMu.Lock()
 	defer c.outputMu.Unlock()
+	_, err := enqueueOutputLocked(c, generation, pclient.ServiceSynthesizer, c.synthOut, value)
+	return err
+}
+
+// enqueueOutputLocked は呼び出し元が出力ロックを持つ間だけ、その世代のキューへ送る。
+// 再初期化の予約で待機を解除する。すでに送信できた結果は、同じロックで世代を進める前に確定する。
+func enqueueOutputLocked[T any](c *Coordinator, generation uint64, service pclient.Service, target chan Output[T], value T) (bool, error) {
 	c.mu.Lock()
-	current, running := c.generation, c.state == StateRunning
-	ctx := c.sessionCtx
-	c.mu.Unlock()
-	if !running || current != generation {
+	if c.state != StateRunning || c.generation != generation {
+		c.mu.Unlock()
 		c.recordStaleDrop(service)
-		return nil
+		return false, nil
 	}
+	ctx := c.work.ctx
+	c.mu.Unlock()
 	select {
-	case target <- value:
-		return nil
+	case target <- Output[T]{Generation: generation, Value: value}:
+		return true, nil
 	case <-c.wait(ctx, outputBackpressure):
-		return errors.New("pipeline output backpressure timeout")
+		return false, errors.New("pipeline output backpressure timeout")
 	case <-ctx.Done():
-		return ErrClosed
+		return false, ErrClosed
 	}
 }

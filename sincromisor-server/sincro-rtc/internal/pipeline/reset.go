@@ -38,6 +38,9 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 		c.mu.Unlock()
 		return
 	}
+	// 新規入力を止め、配送枠を待つ旧世代を起こす。すでに枠を得た文字の履歴追加は
+	// 出力ロック内で完了し、その後に世代を進める。
+	c.work.cancel()
 	// 状態ロックを解放する前に再初期化の所有者を登録する。CloseもWait前に同じロックを取るため、
 	// WaitGroup.AddとWaitは競合しない。
 	c.wg.Add(1)
@@ -101,7 +104,6 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 			// 終端結果を必ず1回だけ記録する。
 			finish(result)
 		}()
-		oldWork.cancel()
 		oldWork.input.close()
 		_ = oldSet.Close()
 		oldWork.wg.Wait()
