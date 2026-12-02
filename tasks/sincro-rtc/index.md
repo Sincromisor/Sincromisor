@@ -2,7 +2,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 71 件）
+## タスク一覧（自動生成 / 全 76 件）
+
+### open（未完） — 5 件
+
+| タスク                                                                                               | タイトル                                       | 判定 | 依存 |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---- | ---- |
+| [task-261203005323-extractor-resume-ids](./task-261203005323-extractor-resume-ids/task.md)           | 再接続した音声抽出器へ発話番号と通番を引き継ぐ | —    | —    |
+| [task-261203005323-generation-history-commit](./task-261203005323-generation-history-commit/task.md) | 再初期化と文字出力の間で履歴の確定を同期する   | —    | —    |
+| [task-261203005323-overlapping-turn-history](./task-261203005323-overlapping-turn-history/task.md)   | 発話が重なったときの確定履歴を保持する         | —    | —    |
+| [task-261203005324-empty-websocket-input](./task-261203005324-empty-websocket-input/task.md)         | 空の音声処理要求を入力エラーとして扱う         | —    | —    |
+| [task-261203005324-ice-recovery-timer](./task-261203005324-ice-recovery-timer/task.md)               | ICE復旧期限を切断ごとに識別する                | —    | —    |
 
 ### done（完了） — 65 件
 

@@ -1,0 +1,13 @@
+id: task-261203005323-overlapping-turn-history
+title: 発話が重なったときの確定履歴を保持する
+category: sincro-rtc
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-03
+closed_at: null
+legacy_ids: []
