@@ -113,7 +113,7 @@ type testExtractionIdentity struct {
 	sequenceID int64
 }
 
-func (f *fakeFactory) Connect(_ context.Context, sessionID, _ string) (ClientSet, error) {
+func (f *fakeFactory) Connect(_ context.Context, sessionID, _ string, _, _ int64) (ClientSet, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	identity := testExtractionIdentity{
@@ -163,7 +163,7 @@ type windowFactory struct {
 	sets   []*windowSet
 }
 
-func (f *windowFactory) Connect(_ context.Context, sessionID, _ string) (ClientSet, error) {
+func (f *windowFactory) Connect(_ context.Context, sessionID, _ string, _, _ int64) (ClientSet, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	identity := int64(len(f.sets) + 1)
@@ -223,7 +223,7 @@ type closeRaceFactory struct {
 	reconnectEntered chan struct{}
 }
 
-func (f *closeRaceFactory) Connect(ctx context.Context, sessionID, _ string) (ClientSet, error) {
+func (f *closeRaceFactory) Connect(ctx context.Context, sessionID, _ string, _, _ int64) (ClientSet, error) {
 	f.mu.Lock()
 	f.attempts++
 	attempt := f.attempts
@@ -285,7 +285,7 @@ func (w *controlledWaiter) expireNextOutput(t *testing.T) {
 	}
 }
 
-func (f *blockingFactory) Connect(ctx context.Context, _, _ string) (ClientSet, error) {
+func (f *blockingFactory) Connect(ctx context.Context, _, _ string, _, _ int64) (ClientSet, error) {
 	f.once.Do(func() { close(f.entered) })
 	<-ctx.Done()
 	return nil, ctx.Err()

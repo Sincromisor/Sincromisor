@@ -28,7 +28,13 @@ FIXTURE_METADATA = {
         "producer": "Go RTC pipeline",
         "consumer": "SpeechExtractor",
         "wire_direction": "Go -> Python",
-        "major_fields": ["session_id", "start_at", "voice_sampling_rate"],
+        "major_fields": [
+            "session_id",
+            "start_at",
+            "voice_sampling_rate",
+            "start_speech_id",
+            "sequence_offset",
+        ],
     },
     "extractor_result.msgpack": {
         "producer": "SpeechExtractor",

@@ -43,6 +43,8 @@ func writePayloads(outputDir string) error {
 				VoiceSamplingRate: 16_000,
 				VoiceSampleBytes:  2,
 				VoiceChannels:     1,
+				StartSpeechID:     42,
+				SequenceOffset:    6,
 			})
 		},
 		"extractor_result.msgpack": func() ([]byte, error) {

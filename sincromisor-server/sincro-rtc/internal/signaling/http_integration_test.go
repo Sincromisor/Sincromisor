@@ -197,6 +197,7 @@ type signalingBlockingFactory struct{}
 func (signalingBlockingFactory) Connect(
 	ctx context.Context,
 	_, _ string,
+	_, _ int64,
 ) (pipeline.ClientSet, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()

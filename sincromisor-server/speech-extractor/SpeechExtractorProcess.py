@@ -95,6 +95,8 @@ class SpeechExtractorProcess:
                     session_id=speRequest.session_id,
                     voice_channels=speRequest.voice_channels,
                     voice_sampling_rate=speRequest.voice_sampling_rate,
+                    start_speech_id=speRequest.start_speech_id,
+                    sequence_offset=speRequest.sequence_offset,
                 )
                 await speechExtractor.extract(
                     ws=ws, max_silence_ms=max_silence_ms, diagnostic=diagnostic

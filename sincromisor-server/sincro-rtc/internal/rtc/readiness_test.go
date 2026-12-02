@@ -177,6 +177,7 @@ func (f *recordingBlockingFactory) Connect(
 	ctx context.Context,
 	sessionID string,
 	talkMode string,
+	_, _ int64,
 ) (pipeline.ClientSet, error) {
 	f.calls <- pipelineStart{sessionID: sessionID, talkMode: talkMode}
 	<-ctx.Done()

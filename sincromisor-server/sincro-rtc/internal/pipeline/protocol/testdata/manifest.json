@@ -1,14 +1,16 @@
 {
   "extractor_initialize.msgpack": {
-    "byte_length": 105,
+    "byte_length": 139,
     "consumer": "SpeechExtractor",
     "major_fields": [
       "session_id",
       "start_at",
-      "voice_sampling_rate"
+      "voice_sampling_rate",
+      "start_speech_id",
+      "sequence_offset"
     ],
     "producer": "Go RTC pipeline",
-    "sha256": "2e9408003333d8cc7bcfc2c97d22b1c2def3acaf537bbf52ed676a57dae5a57c",
+    "sha256": "2e7499fed2fbd3749bdf9023400c1f349958e8761edb2b53aae02bae473bbc28",
     "wire_direction": "Go -> Python"
   },
   "extractor_result.msgpack": {

@@ -99,10 +99,13 @@ func (h *fixtureWebSocketHarness) assertStrictExtractorIdentities(t *testing.T) 
 	if len(h.extractorIDs) < 2 {
 		t.Fatalf("extractor identity count = %d, want at least 2", len(h.extractorIDs))
 	}
+	if first := h.extractorIDs[0]; first.speechID != 0 || first.sequenceID != 1 {
+		t.Fatalf("initial identity = %+v, want speech 0 sequence 1", first)
+	}
 	for index := 1; index < len(h.extractorIDs); index++ {
 		previous, current := h.extractorIDs[index-1], h.extractorIDs[index]
-		if current.speechID <= previous.speechID || current.sequenceID <= previous.sequenceID {
-			t.Fatalf("extractor identities did not increase: previous=%+v current=%+v", previous, current)
+		if current.speechID != previous.speechID+1 || current.sequenceID != previous.sequenceID+1 {
+			t.Fatalf("extractor identities did not continue from previous: previous=%+v current=%+v", previous, current)
 		}
 	}
 }

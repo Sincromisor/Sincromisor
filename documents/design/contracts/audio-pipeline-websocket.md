@@ -75,7 +75,7 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 
 | モデル                             | フィールド                                                                                                                                                                                                                                   |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SpeechExtractorInitializeRequest` | `session_id: string`、`start_at: float`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`                                                                                                                  |
+| `SpeechExtractorInitializeRequest` | `session_id: string`、`start_at: float`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`、`start_speech_id: int64 (optional)`、`sequence_offset: int64 (optional)`                                        |
 | `SpeechExtractorResult`            | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`voice: binary`、`voice_dtype: string`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`             |
 | `SpeechRecognizerResult`           | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`result: list<[string, float \| nil]>`                                                                                                 |
 | `ChatMessage`                      | `speech_id: int64`、`message_id: string`、`message_type: string`、`speaker_id: string`、`speaker_name: string`、`expression_code: int64 \| nil`、`message: string`、`created_at: float`                                                      |
@@ -193,6 +193,20 @@ Go→Recognizerの `SpeechExtractorResult`は、同じ発話の未送信差分�
 最後に受理したExtractorの発話IDと系列IDもセッション状態として保持する。系列IDは世代をまたいで
 厳密な単調増加とし、新世代の最初の発話IDは直前世代より大きい値だけを受理する。
 重複または逆行は通信規約失敗として、その結果が届いた現在世代を再初期化する。
+
+Extractorの初期化要求に採番起点 `start_speech_id` と `sequence_offset` を含める。
+初回接続と抽出結果受理前の再接続では両方0とする。
+抽出結果を受理済みなら、調停器は最後に受理した発話IDに1を足した値を `start_speech_id`、
+最後に受理した通番を `sequence_offset` として渡す。
+Extractorは新しい発話をこの発話IDから始め、最初の結果の通番を `sequence_offset + 1` とする。
+未完了発話のPCMやVAD・終端判定の状態は引き継がない。接続試行の失敗では番号を進めない。
+両起点は非負の符号付き64ビット整数で、`sequence_offset` は1を加算できる上限までとする。
+番号を表現できなくなった場合は接続を終了する。
+
+この追加は、同一セッションでの再接続に関わる破壊的変更である。
+旧Goからの初期化で項目が欠けた場合は両方0として処理する。
+旧Extractorは新項目を解釈せず0から採番するため、新Goと組み合わせた再接続は成立しない。
+GoとExtractorは同時に更新する。フロントエンドへ送る発話IDの形式は維持する。
 
 各接続試行の失敗段階・相手・待機時間と、復旧・取消までの時間を記録する。公開前の最初の切断原因は後続接続の取消で上書きしない。
 

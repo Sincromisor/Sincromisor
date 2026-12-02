@@ -9,7 +9,7 @@ import (
 
 // EncodeExtractorInitialize は Go producer の初期化 DTO を SpeechExtractor wire payload へ変換する。
 //
-// 全 required key を MessagePack map へ出力し、返却 slice は caller が所有する。domain 値は検証せず、
+// 採番起点も含めた全フィールドをMessagePackへ出力し、呼び出し元が返却値を所有する。値の範囲は検証せず、
 // serialization failure だけを返す。この方向専用 API であり、初期化 response decoder は提供しない。
 func EncodeExtractorInitialize(value ExtractorInitialize) ([]byte, error) {
 	return encode("ExtractorInitialize", value)

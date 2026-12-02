@@ -38,7 +38,9 @@ func TestExtractorInitializationUsesExactDTOClockOnce(t *testing.T) {
 	})
 	defer server.Close()
 	clockCalls := 0
-	client, err := NewExtractor(testConfig("chat"), fakeResolver{endpoint: endpoint}, testLogger(), func() time.Time {
+	cfg := testConfig("chat")
+	cfg.ExtractorStartSpeechID, cfg.ExtractorSequenceOffset = 42, 6
+	client, err := NewExtractor(cfg, fakeResolver{endpoint: endpoint}, testLogger(), func() time.Time {
 		clockCalls++
 		return time.Unix(1_700_000_000, 125_000_000)
 	})
@@ -59,6 +61,7 @@ func TestExtractorInitializationUsesExactDTOClockOnce(t *testing.T) {
 	want := protocol.ExtractorInitialize{
 		SessionID: "fixture-session", StartAt: 1_700_000_000.125,
 		VoiceSamplingRate: 16_000, VoiceSampleBytes: 2, VoiceChannels: 1,
+		StartSpeechID: 42, SequenceOffset: 6,
 	}
 	if initialize != want {
 		t.Fatalf("initialize = %+v, want %+v", initialize, want)

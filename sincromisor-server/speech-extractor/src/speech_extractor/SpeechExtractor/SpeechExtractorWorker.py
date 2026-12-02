@@ -35,11 +35,20 @@ class SpeechExtractorWorker:
     turn_execution: ModelExecution
 
     def __init__(
-        self, session_id: str, voice_channels: int = 1, voice_sampling_rate: int = 16000
+        self,
+        session_id: str,
+        voice_channels: int = 1,
+        voice_sampling_rate: int = 16000,
+        *,
+        start_speech_id: int = 0,
+        sequence_offset: int = 0,
     ) -> None:
+        """入力形式を確認し、接続の採番起点と新しいVAD履歴を保持する。"""
         if voice_channels != 1 or voice_sampling_rate != 16000:
             raise ValueError("Extractor requires 16kHz mono PCM")
         self.session_id = session_id
+        self.start_speech_id = start_speech_id
+        self.sequence_offset = sequence_offset
         self.logger = logging.getLogger("sincro.SpeechExtractorWorker")
         self.memory = VadMemory()
         self.pending: asyncio.Task[TurnPrediction] | None = None
@@ -67,7 +76,12 @@ class SpeechExtractorWorker:
         """受信・状態更新・送信を接続のTaskGroupへ閉じ込め、どれかの失敗で全て終了する。"""
         self.diagnostic = diagnostic or WebSocketDiagnostics(self.logger)
         self.diagnostic.ids = {"session_id": self.session_id}
-        state = TurnState(self.session_id, max_silence_ms)
+        state = TurnState(
+            self.session_id,
+            max_silence_ms,
+            start_speech_id=self.start_speech_id,
+            sequence_offset=self.sequence_offset,
+        )
         # 通常20ms入力を最大2秒、送信は最大32区間。過負荷で音声を捨てず接続を失敗させる。
         incoming: asyncio.Queue[bytes] = asyncio.Queue(maxsize=100)
         outgoing: asyncio.Queue[SpeechExtractorResult] = asyncio.Queue(maxsize=32)

@@ -74,3 +74,15 @@ def test_history_is_last_eight_seconds_without_gaps():
 def test_invalid_wait_is_rejected(threshold):
     with pytest.raises(ValueError, match="max_silence_ms"):
         TurnState("a", threshold)
+
+
+@pytest.mark.parametrize(
+    ("speech", "offset"),
+    [(0, 2**63 - 1), (2**63, 0)],
+)
+def test_exhausted_identity_is_rejected_before_emission(speech, offset):
+    state = TurnState("a", 600, start_speech_id=speech, sequence_offset=offset)
+    for _ in range(6):
+        assert state.feed(frame(1), 0.9) is None
+    with pytest.raises(ValueError, match="identity"):
+        state.feed(frame(1), 0.9)

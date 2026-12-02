@@ -74,7 +74,7 @@ func run(options probeOptions) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	set, err := factory.Connect(ctx, options.session, options.mode)
+	set, err := factory.Connect(ctx, options.session, options.mode, 0, 0)
 	if err != nil {
 		// 失敗した探索の安全な分類も残し、別サービスへの暗黙接続を検査できるようにする。
 		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"endpoints": observed.endpoints, "connected": false})

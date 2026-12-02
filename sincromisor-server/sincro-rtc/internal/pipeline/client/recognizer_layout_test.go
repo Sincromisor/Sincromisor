@@ -65,7 +65,7 @@ func TestLayoutSelectsRecognizerOnEveryConnection(t *testing.T) {
 				t.Fatal(err)
 			}
 			for range 2 {
-				set, err := factory.Connect(context.Background(), "fixture-session", row.mode)
+				set, err := factory.Connect(context.Background(), "fixture-session", row.mode, 0, 0)
 				if row.rejected {
 					if err == nil {
 						_ = set.Close()

@@ -127,23 +127,21 @@ func (h *fixtureWebSocketHarness) serveExtractor(ctx context.Context, conn *webs
 		h.recordError(errors.New("extractor initialize does not match Python fixture schema"))
 		return
 	}
+	var start protocol.ExtractorInitialize
+	if err := msgpack.Unmarshal(initialize, &start); err != nil {
+		h.recordError(err)
+		return
+	}
+	speechID, sequenceID := start.StartSpeechID, start.SequenceOffset
 	for {
 		_, _, err = conn.Read(ctx)
 		if err != nil {
 			return
 		}
-		fixture, decodeErr := protocol.DecodeExtractorResult(h.fixtures["extractor_result.msgpack"])
-		if decodeErr != nil {
-			h.mu.Lock()
-			h.errs = append(h.errs, decodeErr)
-			h.mu.Unlock()
-			return
-		}
+		sequenceID++
+		identity := testExtractionIdentity{speechID: speechID, sequenceID: sequenceID}
+		speechID++
 		h.mu.Lock()
-		turn := int64(len(h.extractorIDs))
-		identity := testExtractionIdentity{
-			speechID: fixture.SpeechID + turn, sequenceID: fixture.SequenceID + turn,
-		}
 		h.extractorIDs = append(h.extractorIDs, identity)
 		h.mu.Unlock()
 		payload, patchErr := patchFixtureIdentity(

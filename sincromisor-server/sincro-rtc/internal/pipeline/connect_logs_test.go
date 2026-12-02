@@ -18,12 +18,12 @@ type retryLogFactory struct {
 	calls int
 }
 
-func (f *retryLogFactory) Connect(ctx context.Context, session, mode string) (ClientSet, error) {
+func (f *retryLogFactory) Connect(ctx context.Context, session, mode string, startSpeechID, sequenceOffset int64) (ClientSet, error) {
 	f.calls++
 	if f.calls == 1 {
 		return nil, &pclient.ConnectError{Peer: pclient.ServiceSynthesizer, Operation: "dial", Err: syscall.ECONNREFUSED}
 	}
-	return f.fakeFactory.Connect(ctx, session, mode)
+	return f.fakeFactory.Connect(ctx, session, mode, startSpeechID, sequenceOffset)
 }
 
 func TestConnectLogsRetryRecoveryAndCancellation(t *testing.T) {

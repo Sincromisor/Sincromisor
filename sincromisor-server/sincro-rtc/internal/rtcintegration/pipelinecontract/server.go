@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
@@ -51,6 +52,13 @@ func (s *Set) serveExtractor(ctx context.Context, conn *websocket.Conn) {
 		s.record(fmt.Errorf("%w: extractor session ID", ErrIdentity))
 		return
 	}
+	speechID, speechOK := int64Field(decoded, "start_speech_id")
+	sequenceOffset, sequenceOK := int64Field(decoded, "sequence_offset")
+	if !speechOK || !sequenceOK || speechID < 0 || sequenceOffset < 0 || sequenceOffset == math.MaxInt64 {
+		s.record(fmt.Errorf("%w: extractor initial identity", ErrIdentity))
+		return
+	}
+	sequenceID := sequenceOffset + 1
 	for {
 		messageType, frame, readErr := conn.Read(ctx)
 		if readErr != nil {
@@ -60,13 +68,9 @@ func (s *Set) serveExtractor(ctx context.Context, conn *websocket.Conn) {
 			s.record(fmt.Errorf("%w: extractor PCM must be binary", ErrProtocol))
 			return
 		}
-		if !hasNonSilentPCM(frame) || !s.reserveSpeechResult() {
+		if !hasNonSilentPCM(frame) || !s.reserveSpeechResult(sequenceID) {
 			continue
 		}
-		s.mu.Lock()
-		speechID := s.baseSpeechID
-		sequenceID := s.baseSequenceID
-		s.mu.Unlock()
 		result, patchErr := s.patchedIdentity(
 			"extractor_result.msgpack", sessionID, speechID, sequenceID,
 		)
