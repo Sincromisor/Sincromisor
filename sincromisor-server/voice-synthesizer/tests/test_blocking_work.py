@@ -19,6 +19,7 @@ from sincro_models import (
     TextProcessorResult,
     VoiceSynthesizerChunk,
 )
+from starlette.websockets import WebSocketDisconnect
 from voice_synthesizer.VoiceSynthesizer import VoiceCacheManager, VoiceSynthesizerWorker
 
 
@@ -92,9 +93,11 @@ def test_wait_does_not_block_and_cancel_joins(monkeypatch, caplog, outcome):
             "fixture",
             cache_writer=Mock(),
         )
-        packs = [request_pack(), b""]
+        packs = [request_pack()]
 
         async def receive_bytes():
+            if not packs:
+                raise WebSocketDisconnect(1000)
             return packs.pop(0)
 
         async def send_bytes(pack):
@@ -127,7 +130,8 @@ def test_wait_does_not_block_and_cancel_joins(monkeypatch, caplog, outcome):
                 assert not closed
             release.set()
             if outcome == "success":
-                await task
+                with pytest.raises(WebSocketDisconnect):
+                    await task
                 assert sent == [voice.to_msgpack()]
                 assert voice.speech_id == 8
             else:

@@ -25,19 +25,11 @@ async def recognize_connection(
     """受信を止めず、処理側だけが累積音声を所有する。どちらかの失敗で全タスクを回収する。"""
     # Goは未応答1件。受信は先読み1件までとし、過負荷を黙って破棄しない。
     incoming: asyncio.Queue[bytes] = asyncio.Queue(maxsize=1)
-    try:
-        async with asyncio.TaskGroup() as group:
-            receiving = group.create_task(_receive(ws, incoming, diagnostic))
-            processing = group.create_task(
-                _recognize(ws, incoming, execution, diagnostic)
-            )
-            # 子だけのCancelledErrorも接続全体へ伝える。
-            await receiving
-            # 空フレームによる正常終了も未開始推論を取り消す。後始末の取消を主原因にしない。
-            diagnostic.accept_failures = False
-            processing.cancel()
-    finally:
-        diagnostic.accept_failures = True
+    async with asyncio.TaskGroup() as group:
+        receiving = group.create_task(_receive(ws, incoming, diagnostic))
+        group.create_task(_recognize(ws, incoming, execution, diagnostic))
+        # 受信処理の終了は切断または失敗であり、子だけのCancelledErrorも接続全体へ伝える。
+        await receiving
 
 
 async def _receive(
@@ -45,7 +37,7 @@ async def _receive(
     incoming: asyncio.Queue[bytes],
     diagnostic: WebSocketDiagnostics,
 ) -> None:
-    """推論待ち中も切断を検出する。空フレームだけは既存どおり正常な受付終了とする。"""
+    """推論待ち中も切断を検出する。空フレームは不正な要求として受信時に拒否する。"""
     while True:
         with diagnostic.operation("receive"):
             pack = await ws.receive_bytes()
@@ -53,7 +45,7 @@ async def _receive(
             if len(pack) > MAX_REQUEST_BYTES:
                 raise ValueError("Recognition request exceeds 1 MiB.")
             if not pack:
-                return
+                raise ValueError("Empty recognition request.")
             incoming.put_nowait(pack)
         await asyncio.sleep(0)
 

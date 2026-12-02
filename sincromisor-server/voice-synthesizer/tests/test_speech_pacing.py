@@ -7,7 +7,9 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from sincro_models import TextProcessorResult, VoiceSynthesizerRequest
+from starlette.websockets import WebSocketDisconnect
 from test_blocking_work import request_pack
 from test_streaming_audio import query
 from voice_synthesizer.cache_writer import _complete_result
@@ -54,12 +56,14 @@ def test_connection_owns_first_request_and_resets_on_next_speech(monkeypatch):
                 result.response_message.speech_id = speech_id
                 result.voice_text = text
                 packs.append(result.to_msgpack())
-            packs.append(b"")
 
             async def receive(packs=packs):
+                if not packs:
+                    raise WebSocketDisconnect(1000)
                 return packs.pop(0)
 
-            await worker.communicate(SimpleNamespace(receive_bytes=receive))
+            with pytest.raises(WebSocketDisconnect):
+                await worker.communicate(SimpleNamespace(receive_bytes=receive))
             worker.close()
 
     asyncio.run(run())
@@ -119,3 +123,50 @@ def test_cache_separates_padding_and_replays_identical_pcm_and_moras(source):
     assert all(r.s3_key().startswith("streaming-pcm-v2/") for r in looked_up)
     assert not request.redis_key().startswith("streaming")
     assert not request.s3_key().startswith("streaming")
+
+
+@pytest.mark.parametrize("empty_frame", [False, True])
+def test_connection_input_end_diagnostics(monkeypatch, caplog, empty_frame):
+    import logging
+
+    module = import_module("voice_synthesizer.VoiceSynthesizer.VoiceSynthesizerWorker")
+    manager = Mock()
+    monkeypatch.setattr(module, "VoiceCacheManager", Mock(return_value=manager))
+
+    async def run():
+        worker = VoiceSynthesizerWorker(
+            "unused",
+            1,
+            0,
+            "unused",
+            1,
+            "unused",
+            1,
+            "fixture",
+            "fixture",
+            cache_writer=Mock(),
+        )
+        diagnostic = WebSocketDiagnostics(logging.getLogger("test.connection"))
+        caplog.set_level("INFO", logger=diagnostic.logger.name)
+
+        async def receive():
+            if empty_frame:
+                return b""
+            raise WebSocketDisconnect(1000)
+
+        try:
+            expected = ValueError if empty_frame else WebSocketDisconnect
+            with pytest.raises(expected) as exc_info:
+                await worker.communicate(
+                    SimpleNamespace(receive_bytes=receive), diagnostic
+                )
+            diagnostic.finish(exc_info.value)
+            event = caplog.records[-1].msg
+            assert event["operation"] == ("decode" if empty_frame else "receive")
+            assert event["outcome"] == ("failed" if empty_frame else "normal")
+        finally:
+            worker.close()
+
+    asyncio.run(run())
+    manager.stream_voice.assert_not_called()
+    manager.close.assert_called_once()

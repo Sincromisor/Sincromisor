@@ -61,12 +61,13 @@ class TextProcessorWorker:
         ws: WebSocket,
         requests: asyncio.Queue[bytes],
     ) -> None:
-        """受信を継続し、切断を進行中の応答処理へ即時に知らせる。"""
+        """受信を継続し、切断や空の不正な要求を進行中の応答処理へ即時に知らせる。"""
         while True:
             with self.diagnostic.operation("receive"):
                 pack = await ws.receive_bytes()
-            if not pack:
-                break
+            with self.diagnostic.operation("decode"):
+                if not pack:
+                    raise ValueError("Empty text processor request.")
             # ponytail: 応答中の次要求も保持する単純な待ち行列。要求量の上限が必要なら接続ごとの上限制御を追加する。
             requests.put_nowait(pack)
 

@@ -56,7 +56,7 @@ class VoiceSynthesizerWorker:
     async def communicate(
         self, ws: WebSocket, diagnostic: WebSocketDiagnostics | None = None
     ) -> None:
-        """本文を含む受信全体を出力せず、生成境界へ保持中のIDだけを渡す。"""
+        """要求を順に復号して合成する。空データを含む復号失敗や切断はサービス入口へ伝える。"""
         diagnostic = diagnostic or WebSocketDiagnostics(
             logging.getLogger("sincro.VoiceSynthesizerWorker")
         )
@@ -65,8 +65,6 @@ class VoiceSynthesizerWorker:
         while True:
             with diagnostic.operation("receive"):
                 pack = await ws.receive_bytes()
-            if not pack:
-                break
             with diagnostic.operation("decode"):
                 result = TextProcessorResult.from_msgpack(pack=pack)
             diagnostic.ids = {
