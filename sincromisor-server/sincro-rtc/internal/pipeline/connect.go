@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"time"
 
@@ -40,10 +41,24 @@ func (c *Coordinator) connectUntilRunning(initial bool) (result error) {
 		}
 		ctx := c.sessionCtx
 		sessionID, talkMode := c.sessionID, c.talkMode
+		last := c.extraction
+		var startSpeechID, sequenceOffset int64
+		if last.seen {
+			if last.speechID == math.MaxInt64 || last.sequenceID == math.MaxInt64 {
+				// 次の番号が表現できない場合はセッションを終了する。
+				// ここから同期Closeを呼ぶと再接続処理自身の終了待ちになるため、取消を通知する。
+				c.cancel()
+				c.mu.Unlock()
+				return errors.New("extractor session identity exhausted")
+			}
+			// 旧接続の発話は途中であっても終了したものとして、新規発話から採番する。
+			// 受理済みのIDだけを使うため、接続試行を繰り返しても起点は変わらない。
+			startSpeechID, sequenceOffset = last.speechID+1, last.sequenceID
+		}
 		c.mu.Unlock()
 
 		attempt++
-		set, err := c.factory.Connect(ctx, sessionID, talkMode)
+		set, err := c.factory.Connect(ctx, sessionID, talkMode, startSpeechID, sequenceOffset)
 		c.mu.Lock()
 		closed := c.state == StateClosed
 		c.mu.Unlock()

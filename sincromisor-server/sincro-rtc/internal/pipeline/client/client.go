@@ -74,6 +74,9 @@ type Config struct {
 	DialTimeout       time.Duration
 	WriteTimeout      time.Duration
 	CloseTimeout      time.Duration
+	// ExtractorStartSpeechIDとExtractorSequenceOffsetは調停器から受け取る新接続の採番起点である。
+	ExtractorStartSpeechID  int64
+	ExtractorSequenceOffset int64
 }
 
 // production既定値はDefaultConfigだけが組み立て、各constructorはtest overrideを含め正数か検証する。

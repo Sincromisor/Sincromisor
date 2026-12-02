@@ -7,9 +7,12 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/discovery"
 )
 
-// Connect は4 serviceを順に接続し、途中の失敗時は構築済み接続を逆順に閉じる。
-func (f *setFactory) Connect(ctx context.Context, sessionID, talkMode string) (result Set, err error) {
+// Connect は4つのサービスへ順に接続し、途中の失敗時は構築済み接続を逆順に閉じる。
+// 調停器から指定された採番起点を抽出器へ渡す。
+func (f *setFactory) Connect(ctx context.Context, sessionID, talkMode string, startSpeechID, sequenceOffset int64) (result Set, err error) {
 	cfg := DefaultConfig(sessionID, talkMode)
+	cfg.ExtractorStartSpeechID = startSpeechID
+	cfg.ExtractorSequenceOffset = sequenceOffset
 	// 提供しないモードは通信前に拒否し、再接続も同じ配置から選び直す。
 	cfg.RecognizerService = discovery.Service(f.layout.RecognizerFor(talkMode))
 	if cfg.RecognizerService == "" {

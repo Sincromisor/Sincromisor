@@ -17,11 +17,24 @@ class TurnState:
     # 未完了のまま待ち続けない上限。品質評価前の初期値であり最適値ではない。
     MAX_SILENCE = 48000
 
-    def __init__(self, session_id: str, max_silence_ms: int) -> None:
+    def __init__(
+        self,
+        session_id: str,
+        max_silence_ms: int,
+        *,
+        start_speech_id: int = 0,
+        sequence_offset: int = 0,
+    ) -> None:
+        """RTCから通知された採番起点で新規発話を開始する。音声状態は接続ごとに初期化する。"""
         if not 1 <= max_silence_ms <= 3000:
             raise ValueError("max_silence_ms must be between 1 and 3000")
         self.candidate_samples = max_silence_ms * 16
-        self.result = SpeechExtractorResult(session_id=session_id, start_at=-1)
+        self.result = SpeechExtractorResult(
+            session_id=session_id,
+            start_at=-1,
+            speech_id=start_speech_id,
+            sequence_id=sequence_offset,
+        )
         self.position = 0
         self.last_speech = 0
         self.silence = 0
@@ -103,6 +116,12 @@ class TurnState:
 
     def _emit(self, confirmed: bool) -> SpeechExtractorResult:
         """送信済みPCMを再送しない。結果オブジェクトも送信キューへ所有権を渡す。"""
+        # Python整数は拡張できるが、通信上は符号付き64ビットでそろえる。
+        if not (
+            0 <= self.result.speech_id < 2**63
+            and 0 <= self.result.sequence_id < 2**63 - 1
+        ):
+            raise ValueError("Extractor identity exhausted or invalid")
         self.result.sequence_id += 1
         result = self.result.model_copy(
             update={"voice": np.concatenate(self.unsent), "confirmed": confirmed}

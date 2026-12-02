@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"net/url"
 	"strconv"
 	"time"
@@ -25,7 +26,8 @@ type Extractor struct {
 	now     func() time.Time
 }
 
-// NewExtractor は会話モード、期限、依存を検証し、通信前の接続を作る。
+// NewExtractor は会話モード、採番起点、期限、依存を検証し、通信前の接続を作る。
+// 採番起点は非負で、最初の送信時に通番を1つ進められる必要がある。
 // nowは初期化時刻の取得に必須である。終端モデルの判定待ちはchatで1000 ms、sincroで600 msとする。
 // 未完了時の延長と無音上限はExtractorが担当する。他のモードを拒否する。
 func NewExtractor(
@@ -36,6 +38,9 @@ func NewExtractor(
 ) (*Extractor, error) {
 	if now == nil {
 		return nil, errors.New("extractor clock must not be nil")
+	}
+	if cfg.ExtractorStartSpeechID < 0 || cfg.ExtractorSequenceOffset < 0 || cfg.ExtractorSequenceOffset == math.MaxInt64 {
+		return nil, errors.New("extractor identity start is invalid")
 	}
 	maxSilence, err := maxSilenceMilliseconds(cfg.TalkMode)
 	if err != nil {
@@ -61,7 +66,8 @@ func NewExtractor(
 }
 
 // Connect は探索、接続、初期化メッセージの送信を済ませて受信処理を開始する。
-// 初期化は最初のメッセージとして一度だけ送り、StartAtはnowから取得するUnix秒である。
+// 初期化は最初のメッセージとして一度だけ送る。採番起点は調停器がConfigに指定し、
+// StartAtはnowから取得するUnix秒である。
 // 重複呼び出しはErrAlreadyConnected、Closeとの競合で終了済みの場合はErrClosedを返す。
 func (c *Extractor) Connect(ctx context.Context) error {
 	return c.connect(ctx, func() ([]byte, error) {
@@ -71,6 +77,8 @@ func (c *Extractor) Connect(ctx context.Context) error {
 			VoiceSamplingRate: 16_000,
 			VoiceSampleBytes:  2,
 			VoiceChannels:     1,
+			StartSpeechID:     c.cfg.ExtractorStartSpeechID,
+			SequenceOffset:    c.cfg.ExtractorSequenceOffset,
 		}
 		return protocol.EncodeExtractorInitialize(initialize)
 	})

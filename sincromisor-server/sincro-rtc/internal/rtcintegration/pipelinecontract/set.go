@@ -41,7 +41,6 @@ type Set struct {
 	entries            []Entry
 	errs               []error
 	extractorDelivered bool
-	baseSpeechID       int64
 	baseSequenceID     int64
 	stageBySequence    map[int64]int
 	identityBySequence map[int64]identity
@@ -81,9 +80,6 @@ func New(cfg Config) (*Set, error) {
 		processorSession:   make(map[int64]string), processorHistory: make(map[int64]int),
 		processorFinalSize: make(map[int64]int),
 	}
-	extractorFixture, _ := schemas["extractor_result.msgpack"].(map[string]any)
-	set.baseSpeechID, _ = int64Field(extractorFixture, "speech_id")
-	set.baseSequenceID, _ = int64Field(extractorFixture, "sequence_id")
 	for _, service := range serviceOrder {
 		if err := set.start(service, cfg.ListenHost); err != nil {
 			_ = set.Close(context.Background())
@@ -93,13 +89,14 @@ func New(cfg Config) (*Set, error) {
 	return set, nil
 }
 
-func (s *Set) reserveSpeechResult() bool {
+func (s *Set) reserveSpeechResult(sequenceID int64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.extractorDelivered {
 		return false
 	}
 	s.extractorDelivered = true
+	s.baseSequenceID = sequenceID
 	return true
 }
 

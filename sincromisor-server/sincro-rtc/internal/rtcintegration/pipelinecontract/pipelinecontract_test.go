@@ -46,7 +46,7 @@ func TestExtractorReservesFirstNonSilentFrameOnly(t *testing.T) {
 	if hasNonSilentPCM(make([]byte, 640)) {
 		t.Fatal("silent PCM was accepted")
 	}
-	if !hasNonSilentPCM([]byte{1, 0}) || !set.reserveSpeechResult() || set.reserveSpeechResult() {
+	if !hasNonSilentPCM([]byte{1, 0}) || !set.reserveSpeechResult(1) || set.reserveSpeechResult(2) {
 		t.Fatal("extractor did not reserve exactly the first non-silent PCM frame")
 	}
 }

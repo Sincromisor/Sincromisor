@@ -6,7 +6,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import msgpack
 import numpy as np
+import pytest
+from pydantic import ValidationError
 from sincro_models import (
     ChatHistory,
     ChatMessage,
@@ -39,6 +42,8 @@ def test_go_payloads_decode_with_existing_pydantic_models() -> None:
             voice_sampling_rate=16_000,
             voice_sample_bytes=2,
             voice_channels=1,
+            start_speech_id=42,
+            sequence_offset=6,
         )
 
         extractor = SpeechExtractorResult.from_msgpack(
@@ -74,3 +79,33 @@ def test_go_payloads_decode_with_existing_pydantic_models() -> None:
             history=ChatHistory(messages=[expected_message]),
             request_message=expected_message,
         )
+
+
+def test_legacy_extractor_initialization_defaults_to_first_ids() -> None:
+    original = SpeechExtractorInitializeRequest(session_id="legacy")
+    fields = msgpack.unpackb(original.to_msgpack())
+    del fields["start_speech_id"]
+    del fields["sequence_offset"]
+    assert (
+        SpeechExtractorInitializeRequest.from_msgpack(msgpack.packb(fields)) == original
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("start_speech_id", -1),
+        ("start_speech_id", 2**63),
+        ("sequence_offset", -1),
+        ("sequence_offset", 2**63 - 1),
+        ("start_speech_id", "1"),
+        ("sequence_offset", True),
+    ],
+)
+def test_invalid_extractor_initialization_is_rejected(field, value) -> None:
+    fields = msgpack.unpackb(
+        SpeechExtractorInitializeRequest(session_id="invalid").to_msgpack()
+    )
+    fields[field] = value
+    with pytest.raises(ValidationError):
+        SpeechExtractorInitializeRequest.from_msgpack(msgpack.packb(fields))

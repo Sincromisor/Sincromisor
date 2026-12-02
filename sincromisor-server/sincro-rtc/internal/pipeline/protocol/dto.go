@@ -12,6 +12,10 @@ type ExtractorInitialize struct {
 	VoiceSampleBytes int64 `msgpack:"voice_sample_bytes"`
 	// VoiceChannels は raw PCM の channel 数である。
 	VoiceChannels int64 `msgpack:"voice_channels"`
+	// StartSpeechID はこの接続の最初の発話IDである。
+	StartSpeechID int64 `msgpack:"start_speech_id"`
+	// SequenceOffset は最初の送信前の通番であり、最初の結果はこの値に1を足す。
+	SequenceOffset int64 `msgpack:"sequence_offset"`
 }
 
 // ExtractorResult は SpeechExtractor 境界を双方向に通る発話区間 payload である。

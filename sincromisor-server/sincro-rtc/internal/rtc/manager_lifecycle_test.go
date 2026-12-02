@@ -240,6 +240,8 @@ func (f *countingPipelineFactory) Connect(
 	context.Context,
 	string,
 	string,
+	int64,
+	int64,
 ) (pipeline.ClientSet, error) {
 	f.calls++
 	return nil, errors.New("unexpected pipeline connect")

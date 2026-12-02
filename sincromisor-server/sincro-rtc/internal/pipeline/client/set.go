@@ -53,9 +53,10 @@ type Set interface {
 	Close() error
 }
 
-// SetFactory は接続試行ごとに新しい4 serviceのSetを作る。
+// SetFactory は接続試行ごとに新しい4サービスの接続を作る。
+// 最初の発話IDと最初の送信前の通番は調停器が指定する。接続失敗時も指定値を消費しない。
 type SetFactory interface {
-	Connect(ctx context.Context, sessionID, talkMode string) (Set, error)
+	Connect(ctx context.Context, sessionID, talkMode string, startSpeechID, sequenceOffset int64) (Set, error)
 }
 
 // NewSetFactory は本番用factoryを作る。resolverはserviceごとに異なるendpointを選択でき、
