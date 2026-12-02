@@ -182,8 +182,8 @@ func (c *conversation) validateProcessor(value protocol.ProcessorResult) (protoc
 		}
 		return request, false, nil
 	}
-	// Final resultはrequest historyをprefixとしてresponseを1件だけ追加した完全形である。
-	// この検証後だけCoordinatorがconfirmed historyとして採用できる。
+	// 最終結果には要求時点の履歴と今回の返答が含まれる。照合に成功すると、
+	// 調停器が返答だけをセッション履歴に追加する。
 	if len(value.History.Messages) != len(request.History.Messages)+1 ||
 		!reflect.DeepEqual(value.History.Messages[:len(request.History.Messages)], request.History.Messages) ||
 		!reflect.DeepEqual(value.History.Messages[len(value.History.Messages)-1], value.ResponseMessage) ||

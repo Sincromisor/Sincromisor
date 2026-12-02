@@ -130,7 +130,8 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 			}
 			if final {
 				c.mu.Lock()
-				c.history = cloneMessages(value.History.Messages)
+				// 要求発行後に別の発話も確定し得る。検証済みの返答だけを現在の履歴に追加する。
+				c.history = append(c.history, value.ResponseMessage)
 				c.mu.Unlock()
 			}
 			if value.VoiceText != nil && *value.VoiceText != "" {
