@@ -158,7 +158,9 @@ type sessionLifecycle struct {
 	textOpen     bool
 	telopOpen    bool
 	recovery     recoveryPhase
-	iceState     string
+	// recoveryEpochは復旧完了ごとに進み、停止前に発火した期限を次の切断と区別する。
+	recoveryEpoch uint64
+	iceState      string
 }
 
 func newSessionLifecycle(clock Clock) (*sessionLifecycle, error) {

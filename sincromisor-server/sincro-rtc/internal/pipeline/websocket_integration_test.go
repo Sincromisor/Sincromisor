@@ -60,10 +60,10 @@ func TestFixtureWebSocketResetMatrix(t *testing.T) {
 				runWebSocketTurn(t, coordinator, 1)
 				oldWork := transientWorkForTest(t, coordinator)
 				seedTransientState(oldWork)
-				if err := coordinator.publishText(
+				if _, _, err := coordinator.publishText(
 					1,
 					pclient.ServiceProcessor,
-					protocol.ChatMessage{SpeechID: 42, MessageID: "old-buffer"},
+					protocol.ChatMessage{SpeechID: 42, MessageID: "old-buffer"}, false,
 				); err != nil {
 					t.Fatalf("publish old buffered output: %v", err)
 				}
@@ -85,10 +85,10 @@ func TestFixtureWebSocketResetMatrix(t *testing.T) {
 				if len(coordinator.textOut) != 0 || len(coordinator.synthOut) != 0 {
 					t.Fatalf("old output survived reset: text=%d synth=%d", len(coordinator.textOut), len(coordinator.synthOut))
 				}
-				if err := coordinator.publishText(
+				if _, _, err := coordinator.publishText(
 					1,
 					pclient.ServiceProcessor,
-					protocol.ChatMessage{SpeechID: 42, MessageID: "late"},
+					protocol.ChatMessage{SpeechID: 42, MessageID: "late"}, false,
 				); err != nil {
 					t.Fatalf("publish stale output error = %v", err)
 				}

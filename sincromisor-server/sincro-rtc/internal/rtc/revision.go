@@ -64,8 +64,7 @@ func (s *Session) commitUpdate(revision uint64, offerSDP string, answer Answer) 
 	if s.lifecycle.terminalLocked() {
 		return false
 	}
-	s.lifecycle.recovery = recoveryNone
-	s.lifecycle.recoveryDeadlines.stop()
+	s.lifecycle.finishRecoveryLocked()
 	s.revision.finishUpdate(revision, offerSDP, answer, true)
 	return true
 }
