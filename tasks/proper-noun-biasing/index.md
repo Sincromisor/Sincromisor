@@ -33,20 +33,21 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 9 件）
+## タスク一覧（自動生成 / 全 10 件）
 
-### done（完了） — 9 件
+### done（完了） — 10 件
 
-| タスク                                                                                                                 | タイトル                                      | 判定    | 依存 |
-| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------- | ---- |
-| [task-1000-nemo-biasing-and-nbest-feasibility-spike](./task-1000-nemo-biasing-and-nbest-feasibility-spike/task.md)     | nemo biasing and nbest feasibility spike      | ✅ PASS | —    |
-| [task-1001-proper-noun-dictionary-loader-and-config](./task-1001-proper-noun-dictionary-loader-and-config/task.md)     | proper noun dictionary loader and config      | ✅ PASS | —    |
-| [task-1002-confirmed-unique-yomi-postprocess](./task-1002-confirmed-unique-yomi-postprocess/task.md)                   | confirmed unique yomi postprocess             | ✅ PASS | —    |
-| [task-1003-ambiguity-hold-and-context-rule-foundation](./task-1003-ambiguity-hold-and-context-rule-foundation/task.md) | ambiguity hold and context rule foundation    | ✅ PASS | —    |
-| [task-1004-context-biasing-for-confirmed](./task-1004-context-biasing-for-confirmed/task.md)                           | context biasing for confirmed                 | ✅ PASS | —    |
-| [task-1005-nbest-reranking-for-ambiguous-terms](./task-1005-nbest-reranking-for-ambiguous-terms/task.md)               | nbest reranking for ambiguous terms           | ✅ PASS | —    |
-| [task-1006-tests-and-evaluation-dataset](./task-1006-tests-and-evaluation-dataset/task.md)                             | tests and evaluation dataset                  | ✅ PASS | —    |
-| [task-261122001914-dictionary-permissions](./task-261122001914-dictionary-permissions/task.md)                         | 辞書の権限調整で内容が変わる問題を修正する    | ✅ PASS | —    |
-| [task-261122183844-ignore-local-dictionaries](./task-261122183844-ignore-local-dictionaries/task.md)                   | 管理者が配置する固有名詞辞書をGitから除外する | ✅ PASS | —    |
+| タスク                                                                                                                 | タイトル                                                     | 判定    | 依存 |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------- | ---- |
+| [task-1000-nemo-biasing-and-nbest-feasibility-spike](./task-1000-nemo-biasing-and-nbest-feasibility-spike/task.md)     | nemo biasing and nbest feasibility spike                     | ✅ PASS | —    |
+| [task-1001-proper-noun-dictionary-loader-and-config](./task-1001-proper-noun-dictionary-loader-and-config/task.md)     | proper noun dictionary loader and config                     | ✅ PASS | —    |
+| [task-1002-confirmed-unique-yomi-postprocess](./task-1002-confirmed-unique-yomi-postprocess/task.md)                   | confirmed unique yomi postprocess                            | ✅ PASS | —    |
+| [task-1003-ambiguity-hold-and-context-rule-foundation](./task-1003-ambiguity-hold-and-context-rule-foundation/task.md) | ambiguity hold and context rule foundation                   | ✅ PASS | —    |
+| [task-1004-context-biasing-for-confirmed](./task-1004-context-biasing-for-confirmed/task.md)                           | context biasing for confirmed                                | ✅ PASS | —    |
+| [task-1005-nbest-reranking-for-ambiguous-terms](./task-1005-nbest-reranking-for-ambiguous-terms/task.md)               | nbest reranking for ambiguous terms                          | ✅ PASS | —    |
+| [task-1006-tests-and-evaluation-dataset](./task-1006-tests-and-evaluation-dataset/task.md)                             | tests and evaluation dataset                                 | ✅ PASS | —    |
+| [task-261122001914-dictionary-permissions](./task-261122001914-dictionary-permissions/task.md)                         | 辞書の権限調整で内容が変わる問題を修正する                   | ✅ PASS | —    |
+| [task-261122183844-ignore-local-dictionaries](./task-261122183844-ignore-local-dictionaries/task.md)                   | 管理者が配置する固有名詞辞書をGitから除外する                | ✅ PASS | —    |
+| [task-261202225413-parakeet-context-biasing-nbest](./task-261202225413-parakeet-context-biasing-nbest/task.md)         | Parakeetで固有名詞の文脈補強と上位候補の再順位付けを実装する | ✅ PASS | —    |
 
 <!-- AUTOGEN:tasks END -->

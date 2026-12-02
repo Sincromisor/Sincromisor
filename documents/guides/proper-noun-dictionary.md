@@ -64,16 +64,15 @@ SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH=/opt/sincromisor/proper-noun-dictionarie
 | コンテナから読むCSV（`.env` に指定） | `/opt/sincromisor/proper-noun-dictionaries/proper_nouns.csv` |
 
 コンテナはホストの辞書ディレクトリを読み取り専用で参照する。`.env` にホスト側の相対パスを書かない。
-上の辞書補正はParakeetとReazonSpeechの両方で使える。確定時に認識候補の補強や再順位付けも使う場合は、ReazonSpeechを選び、必要な機能を有効にする。
+ParakeetとReazonSpeechのどちらでも、辞書で表記を決められなかった確定発話には次の2機能を個別に追加できる。
 
 ```dotenv
-SINCRO_RECOGNIZER_MODEL=nemo
 SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_ENABLE=true
 SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_ENABLE=true
 ```
 
 `CONTEXT_BIASING_ENABLE` は文脈による認識候補の補強、`NBEST_ENABLE` は上位候補の再順位付けを有効にする。CSVを読み込むための必須設定ではない。
-追加処理が入るため、実際に使う語と会話で効果を確認して選ぶ。
+併用時は文脈補強で候補を採用すると、そこで探索を終える。追加の復号には時間がかかり、期待する表記が候補に現れないこともある。実際に使う固有名詞と同じ読みの一般語を両方試して設定を選ぶ。
 
 ## サービスへ反映して確認する
 

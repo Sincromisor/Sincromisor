@@ -1,12 +1,13 @@
-from argparse import ArgumentParser
-from typing import Literal, Self
+"""GPU認識サービスのコマンド引数と環境変数を起動設定に変換する。"""
 
-from pydantic import model_validator
+from argparse import ArgumentParser
+from typing import Literal
+
 from sincro_config import SincromisorArgumentParser
 
 
 class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
-    """GPU認識サービスの起動設定とモデル固有の組合せを検証する。"""
+    """GPUモデルの選択と、両モデルで利用する確定時の辞書設定を保持する。"""
 
     model: Literal["nemo", "parakeet"] = "parakeet"
     host: str
@@ -22,28 +23,6 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
     proper_noun_context_biasing_beam_size: int
     proper_noun_nbest_enable: bool
     proper_noun_nbest_beam_size: int
-
-    @model_validator(mode="after")
-    def validate_decoder_options(self) -> Self:
-        """ReazonSpeech専用の復号を要求したままParakeetを起動するのを防ぐ。"""
-        if self.model == "parakeet":
-            incompatible = [
-                name
-                for enabled, name in (
-                    (
-                        self.proper_noun_context_biasing_enable,
-                        "SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_ENABLE",
-                    ),
-                    (
-                        self.proper_noun_nbest_enable,
-                        "SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_ENABLE",
-                    ),
-                )
-                if enabled
-            ]
-            if incompatible:
-                raise ValueError("Parakeetで使えない設定: " + ", ".join(incompatible))
-        return self
 
     @classmethod
     def set_args(cls, parser: ArgumentParser) -> None:

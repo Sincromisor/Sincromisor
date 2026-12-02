@@ -87,7 +87,7 @@ Linuxホストでは[journalの保存と読み取りの設定](documents/guides/
 
 新規導入時の既定はDeNA版Parakeetです。既存の `.env` に `SINCRO_RECOGNIZER_MODEL=nemo` がある環境では、引き続きReazonSpeechを使います。切り替えるには、この値を `parakeet` または `nemo` に変更し、`docker compose up -d --build speech-recognizer` で認識サービスを更新してください。切替時は進行中の認識接続が切れます。
 
-Parakeetでも確定文の固有名詞辞書補正を使えます。文脈バイアスとN-best再ランキングはReazonSpeech専用のため、Parakeetでは両方を無効にしてください。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
+ParakeetとReazonSpeechは、確定文の固有名詞辞書補正に対応しています。読みだけでは表記を決められない語には、文脈補強と上位候補の再順位付けを個別に有効にできます。設定は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
 
 ## 音声認識の固有名詞辞書を追加する
 

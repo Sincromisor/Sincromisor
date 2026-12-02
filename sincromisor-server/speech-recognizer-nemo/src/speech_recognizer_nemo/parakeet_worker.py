@@ -1,28 +1,36 @@
-"""共通実行器から受け取った累積PCMを、共有GPUモデルでTDT復号する。"""
+"""累積PCMをParakeetのTDTで復号し、確定した字幕に辞書補正を適用する。"""
 
 import logging
 from dataclasses import asdict
+from math import isfinite
 from pathlib import Path
-from time import perf_counter
-from traceback import clear_frames
+from typing import Any
 
 import numpy as np
+import torch
+from nemo.collections.asr.models import EncDecHybridRNNTCTCBPEModel
+from omegaconf import OmegaConf
 from sincro_config import SincromisorLoggerConfig
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
-from sincro_recognizer.recognizer_post_processor import RecognizerPostProcessor
+from sincro_recognizer.recognizer_post_processor import (
+    RecognizerPostProcessor,
+    RecognizerPostProcessorResult,
+)
 
-from .recognition_log import log_recognition
+from .confirmed_recognition import (
+    ConfirmedRecognitionWorker,
+    ProperNounContextBiasingConfig,
+    ProperNounNbestRerankingConfig,
+)
+from .nemo_decoder import EncodedAudio, NemoDecoder
 
 
-class ParakeetWorker:
-    """実行器が推論を直列化する。接続や発話をまたいで音声を保持しない。"""
+class ParakeetDecoder(NemoDecoder):
+    """TDTの単一仮説とビーム探索の候補列を同じ内部形式へ揃える。"""
 
-    def __init__(self, asset: Path, dictionary: ProperNounDictionary) -> None:
-        """照合済みの重みを一度だけ復元し、配布モデルのGPUとTDTを確認する。"""
-        import torch
-        from nemo.collections.asr.models import EncDecHybridRNNTCTCBPEModel
-
+    def __init__(self, asset: Path) -> None:
+        """照合済みの重みを一度だけ復元し、GPU上のTDT設定を再探索の基準にする。"""
         model = EncDecHybridRNNTCTCBPEModel.restore_from(
             str(asset), map_location=torch.device("cuda:0")
         ).eval()
@@ -31,62 +39,90 @@ class ParakeetWorker:
             or model.cur_decoder != "rnnt"
             or not model.decoding.durations
         ):
-            raise ValueError("ParakeetのGPU上のTDT復号を確認できません")
+            raise ValueError("Parakeet requires a TDT decoder on CUDA")
+        self.model = model
+        self.default_decoding_config = OmegaConf.create(model.cfg.decoding)
+
+    def encode(self, audio: np.ndarray) -> EncodedAudio:
+        """入力の整数PCMを従来の配列転写と同じ振幅で符号化する。"""
+        return self.encode_waveform(audio.astype(np.float32) / 32768.0)
+
+    @torch.inference_mode()
+    def decode_with_score(self, encoded: EncodedAudio) -> list[tuple[str, float]]:
+        """一発話分の仮説を取り出す。スコアは辞書候補の採否にだけ使う。"""
+        with self._inference(encoded[0]):
+            (hypotheses,) = self.model.decoding.rnnt_decoder_predictions_tensor(
+                *encoded, return_hypotheses=True
+            )
+        rows = hypotheses if isinstance(hypotheses, list) else [hypotheses]
+        candidates = []
+        for hyp in rows:
+            score = float(hyp.score)
+            if not isinstance(hyp.text, str) or not isfinite(score):
+                raise ValueError("Invalid Parakeet hypothesis")
+            candidates.append((hyp.text, score))
+        return candidates
+
+
+class ParakeetWorker(ConfirmedRecognitionWorker):
+    """通常のTDT仮説を起点に、保留した読みの表記だけを追加探索で補強する。"""
+
+    retry_after_bias_failure = False
+
+    def __init__(
+        self,
+        asset: Path,
+        dictionary: ProperNounDictionary,
+        context_biasing: ProperNounContextBiasingConfig,
+        nbest_reranking: ProperNounNbestRerankingConfig,
+    ) -> None:
         self.logger = logging.getLogger("sincro.ParakeetWorker")
         self.log_conversation = SincromisorLoggerConfig.conversation_enabled()
-        self.model = model
+        self.s2t = ParakeetDecoder(asset)
+        self.proper_noun_dictionary = dictionary
         self.post_processor = RecognizerPostProcessor(dictionary)
+        self.context_biasing_config = context_biasing
+        self.nbest_reranking_config = nbest_reranking
 
-    def new_session(self) -> ParakeetWorker:
-        """復号状態は要求内で完結するため、モデルを全接続で共有する。"""
-        return self
+    def _biasing_phrases(
+        self, corrected: RecognizerPostProcessorResult
+    ) -> tuple[str, ...]:
+        """同じ要求の保留語に対応する表記を、出現順に一度ずつ補強木へ渡す。"""
+        return tuple(
+            dict.fromkeys(
+                candidate.surface
+                for match in corrected.deferred_matches
+                for candidate in match.candidates
+            )
+        )
 
-    def close(self) -> None:
-        """接続終了時に解放する専用資源はない。"""
+    def _biasing_result(
+        self, primary: list[tuple[str, float]]
+    ) -> tuple[tuple[str, float | None], ...]:
+        """全文を差し替える前に、同じ発話内の一意読みも通常結果と同じ表記に直す。"""
+        return self.post_processor.apply(tuple(primary)).corrected_result
+
+    def _build_postprocess_trace(
+        self, corrected: RecognizerPostProcessorResult
+    ) -> dict[str, Any]:
+        """通常の補正記録は欠測スコアを保ち、探索の採否を別の項目に記録する。"""
+        return {
+            **asdict(corrected),
+            "raw_result": [(text, None) for text, _ in corrected.raw_result],
+            "corrected_result": [
+                (text, None) for text, _ in corrected.corrected_result
+            ],
+            "model": "parakeet",
+            "decode_path": "baseline",
+            "decision_reason": "unique_yomi_postprocess_applied"
+            if corrected.changed
+            else "kept_baseline_after_unique_yomi_postprocess",
+        }
 
     def recognize(
         self, request: SpeechExtractorResult
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
-        """到着済みの全標本から字幕を作り、確定時だけ辞書補正と保存用記録を返す。"""
-        start = perf_counter()
-        try:
-            audio = request.voice.astype(np.float32) / 32768.0
-            (hypothesis,) = self.model.transcribe(
-                [audio], batch_size=1, num_workers=0, verbose=False
-            )
-            text = (
-                hypothesis
-                if isinstance(hypothesis, str)
-                else getattr(hypothesis, "text", None)
-            )
-            if not isinstance(text, str):
-                raise TypeError("Parakeetの転写が文字列ではありません")
-            result = SpeechRecognizerResult(
-                session_id=request.session_id,
-                speech_id=request.speech_id,
-                sequence_id=request.sequence_id,
-                start_at=request.start_at,
-                confirmed=request.confirmed,
-                result=[(text, None)],
-            )
-            trace = None
-            if request.confirmed and self.post_processor.enabled:
-                corrected = self.post_processor.apply(result.result)
-                result.result = list(corrected.corrected_result)
-                trace = {
-                    **asdict(corrected),
-                    "decode_path": "baseline",
-                    "model": "parakeet",
-                }
-        except BaseException as error:
-            # 失敗を実行器へ伝える際に、復号処理のフレームがGPUテンソルを保持するのを防ぐ。
-            clear_frames(error.__traceback__)
-            raise
-        log_recognition(
-            self.logger,
-            result,
-            int(request.voice.size),
-            perf_counter() - start,
-            log_conversation=self.log_conversation,
-        )
+        """仮説の内部スコアで採否を決め、利用側へは本文スコアを欠測として返す。"""
+        result, trace = self._recognize(request)
+        result.result = [(text, None) for text, _ in result.result]
         return result, trace

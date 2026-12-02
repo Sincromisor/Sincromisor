@@ -30,6 +30,10 @@ def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel
     """実行器の推論スレッドで、選択したモデルの重みと辞書だけを準備する。"""
     if args.model == "parakeet":
         from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
+        from speech_recognizer_nemo.confirmed_recognition import (
+            ProperNounContextBiasingConfig,
+            ProperNounNbestRerankingConfig,
+        )
         from speech_recognizer_nemo.parakeet_asset import resolve_parakeet
         from speech_recognizer_nemo.parakeet_worker import ParakeetWorker
 
@@ -40,7 +44,19 @@ def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel
             dictionary = ProperNounDictionary.load_from_csv_with_logger(
                 args.proper_noun_dict_path, logging.getLogger("sincro.ParakeetWorker")
             )
-        return ParakeetWorker(resolve_parakeet(), dictionary)
+        return ParakeetWorker(
+            resolve_parakeet(),
+            dictionary,
+            ProperNounContextBiasingConfig(
+                enabled=args.proper_noun_context_biasing_enable,
+                beam_size=max(1, args.proper_noun_context_biasing_beam_size),
+            ),
+            ProperNounNbestRerankingConfig(
+                enabled=args.proper_noun_nbest_enable,
+                beam_size=max(1, args.proper_noun_nbest_beam_size),
+                strategy="malsd_batch",
+            ),
+        )
 
     from speech_recognizer_nemo.SpeechRecognizerNemo import SpeechRecognizerNemoWorker
 

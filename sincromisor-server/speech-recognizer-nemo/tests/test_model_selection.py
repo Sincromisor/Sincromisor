@@ -1,4 +1,4 @@
-"""起動引数で既定のモデルと未対応設定の拒否を確認する。"""
+"""起動引数でモデル選択と辞書の復号設定の受け渡しを確認する。"""
 
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -20,6 +20,10 @@ def test_selected_worker(monkeypatch: pytest.MonkeyPatch, model: str | None) -> 
         monkeypatch.delenv("SINCRO_RECOGNIZER_MODEL", raising=False)
     else:
         monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", model)
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_ENABLE", "true")
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_BEAM_SIZE", "3")
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_ENABLE", "true")
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_BEAM_SIZE", "5")
     args = arguments(monkeypatch)
     assert args.model == (model or "parakeet")
     spec = spec_from_file_location(
@@ -38,18 +42,19 @@ def test_selected_worker(monkeypatch: pytest.MonkeyPatch, model: str | None) -> 
     ):
         worker = module.create_worker(args)
         assert worker is (nemo if model == "nemo" else parakeet).return_value
+        if model != "nemo":
+            _, _, bias, nbest = parakeet.call_args.args
+            assert (bias.enabled, bias.beam_size, bias.strategy) == (
+                True,
+                3,
+                "malsd_batch",
+            )
+            assert (nbest.enabled, nbest.beam_size, nbest.strategy) == (
+                True,
+                5,
+                "malsd_batch",
+            )
         assert resolve.call_count == (0 if model == "nemo" else 1)
-
-
-@pytest.mark.parametrize("option", ["CONTEXT_BIASING", "NBEST"])
-def test_unsupported_dictionary_option(
-    monkeypatch: pytest.MonkeyPatch, option: str
-) -> None:
-    key = f"SINCRO_RECOGNIZER_PROPER_NOUN_{option}_ENABLE"
-    monkeypatch.setenv(key, "true")
-    monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", "parakeet")
-    with pytest.raises(ValidationError, match=key):
-        arguments(monkeypatch)
 
 
 def test_unknown_model(monkeypatch: pytest.MonkeyPatch) -> None:
