@@ -14,7 +14,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 762 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 763 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -34,7 +34,7 @@
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
 | [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 56   | 56   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
-| [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 24   | 32   |
+| [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 25   | 33   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |

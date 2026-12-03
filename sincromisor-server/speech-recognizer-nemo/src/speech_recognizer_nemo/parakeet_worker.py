@@ -40,6 +40,11 @@ class ParakeetDecoder(NemoDecoder):
             or not model.decoding.durations
         ):
             raise ValueError("Parakeet requires a TDT decoder on CUDA")
+        # NeMoのCUDA Graph初期化は同じプロセスのWebSocket受付に影響する。
+        # GPUでの通常復号を使い、辞書候補の再探索後もこの設定へ戻す。
+        config = OmegaConf.create(model.cfg.decoding)
+        OmegaConf.update(config, "greedy.use_cuda_graph_decoder", False, force_add=True)
+        model.change_decoding_strategy(config, verbose=False)
         self.model = model
         self.default_decoding_config = OmegaConf.create(model.cfg.decoding)
 

@@ -75,6 +75,25 @@ class Model:
         return [hypotheses[0] if phase == "baseline" else hypotheses]
 
 
+def test_decoder_disables_cuda_graphs_in_baseline_and_candidate_config(monkeypatch):
+    model = Model()
+    model.cur_decoder = "rnnt"
+    model.decoding.durations = [0, 1, 2, 3, 4]
+    monkeypatch.setattr(
+        model,
+        "parameters",
+        lambda: iter([SimpleNamespace(device=torch.device("cuda"))]),
+    )
+    monkeypatch.setattr(
+        "speech_recognizer_nemo.parakeet_worker.EncDecHybridRNNTCTCBPEModel.restore_from",
+        lambda *args, **kwargs: SimpleNamespace(eval=lambda: model),
+    )
+    decoder = ParakeetDecoder(Path("unused"))
+    assert model.cfg.decoding.strategy == "greedy_batch"
+    assert model.cfg.decoding.greedy.use_cuda_graph_decoder is False
+    assert decoder.build_decoding_config().greedy.use_cuda_graph_decoder is False
+
+
 @pytest.fixture
 def make_worker(monkeypatch):
     def build(bias, nbest):
