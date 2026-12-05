@@ -265,7 +265,7 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 		for (const marker of [
 			"private-",
 			"secret-",
-			"人工音声",
+			"テスト用音声",
 			"固定された応答文",
 			"secret-body",
 			"encoded-voice",

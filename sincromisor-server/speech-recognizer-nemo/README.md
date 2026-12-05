@@ -4,7 +4,7 @@
 
 ## テスト
 
-リポジトリのルートで実行する。人工PCM、固定の認識候補、保存先の代替実装を使い、モデルの取得や評価用音声を必要としない。
+リポジトリのルートで実行する。テスト用PCM、固定の認識候補、保存先の代替実装を使い、モデルの取得や評価用音声を必要としない。
 
 ```sh
 uv run --group dev --group speech-recognizer-nemo pytest sincromisor-server/speech-recognizer-nemo/tests

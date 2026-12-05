@@ -144,7 +144,7 @@ def test_worker_two_requests_use_one_session(endpoint, monkeypatch, fail):
         ),
     )
     result = TextProcessorResult.from_request(request, "assistant", "a", "a")
-    result.append_response_message("人工本文")
+    result.append_response_message("テスト用本文")
     packs = [result.to_msgpack(), result.to_msgpack()]
 
     async def receive():

@@ -127,7 +127,7 @@ Goは欠測と数値0を区別し、整数・文字列・不正な組の長さ�
 - Go生成側補助処理
   `sincromisor-server/sincro-rtc/internal/pipeline/protocol/testdata/generate_go_payloads.go`
 
-固定データは現在の `sincro_models`クラスと `to_msgpack()`から固定ID、時刻、人工音声バイト
+固定データは現在の `sincro_models`クラスと `to_msgpack()`から固定ID、時刻、テスト用音声バイト
 だけを使って生成する。生成処理の `--check`は一時ディレクトリへ再生成し、固定データと
 構成情報のバイト差分を検出する。固定データを手編集しない。
 

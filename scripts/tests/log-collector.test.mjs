@@ -154,7 +154,7 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 		);
 		emit("解析できないテスト用ログ");
 		emit('time=2026-09-22T00:00:00Z level=ERROR msg="構造付きテキスト"');
-		emit("Traceback (人工例外):\n  人工スタック\nRuntimeError: 人工失敗");
+		emit("Traceback (テスト用例外):\n  テスト用スタック\nRuntimeError: テスト用失敗");
 		await wait(() => rows().some((r) => r._msg === "日本語のテスト用ログ"));
 		const row = rows().find((r) => r._msg === "日本語のテスト用ログ");
 		assert.equal(row.host, "local");
@@ -165,7 +165,7 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 		assert.ok(row.observed_at);
 		assert.ok(row.container_id);
 		await wait(() => rows().some((r) => r._msg === "解析できないテスト用ログ"));
-		await wait(() => rows().some((r) => r._msg.includes("人工失敗")));
+		await wait(() => rows().some((r) => r._msg.includes("テスト用失敗")));
 		// 未登録とDNS停止は中央のIPを直接渡さず、Caddyの失敗と再送で確認する。
 		const routerPost = () =>
 			compose(

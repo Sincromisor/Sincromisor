@@ -2,7 +2,7 @@
 # Composeの初回準備を担う。モデル検証失敗時は依存サービスを起動させない。
 set -eu
 
-# 全終了経路を固定段階と終了値で記録する。秘密・モデル名・コマンド出力は含めない。
+# 全終了経路を固定段階と終了コードで記録する。秘密・モデル名・コマンド出力は含めない。
 stage=arguments
 log_state() {
     printf '{"event":"initializer","stage":"%s","outcome":"%s","exit_code":%s}\n' "$stage" "$1" "$2"

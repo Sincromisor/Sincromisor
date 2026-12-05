@@ -16,7 +16,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
 )
 
-// 人工の7送信・4受理を確認する試験であり、実環境の切断事象の再現ではない。
+// 固定条件の7送信・4受理を確認する試験であり、実環境の切断事象の再現ではない。
 func TestInterruptionCountsPartialResultsAndSeparatesGenerations(t *testing.T) {
 	var logs bytes.Buffer
 	factory := &fakeFactory{t: t}

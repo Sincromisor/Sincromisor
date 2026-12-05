@@ -1,4 +1,4 @@
-/** 実際のjournald入力・ディスクバッファ・中央sinkで、人工原本の配送確認と再読取を検査する。 */
+/** 実際のjournald入力・ディスクバッファ・中央sinkで、テスト用のjournal原本の配送確認と再読取を検査する。 */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -33,7 +33,7 @@ export async function checkProbeReplay(vector, victoria) {
       return 0;
     }
   };
-  // journalctlの代役だけが人工原本を読む。再開位置はVectorから渡された引数を使う。
+  // モックのjournalctlだけがテスト用のjournal原本を読む。再開位置はVectorから渡された引数を使う。
   writeFileSync(journal, "");
   const reader = join(dir, "journalctl");
   writeFileSync(

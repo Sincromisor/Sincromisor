@@ -62,7 +62,7 @@ async def serve_worker(monkeypatch, protocol_class):
             sample_offset=0,
             final=False,
             pcm=b"\0\1",
-            message="人工音声",
+            message="テスト用音声",
             mora_queue=[],
         )
 
@@ -144,7 +144,7 @@ async def exchange(state, *, corrected):
                 (FIXTURES / "text_processor_result.msgpack").read_bytes()
             )
             request.response_message.speech_id = speech_id
-            request.voice_text = "人工音声"
+            request.voice_text = "テスト用音声"
             await ws.send(request.to_msgpack())
         await asyncio.wait_for(state.queued.wait(), 2)
         if not corrected:

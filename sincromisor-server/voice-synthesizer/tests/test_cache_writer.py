@@ -26,7 +26,7 @@ def make_writer(monkeypatch, redis=None, s3=None):
 
 
 def request():
-    return VoiceSynthesizerRequest(message="人工音声", speech_id=8, style_id=3)
+    return VoiceSynthesizerRequest(message="テスト用音声", speech_id=8, style_id=3)
 
 
 @pytest.mark.parametrize("slow_peer", ["redis", "s3"])
@@ -89,7 +89,7 @@ def test_slow_storage_does_not_delay_final_or_next_request_and_drains(
     assert len(saved) == 2
     for _, payload, expires in saved:
         result = VoiceSynthesizerResult.from_msgpack(payload)
-        assert result.message == "人工音声"
+        assert result.message == "テスト用音声"
         assert result.query.speedScale == 1
         assert result.voice == wav_bytes(b"\1\0" * 240)
         assert expires == 60 * 60 * 24 * 7

@@ -37,7 +37,7 @@ func TestMediaReadinessAllSixOrdersPromoteExactlyOnce(t *testing.T) {
 					if !session.acceptAudioTrack(track) {
 						t.Fatal("first audio track was not accepted")
 					}
-					// OnTrackは予約済みの復号goroutineを開始する。この補助試験では人工の
+					// OnTrackは予約済みの復号goroutineを開始する。この補助試験ではテスト用の
 					// TrackRemoteを読まず、予約したWaitGroupだけを完了させる。
 					session.wg.Done()
 				case "text":

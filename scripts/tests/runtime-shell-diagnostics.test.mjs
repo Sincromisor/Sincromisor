@@ -1,4 +1,4 @@
-/** 起動処理の代役で、失敗段階と終了値だけが出ることを確認する。 */
+/** モックの起動処理で、失敗段階と終了コードだけが出ることを確認する。 */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

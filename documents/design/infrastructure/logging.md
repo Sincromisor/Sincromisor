@@ -167,7 +167,7 @@ Vectorはjournalの読取権限を持ち、observerは共有状態と配送指�
 
 `vector test`で`configs/vector.toml`と`configs/vector-tests.toml`を読み、正規化・識別子偽装・秘密属性の除去を確認する。
 `node --test scripts/tests/log-collector.test.mjs`はテスト用ログだけの隔離Composeを使う。
-`node --test scripts/tests/log-diagnostics.test.mjs`はGoの実WebSocket代役とPythonのHTTP合成・配送失敗代役から本番JSONLを生成し、同じjournal入力・Vector設定・VictoriaLogs検索へ通す。本文無効で切断原因、再接続、未受信・破棄件数、合成後の配送失敗を確認する。保存は専用tmpfsで、既存のサービス・ボリュームを変更しない。複数ホスト間の到達や実GPU推論はこの試験の対象外。
+`node --test scripts/tests/log-diagnostics.test.mjs`はGoのテスト用WebSocketサーバーとPythonのテスト用HTTP合成・配送失敗サーバーから本番JSONLを生成し、同じjournal入力・Vector設定・VictoriaLogs検索へ通す。本文無効で切断原因、再接続、未受信・破棄件数、合成後の配送失敗を確認する。保存は専用tmpfsで、既存のサービス・ボリュームを変更しない。複数ホスト間の到達や実GPU推論はこの試験の対象外。
 
 2026-09-22に[Docker journald](https://docs.docker.com/engine/logging/drivers/journald/)、[非同期ログの破棄条件](https://docs.docker.com/engine/logging/configure/)、[Vector HTTP送信](https://vector.dev/docs/reference/configuration/sinks/http/)を確認した。2026-10-24に再確認した固定版の[journal入力実装](https://github.com/vectordotdev/vector/blob/v0.60.0/src/sources/journald.rs)はinclude条件をORで評価し、入力バッチの配送確認後にcursorを更新する。通常ログと死活確認ログの確認時点は上表のとおりである。
 
@@ -223,7 +223,7 @@ Studioの任意thread名は会話IDへ推測変換しない。MCPは接続開始
 固定llama-serverの[公式ログ設定](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)を起動ラッパーへ渡す。
 対話設定が有効なら`--log-jsonl --log-verbosity 3`、無効なら`--log-disable`を使う。
 無効時は推論内部の詳細診断も失われるため、Dockerの状態・healthcheckとAgentServerの要求結果を使う。
-共通ロガーより前のGPU等の短い起動警告は残る。人工本文の実推論で標準出力・標準エラーの非記録を確認する。
+共通ロガーより前のGPU等の短い起動警告は残る。テスト用本文の実推論で標準出力・標準エラーの非記録を確認する。
 llamaのJSONLの`time`は経過時間なので、中央の発生時刻にはDockerの記録時刻を使う。
 
 **破壊的変更**: RTCとAgentServerの運用ログをテキストからJSONLへ変更する。RTC・Mastra APIや会話履歴の契約は変更しない。

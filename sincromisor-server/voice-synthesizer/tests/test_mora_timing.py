@@ -80,7 +80,7 @@ def test_generate_preserves_moras_and_distinct_silences(monkeypatch, empty):
         result = synthesizer.generate(
             VoiceSynthesizerRequest(
                 speech_id=1,
-                message="人工テスト",
+                message="テスト用テキスト",
                 style_id=3,
                 pre_phoneme_length=0.2,
                 post_phoneme_length=0.4,

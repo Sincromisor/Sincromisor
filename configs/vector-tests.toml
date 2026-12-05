@@ -33,7 +33,7 @@ name = "解析不能な本文とstderrの重大度を保持する"
 insert_at = "normalize"
 type = "log"
 [tests.inputs.log_fields]
-message = "例外の続き\n  人工スタック"
+message = "例外の続き\n  テスト用スタック"
 timestamp = "2026-09-22T00:00:00Z"
 stream = "stderr"
 [[tests.outputs]]
@@ -41,7 +41,7 @@ extract_from = "normalize"
 [[tests.outputs.conditions]]
 type = "vrl"
 source = '''
-assert_eq!(.message, "例外の続き\n  人工スタック")
+assert_eq!(.message, "例外の続き\n  テスト用スタック")
 assert_eq!(.level, "unknown")
 assert_eq!(.stream, "stderr")
 '''
@@ -91,14 +91,14 @@ name = "構造付きテキストの本文・重大度・発生時刻を取り出
 insert_at = "normalize"
 type = "log"
 [tests.inputs.log_fields]
-message = 'time=2026-09-22T00:00:00Z level=ERROR msg="人工失敗"'
+message = 'time=2026-09-22T00:00:00Z level=ERROR msg="テスト用失敗"'
 timestamp = "2026-09-22T00:00:01Z"
 [[tests.outputs]]
 extract_from = "normalize"
 [[tests.outputs.conditions]]
 type = "vrl"
 source = '''
-assert_eq!(.message, "人工失敗")
+assert_eq!(.message, "テスト用失敗")
 assert_eq!(.level, "error")
 assert_eq!(.timestamp, t'2026-09-22T00:00:00Z')
 '''

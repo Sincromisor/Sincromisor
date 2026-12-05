@@ -1,4 +1,4 @@
-/** 実Composeのチェックコマンドが秘密を出さず終了値を維持することを確認する。 */
+/** 実Composeのチェックコマンドが秘密を出さず終了コードを維持することを確認する。 */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

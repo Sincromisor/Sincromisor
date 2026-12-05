@@ -18,7 +18,7 @@ for value in "${S3_USER:?}" "${S3_ACCESS_KEY:?}" "${S3_SECRET_KEY:?}" "${S3_BUCK
     esac
 done
 
-# weed shellは設定JSONに秘密値を含め、内部コマンドの失敗でも終了値が0になる場合がある。
+# weed shellは設定JSONに秘密値を含め、内部コマンドの失敗でも終了コードが0になる場合がある。
 # 出力は公開せず、最後の署名付きS3要求を成功判定にする。
 weed_shell() {
     weed shell -master=seaweed-master:9333 -filer=seaweed-filer:8888 > /dev/null 2>&1

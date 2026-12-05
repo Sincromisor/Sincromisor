@@ -42,7 +42,7 @@ def test_generation_cache_and_failure(
         "pauseLengthScale": 1,
         "outputSamplingRate": 24000,
         "outputStereo": False,
-        "kana": "人工カナ",
+        "kana": "テスト用カナ",
     }
     wav = io.BytesIO()
     with wave.open(wav, "wb") as audio:
@@ -126,7 +126,7 @@ def test_generation_cache_and_failure(
         logger.addHandler(handler)
     request = VoiceSynthesizerRequest(
         speech_id=8,
-        message="人工本文・青い鳥621",
+        message="テスト用本文・青い鳥621",
         style_id=3,
         audio_format="audio/wav",
         pre_phoneme_length=0.2,
@@ -220,10 +220,10 @@ def test_generation_cache_and_failure(
             assert completed[0]["parameters"]["postPhonemeLength"] == 0.3
             assert completed[0]["parameters"]["speedScale"] == 1.1
             assert completed[0]["style_id"] == 3
-            assert "人工本文" in text
+            assert "テスト用本文" in text
         else:
-            assert "人工本文" not in text
-            assert "人工カナ" not in text
+            assert "テスト用本文" not in text
+            assert "テスト用カナ" not in text
             assert all(
                 event["event"]
                 in {
@@ -306,7 +306,7 @@ def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog):
         ),
     )
     result = TextProcessorResult.from_request(request, "assistant", "a", "a")
-    result.append_response_message("人工本文")
+    result.append_response_message("テスト用本文")
     packs = [result.to_msgpack(), result.to_msgpack()]
     result.finalize()
     packs.append(result.to_msgpack())
@@ -329,7 +329,7 @@ def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog):
     assert len(calls) == 2
     assert calls[0]["session_id"] == "session-a"
     assert calls[0]["sequence_id"] == 2
-    assert calls[0]["vs_request"].message == "人工本文"
+    assert calls[0]["vs_request"].message == "テスト用本文"
     assert calls[0]["vs_request"].style_id == 3
     assert calls[0]["vs_request"].speech_id == 8
     assert sent == [b"audio", b"audio"]

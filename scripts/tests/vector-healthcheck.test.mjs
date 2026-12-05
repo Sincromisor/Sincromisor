@@ -1,4 +1,4 @@
-/** 既存Vectorイメージと人工journalctlで、カーソル判定と時間切れ後の回収を確認する。 */
+/** 既存Vectorイメージとモックのjournalctlで、カーソル判定と時間切れ後の回収を確認する。 */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

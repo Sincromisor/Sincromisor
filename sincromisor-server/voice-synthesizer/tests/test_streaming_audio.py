@@ -93,7 +93,7 @@ def test_invalid_wav_never_completes(kind):
 @pytest.mark.parametrize("outcome", ["complete", "cancel", "failure", "close"])
 def test_stream_cache_saved_only_after_complete(outcome):
     context = StreamContext(1, Event(), {})
-    request = VoiceSynthesizerRequest(speech_id=8, message="人工音声", style_id=3)
+    request = VoiceSynthesizerRequest(speech_id=8, message="テスト用音声", style_id=3)
     finished = []
 
     def generated(*args):
@@ -171,7 +171,7 @@ def test_delivery_bounds_read_ahead_and_recovers(outcome, monkeypatch):
                     sample_offset=0,
                     final=False,
                     pcm=b"\0\1" * 4800,
-                    message="人工音声",
+                    message="テスト用音声",
                     mora_queue=[],
                 )
                 reads.append(2)
@@ -373,7 +373,7 @@ def test_production_worker_streams_before_http_eof(
     assert len(complete) == (1 if outcome == "complete" else 0)
     if complete:
         assert complete[0]["completed_unix_ns"] > 0
-    assert "人工音声" not in json.dumps(complete, ensure_ascii=False)
+    assert "テスト用音声" not in json.dumps(complete, ensure_ascii=False)
 
     rows = [r.msg for r in caplog.records if isinstance(r.msg, dict)]
     requests = [r for r in rows if r.get("event") == "synthesis_request"]
@@ -392,4 +392,4 @@ def test_production_worker_streams_before_http_eof(
         else "failed"
     )
     if not detailed:
-        assert "人工音声" not in str(rows)
+        assert "テスト用音声" not in str(rows)

@@ -135,7 +135,7 @@ def test_central_log_fixture(monkeypatch):
         server.server_close()
     text = path.read_text()
     assert "private-" not in text
-    assert "人工音声" not in text
+    assert "テスト用音声" not in text
     events = [json.loads(line) for line in text.splitlines()]
     assert any(e["event"] == "synthesis_received" for e in events)
     assert any(

@@ -16,8 +16,8 @@ test("共通項目と診断属性を保持し、無効時の本文と常時の�
 				`
 import {createServiceLogger} from './src/mastra/logging.ts';
 const logger=createServiceLogger(${enabled});
-logger.info('MCP tool succeeded', {event:'mcp_tool_finished', session_id:'session-a', duration_ms:12, text:'人工的な本文\\n次行', headers:{Authorization:'Bearer private-token'}, error:new Error('private-token')});
-logger.child({authorization:'private-token', request:{body:'人工的な本文'}}).error('private-token 人工的な本文');
+logger.info('MCP tool succeeded', {event:'mcp_tool_finished', session_id:'session-a', duration_ms:12, text:'テスト用本文\\n次行', headers:{Authorization:'Bearer private-token'}, error:new Error('private-token')});
+logger.child({authorization:'private-token', request:{body:'テスト用本文'}}).error('private-token テスト用本文');
 `,
 			],
 			{ encoding: "utf8" },
@@ -25,7 +25,7 @@ logger.child({authorization:'private-token', request:{body:'人工的な本文'}
 		assert.equal(result.status, 0, result.stderr);
 		assert.equal(result.stderr, "");
 		assert(!result.stdout.includes("private-token"));
-		assert.equal(result.stdout.includes("人工的な本文"), enabled);
+		assert.equal(result.stdout.includes("テスト用本文"), enabled);
 		const rows = result.stdout
 			.trim()
 			.split("\n")

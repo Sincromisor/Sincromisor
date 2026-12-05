@@ -24,7 +24,7 @@ def cache_result():
         audio.setframerate(48_000)
         audio.writeframes(b"\1\0" * 4800)
     return VoiceSynthesizerResult(
-        message="人工音声",
+        message="テスト用音声",
         query=VoiceVoxQuery(
             accent_phrases=[],
             speedScale=1,
@@ -74,7 +74,7 @@ def test_streaming_s3_hit_promotes_to_redis(outcome):
         get=Mock(side_effect=saved.get), set=Mock(side_effect=write)
     )
     manager.s3_client = SimpleNamespace(get_object=Mock(side_effect=read))
-    request = VoiceSynthesizerRequest(message="人工音声", speech_id=1, style_id=3)
+    request = VoiceSynthesizerRequest(message="テスト用音声", speech_id=1, style_id=3)
     first = manager.load_cached_voice(request, context)
     if outcome == "miss":
         assert first is None

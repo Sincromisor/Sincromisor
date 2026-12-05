@@ -167,7 +167,7 @@ class SpeechRecognizerNemoWorkerTest(unittest.TestCase):
         self.assertFalse(trace["context_biasing"]["adopted"])
 
     def test_conversation_log_switch(self) -> None:
-        """モデルを人工結果へ置換し、本文の記録だけが切り替わることを確認する。"""
+        """モデルをテスト用の認識結果へ置換し、本文の記録だけが切り替わることを確認する。"""
         for enabled in ("true", "false"):
             with (
                 self.subTest(enabled=enabled),

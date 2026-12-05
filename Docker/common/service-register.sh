@@ -8,7 +8,7 @@ registration_count=0
 registration_first=0
 registration_last=0
 
-# 登録の応答や任意IDを公開せず、実行段階と終了値だけを共通ログへ出す。
+# 登録の応答や任意IDを公開せず、実行段階と終了コードだけを共通ログへ出す。
 registration_log() {
     local level=info
     if [ "$3" -ne 0 ]; then level=error; fi

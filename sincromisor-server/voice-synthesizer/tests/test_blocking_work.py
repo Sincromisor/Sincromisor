@@ -33,7 +33,7 @@ def request_pack():
         ),
     )
     result = TextProcessorResult.from_request(request, "assistant", "a", "a")
-    result.append_response_message("人工音声")
+    result.append_response_message("テスト用音声")
     return result.to_msgpack()
 
 
@@ -58,7 +58,7 @@ def test_wait_does_not_block_and_cancel_joins(monkeypatch, caplog, outcome):
             sample_offset=0,
             final=False,
             pcm=b"\0\1",
-            message="人工音声",
+            message="テスト用音声",
             mora_queue=[],
         )
 
@@ -179,7 +179,7 @@ def test_wait_does_not_block_and_cancel_joins(monkeypatch, caplog, outcome):
         and e["speech_id"] == 8
         for e in events
     )
-    assert "人工音声" not in str(events)
+    assert "テスト用音声" not in str(events)
     assert "private-send-error" not in str(events)
 
 

@@ -149,7 +149,7 @@ test("独立した2収集元の識別と中央保存先の共有", {
 			}
 		}
 	} catch (error) {
-		// 人工構成の診断を後始末前に保存し、実ホストのjournal本文は取り出さない。
+		// テスト用構成の診断を後始末前に保存し、実ホストのjournal本文は取り出さない。
 		for (const source of [first, second]) {
 			console.error(
 				source.compose(
