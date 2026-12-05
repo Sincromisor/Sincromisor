@@ -1,13 +1,13 @@
 id: task-261205230142-cancel-pending-looking-glass
 title: 開始待ちのLooking Glass表示を停止できるようにする
 category: frontend
-status: open
+status: done
 depends_on: []
 superseded_by: null
-review: null
+review: APPROVED
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-12-05
-closed_at: null
+closed_at: 2026-12-05
 legacy_ids: []
