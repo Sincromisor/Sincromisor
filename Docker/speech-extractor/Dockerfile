@@ -7,6 +7,7 @@ ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
 
 ENV PATH=${SINCRO_USER_DIR}/.local/bin:${PATH}
+ENV UV_LINK_MODE=copy
 ENV SINCROMISOR_CONF=/opt/sincromisor/config.yml
 
 ENV SINCRO_EXTRACTOR_HOST=0.0.0.0
@@ -18,9 +19,8 @@ ENV SINCRO_CONSUL_AGENT_PORT=8500
 
 WORKDIR ${SINCRO_USER_DIR}
 
-RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
-    useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
-    mkdir ${SINCRO_USER_DIR}/sincromisor-server && \
+RUN useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
+    mkdir -p ${SINCRO_USER_DIR}/.cache/uv ${SINCRO_USER_DIR}/sincromisor-server && \
     chown -R ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
 
 # curl: ComposeのHTTP死活確認
@@ -100,7 +100,7 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 
 # ロックの整合性を検証し、外部依存だけを導入する。
 # ソース未配置のワークスペースは後段で導入する。
-RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
+RUN --mount=type=cache,id=sincro-uv-cpu,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --no-install-workspace --group speech-extractor
 
 # 対象サービスと共通パッケージだけを配置し、他サービスの変更と依存同期を分離する。
@@ -119,7 +119,7 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ${SINCRO_USER_DIR}/sincromisor-server/assets/3rd_party/turn
 
 # ソース配置後もロックを検証してワークスペースを導入する。
-RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
+RUN --mount=type=cache,id=sincro-uv-cpu,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --group speech-extractor
 
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server

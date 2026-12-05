@@ -1,21 +1,25 @@
 # syntax=docker/dockerfile:1
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS builder
+FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS model-guard
 
 # Composeからのモデル指定を依存導入前に検証する。
+# 検証だけを独立ステージへ分離し、parakeet/nemo間でbuilderとrunnerのキャッシュを共有する。
 ARG SINCRO_RECOGNIZER_MODEL=parakeet
 RUN test "$SINCRO_RECOGNIZER_MODEL" = nemo || test "$SINCRO_RECOGNIZER_MODEL" = parakeet || \
-    { echo "未対応のSINCRO_RECOGNIZER_MODELです。nemoまたはparakeetを指定してください。" >&2; exit 1; }
+    { echo "未対応のSINCRO_RECOGNIZER_MODELです。nemoまたはparakeetを指定してください。" >&2; exit 1; } && \
+    touch /model-validated
+
+FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS builder
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
 
 ENV PATH=${SINCRO_USER_DIR}/.local/bin:${PATH}
+ENV UV_LINK_MODE=copy
 
 WORKDIR ${SINCRO_USER_DIR}
 
-RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
-    useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
-    mkdir ${SINCRO_USER_DIR}/sincromisor-server && \
+RUN useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
+    mkdir -p ${SINCRO_USER_DIR}/.cache/uv ${SINCRO_USER_DIR}/sincromisor-server && \
     chown -R ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
 
 # curl: ComposeのHTTP死活確認
@@ -97,7 +101,7 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 
 # ロックの整合性を検証し、外部依存だけを導入する。
 # ソース変更で外部依存を再導入しないよう、ワークスペースの導入は後段へ分ける。
-RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
+RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --no-install-workspace --group speech-recognizer-nemo
 
 #------------------------------------------------------------
@@ -109,8 +113,7 @@ ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
 
 ENV PATH=${SINCRO_USER_DIR}/.local/bin:${PATH}
-ARG SINCRO_RECOGNIZER_MODEL=parakeet
-ENV SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL}
+ENV UV_LINK_MODE=copy
 ENV SINCROMISOR_CONF=/opt/sincromisor/config.yml
 
 ENV SINCRO_RECOGNIZER_HOST=0.0.0.0
@@ -137,20 +140,23 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get install --no-install-recommends -y \
     libsentencepiece0 libprotobuf-c1 ffmpeg opus-tools ca-certificates curl gcc libc6-dev python3-dev
 
-RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
-    useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
-    mkdir ${SINCRO_USER_DIR}/sincromisor-server && \
+RUN useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
+    mkdir -p ${SINCRO_USER_DIR}/.cache/uv ${SINCRO_USER_DIR}/sincromisor-server && \
     chown -R ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
 
 WORKDIR ${SINCRO_USER_DIR}
 
-COPY --from=builder --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+# --link で前段のapt-getやENV変更から独立させ、巨大な.venv層の不要な再複製を防ぐ。
+COPY --link --from=builder --chown=1001:1001 \
     ${SINCRO_USER_DIR}/.local \
     ${SINCRO_USER_DIR}/.local
 
-COPY --from=builder --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+COPY --link --from=builder --chown=1001:1001 \
     ${SINCRO_USER_DIR}/.venv \
     ${SINCRO_USER_DIR}/.venv
+
+# COPY --link が親ディレクトリをroot所有で上書きするため、非再帰でホーム所有権だけ戻す。
+RUN chown 1001:1001 ${SINCRO_USER_DIR}
 
 COPY --from=builder --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ${SINCRO_USER_DIR}/README.md \
@@ -180,8 +186,14 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ${SINCRO_USER_DIR}/sincromisor-server/sincro-recognizer
 
 # ソース配置後もロックを検証してワークスペースを導入する。
-RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.cache,uid=1001,gid=1001 \
+RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --group speech-recognizer-nemo
+
+# 依存導入や.venv複製より後ろでモデル設定を反映し、parakeet/nemo間でキャッシュを共有する。
+RUN --mount=type=bind,from=model-guard,source=/model-validated,target=/run/model-validated \
+    test -f /run/model-validated
+ARG SINCRO_RECOGNIZER_MODEL=parakeet
+ENV SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL}
 
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server
 

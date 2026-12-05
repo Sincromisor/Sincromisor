@@ -12,6 +12,7 @@
  * 使い方:
  *   node scripts/docker-images-audit.mjs [audit] [--json]
  *   node scripts/docker-images-audit.mjs clean [--target=ephemeral|stale|all] [--apply] [--json]
+ *   node scripts/docker-images-audit.mjs prune-cache [--type=cachemount|all] [--reserved-space=<サイズ>] [--apply] [--json]
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -251,7 +252,10 @@ export function classifyImages(images, context) {
 			) {
 				// 現行定義から外れていても実コンテナが使用中なら現役保護とする。
 				category = "active";
-			} else if (candidate.untagged && repo === "") {
+			} else if (
+				candidate.untagged &&
+				(repo === "" || repo === "moby-dangling")
+			) {
 				category = "stale";
 				reasons.push("dangling");
 			} else if (inManagedRegistry) {
@@ -414,9 +418,24 @@ function collectContainerImageIds(execFn = run) {
 
 /** ローカルのトップレベルDockerイメージ一覧とメタデータを取得する。 */
 function collectLocalImages(execFn = run) {
-	const rawIds = execFn("docker", ["image", "ls", "-q", "--no-trunc"]).trim();
-	if (!rawIds) return [];
-	const uniqueIds = [...new Set(rawIds.split(/\r?\n/).filter(Boolean))];
+	// containerd image store環境では既定の image ls が dangling を省くことがあるため両方収集する。
+	const rawDefault = execFn("docker", ["image", "ls", "-q", "--no-trunc"]).trim();
+	const rawDangling = execFn("docker", [
+		"image",
+		"ls",
+		"-q",
+		"--no-trunc",
+		"--filter",
+		"dangling=true",
+	]).trim();
+	const uniqueIds = [
+		...new Set(
+			[...rawDefault.split(/\r?\n/), ...rawDangling.split(/\r?\n/)].filter(
+				Boolean,
+			),
+		),
+	];
+	if (!uniqueIds.length) return [];
 	const inspected = JSON.parse(
 		execFn("docker", ["image", "inspect", ...uniqueIds]),
 	);
@@ -428,6 +447,98 @@ function collectLocalImages(execFn = run) {
 		created: item.Created ?? "",
 		labels: item.Config?.Labels ?? {},
 	}));
+}
+
+/** サイズ文字列（例: "7.862GB", "425.9MB", "4.096kB"）をバイト数へ変換する。 */
+export function parseSizeBytes(sizeText) {
+	if (!sizeText || typeof sizeText !== "string") return 0;
+	const match = sizeText
+		.trim()
+		.match(/^(\d+(?:\.\d+)?)\s*(B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$/i);
+	if (!match) return 0;
+	const value = Number(match[1]);
+	const unit = match[2].toLowerCase();
+	const factors = {
+		b: 1,
+		kb: 1e3,
+		mb: 1e6,
+		gb: 1e9,
+		tb: 1e12,
+		kib: 1024,
+		mib: 1024 ** 2,
+		gib: 1024 ** 3,
+		tib: 1024 ** 4,
+	};
+	return Math.round(value * (factors[unit] ?? 1));
+}
+
+/**
+ * `docker buildx du --verbose` の出力から種別ごとのBuild Cache集計を返す。
+ * キャッシュマウント（exec.cachemount）の肥大化を通常レイヤーと切り分けて監視するために使う。
+ */
+export function parseBuildxDuVerbose(text) {
+	const records = [];
+	let current = null;
+	for (const rawLine of (text ?? "").split(/\r?\n/)) {
+		const line = rawLine.trimEnd();
+		if (line.startsWith("ID:")) {
+			if (current) records.push(current);
+			current = {
+				id: line.slice("ID:".length).trim(),
+				sizeText: "0B",
+				sizeBytes: 0,
+				type: "unknown",
+				reclaimable: false,
+				description: "",
+				lastUsed: "",
+			};
+			continue;
+		}
+		if (!current) continue;
+		if (line.startsWith("Size:")) {
+			const sizeText = line.slice("Size:".length).trim();
+			current.sizeText = sizeText;
+			current.sizeBytes = parseSizeBytes(sizeText);
+		} else if (line.startsWith("Type:")) {
+			current.type = line.slice("Type:".length).trim();
+		} else if (line.startsWith("Reclaimable:")) {
+			current.reclaimable = line.slice("Reclaimable:".length).trim() === "true";
+		} else if (line.startsWith("Description:")) {
+			current.description = line.slice("Description:".length).trim();
+		} else if (line.startsWith("Last used:")) {
+			current.lastUsed = line.slice("Last used:".length).trim();
+		}
+	}
+	if (current) records.push(current);
+
+	const byType = {};
+	for (const record of records) {
+		const bucket = byType[record.type] ?? { count: 0, sizeBytes: 0 };
+		bucket.count += 1;
+		bucket.sizeBytes += record.sizeBytes;
+		byType[record.type] = bucket;
+	}
+	const cacheMounts = records
+		.filter((r) => r.type === "exec.cachemount")
+		.sort((a, b) => b.sizeBytes - a.sizeBytes);
+	return {
+		totalCount: records.length,
+		totalBytes: records.reduce((sum, r) => sum + r.sizeBytes, 0),
+		byType,
+		cacheMounts,
+	};
+}
+
+/** `prune-cache` で実行する `docker builder prune` の引数配列を組み立てる。 */
+export function buildCachePruneArgs({ cacheType, reservedSpace }) {
+	const args = ["builder", "prune", "-f"];
+	if (cacheType === "cachemount") {
+		args.push("--filter", "type=exec.cachemount");
+	}
+	if (reservedSpace) {
+		args.push(`--reserved-space=${reservedSpace}`);
+	}
+	return args;
 }
 
 /** バイト数を人間が読みやすい単位へ整形する。 */
@@ -444,7 +555,7 @@ function formatBytes(bytes) {
 }
 
 /** 区分ごとの棚卸し結果を標準出力へ表示する。 */
-function printAuditReport(entries, dfSummary) {
+function printAuditReport(entries, dfSummary, buildCache) {
 	const order = ["active", "ephemeral", "stale", "unrelated"];
 	const titles = {
 		active: "Active（現役: Compose / Dockerfile / 実コンテナ参照）",
@@ -475,6 +586,25 @@ function printAuditReport(entries, dfSummary) {
 		}
 	}
 
+	if (buildCache && buildCache.totalCount > 0) {
+		console.log(
+			`\n=== Build Cache 種別内訳 (${buildCache.totalCount}件 / 合計: ${formatBytes(buildCache.totalBytes)}) ===`,
+		);
+		for (const [type, info] of Object.entries(buildCache.byType).sort(
+			(a, b) => b[1].sizeBytes - a[1].sizeBytes,
+		)) {
+			console.log(`  - ${type}: ${info.count}件 (${formatBytes(info.sizeBytes)})`);
+		}
+		if (buildCache.cacheMounts.length) {
+			console.log("  [キャッシュマウント上位]");
+			for (const mount of buildCache.cacheMounts.slice(0, 5)) {
+				console.log(
+					`    * ${mount.id.slice(0, 12)} (${mount.sizeText}, last: ${mount.lastUsed || "-"}) ${mount.description}`,
+				);
+			}
+		}
+	}
+
 	if (dfSummary) {
 		console.log("\n=== docker system df ===");
 		console.log(dfSummary.trim());
@@ -487,37 +617,99 @@ export function parseArgs(argv) {
 	let json = false;
 	let apply = false;
 	let target = "ephemeral";
+	let cacheType = "cachemount";
+	let reservedSpace = null;
 	const positional = [];
 
 	for (const arg of argv) {
 		if (arg === "--json") json = true;
 		else if (arg === "--apply") apply = true;
 		else if (arg.startsWith("--target=")) target = arg.slice("--target=".length);
+		else if (arg.startsWith("--type=")) cacheType = arg.slice("--type=".length);
+		else if (arg.startsWith("--reserved-space="))
+			reservedSpace = arg.slice("--reserved-space=".length);
 		else if (arg.startsWith("-")) throw new Error(`未対応のオプション: ${arg}`);
 		else positional.push(arg);
 	}
 
 	if (positional.length > 1) {
 		throw new Error(
-			"使い方: node scripts/docker-images-audit.mjs [audit|clean] [--target=ephemeral|stale|all] [--apply] [--json]",
+			"使い方: node scripts/docker-images-audit.mjs [audit|clean|prune-cache] [--target=ephemeral|stale|all] [--type=cachemount|all] [--reserved-space=<サイズ>] [--apply] [--json]",
 		);
 	}
 	if (positional.length === 1) command = positional[0];
-	if (!["audit", "clean"].includes(command)) {
+	if (!["audit", "clean", "prune-cache"].includes(command)) {
 		throw new Error(`未対応のコマンド: ${command}`);
 	}
 	if (!["ephemeral", "stale", "all"].includes(target)) {
 		throw new Error(`--target は ephemeral|stale|all を指定してください: ${target}`);
 	}
-	if (command === "audit" && apply) {
-		throw new Error("--apply は clean コマンドでのみ指定できます");
+	if (!["cachemount", "all"].includes(cacheType)) {
+		throw new Error(`--type は cachemount|all を指定してください: ${cacheType}`);
 	}
-	return { command, json, apply, target };
+	if (
+		reservedSpace !== null &&
+		!/^\d+(?:\.\d+)?(?:B|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$/i.test(reservedSpace)
+	) {
+		throw new Error(
+			`--reserved-space の書式が不正です（例: 20GB）: ${reservedSpace}`,
+		);
+	}
+	if (command === "audit" && apply) {
+		throw new Error("--apply は clean または prune-cache でのみ指定できます");
+	}
+	return { command, json, apply, target, cacheType, reservedSpace };
 }
 
 /** CLIの主処理を実行する。 */
 function main() {
 	const options = parseArgs(process.argv.slice(2));
+
+	if (options.command === "prune-cache") {
+		const args = buildCachePruneArgs(options);
+		if (!options.apply) {
+			const commandText = `docker ${args.join(" ")}`;
+			if (options.json) {
+				console.log(
+					JSON.stringify(
+						{
+							mode: "dry-run",
+							type: options.cacheType,
+							reservedSpace: options.reservedSpace,
+							command: commandText,
+						},
+						null,
+						2,
+					),
+				);
+			} else {
+				console.log(`=== Build Cache 整理計画 (dry-run) ===\n  ${commandText}`);
+				console.log(
+					"\n実行するには --apply を付けて再実行してください。",
+				);
+			}
+			return;
+		}
+		const output = run("docker", args);
+		if (options.json) {
+			console.log(
+				JSON.stringify(
+					{
+						mode: "apply",
+						type: options.cacheType,
+						reservedSpace: options.reservedSpace,
+						output: output.trim(),
+					},
+					null,
+					2,
+				),
+			);
+		} else {
+			console.log(output.trim());
+		}
+		return;
+	}
+
 	const composeRefs = collectComposeReferences(root);
 	const dockerfileRefs = collectDockerfileBaseImages(root);
 	const containerImageIds = collectContainerImageIds();
@@ -535,15 +727,21 @@ function main() {
 
 	if (options.command === "audit") {
 		let dfSummary = "";
+		let buildCache = null;
 		try {
 			dfSummary = run("docker", ["system", "df"]);
 		} catch {
 			dfSummary = "";
 		}
+		try {
+			buildCache = parseBuildxDuVerbose(run("docker", ["buildx", "du", "--verbose"]));
+		} catch {
+			buildCache = null;
+		}
 		if (options.json) {
-			console.log(JSON.stringify({ entries }, null, 2));
+			console.log(JSON.stringify({ entries, buildCache }, null, 2));
 		} else {
-			printAuditReport(entries, dfSummary);
+			printAuditReport(entries, dfSummary, buildCache);
 		}
 		return;
 	}

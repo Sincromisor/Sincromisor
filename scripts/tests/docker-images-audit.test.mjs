@@ -1,13 +1,17 @@
 /** イメージ棚卸しCLIの分類ロジック・削除対象選定・引数検証を確認する。 */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 import {
+	buildCachePruneArgs,
 	classifyImages,
 	collectDockerfileBaseImages,
 	normalizeImageRef,
 	parseArgs,
+	parseBuildxDuVerbose,
 	parseDockerfileBaseImages,
+	parseSizeBytes,
 	selectCleanTargets,
 } from "../docker-images-audit.mjs";
 
@@ -122,6 +126,13 @@ test("イメージを active / ephemeral / stale / unrelated に安全に分類�
 			labels: {},
 		},
 		{
+			id: "sha256:stale-moby-dangling",
+			repoTags: [],
+			repoDigests: ["moby-dangling@sha256:stale-moby-dangling"],
+			size: 500_000_000,
+			labels: {},
+		},
+		{
 			id: "sha256:other-project",
 			repoTags: ["postgres:16-alpine"],
 			repoDigests: [],
@@ -171,6 +182,10 @@ test("イメージを active / ephemeral / stale / unrelated に安全に分類�
 	);
 	assert.equal(byRef.get("hashicorp/consul:2.0.4").category, "stale");
 	assert.equal(byRef.get("<none>:<none>").category, "stale");
+	assert.equal(
+		byRef.get("moby-dangling@sha256:stale-moby-dangling").category,
+		"stale",
+	);
 	assert.equal(byRef.get("postgres:16-alpine").category, "unrelated");
 
 	const ephemeralTargets = selectCleanTargets(entries, "ephemeral").map(
@@ -190,6 +205,7 @@ test("イメージを active / ephemeral / stale / unrelated に安全に分類�
 		"ghcr.io/sincromisor/sincro-rtc:20261018t010203-abcdef012345",
 		"hashicorp/consul:2.0.4",
 		"sha256:stale-dangling",
+		"sha256:stale-moby-dangling",
 	]);
 
 	// active と unrelated は all 指定でも削除対象にならない。
@@ -208,15 +224,116 @@ test("CLI引数の解析と不正オプションの拒否を確認する", () =>
 		json: false,
 		apply: false,
 		target: "ephemeral",
+		cacheType: "cachemount",
+		reservedSpace: null,
 	});
 	assert.deepEqual(parseArgs(["clean", "--target=all", "--apply"]), {
 		command: "clean",
 		json: false,
 		apply: true,
 		target: "all",
+		cacheType: "cachemount",
+		reservedSpace: null,
 	});
+	assert.deepEqual(
+		parseArgs([
+			"prune-cache",
+			"--type=all",
+			"--reserved-space=25GB",
+			"--apply",
+		]),
+		{
+			command: "prune-cache",
+			json: false,
+			apply: true,
+			target: "ephemeral",
+			cacheType: "all",
+			reservedSpace: "25GB",
+		},
+	);
 	assert.throws(() => parseArgs(["audit", "--apply"]));
 	assert.throws(() => parseArgs(["clean", "--target=active"]));
+	assert.throws(() => parseArgs(["prune-cache", "--type=invalid"]));
+	assert.throws(() =>
+		parseArgs(["prune-cache", "--reserved-space=invalid"]),
+	);
 	assert.throws(() => parseArgs(["unknown"]));
 	assert.throws(() => parseArgs(["--unknown"]));
+});
+
+test("docker buildx du --verbose の出力を種別ごとに集計しprune引数を組み立てる", () => {
+	assert.equal(parseSizeBytes("7.862GB"), 7_862_000_000);
+	assert.equal(parseSizeBytes("425.9MB"), 425_900_000);
+	assert.equal(parseSizeBytes("4.096kB"), 4096);
+
+	const summary = parseBuildxDuVerbose(`
+ID:           aaa111
+Size:         7.5GB
+Type:         exec.cachemount
+Reclaimable:  true
+Description:  cached mount /opt/sincromisor/.cache/uv
+Last used:    2 hours ago
+
+ID:           bbb222
+Size:         500MB
+Type:         regular
+Reclaimable:  true
+Description:  pulled from ubuntu:24.04
+Last used:    1 day ago
+`);
+	assert.equal(summary.totalCount, 2);
+	assert.equal(summary.totalBytes, 8_000_000_000);
+	assert.equal(summary.byType["exec.cachemount"].count, 1);
+	assert.equal(summary.byType.regular.count, 1);
+	assert.equal(summary.cacheMounts[0].id, "aaa111");
+
+	assert.deepEqual(
+		buildCachePruneArgs({ cacheType: "cachemount", reservedSpace: null }),
+		["builder", "prune", "-f", "--filter", "type=exec.cachemount"],
+	);
+	assert.deepEqual(
+		buildCachePruneArgs({ cacheType: "all", reservedSpace: "25GB" }),
+		["builder", "prune", "-f", "--reserved-space=25GB"],
+	);
+});
+
+test("Python 6サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {
+	const nemo = readFileSync(
+		resolve("Docker/speech-recognizer-nemo/Dockerfile"),
+		"utf8",
+	);
+	assert.match(nemo, /FROM nvidia\/cuda:\S+ AS model-guard/);
+	assert.match(nemo, /COPY --link --from=builder --chown=1001:1001/);
+	assert.match(nemo, /ENV UV_LINK_MODE=copy/);
+	assert.match(
+		nemo,
+		/--mount=type=cache,id=sincro-uv-nemo,target=\$\{SINCRO_USER_DIR\}\/\.cache\/uv,uid=1001,gid=1001/,
+	);
+	assert(
+		!nemo.includes("target=${SINCRO_USER_DIR}/.cache,"),
+		"広域な ~/.cache マウントを残さない",
+	);
+
+	for (const service of [
+		"speech-recognizer-cpu",
+		"speech-recognizer-gemma",
+		"speech-extractor",
+		"text-processor",
+		"voice-synthesizer",
+	]) {
+		const content = readFileSync(
+			resolve(`Docker/${service}/Dockerfile`),
+			"utf8",
+		);
+		assert.match(content, /ENV UV_LINK_MODE=copy/, service);
+		assert.match(
+			content,
+			/--mount=type=cache,id=sincro-uv-cpu,target=\$\{SINCRO_USER_DIR\}\/\.cache\/uv,uid=1001,gid=1001/,
+			service,
+		);
+		assert(
+			!content.includes("target=${SINCRO_USER_DIR}/.cache,"),
+			`${service}: 広域な ~/.cache マウントを残さない`,
+		);
+	}
 });
