@@ -54,6 +54,9 @@ export class SincroAudioInputController {
         onFailure: (reason: SincroAudioInputFailure) => void,
     ): void {
         const generation = ++this.startGeneration;
+        // 再取得後の機器切替は旧入力の権限待ち・失敗通知から独立して進める。
+        ++this.pendingAudioInputRefreshToken;
+        this.audioInputRefreshChain = Promise.resolve();
         this.onAudioTrackReplaced = onAudioTrackReplaced;
         this.hasStarted = true;
         // 追跡カメラは別の所有者が取得するため、音声の再試行では映像を要求しない。

@@ -533,3 +533,25 @@ it("マイク切替時に加工が失敗して現用入力を失った場合もR
     expect(rtc.starts).toBe(2);
     expect(rtc.stops).toBe(1);
 });
+
+it("旧マイクの切替が権限待ちでも再試行後の切替を進め、後着した失敗を通知しない", async () => {
+    const value = app();
+    value.start();
+    await settle();
+    defer = true;
+    value.applySettings({ audioInputDeviceId: "awaiting-permission" });
+    await settle();
+    expect(pending).toHaveLength(1);
+    raw.find((track) => track.kind === "audio")?.dispatchEvent(new Event("ended"));
+    defer = false;
+    value.retryAudioInput();
+    await settle();
+    value.applySettings({ audioInputDeviceId: "after-recovery" });
+    await settle();
+    expect(processed).toHaveLength(3);
+    const notice = value.chat.getSnapshot().importantNotice;
+    pending[0].reject(new DOMException("Expired request", "NotAllowedError"));
+    await settle();
+    expect(value.chat.getSnapshot().importantNotice).toBe(notice);
+    expect(processed[2].readyState).toBe("live");
+});
