@@ -205,3 +205,21 @@ it("再計算を明示した条件では保存された下流値を捨て、条�
     runtime.startReplay({ mode: "pose-snapshot", recompute: true });
     expect(runtime.snapshotState()).toEqual(first);
 });
+
+it("取消された再生ログ読込は保存済み再生データを差し替えない", async () => {
+    const { runtime } = createRuntime();
+    await runtime.loadRecording(log([frame(0)]));
+    const file = new File([""], "recording.ndjson");
+    let resolveText: (text: string) => void = () => {};
+    vi.spyOn(file, "text").mockReturnValue(
+        new Promise((resolve) => {
+            resolveText = resolve;
+        }),
+    );
+    const request = new AbortController();
+    const loading = runtime.loadRecording(file, request.signal);
+    request.abort();
+    resolveText(log([frame(0), frame(1)]));
+    await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+    expect(runtime.replayFrames()).toHaveLength(1);
+});

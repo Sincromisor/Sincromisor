@@ -111,13 +111,18 @@ export class MotionDebugReplayRuntime {
     /**
      * File または plain text の recording を読み込み、replay player と derived state を reset する。
      *
-     * 成功時は active camera / fixture runtime を止める。読み込み失敗時も timer は止め、既存 temporal /
-     * intent state を残さない。
+     * 読込中に入力が切り替わった場合は、後着したテキストを再生状態へ反映せず中断エラーを返す。
+     * 成功時はソース切替後の状態へ遷移する。
      */
-    async loadRecording(fileOrText: unknown): Promise<MotionDebugReplayLoadResult> {
+    async loadRecording(
+        fileOrText: unknown,
+        signal?: AbortSignal,
+    ): Promise<MotionDebugReplayLoadResult> {
         this.clearTimer();
         const textInput = await readMotionDebugReplayText(fileOrText);
+        signal?.throwIfAborted();
         if (!textInput.ok) {
+            this.params.setStatus("error", textInput.message);
             return textInput;
         }
 

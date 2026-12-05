@@ -14,7 +14,7 @@ import {
 } from "../../features/gaze/trackingRuntime/trackerRuntimePerformanceProfile";
 import type { TrackerVideoFrameTiming } from "../../features/gaze/trackingRuntime/trackerRuntimeTypes";
 import { requestMotionDebugCameraStream } from "./motionDebugCameraStream";
-import { createFixtureVideoStream } from "./motionDebugVideoSource";
+import { createFixtureVideoStream, releaseFixtureVideo } from "./motionDebugVideoSource";
 import type { MotionDebugCameraState, MotionDebugStartCameraOptions } from "./types";
 
 const CAMERA_QUALITY_TIMING_HISTORY_LIMIT = 30;
@@ -22,6 +22,7 @@ const CAMERA_QUALITY_POSE_SAMPLE_LIMIT = 10;
 
 export type MotionDebugCameraRuntimeStart = {
     stream: MediaStream;
+    fixture?: { video: HTMLVideoElement; url: string };
     source: Exclude<MotionDebugCameraState["source"], "none">;
     performanceProfile: TrackerRuntimePerformanceProfile;
 };
@@ -44,7 +45,6 @@ export class MotionDebugCameraRuntime {
     async requestCamera(
         options?: MotionDebugStartCameraOptions,
     ): Promise<MotionDebugCameraRuntimeStart> {
-        this.activeFixtureUrl = undefined;
         const performanceProfile = resolveTrackerRuntimePerformanceProfile({
             performanceProfileId: options?.performanceProfileId,
             performanceProfile: options?.performanceProfile,
@@ -57,12 +57,12 @@ export class MotionDebugCameraRuntime {
         return { stream, source: "camera", performanceProfile };
     }
 
-    async requestFixture(url: string): Promise<MotionDebugCameraRuntimeStart> {
-        const { stream, video } = await createFixtureVideoStream(url);
-        this.activeFixtureVideo = video;
-        this.activeFixtureUrl = url;
+    /** 取得結果は候補として返す。採用前に現在の入力情報を書き換えない。 */
+    async requestFixture(url: string, signal: AbortSignal): Promise<MotionDebugCameraRuntimeStart> {
+        const { stream, video } = await createFixtureVideoStream(url, signal);
         return {
             stream,
+            fixture: { video, url },
             source: "fixture",
             performanceProfile: resolveTrackerRuntimePerformanceProfile({
                 defaultProfileId: "debug",
@@ -70,22 +70,33 @@ export class MotionDebugCameraRuntime {
         };
     }
 
+    /** 候補の所有権を引き受ける。映像がなければ候補のすべての資源を解放する。 */
     activate(input: MotionDebugCameraRuntimeStart): MediaStreamTrack {
         const [track] = input.stream.getVideoTracks();
         if (!track) {
+            this.release(input);
             throw new Error("Video stream does not contain a video track.");
         }
         this.activeStream = input.stream;
+        this.activeFixtureVideo = input.fixture?.video;
+        this.activeFixtureUrl = input.fixture?.url;
         this.source = input.source;
         this.activePerformanceProfile = input.performanceProfile;
         return track;
     }
 
+    /** 未採用の入力を解放する。現在の入力には影響させない。 */
+    release(input: MotionDebugCameraRuntimeStart): void {
+        for (const track of input.stream.getTracks()) track.stop();
+        if (input.fixture) releaseFixtureVideo(input.fixture.video);
+    }
+
+    /** 採用済み映像と診断値を破棄する。 */
     stop(): void {
         this.activeStream?.getTracks().forEach((track) => {
             track.stop();
         });
-        this.activeFixtureVideo?.pause();
+        if (this.activeFixtureVideo) releaseFixtureVideo(this.activeFixtureVideo);
         this.activeFixtureVideo = undefined;
         this.activeFixtureUrl = undefined;
         this.activeStream = undefined;

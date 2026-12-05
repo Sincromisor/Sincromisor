@@ -121,6 +121,7 @@ Use case: precise-object-edit. Edit the supplied full-body dark-brown-haired too
     - `motion-debug`はAppShell / RTC / チャット / 起動前ダイアログを持たず、カメラ / 追跡処理 / VRM動作の変換の観測に限定する。
     - `motion-debug`は `?vrm=/characters/<file>.vrm`で公開 `characters/`配下のVRMを指定できる。指定がない場合や、異なるオリジン / `characters/`外のURLは `/characters/default.vrm`に戻す。
     - `motion-debug`は開発者向け表示画面としてライブ / 記録 / 再生 / 指標モードを持ち、記録済み動作ログの層状態、再生状態、`MotionMetricSummary`を同じ画面で確認する。
+    - カメラ・固定動画・再生ログの入力切替と停止は、取得・追跡初期化・再生開始などの待機中も受け付ける。旧入力のストリームと動画資源を解放し、後着した成功・失敗は現在の追跡・再生・表示に反映しない。
     - Playwrightから使う `window.__SINCRO_MOTION_DEBUG__`はフロントエンド開発者用ツールの内部APIとして扱い、本番エンドポイント / JSON契約には含めない。
     - ページ制御処理は `MotionDebugApp`を共通窓口とし、VRM URL検証、カメラ / 固定データ由来、TrackerRuntime橋渡し、再生、指標 / QA、ウィンドウAPI接続、VRMシーン / 描画頻度を `src/pages/motionDebug/motionDebug*Runtime.ts`と関連モジュールに分ける。公開ウィンドウAPI名・引数・戻り値は `types.ts`の `MotionDebugApi`を正本にし、内部モジュール境界の都合で増減させない。
 

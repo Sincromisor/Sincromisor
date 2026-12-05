@@ -20,6 +20,7 @@ type TrackerRuntimeEngineInitializerOptions = {
     gestureTrackingEnabled: boolean;
     faceRoiTrackingEnabled: boolean;
     preferWorker: boolean;
+    assertCurrent: () => void;
     onWorkerFallback: (reason: string) => void;
     onPoseInitializationFallback: (reason: string, nowMs: number) => void;
     onHandInitializationFallback: (reason: string, nowMs: number) => void;
@@ -38,10 +39,12 @@ export async function initializeTrackerRuntimeEngine(
                 options.gestureTrackingEnabled,
                 options.faceRoiTrackingEnabled,
             );
+            options.assertCurrent();
             return true;
         } catch (error) {
             // 利用者による終了は処理方式の障害ではないため、代替の初期化を始めない。
             if (error instanceof DOMException && error.name === "AbortError") throw error;
+            options.assertCurrent();
             frontendLogger.warn(
                 "Sincro tracker worker initialization failed. Falling back to main-thread tracking.",
                 { error },
@@ -59,12 +62,14 @@ async function initializeMainThreadTrackers(
     options: TrackerRuntimeEngineInitializerOptions,
 ): Promise<void> {
     await options.faceTracker.initVision();
+    options.assertCurrent();
     if (!options.poseTrackingEnabled) {
         return;
     }
     try {
         await options.poseTracker.initVision();
     } catch (error) {
+        options.assertCurrent();
         frontendLogger.warn(
             "Sincro PoseLandmarker initialization failed. Continuing with face-only tracking.",
             { error },
@@ -74,12 +79,14 @@ async function initializeMainThreadTrackers(
             performance.now(),
         );
     }
+    options.assertCurrent();
     if (!options.handTrackingEnabled) {
         return;
     }
     try {
         await options.handTracker.initVision();
     } catch (error) {
+        options.assertCurrent();
         frontendLogger.warn(
             "Sincro HandLandmarker initialization failed. Continuing without hand tracking.",
             { error },
@@ -89,12 +96,14 @@ async function initializeMainThreadTrackers(
             performance.now(),
         );
     }
+    options.assertCurrent();
     if (!options.gestureTrackingEnabled) {
         return;
     }
     try {
         await options.gestureTracker.initVision();
     } catch (error) {
+        options.assertCurrent();
         frontendLogger.warn(
             "Sincro GestureRecognizer initialization failed. Continuing without gesture tracking.",
             { error },
@@ -104,6 +113,7 @@ async function initializeMainThreadTrackers(
             performance.now(),
         );
     }
+    options.assertCurrent();
 }
 
 export function formatTrackerRuntimeErrorDetail(error: unknown): string {
