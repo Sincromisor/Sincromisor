@@ -19,6 +19,8 @@ type SincroControllerOptions = {
 /** アプリの音声・追跡・RTCを接続する。追跡終了だけを較正へ返し、音声・RTC失敗は独立して扱う。 */
 export class SincroController {
     private generation = 0;
+    /** マイクを維持したまま、取得完了時に接続してよいかをRTCの明示操作で決める。 */
+    private rtcRequested = false;
     private mediaState: SincroAppMediaState = {
         experienceActive: false,
         microphone: "idle",
@@ -93,6 +95,7 @@ export class SincroController {
 
     /** 音声だけを取得し直す。追跡・較正・シーンの開始は繰り返さない。 */
     retryAudioInput(): void {
+        this.rtcRequested = true;
         const generation = ++this.generation;
         this.emitEvent({ type: "audio_input_state", state: { status: "acquiring" } });
         this.audioInputController.start(
@@ -102,14 +105,14 @@ export class SincroController {
                     return;
                 }
                 this.emitEvent({ type: "audio_input_state", state: { status: "ready" } });
-                this.startRTC(audioTrack);
+                if (this.rtcRequested) this.startRTC(audioTrack);
             },
             (audioTrack: MediaStreamTrack) => {
                 if (generation !== this.generation || !this.mediaState.experienceActive) {
                     audioTrack.stop();
                     return;
                 }
-                this.rtcSessionController.replaceAudioTrack(audioTrack);
+                if (this.rtcRequested) this.rtcSessionController.replaceAudioTrack(audioTrack);
             },
             (reason) => {
                 if (generation !== this.generation || !this.mediaState.experienceActive) return;
@@ -124,8 +127,9 @@ export class SincroController {
         this.rtcSessionController.start(audioTrack, this.settingsModel.getSetting("talkMode"));
     }
 
-    // WebRTC接続を停止する。
+    /** 取得中のマイクは体験に残し、後着したトラックからの接続も止める。 */
     stopRTC(): void {
+        this.rtcRequested = false;
         this.rtcSessionController.stop();
     }
 

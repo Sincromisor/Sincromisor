@@ -102,10 +102,9 @@ export class SincroRtcSessionController {
         void this.rtcc?.replaceAudioTrack(audioTrack);
     }
 
-    /** 設定待機中の開始要求を失効させ、そのトラックと生成済み接続を停止する。 */
+    /** 設定待機中の開始要求を失効させ、取得側が所有するトラックを保持して生成済み接続を停止する。 */
     stop(): void {
         ++this.generation;
-        this.pendingAudioTrack?.stop();
         this.pendingAudioTrack = undefined;
         this.rtcc?.stop();
         this.characterBehaviorState.setErrorSource(

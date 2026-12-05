@@ -443,3 +443,26 @@ it("接続停止後の音声だけの再試行も接続表示へ反映し、カ�
         value: "connecting",
     });
 });
+
+it("接続停止後に取得できたマイクは保持し、明示開始までRTCを開始しない", async () => {
+    const value = app();
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    defer = true;
+    value.start();
+    await settle();
+    value.stopRTC();
+    const audio = new Track("audio");
+    pending.find((request) => request.kind === "audio")?.resolve(stream(audio));
+    await settle();
+    expect(processed).toHaveLength(1);
+    expect(audio.readyState).toBe("live");
+    expect(rtc.starts).toBe(0);
+    expect(events.filter((event) => event.type === "connection_state").pop()).toMatchObject({
+        value: "stopped",
+    });
+    defer = false;
+    value.start();
+    await settle();
+    expect(rtc.starts).toBe(1);
+});

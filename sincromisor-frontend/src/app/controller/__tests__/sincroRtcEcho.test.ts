@@ -139,7 +139,7 @@ it("設定取得中の開始を保留し、停止後には遅延接続を作ら�
     resolveConfig(config);
     await pending;
     expect(clients).toHaveLength(before + 1);
-    expect(track.stop).toHaveBeenCalledOnce();
+    expect(track.stop).not.toHaveBeenCalled();
 });
 
 it("設定取得失敗後の明示開始で接続できる", async () => {
