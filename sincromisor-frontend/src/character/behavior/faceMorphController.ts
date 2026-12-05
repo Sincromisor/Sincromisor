@@ -1,11 +1,19 @@
-import type { VRMExpressionManager, VRMExpressionPresetName } from "@pixiv/three-vrm";
+import type { VRMExpressionManager } from "@pixiv/three-vrm";
 import { MathUtils } from "three";
 import type { SincroFaceRetargetFrame } from "../retargeting/sincroFaceRetargeter";
 import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
 
-type MouseVowel = "A" | "I" | "U" | "E" | "O" | "N";
+type MouthPreset = "aa" | "ih" | "ou" | "ee" | "oh";
+const VOWEL_PRESETS = new Map<string, MouthPreset>([
+    ["A", "aa"],
+    ["I", "ih"],
+    ["U", "ou"],
+    ["E", "ee"],
+    ["O", "oh"],
+] as const);
 
-const MOUTH_PRESETS: VRMExpressionPresetName[] = ["aa", "ih", "ou", "oh", "ee"];
+// 開き始めと無音への移行に使う時間。短いモーラでは音の前半に目標へ届かせる。
+const BLEND_MS = 48;
 
 /**
  * カメラの顔追従と `telop_ch` の母音情報から、VRM の口形を制御する。
@@ -15,185 +23,74 @@ const MOUTH_PRESETS: VRMExpressionPresetName[] = ["aa", "ih", "ou", "oh", "ee"];
  */
 export class FaceMorphController {
     private readonly expressionManager: VRMExpressionManager;
-    private readonly availableMouthPresets = new Set<VRMExpressionPresetName>();
-    private currentMoraID: number = -1;
-    private activeMouth:
-        | {
-              preset: VRMExpressionPresetName;
-              startMs: number;
-              durationMs: number;
-          }
-        | undefined;
+    private readonly weights = new Map<MouthPreset, number>();
+    private from = new Map<MouthPreset, number>();
+    private moraId?: number;
+    private target?: MouthPreset;
+    private startMs = 0;
+    private durationMs = 0;
 
     /** 利用可能な標準母音表情を検出し、モデル差で欠けた口形を安全に無視できるようにする。 */
     constructor(expressionManager: VRMExpressionManager) {
         this.expressionManager = expressionManager;
-        for (const preset of MOUTH_PRESETS) {
+        for (const preset of VOWEL_PRESETS.values()) {
             const expression = this.expressionManager.getExpression(preset) ?? undefined;
             if (expression !== undefined) {
-                this.availableMouthPresets.add(preset);
+                this.weights.set(preset, 0);
             }
         }
     }
 
     /** キャラクター全体と同じ描画ループで、現在の優先入力に応じた口形を適用する。 */
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
-        const moraId = snapshot.aiSpeech.currentMoraId;
-        if (snapshot.motionPolicy.allowAiLipSync && snapshot.aiSpeech.isSpeaking) {
-            if (moraId === undefined) {
-                this.currentMoraID = -1;
-                this.activeMouth = undefined;
-                this.resetMouthPresets();
-                return;
-            }
-            if (moraId !== this.currentMoraID) {
-                this.currentMoraID = moraId;
-                const currentVowel = parseMouseVowel(snapshot.aiSpeech.currentVowel);
-                if (currentVowel) {
-                    this.setMouseVowel(
-                        currentVowel,
-                        snapshot.aiSpeech.currentLengthSeconds * 1000,
-                        snapshot.nowMs,
-                    );
-                }
-            }
-            this.updateActiveMouth(snapshot.nowMs);
-            return;
-        }
-
+        const speech = snapshot.aiSpeech;
         if (
-            snapshot.motionPolicy.allowFaceRetarget &&
-            snapshot.faceMotion.trackingEnabled &&
-            sincroFace
+            snapshot.motionPolicy.allowAiLipSync &&
+            speech.isSpeaking &&
+            speech.currentMoraId !== undefined
         ) {
-            this.currentMoraID = -1;
-            this.activeMouth = undefined;
-            this.applySincroMouth(sincroFace);
+            const target = VOWEL_PRESETS.get(speech.currentVowel?.toUpperCase() ?? "");
+            if (this.moraId !== speech.currentMoraId || target !== this.target) {
+                // 直前に表示した各口形を始点とし、同じ母音では現在の開きを保つ。
+                this.from = new Map(this.weights);
+                this.target = target;
+                this.moraId = speech.currentMoraId;
+                this.startMs = snapshot.nowMs;
+                this.durationMs = Math.max(0, speech.currentLengthSeconds * 1000);
+            }
+            this.blendMouth(snapshot.nowMs);
             return;
         }
 
-        this.currentMoraID = -1;
-        this.activeMouth = undefined;
-        this.resetMouthPresets();
-    }
-
-    private applySincroMouth(sincroFace: SincroFaceRetargetFrame): void {
-        const values: Partial<Record<VRMExpressionPresetName, number>> = {
-            aa: sincroFace.expressions.aa,
-            ih: sincroFace.expressions.ih,
-            ou: sincroFace.expressions.ou,
-            oh: sincroFace.expressions.oh,
-            ee: sincroFace.expressions.ee,
-        };
-        for (const preset of this.availableMouthPresets) {
-            this.expressionManager.setValue(preset, MathUtils.clamp(values[preset] ?? 0, 0, 1));
+        this.moraId = undefined;
+        const camera =
+            !speech.isSpeaking &&
+            snapshot.motionPolicy.allowFaceRetarget &&
+            snapshot.faceMotion.trackingEnabled
+                ? sincroFace?.expressions
+                : undefined;
+        for (const preset of this.weights.keys()) {
+            this.writeWeight(preset, MathUtils.clamp(camera?.[preset] ?? 0, 0, 1));
         }
     }
 
-    // 母音切替時に前の口形を消し、複数の母音表情が重ならないようにする。
-    private setMouseVowel(vowel: MouseVowel, msec: number, nowMs: number) {
-        this.resetMouthPresets();
-        switch (vowel) {
-            case "A":
-                this.setExpression("aa", msec, nowMs);
-                break;
-            case "I":
-                this.setExpression("ih", msec, nowMs);
-                break;
-            case "U":
-                this.setExpression("ou", msec, nowMs);
-                break;
-            case "E":
-                this.setExpression("ee", msec, nowMs);
-                break;
-            case "O":
-                this.setExpression("oh", msec, nowMs);
-                break;
-            case "N":
-                break;
-        }
-    }
-
-    /*
-      顔のシェイプキーを、指定した時間の間だけ適用する。
-      滑らかにアニメーションするよう、指定した時間の間に徐々に変化させる。
-      第1引数で対象となるExpressionの名前、第2引数でそのExpressionを1.0にする時間(ms)を指定する。
-    */
-    private setExpression(name: VRMExpressionPresetName, msec: number, nowMs: number): void {
-        if (!this.availableMouthPresets.has(name)) {
-            return;
-        }
-        this.activeMouth = {
-            preset: name,
-            startMs: nowMs,
-            durationMs: Math.max(80, msec),
-        };
-    }
-
-    private updateActiveMouth(nowMs: number): void {
-        if (!this.activeMouth) {
-            return;
-        }
-        const elapsedMs = nowMs - this.activeMouth.startMs;
-        if (elapsedMs >= this.activeMouth.durationMs) {
-            this.expressionManager.setValue(this.activeMouth.preset, 0.0);
-            this.activeMouth = undefined;
-            return;
-        }
-        const halfDurationMs = this.activeMouth.durationMs / 2;
-        const value =
-            elapsedMs < halfDurationMs
-                ? elapsedMs / halfDurationMs
-                : 1.0 - (elapsedMs - halfDurationMs) / halfDurationMs;
-        for (const preset of this.availableMouthPresets) {
-            this.expressionManager.setValue(
-                preset,
-                preset === this.activeMouth.preset ? MathUtils.clamp(value, 0.0, 1.0) : 0.0,
+    /** 各音の終端までは開きを維持し、次の音が届かない場合は短く閉じる。 */
+    private blendMouth(nowMs: number): void {
+        const elapsed = Math.max(0, nowMs - this.startMs);
+        const attack = Math.min(1, elapsed / Math.max(1, Math.min(BLEND_MS, this.durationMs / 2)));
+        const release = 1 - MathUtils.clamp((elapsed - this.durationMs) / BLEND_MS, 0, 1);
+        for (const preset of this.weights.keys()) {
+            const weight = MathUtils.lerp(
+                this.from.get(preset) ?? 0,
+                preset === this.target ? 1 : 0,
+                attack,
             );
+            this.writeWeight(preset, weight * release);
         }
     }
 
-    private resetMouthPresets(): void {
-        for (const preset of this.availableMouthPresets) {
-            this.expressionManager.setValue(preset, 0.0);
-        }
+    private writeWeight(preset: MouthPreset, weight: number): void {
+        this.weights.set(preset, weight);
+        this.expressionManager.setValue(preset, weight);
     }
 }
-
-function parseMouseVowel(value: string | undefined): MouseVowel | undefined {
-    const normalized = value?.toUpperCase();
-    if (
-        normalized === "A" ||
-        normalized === "I" ||
-        normalized === "U" ||
-        normalized === "E" ||
-        normalized === "O" ||
-        normalized === "N"
-    ) {
-        return normalized;
-    }
-    return undefined;
-}
-
-/*
-    [
-        "VRMExpression_aa",
-        "VRMExpression_angry",
-        "VRMExpression_blink",
-        "VRMExpression_blinkLeft",
-        "VRMExpression_blinkRight",
-        "VRMExpression_ee",
-        "VRMExpression_happy",
-        "VRMExpression_ih",
-        "VRMExpression_lookDown",
-        "VRMExpression_lookLeft",
-        "VRMExpression_lookRight",
-        "VRMExpression_lookUp",
-        "VRMExpression_neutral",
-        "VRMExpression_oh",
-        "VRMExpression_ou",
-        "VRMExpression_relaxed",
-        "VRMExpression_sad",
-        "VRMExpression_surprised"
-    ]
-*/

@@ -46,6 +46,51 @@ describe("FaceMorphController", () => {
         expect(Object.fromEntries(values)).toEqual({ aa: 1, ih: 0, ou: 0, oh: 0, ee: 0 });
     });
 
+    it("長音を保ち、異なる母音と撥音・未知母音・無音へ現在の口形から移る", () => {
+        const { controller, values } = createController();
+        function mora(id: number, vowel: string, time: number) {
+            controller.update(
+                createSnapshot(time, {
+                    ...createDefaultBehaviorAiSpeechSnapshot(),
+                    isSpeaking: true,
+                    currentMoraId: id,
+                    currentVowel: vowel,
+                    currentLengthSeconds: 0.1,
+                }),
+            );
+        }
+        mora(1, "o", 0);
+        mora(1, "o", 99);
+        expect(values.get("oh")).toBe(1);
+        mora(2, "O", 100);
+        mora(2, "O", 199);
+        expect(values.get("oh")).toBe(1);
+        mora(3, "u", 200);
+        expect(values.get("oh")).toBe(1);
+        mora(3, "u", 224);
+        expect(values.get("oh")).toBeCloseTo(0.5);
+        expect(values.get("ou")).toBeCloseTo(0.5);
+        mora(3, "u", 299);
+        mora(4, "N", 300);
+        mora(4, "N", 349);
+        expect(values.get("ou")).toBe(0);
+        for (const ending of ["pau", "?", ""]) {
+            mora(5, "a", 400);
+            mora(5, "a", 450);
+            mora(6, ending, 500);
+            mora(6, ending, 550);
+            expect([...values.values()].every((value) => value === 0)).toBe(true);
+        }
+        mora(7, "i", 600);
+        mora(7, "i", 650);
+        mora(7, "i", 750);
+        expect(values.get("ih")).toBe(0);
+        mora(8, "a", 800);
+        mora(8, "a", 850);
+        controller.update(createSnapshot(851), cameraMouth());
+        expect(values.get("aa")).toBe(0.1);
+    });
+
     it("AI 発話中に母音が未着でもカメラ口形へ戻さない", () => {
         const { controller, values } = createController();
 
