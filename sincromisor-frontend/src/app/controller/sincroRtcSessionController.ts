@@ -17,7 +17,7 @@ export class SincroRtcSessionController {
     private readonly debugConsoleManager: Pick<DebugConsoleManager, "setLocalAudioTrack">;
     private readonly talkManager: Pick<
         TalkManager,
-        "addTextChannelMessage" | "addTelopChannelMessage"
+        "addTextChannelMessage" | "addTelopChannelMessage" | "beginTelopSession"
     >;
     private readonly rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">;
     private readonly characterBehaviorState: CharacterBehaviorState;
@@ -30,7 +30,10 @@ export class SincroRtcSessionController {
 
     constructor(
         debugConsoleManager: Pick<DebugConsoleManager, "setLocalAudioTrack">,
-        talkManager: Pick<TalkManager, "addTextChannelMessage" | "addTelopChannelMessage">,
+        talkManager: Pick<
+            TalkManager,
+            "addTextChannelMessage" | "addTelopChannelMessage" | "beginTelopSession"
+        >,
         rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">,
     ) {
         this.debugConsoleManager = debugConsoleManager;
@@ -146,6 +149,7 @@ export class SincroRtcSessionController {
     private setTelopChannelCallback(rtcc: RTCTalkClient): void {
         // telop_chは順不同で届く。playbackの周回IDは単調増加するため、遅れて届いた
         // 旧周回や同一周回の過去時刻を捨てる。判定は接続ごとに作り直す。
+        this.talkManager.beginTelopSession();
         let speechID = -1;
         let timestamp = -1;
         rtcc.telopChannelCallback = (vcMsg: TelopChannelMessage) => {

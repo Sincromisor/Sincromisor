@@ -23,11 +23,36 @@ it("再バッファ後は同じモーラの残り時間だけ口形を戻し、�
     manager.addTelopChannelMessage({ ...message, timestamp: 1.08, new_text: false });
     expect(manager.currentMora()?.moraID).toBe(moraID);
     expect(manager.currentMora()?.endTime).toBeCloseTo(420);
-    expect(manager.getTelopTextSegmentsSnapshot()).toEqual([{ speechId: 41, text: "あ" }]);
+    expect(manager.getTelopTextSegmentsSnapshot()).toEqual([
+        { sessionGeneration: 0, speechId: 41, text: "あ" },
+    ]);
     now.mockReturnValue(421);
     expect(manager.currentMora()).toBeUndefined();
     manager.addTelopChannelMessage({ ...message, speech_id: 42, new_text: false });
     manager.addTelopChannelMessage({ ...message, timestamp: 0.9, new_text: false });
     manager.addTelopChannelMessage({ ...message, timestamp: 1.3, new_text: false });
     expect(manager.currentMora()).toBeUndefined();
+});
+
+it("新しい接続の同じ発話IDは別行とし、前の口形の期限も継承しない", () => {
+    const manager = TalkManager.getManager();
+    const message: TelopChannelMessage = {
+        speech_id: 1,
+        text: "前",
+        message: "前",
+        new_text: true,
+        timestamp: 0,
+        length: 1,
+        vowel: "e",
+    };
+    manager.beginTelopSession();
+    manager.addTelopChannelMessage(message);
+    manager.beginTelopSession();
+    manager.addTelopChannelMessage({ ...message, new_text: false });
+    expect(manager.currentMora()).toBeUndefined();
+    manager.addTelopChannelMessage({ ...message, text: "次" });
+    manager.addTelopChannelMessage({ ...message, text: "回" });
+    const rows = manager.getTelopTextSegmentsSnapshot().slice(-2);
+    expect(rows.map((row) => row.text)).toEqual(["前", "次回"]);
+    expect(rows[0].sessionGeneration).not.toBe(rows[1].sessionGeneration);
 });

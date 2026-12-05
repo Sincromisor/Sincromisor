@@ -49,7 +49,11 @@ it.each(["echo", "playback"])(
     async (mode) => {
         const controller = new SincroRtcSessionController(
             { setLocalAudioTrack: vi.fn() },
-            { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
+            {
+                addTextChannelMessage: vi.fn(),
+                addTelopChannelMessage: vi.fn(),
+                beginTelopSession: vi.fn(),
+            },
             {
                 getConfig: vi.fn().mockResolvedValue(config),
             },
@@ -82,9 +86,10 @@ it.each(["echo", "playback"])(
 
 it("playbackの旧周回・過去時刻を表示へ戻さず再接続時は判定をリセットする", async () => {
     const addTelopChannelMessage = vi.fn();
+    const beginTelopSession = vi.fn();
     const controller = new SincroRtcSessionController(
         { setLocalAudioTrack: vi.fn() },
-        { addTextChannelMessage: vi.fn(), addTelopChannelMessage },
+        { addTextChannelMessage: vi.fn(), addTelopChannelMessage, beginTelopSession },
         {
             getConfig: vi.fn().mockResolvedValue(config),
         },
@@ -107,7 +112,9 @@ it("playbackの旧周回・過去時刻を表示へ戻さず再接続時は判�
     callback?.(message(2, 0.5));
     callback?.(message(2, 0.2));
     expect(addTelopChannelMessage).toHaveBeenCalledTimes(3);
+    expect(beginTelopSession).toHaveBeenCalledTimes(1);
     clients[clients.length - 1]?.sessionResetCallback?.();
+    expect(beginTelopSession).toHaveBeenCalledTimes(2);
     clients[clients.length - 1]?.telopChannelCallback?.(message(1, 0));
     expect(addTelopChannelMessage).toHaveBeenCalledTimes(4);
     controller.stop();
@@ -123,7 +130,11 @@ it("設定取得中の開始を保留し、停止後には遅延接続を作ら�
     );
     const controller = new SincroRtcSessionController(
         { setLocalAudioTrack: vi.fn() },
-        { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
+        {
+            addTextChannelMessage: vi.fn(),
+            addTelopChannelMessage: vi.fn(),
+            beginTelopSession: vi.fn(),
+        },
         { getConfig },
     );
     const track = new MediaStreamTrack();
@@ -149,7 +160,11 @@ it("設定取得失敗後の明示開始で接続できる", async () => {
         .mockResolvedValueOnce(config);
     const controller = new SincroRtcSessionController(
         { setLocalAudioTrack: vi.fn() },
-        { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
+        {
+            addTextChannelMessage: vi.fn(),
+            addTelopChannelMessage: vi.fn(),
+            beginTelopSession: vi.fn(),
+        },
         { getConfig },
     );
     const track = new MediaStreamTrack();
@@ -168,7 +183,11 @@ const layouts = z
 it.each(layouts)("$layout の会話と診断を新規接続前に判定する", async ({ conversationModes }) => {
     const controller = new SincroRtcSessionController(
         { setLocalAudioTrack: vi.fn() },
-        { addTextChannelMessage: vi.fn(), addTelopChannelMessage: vi.fn() },
+        {
+            addTextChannelMessage: vi.fn(),
+            addTelopChannelMessage: vi.fn(),
+            beginTelopSession: vi.fn(),
+        },
         { getConfig: async () => parseSincroRTCConfig({ ...config, conversationModes }) },
     );
     const track = new MediaStreamTrack();

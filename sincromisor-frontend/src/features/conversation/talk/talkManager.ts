@@ -14,6 +14,7 @@ export class TalkManager {
     private readonly debugConsoleManager: DebugConsoleManager;
     private readonly telopSegmentBuffer = new TalkTelopSegmentBuffer();
     private currentTelopChannelMessage: CurrentMora | undefined;
+    private sessionGeneration = 0;
     private moraID: number = 0;
     private readonly listeners = new Set<(event: TalkManagerEvent) => void>();
 
@@ -60,6 +61,12 @@ export class TalkManager {
         }
         this.chatMessageService.writeMessage(msg);
         this.emitEvent({ type: "text_channel_message", message: msg });
+    }
+
+    /** 新規接続・セッション置換で口形を終了する。履歴は世代を分けて保持する。 */
+    beginTelopSession(): void {
+        this.sessionGeneration += 1;
+        this.currentTelopChannelMessage = undefined;
     }
 
     /** telop_chの受信から口形同期と件数制限付き文字列を更新し、全文保持せず購読者へ通知する。 */
@@ -117,7 +124,7 @@ export class TalkManager {
     // 空文字のモーラは空白として残し、React表示用の発話単位履歴へ加える。
     private addTelopChar(speech_id: number, char: string): void {
         const normalizedChar = char === "" ? " " : char;
-        this.telopSegmentBuffer.appendChar(speech_id, normalizedChar);
+        this.telopSegmentBuffer.appendChar(this.sessionGeneration, speech_id, normalizedChar);
     }
 
     // AppController が購読し、Control Panel / Telop React UI へ再配信するための通知。

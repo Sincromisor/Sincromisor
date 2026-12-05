@@ -28,7 +28,9 @@ it("受信した発話履歴を初期描画し、空白・追加更新・口形�
     const unsubscribe = manager.subscribe(listener);
     manager.addTelopChannelMessage({ ...message, text: "" });
     manager.addTelopChannelMessage({ ...message, text: "追加" });
-    expect(manager.getTelopTextSegmentsSnapshot()).toEqual([{ speechId: 1, text: "開始 追加" }]);
+    expect(manager.getTelopTextSegmentsSnapshot()).toEqual([
+        { sessionGeneration: 0, speechId: 1, text: "開始 追加" },
+    ]);
     expect(renderToStaticMarkup(<SincroTelopView />)).toContain("開始 追加");
     expect(manager.currentMora()).toMatchObject({ mora: { text: "追加" }, msec: 10000 });
     manager.addTelopChannelMessage({ ...message, new_text: false, text: "無視" });

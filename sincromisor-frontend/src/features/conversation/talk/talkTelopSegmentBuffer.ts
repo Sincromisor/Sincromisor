@@ -15,13 +15,16 @@ export class TalkTelopSegmentBuffer {
     }
 
     /** 同一発話へ文字列を連結し、最新6発話・合計240文字以内に収める。 */
-    appendChar(speechId: number, char: string): void {
-        const index = this.segments.findIndex((segment) => segment.speechId === speechId);
+    appendChar(sessionGeneration: number, speechId: number, char: string): void {
+        const index = this.segments.findIndex(
+            (segment) =>
+                segment.sessionGeneration === sessionGeneration && segment.speechId === speechId,
+        );
         if (index >= 0) {
             const target = this.segments[index];
             this.segments[index] = { ...target, text: target.text + char };
         } else {
-            this.segments.push({ speechId, text: char });
+            this.segments.push({ sessionGeneration, speechId, text: char });
         }
         this.trimBySegmentCount();
         this.trimByTotalChars(MAX_TELOP_TOTAL_CHARS);

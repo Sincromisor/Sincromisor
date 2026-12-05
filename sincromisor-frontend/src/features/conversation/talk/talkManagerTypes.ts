@@ -11,7 +11,9 @@ export type TalkManagerEvent =
     | { type: "text_channel_message"; message: ChatMessage }
     | { type: "telop_channel_message"; message: TelopChannelMessage };
 
+/** 発話IDは接続内だけで一意なので、画面内の接続世代と組にして保持する。 */
 export type TelopTextSegment = {
+    sessionGeneration: number;
     speechId: number;
     text: string;
 };

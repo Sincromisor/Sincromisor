@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
 | カテゴリ                        | タスク                                                                                                              | タイトル                                          | 依存状況       |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------- |
 | [frontend](./frontend/index.md) | [task-261205230142-cancel-pending-looking-glass](./frontend/task-261205230142-cancel-pending-looking-glass/task.md) | 開始待ちのLooking Glass表示を停止できるようにする | なし（着手可） |
 | [frontend](./frontend/index.md) | [task-261205230142-rtc-config-retry](./frontend/task-261205230142-rtc-config-retry/task.md)                         | RTC設定の取得失敗を表示して再試行可能にする       | なし（着手可） |
 | [frontend](./frontend/index.md) | [task-261205230143-cancel-pending-motion-camera](./frontend/task-261205230143-cancel-pending-motion-camera/task.md) | 動作診断のカメラ取得待ちと入力切り替えを取り消す  | なし（着手可） |
-| [frontend](./frontend/index.md) | [task-261205230143-scope-telop-session](./frontend/task-261205230143-scope-telop-session/task.md)                   | 新しいRTCセッションのテロップを別の発話として扱う | なし（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -35,7 +34,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 19   | 19   |
-| [frontend](./frontend/index.md)                                             | 4    | 0      | 61   | 65   |
+| [frontend](./frontend/index.md)                                             | 3    | 0      | 62   | 65   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

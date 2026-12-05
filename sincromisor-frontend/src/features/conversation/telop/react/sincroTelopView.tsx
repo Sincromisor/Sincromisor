@@ -75,7 +75,7 @@ function TelopSegmentContainer({
         >
             {segments.map((segment) => (
                 <span
-                    key={segment.speechId}
+                    key={`${segment.sessionGeneration}-${segment.speechId}`}
                     className="sincroFooterBox__telopText"
                     data-speech-id={segment.speechId}
                 >
