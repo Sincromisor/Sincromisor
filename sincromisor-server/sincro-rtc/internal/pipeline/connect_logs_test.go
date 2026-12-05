@@ -68,6 +68,9 @@ func TestConnectLogsRetryRecoveryAndCancellation(t *testing.T) {
 					result = row
 				}
 			}
+			if failure["event"] != "pipeline_connect_failed" || failure["level"] != "WARN" || failure["outcome"] != "failed" {
+				t.Fatal(failure)
+			}
 			if failure["peer"] != string(pclient.ServiceSynthesizer) || failure["connect_stage"] != "dial" || failure["reason"] != "connection_refused" || failure["attempt"] != float64(1) || failure["retry_delay_ms"] != float64(17) {
 				t.Fatalf("failure = %v", failure)
 			}
@@ -75,9 +78,33 @@ func TestConnectLogsRetryRecoveryAndCancellation(t *testing.T) {
 			if cancelWait {
 				wantOutcome, attempts = "cancelled", 1
 			}
+			if result["event"] != "pipeline_connect_result" || result["level"] != "INFO" {
+				t.Fatal(result)
+			}
 			if result["outcome"] != wantOutcome || result["attempt"] != attempts || result["initial"] != true || result["session_id"] != "retry-session" || result["generation"] != float64(1) || result["duration_ms"] == nil {
 				t.Fatalf("result = %v", result)
 			}
 		})
 	}
+}
+
+func TestConnectResultFinalFailure(t *testing.T) {
+	var logs bytes.Buffer
+	c, err := newCoordinatorWithHooks(&retryLogFactory{fakeFactory: fakeFactory{t: t}}, slog.New(slog.NewJSONHandler(&logs, nil)), func(time.Duration) (time.Duration, error) { return 0, syscall.EINVAL }, realWait)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(context.Background(), "failed-session", "sincro"); err == nil {
+		t.Fatal("expected failure")
+	}
+	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		var row map[string]any
+		if err := json.Unmarshal([]byte(line), &row); err != nil {
+			t.Fatal(err)
+		}
+		if row["event"] == "pipeline_connect_result" && row["level"] == "ERROR" && row["outcome"] == "failed" {
+			return
+		}
+	}
+	t.Fatal(logs.String())
 }

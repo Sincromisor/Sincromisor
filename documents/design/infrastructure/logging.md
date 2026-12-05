@@ -195,6 +195,8 @@ PokeとMastraは同じ対話ワーカーを通る。NeMo補正の詳細追跡は
 
 ## RTC・AgentServer・LLM
 
+RTCの接続試行の失敗は `event=pipeline_connect_failed`（warn）、最終結果は `event=pipeline_connect_result`（failedはerror、success / cancelledはinfo）、稼働中の中断は `event=pipeline_interrupted`（warn）で検索する。以前のログを含めるときは中央の `_msg` を同じ名前で検索する。試行・最終結果には同名の `stage` も残る。
+
 RTCは標準`slog.JSONHandler`を使い、時刻・レベル・本文キーを出力元で共通名へ揃える。
 `session_id`、`stage`、`reason`などの既存属性を維持する。
 再初期化ログは最初に受理した終了イベントの`operation`（`read` / `write` / `decode`）、`reason`、`exception_type`を保持する。受信した終了コードだけを`close_code`へ残し、`close_reason`は採用版websocketsの固定理由`keepalive_ping_timeout`または`unknown`とする。終了コード1000も未完了要求の成功とは扱わない。

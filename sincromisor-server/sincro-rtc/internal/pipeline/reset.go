@@ -111,7 +111,7 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 		if oldWork.synthesisSent > oldWork.synthesisReceived {
 			unreceived = oldWork.synthesisSent - oldWork.synthesisReceived
 		}
-		c.logger.Warn("pipeline_interrupted", "session_id", c.sessionID, "generation", generation,
+		c.logger.Warn("pipeline_interrupted", "event", "pipeline_interrupted", "session_id", c.sessionID, "generation", generation,
 			"peer", string(service), "cause", cause,
 			"synthesis_sent", oldWork.synthesisSent, "synthesis_received", oldWork.synthesisReceived,
 			"synthesis_unreceived", unreceived, "discarded_text", discardedText, "discarded_audio", discardedAudio)

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"math/big"
 	"time"
@@ -29,7 +30,11 @@ func (c *Coordinator) connectUntilRunning(initial bool) (result error) {
 				outcome = "cancelled"
 			}
 		}
-		c.logger.Info("pipeline_connect_result", "stage", "pipeline_connect_result",
+		level := slog.LevelInfo
+		if outcome == "failed" {
+			level = slog.LevelError
+		}
+		c.logger.Log(context.Background(), level, "pipeline_connect_result", "event", "pipeline_connect_result", "stage", "pipeline_connect_result",
 			"session_id", sessionID, "generation", generation, "initial", initial,
 			"attempt", attempt, "duration_ms", time.Since(started).Milliseconds(), "outcome", outcome)
 	}()
@@ -118,7 +123,7 @@ func (c *Coordinator) connectUntilRunning(initial bool) (result error) {
 			_ = c.Close()
 			return delayErr
 		}
-		attrs := []any{"stage", "pipeline_connect_failed", "session_id", sessionID,
+		attrs := []any{"event", "pipeline_connect_failed", "outcome", "failed", "stage", "pipeline_connect_failed", "session_id", sessionID,
 			"generation", generation, "initial", initial, "attempt", attempt, "retry_delay_ms", delay.Milliseconds()}
 		var failure *pclient.ConnectError
 		if errors.As(err, &failure) {
