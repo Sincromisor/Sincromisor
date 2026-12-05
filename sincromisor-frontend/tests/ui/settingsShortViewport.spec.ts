@@ -38,15 +38,11 @@ for (const route of ["simple-vrm", "vrm360", "looking-glass-vrm"]) {
             await page.setViewportSize({ width, height: 320 });
             await page.goto(`/${route}/`);
             const startup = page.locator("#configurationDialog");
-            await expectReachable(
-                startup.getByRole("combobox", { name: "マイク入力", exact: true }),
-            );
+            await expectReachable(startup.getByRole("combobox", { name: "マイク", exact: true }));
             await expectReachable(startup.getByRole("button", { name: "開始する", exact: true }));
             await startup.getByRole("button", { name: "詳しい設定", exact: true }).click();
             await selectSettingsCategory(startup, "camera");
-            await expectReachable(
-                startup.getByRole("combobox", { name: "追跡用カメラ", exact: true }),
-            );
+            await expectReachable(startup.getByRole("combobox", { name: "カメラ", exact: true }));
             await expectReachable(startup.getByRole("button", { name: "開始する", exact: true }));
             await expectReachable(startup.getByRole("link", { name: "トップへ戻る" }));
             await page.evaluate(async () => {
@@ -59,7 +55,7 @@ for (const route of ["simple-vrm", "vrm360", "looking-glass-vrm"]) {
             const basic = page.locator(".sincroControlPanel");
             await selectSettingsCategory(basic, "screen");
             await expectReachable(basic.getByRole("textbox", { name: "タイトル", exact: true }));
-            await expectReachable(basic.getByRole("button", { name: "会話を開始", exact: true }));
+            await expectReachable(basic.getByRole("button", { name: "開始", exact: true }));
             await expectReachable(page.getByRole("button", { name: "基本設定を閉じる" }));
         }
     });

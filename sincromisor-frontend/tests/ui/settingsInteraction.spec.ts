@@ -67,7 +67,9 @@ test("数値を打ち替え・取消し・確定でき、プリセットも反�
 
 test("説明は最初のクリック・タッチで開き、ホバーとEscapeでも操作できる", async ({ page }) => {
     await page.goto("/simple-vrm/");
-    const help = page.getByRole("button", { name: "マイク入力の説明を表示" });
+    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await selectSettingsCategory(page.locator("#configurationDialog"), "audio");
+    const help = page.getByRole("button", { name: "にぎやかな場所向けに調整の説明を表示" });
     const tooltip = page.getByRole("tooltip");
     await help.click();
     await expect(tooltip).toBeVisible();
@@ -75,7 +77,7 @@ test("説明は最初のクリック・タッチで開き、ホバーとEscape�
     await expect(tooltip).toHaveCount(0);
     await help.tap();
     await expect(tooltip).toBeVisible();
-    await page.getByRole("heading", { name: "開始前の確認" }).click();
+    await page.getByRole("heading", { name: "詳しい設定" }).click();
     await expect(tooltip).toHaveCount(0);
     await help.hover();
     await expect(tooltip).toBeVisible();
@@ -120,21 +122,19 @@ test("不在の選択機器を表示し、既定選択と一覧更新から回�
         });
     });
     for (const [name, id] of [
-        ["マイク入力", "missing-audio"],
-        ["追跡用カメラ", "missing-video"],
+        ["マイク", "missing-audio"],
+        ["カメラ", "missing-video"],
     ]) {
         const field = page.getByRole("combobox", { name, exact: true });
         await expect(field).toHaveValue(id);
-        await expect(field.locator("option:checked")).toContainText("一覧にありません");
+        await expect(field.locator("option:checked")).toContainText("未接続");
         await expect(field).toHaveAccessibleDescription(/選択中の/);
         await field.selectOption("");
         await expect(field).toHaveValue("");
     }
     await expect(page.getByRole("button", { name: "開始する", exact: true })).toBeEnabled();
-    await page.getByRole("button", { name: "マイクの機器一覧を更新" }).click();
-    await expect(
-        page.getByRole("status").filter({ hasText: "デバイス一覧を更新しました。" }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "マイクの一覧を更新" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "更新しました。" })).toBeVisible();
     // 実機の再接続に相当する列挙結果を返して、更新操作から選択肢へ反映する。
     await page.evaluate(() => {
         navigator.mediaDevices.enumerateDevices = async () => [
@@ -147,18 +147,16 @@ test("不在の選択機器を表示し、既定選択と一覧更新から回�
             },
         ];
     });
-    await page.getByRole("button", { name: "マイクの機器一覧を更新" }).click();
-    await page
-        .getByRole("combobox", { name: "マイク入力", exact: true })
-        .selectOption("fixture-mic");
-    await expect(page.getByRole("combobox", { name: "マイク入力", exact: true })).toHaveValue(
+    await page.getByRole("button", { name: "マイクの一覧を更新" }).click();
+    await page.getByRole("combobox", { name: "マイク", exact: true }).selectOption("fixture-mic");
+    await expect(page.getByRole("combobox", { name: "マイク", exact: true })).toHaveValue(
         "fixture-mic",
     );
 });
 
 test("空の履歴とスライダーの表示単位を伝え、ファイル選択の入口を重複させない", async ({ page }) => {
     await page.goto("/simple-vrm/");
-    await expect(page.getByRole("button", { name: "VRMファイルを選択" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "VRMを選ぶ" })).toBeVisible();
     await expect(page.locator('input[type="file"]')).toBeHidden();
     await openBasicSettings(page);
     await selectSettingsCategory(page.locator(".sincroControlPanel"), "camera");
@@ -169,7 +167,7 @@ test("空の履歴とスライダーの表示単位を伝え、ファイル選�
     await page.getByRole("button", { name: "基本設定を閉じる" }).click();
     await page.locator("#debugMenuButton").click();
     await page.getByRole("menuitem", { name: "会話履歴", exact: true }).click();
-    await expect(page.getByText("会話履歴はまだありません。", { exact: true })).toBeVisible();
+    await expect(page.getByText("まだ会話はありません。", { exact: true })).toBeVisible();
 });
 
 for (const fallback of [false, true]) {
@@ -186,8 +184,13 @@ for (const fallback of [false, true]) {
                 if (permanent) {
                     await openBasicSettings(page);
                     await selectSettingsCategory(page.locator(".sincroControlPanel"), "audio");
+                } else {
+                    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+                    await selectSettingsCategory(page.locator("#configurationDialog"), "audio");
                 }
-                const help = page.getByRole("button", { name: "マイク入力の説明を表示" });
+                const help = page.getByRole("button", {
+                    name: "にぎやかな場所向けに調整の説明を表示",
+                });
                 const tooltip = page.getByRole("tooltip");
                 // クリックやfocus()を先行させず、純粋なホバーから移動経路を確認する。
                 await page.mouse.move(0, 0);

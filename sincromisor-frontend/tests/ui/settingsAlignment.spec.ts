@@ -50,7 +50,7 @@ for (const route of ["simple-vrm", "vrm360", "looking-glass-vrm"]) {
                 expect(current.body.top).toBe(first.body.top);
                 await expectStartupActions(startup);
             }
-            const reset = startup.getByRole("button", { name: "全て初期設定に戻す" });
+            const reset = startup.getByRole("button", { name: "すべて初期設定に戻す" });
             await reset.scrollIntoViewIfNeeded();
             await expect(reset).toBeInViewport();
             await openBasicSettings(page);
@@ -82,7 +82,7 @@ for (const width of [1300, 555, 554, 553, 320]) {
         ).toBeDisabled();
         await expect(
             shell.locator(".configurationDialogReactSettingsPanel__hintText"),
-        ).toContainText("追跡用カメラ");
+        ).toContainText("カメラ");
         await expectSettingsAlignment(shell);
         await expectStartupActions(shell);
         await shell.getByRole("button", { name: "詳しい設定", exact: true }).click();

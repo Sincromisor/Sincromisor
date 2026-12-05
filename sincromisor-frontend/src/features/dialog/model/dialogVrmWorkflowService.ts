@@ -31,7 +31,7 @@ export class DialogVrmWorkflowService {
         if (!this.fileService.isVrmFile(file)) {
             return {
                 ok: false,
-                statusText: "VRMファイル以外は読み込めません",
+                statusText: "VRMファイル以外は選べません",
                 popError: "VRMファイルを選択してください。",
             };
         }
@@ -54,12 +54,12 @@ export class DialogVrmWorkflowService {
         const blob = await this.fileService.loadVrmFileBlob();
         if (!blob) {
             return {
-                statusText: "既定のVRMモデルを使用中",
+                statusText: "既定のモデル",
             };
         }
         return {
             vrmBlob: blob,
-            statusText: "前回選択したVRMモデルを使用中",
+            statusText: "前回選んだモデル",
         };
     }
 }

@@ -21,7 +21,7 @@ export function useSettingsDeviceRefresh(
 
 export function createDeviceRefreshMessage(snapshot: SincroMediaDeviceSnapshot): string {
     if (snapshot.refreshError) {
-        return `デバイス一覧の再取得に失敗しました: ${snapshot.refreshError}`;
+        return `一覧の取得に失敗しました: ${snapshot.refreshError}`;
     }
-    return "デバイス一覧を更新しました。";
+    return "更新しました。";
 }

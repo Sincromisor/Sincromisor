@@ -20,7 +20,7 @@ test("起動前と右側パネルをキーボードで切り替えても見え�
         await startup.getByRole("button", { name: "詳しい設定", exact: true }).focus();
         await page.keyboard.press("Enter");
         const details = page.getByRole("dialog", { name: "詳しい設定", exact: true });
-        await expect(details.getByRole("button", { name: "開始画面へ戻る" })).toBeFocused();
+        await expect(details.getByRole("button", { name: "戻る", exact: true })).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(details).toBeVisible();
         const tabs = details.getByRole("tab");
@@ -38,7 +38,7 @@ test("起動前と右側パネルをキーボードで切り替えても見え�
             await category.selectOption("camera");
             await expect(details.getByRole("tabpanel", { name: "カメラ・動き" })).toBeVisible();
         }
-        await details.getByRole("button", { name: "開始画面へ戻る" }).click();
+        await details.getByRole("button", { name: "戻る", exact: true }).click();
         await expect(
             startup.getByRole("button", { name: "詳しい設定", exact: true }),
         ).toBeFocused();
@@ -118,7 +118,7 @@ test("標準メニューは画面端を避け、説明と併用してもパネ�
         const settings = page.getByRole("dialog", { name: "基本設定", exact: true });
         await expect(settings).toBeVisible();
         await selectSettingsCategory(page.locator(".sincroControlPanel"), "audio");
-        const help = settings.getByRole("button", { name: "マイク入力の説明を表示" });
+        const help = settings.getByRole("button", { name: "にぎやかな場所向けに調整の説明を表示" });
         await help.scrollIntoViewIfNeeded();
         await gear.click();
         await help.hover();

@@ -40,7 +40,7 @@ export function ImportantNotice({ floating = false }: { floating?: boolean }) {
             )}
             {saveFailed && (
                 <div>
-                    <p>設定が未保存です。再読み込みすると変更が失われます。</p>
+                    <p>設定を保存できませんでした。このまま再読み込みすると変更が失われます。</p>
                     <SettingsButton
                         type="button"
                         onClick={() => currentController?.retrySettingsSave()}
@@ -58,7 +58,7 @@ export function ImportantNotice({ floating = false }: { floating?: boolean }) {
                             getActiveSincroAppController()?.chat.dismissImportantNotice()
                         }
                     >
-                        通知を閉じる
+                        閉じる
                     </SettingsButton>
                 </div>
             )}

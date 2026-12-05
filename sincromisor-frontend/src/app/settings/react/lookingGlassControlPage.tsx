@@ -26,10 +26,10 @@ function LookingGlassStatusSummary({ panelState }: SincroControlPanelPageProps) 
     const stateLabels = {
         idle: "停止中",
         starting: "開始中",
-        stopping: "停止処理中",
+        stopping: "停止中",
         recovering: "復旧中",
         active: "表示中",
-        error: "開始・表示に失敗",
+        error: "表示に失敗",
     };
     const applyHint = lookingGlassConfigStatus.reloadRecommended
         ? "変更を反映するには、停止して再開始してください。"
@@ -64,13 +64,19 @@ function LookingGlassActionButtons({ panelState }: SincroControlPanelPageProps) 
             <SettingsButton
                 type="button"
                 tone="primary"
+                aria-label="Looking Glassを開始"
                 onClick={requestLookingGlassStart}
                 disabled={!canStart}
             >
-                Looking Glass 開始
+                開始
             </SettingsButton>
-            <SettingsButton type="button" onClick={requestLookingGlassStop} disabled={!canStop}>
-                Looking Glass 停止
+            <SettingsButton
+                type="button"
+                aria-label="Looking Glassを停止"
+                onClick={requestLookingGlassStop}
+                disabled={!canStop}
+            >
+                停止
             </SettingsButton>
         </div>
     );

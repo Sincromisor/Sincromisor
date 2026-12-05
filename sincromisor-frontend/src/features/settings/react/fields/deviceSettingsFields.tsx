@@ -9,7 +9,6 @@ import {
     SettingsSelect,
 } from "../primitives/settingsPrimitives";
 import type { DeviceFieldBaseProps } from "./settingsFieldTypes";
-import { settingHelp } from "./settingsHelp";
 
 type DeviceSelectionHintProps = {
     emptyMessage: string;
@@ -36,20 +35,20 @@ export function DeviceSelectionHint({
 }: DeviceSelectionHintProps) {
     const messages: string[] = [];
     if (!snapshot.isSupported) {
-        messages.push("このブラウザではメディアデバイス列挙に対応していません。");
+        messages.push("このブラウザーでは機器の一覧を取得できません。");
     }
     if (snapshot.refreshError) {
-        messages.push(`デバイス一覧の取得に失敗しました: ${snapshot.refreshError}`);
+        messages.push(`一覧の取得に失敗しました: ${snapshot.refreshError}`);
     }
     if (optionsCount === 0 && !snapshot.isRefreshing && !snapshot.refreshError) {
         messages.push(emptyMessage);
     }
     if (!snapshot.labelsResolved && optionsCount > 0) {
-        messages.push("ブラウザ権限が未許可だと実デバイス名を表示できないことがあります。");
+        messages.push("許可前は機器名が表示されないことがあります。");
     }
     if (selection.isSelected && selection.availabilityKnown && !selection.isAvailable) {
         messages.push(
-            `選択中の${kindLabel}は現在見つかりません。別のデバイスへ切り替えるか、既定デバイスを選んでください。`,
+            `選択中の${kindLabel}が見つかりません。別の${kindLabel}か「既定の${kindLabel}」を選んでください。`,
         );
     }
     if (unavailableReason) {
@@ -73,11 +72,7 @@ export function AudioInputDeviceField({
     const hintId = useId();
     return (
         <div className={className} style={style}>
-            <SettingsHelpLabel
-                htmlFor={inputId}
-                text="マイク入力"
-                help={settingHelp.audioInputDeviceId}
-            />
+            <SettingsHelpLabel htmlFor={inputId} text="マイク" />
             <SettingsSelect
                 id={inputId}
                 aria-describedby={hintId}
@@ -89,13 +84,13 @@ export function AudioInputDeviceField({
                 }
                 disabled={uiState.audioInputDeviceDisabled}
             >
-                <option value="">ブラウザ既定のマイクを使う</option>
+                <option value="">既定のマイク</option>
                 {settings.audioInputDeviceId &&
                     !snapshot.audioInputs.some(
                         (item) => item.deviceId === settings.audioInputDeviceId,
                     ) && (
                         <option value={settings.audioInputDeviceId} disabled>
-                            選択中のマイク（一覧にありません）
+                            選択中のマイク（未接続）
                         </option>
                     )}
                 {snapshot.audioInputs.map((option) => (
@@ -106,7 +101,7 @@ export function AudioInputDeviceField({
             </SettingsSelect>
             <div id={hintId}>
                 <DeviceSelectionHint
-                    emptyMessage="利用可能なマイクが見つかりません。接続後に「機器一覧を更新」を押してください。"
+                    emptyMessage="マイクが見つかりません。接続後に「一覧を更新」を押してください。"
                     snapshot={snapshot}
                     selection={selection}
                     optionsCount={snapshot.audioInputs.length}
@@ -133,11 +128,7 @@ export function VideoInputDeviceField({
     const hintId = useId();
     return (
         <div className={className} style={style}>
-            <SettingsHelpLabel
-                htmlFor={inputId}
-                text="追跡用カメラ"
-                help={settingHelp.videoInputDeviceId}
-            />
+            <SettingsHelpLabel htmlFor={inputId} text="カメラ" />
             <SettingsSelect
                 id={inputId}
                 aria-describedby={hintId}
@@ -149,13 +140,13 @@ export function VideoInputDeviceField({
                 }
                 disabled={uiState.videoInputDeviceDisabled}
             >
-                <option value="">ブラウザ既定のカメラを使う</option>
+                <option value="">既定のカメラ</option>
                 {settings.videoInputDeviceId &&
                     !snapshot.videoInputs.some(
                         (item) => item.deviceId === settings.videoInputDeviceId,
                     ) && (
                         <option value={settings.videoInputDeviceId} disabled>
-                            選択中のカメラ（一覧にありません）
+                            選択中のカメラ（未接続）
                         </option>
                     )}
                 {snapshot.videoInputs.map((option) => (
@@ -166,7 +157,7 @@ export function VideoInputDeviceField({
             </SettingsSelect>
             <div id={hintId}>
                 <DeviceSelectionHint
-                    emptyMessage="利用可能なカメラが見つかりません。接続後に「機器一覧を更新」を押してください。"
+                    emptyMessage="カメラが見つかりません。接続後に「一覧を更新」を押してください。"
                     snapshot={snapshot}
                     selection={selection}
                     optionsCount={snapshot.videoInputs.length}

@@ -124,7 +124,7 @@ test("模擬トラックで失敗回復とメニュー終了・再開始を確�
     expect(await page.evaluate(() => window.experienceFixture.videoRequests)).toBe(1);
     await page.getByRole("combobox", { name: "基本設定 カテゴリ" }).selectOption("screen");
     await expect(usage).toBeInViewport();
-    await page.getByRole("button", { name: "接続を停止", exact: true }).tap();
+    await page.getByRole("button", { name: "停止", exact: true }).tap();
     await expect(usage).toContainText("マイク 使用中");
     await expect(usage).toContainText("カメラ 使用中");
     // パネル表示中でも終了でき、非表示にしたメニュー項目へフォーカスを残さない。

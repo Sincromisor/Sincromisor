@@ -183,9 +183,7 @@ test("Cache Storageの復元待ちを表示し、保存モデルを最初の要�
     });
     await page.goto("/simple-vrm/?talkMode=sincro");
     await expect(page.getByRole("button", { name: "開始準備中…", exact: true })).toBeDisabled();
-    await expect(
-        page.getByRole("button", { name: "VRMファイルを選択", exact: true }),
-    ).toBeDisabled();
+    await expect(page.getByRole("button", { name: "VRMを選ぶ", exact: true })).toBeDisabled();
     await startAgain(page);
     expect(await page.locator("html").getAttribute("data-model-requests")).toBeNull();
     expect(await page.locator("body").getAttribute("data-start-count")).toBeNull();

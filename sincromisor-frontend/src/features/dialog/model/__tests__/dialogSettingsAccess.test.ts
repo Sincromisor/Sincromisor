@@ -84,7 +84,7 @@ it("起動前後で設定を共有し、操作制限・補正・機器表示と�
     });
     expect(effects.talkMode).toHaveBeenLastCalledWith("sincro");
     expect(dialog.getDialogUiState().startButtonDisabled).toBe(true);
-    expect(settings.settingsUiHints().audioInputDeviceReason).toContain("見つからない");
+    expect(settings.settingsUiHints().audioInputDeviceReason).toContain("見つかりません");
 
     // 起動前ダイアログを閉じても、開始後パネルは同じ適用処理とスナップショットを使う。
     dialog.closeDialog();
@@ -155,7 +155,7 @@ it("視線と自動ミュートを順序に依存せず確定し、通知時に�
         expect(read()).toEqual({ gaze: true, mute: true, disabled: false, hint: undefined });
         settings.updateSettings({ enableCharacterGaze: false, enableAutoMute: true });
         expect(read()).toMatchObject({ gaze: false, mute: false, disabled: true });
-        expect(read().hint).toContain("顔の向きの追跡");
+        expect(read().hint).toContain("顔の向き・視線を追跡");
     }
     settings.updateSettings({ enableCharacterGaze: true });
     expect(read()).toMatchObject({ gaze: true, mute: false, disabled: false });

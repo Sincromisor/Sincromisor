@@ -62,9 +62,9 @@ export function TalkModeField({
     const diagnostic = diagnosticModes.find(([value]) => value === settings.talkMode);
     const description =
         settings.talkMode === "echo"
-            ? "フィルターとVADを通った入力を返します。ヘッドホンをご使用ください。自動ミュートは適用しません。"
+            ? "ヘッドホンをご使用ください。処理後の入力音声をそのまま返します（自動ミュート無効）。"
             : settings.talkMode === "playback"
-              ? "既定音声: VOICEVOX:ずんだもんを繰り返します。入力は音声再生へ影響しません。"
+              ? "サンプル音声（VOICEVOX:ずんだもん）を繰り返します。マイク入力は再生に影響しません。"
               : undefined;
     const choice = ([value, label]: readonly [string, string]) => (
         <label key={value} className="talkModeField__choice">
@@ -92,7 +92,7 @@ export function TalkModeField({
     );
     return (
         <fieldset className={`talkModeField ${className ?? ""}`} style={style}>
-            <legend>体験を選ぶ</legend>
+            <legend className="talkModeField__legend">体験</legend>
             {normalModes.map(choice)}
             {availabilityHint && (
                 <p

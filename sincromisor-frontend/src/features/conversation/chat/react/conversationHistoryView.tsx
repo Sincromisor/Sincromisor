@@ -60,7 +60,7 @@ export function ConversationHistoryView({ isVisible }: { isVisible: boolean }) {
                 }}
             >
                 <div ref={listRef} className="conversationHistory__list">
-                    {visibleMessages.length === 0 ? <p>会話履歴はまだありません。</p> : null}
+                    {visibleMessages.length === 0 ? <p>まだ会話はありません。</p> : null}
                     {[...visibleMessages].reverse().map((record) => (
                         <ChatMessageItem
                             key={record.message.message_id}

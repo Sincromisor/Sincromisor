@@ -26,11 +26,11 @@ export function ResetSettingsButton() {
                 disabled={pending}
                 onClick={() => void reset()}
             >
-                {pending ? "初期設定に戻しています…" : "全て初期設定に戻す"}
+                {pending ? "初期設定に戻しています…" : "すべて初期設定に戻す"}
             </SettingsButton>
             {failed && (
                 <p role="alert">
-                    初期化に失敗しました。一部は削除済みの可能性があります。設定の保存を停止しています。再実行してください。
+                    初期化に失敗しました。一部だけ削除されている可能性があるため、設定の保存を止めています。もう一度お試しください。
                 </p>
             )}
         </div>

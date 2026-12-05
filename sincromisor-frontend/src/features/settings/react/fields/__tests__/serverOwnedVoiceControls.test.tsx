@@ -18,9 +18,9 @@ it.each(["chat", "sincro", "echo", "playback"])(
                 onApplySettings={vi.fn()}
             />,
         );
-        expect(html).toContain("マイクをミュートする");
+        expect(html).toContain("マイクをミュート");
         expect(html).toContain("無音時の送信を抑える");
-        expect(html).toContain("小声が欠ける場合はオフ");
+        expect(html).toContain("小声が途切れる場合はオフ");
         const manager = DebugConsoleManager.getManager();
         manager.setDiagnosticVadEnabled(talkMode === "echo" || talkMode === "playback");
         const debug = renderToStaticMarkup(

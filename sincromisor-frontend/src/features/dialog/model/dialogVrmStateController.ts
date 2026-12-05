@@ -41,7 +41,7 @@ export class DialogVrmStateController {
             this.setPending(false);
         });
         this.setPending(true);
-        this.setStatusText("開始準備中: VRMファイルを保存しています");
+        this.setStatusText("VRMを保存しています…");
         this.eventHub.emitVrmSelectionChange();
     }
 
@@ -110,7 +110,7 @@ export class DialogVrmStateController {
         const url = URL.createObjectURL(blob);
         this.ownedUrls.add(url);
         this.stateStore.setSelectedVrmUrl(url);
-        this.stateStore.setModelStatusText("選択したモデルは次の開始で反映します");
+        this.stateStore.setModelStatusText("次の開始時に反映します");
         this.releaseUnusedUrl(previous);
     }
 

@@ -144,14 +144,14 @@ export class SincroAppSettingsPolicy {
     }): string | undefined {
         if (options.gazeDisabled) {
             if (options.startUnavailable) {
-                return "開始条件を満たしていないため、顔の向きの追跡を有効化できません。";
+                return "開始条件を満たしていないため、オンにできません。";
             }
             return options.characterDisabled
-                ? "先に3Dキャラクター表示を有効にしてください。"
+                ? "先に「3Dキャラクターを表示」をオンにしてください。"
                 : "現在の構成では顔の向きの追跡を利用できません。";
         }
         if (options.characterGazeEnabled && options.selectedVideoUnavailable) {
-            return "選択中の追跡用カメラが見つからないため、このままでは顔の向きの追跡を開始できません。";
+            return "選択中のカメラが見つからないため、顔の向きの追跡を開始できません。";
         }
         return undefined;
     }
@@ -165,7 +165,7 @@ export class SincroAppSettingsPolicy {
         }
         return characterGazeEnabled
             ? "現在の構成では自動ミュートを利用できません。"
-            : "自動ミュートを使うには顔の向きの追跡を有効にしてください。";
+            : "先に「顔の向き・視線を追跡」をオンにしてください。";
     }
 
     /** マイク利用不可と明示選択した必須機器の不在だけを開始拒否にする。 */
@@ -177,7 +177,7 @@ export class SincroAppSettingsPolicy {
             return {
                 startButtonDisabled: true,
                 startButtonText: "開始できません",
-                startButtonHint: "このブラウザではマイク入力を取得できません。",
+                startButtonHint: "このブラウザーではマイク入力を取得できません。",
             };
         }
 
@@ -188,7 +188,7 @@ export class SincroAppSettingsPolicy {
             !context.audioInputSelection.isAvailable
         ) {
             blockedReasons.push(
-                "選択中のマイクが見つかりません。別のマイクかブラウザ既定へ切り替えてください。",
+                "選択中のマイクが見つかりません。別のマイクか「既定のマイク」を選んでください。",
             );
         }
         if (
@@ -198,7 +198,7 @@ export class SincroAppSettingsPolicy {
             !context.videoInputSelection.isAvailable
         ) {
             blockedReasons.push(
-                "顔の向きの追跡が有効なため、有効な追跡用カメラが必要です。別のカメラかブラウザ既定へ切り替えてください。",
+                "選択中のカメラが見つかりません。別のカメラか「既定のカメラ」を選んでください。",
             );
         }
 
@@ -250,10 +250,10 @@ function buildAudioInputDeviceHint(
     selectedAudioUnavailable: boolean,
 ): string | undefined {
     if (!isUserMediaAvailable) {
-        return "このブラウザではマイク入力を取得できません。";
+        return "このブラウザーではマイク入力を取得できません。";
     }
     if (selectedAudioUnavailable) {
-        return "選択中のマイクが見つからないため、開始前に別のマイクかブラウザ既定へ切り替えてください。";
+        return "選択中のマイクが見つかりません。別のマイクか「既定のマイク」を選んでください。";
     }
     return undefined;
 }
@@ -266,6 +266,6 @@ function buildVideoInputDeviceHint(
         return undefined;
     }
     return characterGazeEnabled
-        ? "選択中の追跡用カメラが見つからないため、顔の向きの追跡を使う前に別のカメラかブラウザ既定へ切り替えてください。"
-        : "選択中の追跡用カメラは現在見つかりません。顔の向きの追跡を使うときは別のカメラかブラウザ既定へ切り替えてください。";
+        ? "選択中のカメラが見つかりません。別のカメラか「既定のカメラ」を選んでください。"
+        : "選択中のカメラが見つかりません。カメラを使うときは別のカメラか「既定のカメラ」を選んでください。";
 }

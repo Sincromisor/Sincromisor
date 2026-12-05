@@ -27,7 +27,7 @@ export function ConfigurationDialogSettingsFooter({
     return (
         <div className="configurationDialogReactSettingsPanel__footer">
             <SettingsButton type="button" onClick={onToggleDetails} data-startup-view-toggle>
-                {showDetails ? "開始画面へ戻る" : "詳しい設定"}
+                {showDetails ? "戻る" : "詳しい設定"}
             </SettingsButton>
             <SettingsButton
                 type="button"

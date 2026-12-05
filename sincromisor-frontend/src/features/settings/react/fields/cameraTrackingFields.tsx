@@ -30,7 +30,7 @@ export function CameraTrackingFields({
             <SettingsToggleGrid density={gridDensity}>
                 <SettingsToggle
                     density={toggleDensity}
-                    label="顔の向き・視線をカメラで追跡"
+                    label="顔の向き・視線を追跡"
                     disabledReason={uiHints.enableCharacterGazeReason}
                     checked={!!settings.enableCharacterGaze}
                     disabled={uiState.enableCharacterGazeDisabled}
@@ -38,8 +38,8 @@ export function CameraTrackingFields({
                 />
                 <SettingsToggle
                     density={toggleDensity}
-                    label="体の姿勢をカメラで追跡"
-                    disabledReason="先に3Dキャラクター表示と顔・視線の追跡をオンにしてください。"
+                    label="体の姿勢を追跡"
+                    disabledReason="先に「3Dキャラクターを表示」と「顔の向き・視線を追跡」をオンにしてください。"
                     description="「キャラクターになる」で反映します。"
                     checked={!!settings.enableSincroPoseTracking}
                     disabled={!settings.enableCharacter || !settings.enableCharacterGaze}

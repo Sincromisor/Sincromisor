@@ -14,8 +14,8 @@ export function AudioProcessingToggles({
         <SettingsToggleGrid density={gridDensity}>
             <SettingsToggle
                 density={toggleDensity}
-                label="マイクをミュートする"
-                description="送信音声を止めます。接続と返却音声は維持します。"
+                label="マイクをミュート"
+                description="こちらの送信だけを止めます。接続と相手の声は続きます。"
                 checked={settings.muteMicrophone}
                 onChange={(checked) => onApplySettings({ muteMicrophone: checked })}
             />
@@ -43,7 +43,7 @@ export function AudioProcessingToggles({
             <SettingsToggle
                 density={toggleDensity}
                 label="無音時の送信を抑える"
-                description="小さな音が続く区間を無音化します。小声が欠ける場合はオフにしてください。"
+                description="小声が途切れる場合はオフにしてください。"
                 checked={!!settings.enableVadGate}
                 disabled={uiState.enableVadGateDisabled}
                 onChange={(checked) => onApplySettings({ enableVadGate: checked })}

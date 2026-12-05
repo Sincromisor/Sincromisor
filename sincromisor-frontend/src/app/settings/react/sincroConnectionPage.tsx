@@ -94,14 +94,14 @@ function ConnectionActionButtons({ panelState }: ConnectionPageProps) {
                     (alreadyStarting && !inputFailed && !rtcStartFailed)
                 }
             >
-                {inputFailed ? "マイクを再試行" : rtcStartFailed ? "接続を再試行" : "会話を開始"}
+                {inputFailed ? "マイクを再試行" : rtcStartFailed ? "接続を再試行" : "開始"}
             </SettingsButton>
             <SettingsButton
                 type="button"
                 onClick={panelState.stopAction}
                 disabled={!panelState.hasActiveController}
             >
-                接続を停止
+                停止
             </SettingsButton>
         </div>
     );

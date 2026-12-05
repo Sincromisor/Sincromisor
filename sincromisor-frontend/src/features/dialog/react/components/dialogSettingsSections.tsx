@@ -22,7 +22,7 @@ export function VrmModelSection({ onOpenFilePicker, uiState }: VrmModelSectionPr
                     disabled={uiState.isSelectionPending}
                     aria-describedby={statusId}
                 >
-                    VRMファイルを選択
+                    VRMを選ぶ
                 </SettingsButton>
                 <span>VRM 1.0</span>
             </div>
