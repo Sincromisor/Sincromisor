@@ -1,0 +1,13 @@
+id: task-261205230143-scope-telop-session
+title: 新しいRTCセッションのテロップを別の発話として扱う
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-05
+closed_at: null
+legacy_ids: []

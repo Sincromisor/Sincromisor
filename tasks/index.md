@@ -4,7 +4,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 3 件）
+## 進行中タスク（open 6 件 / blocked 3 件）
+
+### open（未完） — 6 件
+
+| カテゴリ                        | タスク                                                                                                              | タイトル                                          | 依存状況       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | -------------- |
+| [frontend](./frontend/index.md) | [task-261205230142-cancel-pending-looking-glass](./frontend/task-261205230142-cancel-pending-looking-glass/task.md) | 開始待ちのLooking Glass表示を停止できるようにする | なし（着手可） |
+| [frontend](./frontend/index.md) | [task-261205230142-recover-ended-microphone](./frontend/task-261205230142-recover-ended-microphone/task.md)         | 使用中に終了したマイクを再試行できるようにする    | なし（着手可） |
+| [frontend](./frontend/index.md) | [task-261205230142-rtc-config-retry](./frontend/task-261205230142-rtc-config-retry/task.md)                         | RTC設定の取得失敗を表示して再試行可能にする       | なし（着手可） |
+| [frontend](./frontend/index.md) | [task-261205230142-stop-pending-rtc](./frontend/task-261205230142-stop-pending-rtc/task.md)                         | マイク取得待ちに停止したRTC接続の開始を防ぐ       | なし（着手可） |
+| [frontend](./frontend/index.md) | [task-261205230143-cancel-pending-motion-camera](./frontend/task-261205230143-cancel-pending-motion-camera/task.md) | 動作診断のカメラ取得待ちと入力切り替えを取り消す  | なし（着手可） |
+| [frontend](./frontend/index.md) | [task-261205230143-scope-telop-session](./frontend/task-261205230143-scope-telop-session/task.md)                   | 新しいRTCセッションのテロップを別の発話として扱う | なし（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -14,7 +25,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 763 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 769 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -26,7 +37,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 19   | 19   |
-| [frontend](./frontend/index.md)                                             | 0    | 0      | 59   | 59   |
+| [frontend](./frontend/index.md)                                             | 6    | 0      | 59   | 65   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

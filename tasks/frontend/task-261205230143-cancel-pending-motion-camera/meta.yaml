@@ -1,0 +1,13 @@
+id: task-261205230143-cancel-pending-motion-camera
+title: 動作診断のカメラ取得待ちと入力切り替えを取り消す
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-05
+closed_at: null
+legacy_ids: []

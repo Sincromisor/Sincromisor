@@ -2,7 +2,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 59 件）
+## タスク一覧（自動生成 / 全 65 件）
+
+### open（未完） — 6 件
+
+| タスク                                                                                                     | タイトル                                          | 判定 | 依存 |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---- | ---- |
+| [task-261205230142-cancel-pending-looking-glass](./task-261205230142-cancel-pending-looking-glass/task.md) | 開始待ちのLooking Glass表示を停止できるようにする | —    | —    |
+| [task-261205230142-recover-ended-microphone](./task-261205230142-recover-ended-microphone/task.md)         | 使用中に終了したマイクを再試行できるようにする    | —    | —    |
+| [task-261205230142-rtc-config-retry](./task-261205230142-rtc-config-retry/task.md)                         | RTC設定の取得失敗を表示して再試行可能にする       | —    | —    |
+| [task-261205230142-stop-pending-rtc](./task-261205230142-stop-pending-rtc/task.md)                         | マイク取得待ちに停止したRTC接続の開始を防ぐ       | —    | —    |
+| [task-261205230143-cancel-pending-motion-camera](./task-261205230143-cancel-pending-motion-camera/task.md) | 動作診断のカメラ取得待ちと入力切り替えを取り消す  | —    | —    |
+| [task-261205230143-scope-telop-session](./task-261205230143-scope-telop-session/task.md)                   | 新しいRTCセッションのテロップを別の発話として扱う | —    | —    |
 
 ### done（完了） — 59 件
 
