@@ -241,6 +241,11 @@ export class VRMCharacterManager {
                 this.latestBehaviorSnapshot.talkMode === "chat"
                     ? {
                           elapsedSeconds: nowMs / 1000,
+                          behavior: {
+                              vad: this.latestBehaviorSnapshot.vad,
+                              gaze: this.latestBehaviorSnapshot.gaze,
+                              state: this.latestBehaviorSnapshot.state,
+                          },
                           motionScale:
                               (this.motionTuning.motionScale ??
                                   DEFAULT_CHARACTER_MOTION_TUNING.motionScale) *

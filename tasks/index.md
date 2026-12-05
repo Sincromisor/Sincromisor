@@ -4,14 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 2 件 / blocked 3 件）
+## 進行中タスク（open 1 件 / blocked 3 件）
 
-### open（未完） — 2 件
+### open（未完） — 1 件
 
-| カテゴリ                                                      | タスク                                                                                                                 | タイトル                                         | 依存状況           |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------ |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-listening-posture](./character-sincro-motion/task-261206052819-chat-listening-posture/task.md) | 話しかけた相手へ向き直り、発話の切れ目でうなずく | 解決済み（着手可） |
-| [frontend](./frontend/index.md)                               | [task-261206052819-simple-vrm-contact-shadow](./frontend/task-261206052819-simple-vrm-contact-shadow/task.md)          | 通常表示で引いて見たときの足元に接地影を加える   | 解決済み（着手可） |
+| カテゴリ                        | タスク                                                                                                        | タイトル                                       | 依存状況           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------ |
+| [frontend](./frontend/index.md) | [task-261206052819-simple-vrm-contact-shadow](./frontend/task-261206052819-simple-vrm-contact-shadow/task.md) | 通常表示で引いて見たときの足元に接地影を加える | 解決済み（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -27,7 +26,7 @@
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
 | [backend](./backend/index.md)                                               | 0    | 0      | 41   | 41   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 6    | 6    |
-| [character-sincro-motion](./character-sincro-motion/index.md)               | 1    | 1      | 135  | 138  |
+| [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 136  | 138  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |
 | [design-documents](./design-documents/index.md)                             | 0    | 0      | 10   | 10   |
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |

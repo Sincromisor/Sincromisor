@@ -1,6 +1,8 @@
 import { toMinimalAvatarMotionProfile } from "../avatarProfile/avatarMotionProfileClone";
 import type { AvatarMotionProfile } from "../avatarProfile/avatarMotionProfileTypes";
 import type { MinimalAvatarMotionProfile } from "../avatarProfile/minimalAvatarMotionProfile";
+import type { CharacterBehaviorSnapshot } from "../behavior/characterBehaviorTypes";
+import { ChatListeningPosture, type ListeningPosture } from "../behavior/chatListeningPosture";
 import type { SincroPoseRetargetFrame } from "../retargeting/sincroPoseRetargeter";
 import { composeVrmPose } from "../vrmPose/vrmPoseComposer";
 import type { VrmNormalizedLocalPose, VrmPoseComposerResult } from "../vrmPose/vrmPoseTypes";
@@ -32,7 +34,11 @@ export type SincroVrmPoseComposerInput = {
     profile?: AvatarMotionProfile | MinimalAvatarMotionProfile;
     semanticFinger?: SincroVrmPoseComposerSemanticFingerInput;
     /** 通常会話の描画時計と、利用者設定・モード移行を反映済みの動作強度。 */
-    chatTorso?: { elapsedSeconds: number; motionScale: number };
+    chatTorso?: {
+        elapsedSeconds: number;
+        motionScale: number;
+        behavior?: Pick<CharacterBehaviorSnapshot, "vad" | "gaze" | "state">;
+    };
     previousFinalPose?: VrmNormalizedLocalPose;
     deltaSeconds?: number;
     /** 仮想/観測時計の同一時刻は合成履歴を二度進めない。 */
@@ -66,6 +72,7 @@ export type SincroVrmPoseComposerResult = {
  * 更新せず、reset() で破棄する。VRMへの書き込みは管理側が normalizedPoseWriter に委ねる。
  */
 export class SincroVrmPoseComposerService {
+    private listeningPosture?: ChatListeningPosture;
     private lastMediaTimeMs?: number;
     private lastResult?: SincroVrmPoseComposerResult;
     private previousFinalPose: VrmNormalizedLocalPose | undefined;
@@ -77,6 +84,7 @@ export class SincroVrmPoseComposerService {
      * VRMに適用済みの姿勢や他の制御処理の状態は変更しない。
      */
     reset(): void {
+        this.listeningPosture = undefined;
         this.lastMediaTimeMs = undefined;
         this.lastResult = undefined;
         this.previousFinalPose = undefined;
@@ -111,6 +119,18 @@ export class SincroVrmPoseComposerService {
             input.mediaTimeMs < this.lastMediaTimeMs
         )
             this.reset();
+        const chat = input.chatTorso;
+        let posture: ListeningPosture | undefined;
+        if (chat?.behavior) {
+            this.listeningPosture ??= new ChatListeningPosture();
+            posture = this.listeningPosture.update(
+                chat.behavior,
+                chat.elapsedSeconds * 1000,
+                input.deltaSeconds ?? 1 / 60,
+            );
+        } else {
+            this.listeningPosture = undefined;
+        }
         const profile = normalizeProfile(input.profile);
         const layerResult = createComposerLayers(
             input.frame,
@@ -119,7 +139,7 @@ export class SincroVrmPoseComposerService {
             {
                 previousFinger: this.previousFinger,
             },
-            input.chatTorso,
+            chat && { ...chat, posture },
         );
         const previousFinalPose = input.previousFinalPose ?? this.previousFinalPose;
         const result = composeVrmPose({

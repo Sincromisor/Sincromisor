@@ -1,6 +1,7 @@
 import type { VRMHumanBoneName } from "@pixiv/three-vrm";
 import { Euler, Quaternion } from "three";
 import type { MinimalAvatarMotionProfile } from "../avatarProfile/minimalAvatarMotionProfile";
+import type { ListeningPosture } from "../behavior/chatListeningPosture";
 import type { SincroPoseRetargetFrame } from "../retargeting/sincroPoseRetargeter";
 import { composeVrmPose } from "../vrmPose/vrmPoseComposer";
 import type {
@@ -137,11 +138,12 @@ function createTorsoShoulderPose(
     };
 }
 
-/** 通常会話の代替姿勢へ重ねる正規化ローカル回転。描画時計とモデルの体幹配分だけで計算する。 */
+/** 通常会話の代替姿勢へ重ねる正規化ローカル回転。描画時計、聞き手の姿勢、モデルの体幹配分から計算する。 */
 export function chatTorsoOffsets(
     elapsedSeconds: number,
     motionScale: number,
     distribution: TorsoDistribution,
+    posture?: ListeningPosture,
 ) {
     const phase = CHARACTER_IDLE_MOTION_CONFIG.breath.periodSeconds;
     const motion: CharacterMotionTorsoShoulderMotionInput = {
@@ -149,8 +151,8 @@ export function chatTorsoOffsets(
         secondaryWave: sineWave(elapsedSeconds, phase, Math.PI / 4),
         intensity: 1,
         motionScale,
-        listening: 0,
-        backchannelNod: 0,
+        listening: posture?.listening ?? 0,
+        backchannelNod: posture?.nod ?? 0,
         sideWave: 0,
         aiSpeaking: 0,
         aiGesture: 0,
@@ -158,7 +160,7 @@ export function chatTorsoOffsets(
         expression: getAiSpeechExpressionMotionProfile(undefined),
     };
     return {
-        ...createDistributedTorsoOffsets(motion, distribution),
+        ...createDistributedTorsoOffsets(motion, distribution, (posture?.yaw ?? 0) * motionScale),
         leftShoulder: leftShoulderOffset(motion),
         rightShoulder: rightShoulderOffset(motion),
     };
@@ -167,10 +169,12 @@ export function chatTorsoOffsets(
 function createDistributedTorsoOffsets(
     motion: CharacterMotionTorsoShoulderMotionInput,
     distribution: TorsoDistribution,
+    listeningYaw = 0,
 ): Record<"spine" | "chest" | "upperChest", { x: number; y: number; z: number }> {
     const pitch =
         spinePitchOffset(motion) + mainChestPitchOffset(motion) + upperChestPitchOffset(motion);
     const yaw =
+        listeningYaw +
         spineYawOffset(motion) +
         (motion.pose?.upperBody.spine.y ?? 0) +
         (motion.pose?.upperBody.chest.y ?? 0);
@@ -249,15 +253,16 @@ function boneQuaternion(
     };
 }
 
+// 正規化した体幹の正のX回転で上体を正面の相手側へ傾ける。
 function spinePitchOffset(options: CharacterMotionTorsoShoulderMotionInput): number {
     return (
         -options.breathWave *
             CHARACTER_IDLE_MOTION_CONFIG.breath.spinePitchRad *
             options.intensity *
-            options.motionScale -
+            options.motionScale +
         options.listening *
             CHARACTER_IDLE_MOTION_CONFIG.listening.spineLeanRad *
-            options.motionScale -
+            options.motionScale +
         options.backchannelNod *
             CHARACTER_IDLE_MOTION_CONFIG.listening.nodSpinePitchRad *
             options.motionScale +
@@ -283,10 +288,10 @@ function mainChestPitchOffset(options: CharacterMotionTorsoShoulderMotionInput):
         -options.breathWave *
             CHARACTER_IDLE_MOTION_CONFIG.breath.chestPitchRad *
             options.intensity *
-            options.motionScale -
+            options.motionScale +
         options.listening *
             CHARACTER_IDLE_MOTION_CONFIG.listening.chestLeanRad *
-            options.motionScale -
+            options.motionScale +
         options.backchannelNod *
             CHARACTER_IDLE_MOTION_CONFIG.listening.nodChestPitchRad *
             options.motionScale +
@@ -302,10 +307,10 @@ function upperChestPitchOffset(options: CharacterMotionTorsoShoulderMotionInput)
         -options.breathWave *
             CHARACTER_IDLE_MOTION_CONFIG.breath.upperChestPitchRad *
             options.intensity *
-            options.motionScale -
+            options.motionScale +
         options.listening *
             CHARACTER_IDLE_MOTION_CONFIG.listening.upperChestLeanRad *
-            options.motionScale -
+            options.motionScale +
         options.backchannelNod *
             CHARACTER_IDLE_MOTION_CONFIG.listening.nodChestPitchRad *
             0.55 *

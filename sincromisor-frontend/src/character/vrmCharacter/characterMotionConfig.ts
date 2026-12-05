@@ -48,6 +48,8 @@ export const CHARACTER_IDLE_MOTION_CONFIG = {
     listening: {
         attackSeconds: 0.35,
         releaseSeconds: 0.65,
+        // 画面端の相手へ向くときの体幹全体の最大角。
+        turnYawRad: MathUtils.degToRad(12),
         spineLeanRad: MathUtils.degToRad(1.4),
         chestLeanRad: MathUtils.degToRad(1.9),
         upperChestLeanRad: MathUtils.degToRad(1.2),

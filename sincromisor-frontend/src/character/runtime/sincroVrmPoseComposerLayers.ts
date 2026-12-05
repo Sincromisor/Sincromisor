@@ -2,6 +2,7 @@ import type { VRMHumanBoneName } from "@pixiv/three-vrm";
 import { Euler, Quaternion } from "three";
 import type { AvatarMotionProfile } from "../avatarProfile/avatarMotionProfileTypes";
 import type { MinimalAvatarMotionProfile } from "../avatarProfile/minimalAvatarMotionProfile";
+import type { ListeningPosture } from "../behavior/chatListeningPosture";
 import type {
     SincroPoseRetargetedArm,
     SincroPoseRetargetFrame,
@@ -19,6 +20,8 @@ import {
     createSemanticFingerComposerLayers,
     type SincroVrmPoseComposerSemanticFingerState,
 } from "./sincroVrmPoseComposerSemanticFingerLayers";
+
+type ChatTorso = { elapsedSeconds: number; motionScale: number; posture?: ListeningPosture };
 
 /** 追跡が無効なフレームでも代替姿勢で埋める上半身のボーン。 */
 const FALLBACK_BONES: VRMHumanBoneName[] = [
@@ -55,7 +58,7 @@ export function createComposerLayers(
     profile: AvatarMotionProfile | MinimalAvatarMotionProfile,
     semanticFinger: SincroVrmPoseComposerInput["semanticFinger"],
     state: SincroVrmPoseComposerSemanticFingerState,
-    chatTorso?: SincroVrmPoseComposerInput["chatTorso"],
+    chatTorso?: ChatTorso,
 ): { layers: VrmPoseLayer[]; warnings: string[]; previousFinger: typeof state.previousFinger } {
     const semanticFingerResult = createSemanticFingerComposerLayers(profile, semanticFinger, state);
     return {
@@ -73,7 +76,7 @@ function createBaseComposerLayers(
     frame: SincroPoseRetargetFrame,
     profile: AvatarMotionProfile | MinimalAvatarMotionProfile,
     semanticFinger?: SincroVrmPoseComposerInput["semanticFinger"],
-    chatTorso?: SincroVrmPoseComposerInput["chatTorso"],
+    chatTorso?: ChatTorso,
 ): VrmPoseLayer[] {
     const torso =
         frame.upperBody.torsoQuaternion &&
@@ -147,7 +150,7 @@ function createBaseComposerLayers(
 */
 function createFallbackPose(
     distribution: MinimalAvatarMotionProfile["torso"]["distribution"],
-    chatTorso?: SincroVrmPoseComposerInput["chatTorso"],
+    chatTorso?: ChatTorso,
 ): VrmNormalizedLocalPose {
     const pose: VrmNormalizedLocalPose = {};
     for (const bone of FALLBACK_BONES) {
@@ -159,6 +162,7 @@ function createFallbackPose(
             chatTorso.elapsedSeconds,
             chatTorso.motionScale,
             distribution,
+            chatTorso.posture,
         );
         for (const bone of Object.keys(offsets) as (keyof typeof offsets)[]) {
             pose[bone] = eulerQuaternion(offsets[bone]);
