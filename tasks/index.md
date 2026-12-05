@@ -4,7 +4,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 3 件）
+## 進行中タスク（open 6 件 / blocked 3 件）
+
+### open（未完） — 6 件
+
+| カテゴリ                                                      | タスク                                                                                                                 | タイトル                                         | 依存状況                                           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052818-chat-torso-breath](./character-sincro-motion/task-261206052818-chat-torso-breath/task.md)           | 通常会話の胸と肩に呼吸を加える                   | なし（着手可）                                     |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-listening-posture](./character-sincro-motion/task-261206052819-chat-listening-posture/task.md) | 話しかけた相手へ向き直り、発話の切れ目でうなずく | `task-261206052818-chat-torso-breath` (open)       |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-reply-wait-gaze](./character-sincro-motion/task-261206052819-chat-reply-wait-gaze/task.md)     | 聞き終わりから返答までを視線でつなぐ             | なし（着手可）                                     |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052820-speech-vowel-blending](./character-sincro-motion/task-261206052820-speech-vowel-blending/task.md)   | 連続する母音と長音の口形を滑らかにつなぐ         | なし（着手可）                                     |
+| [frontend](./frontend/index.md)                               | [task-261206052819-simple-vrm-contact-shadow](./frontend/task-261206052819-simple-vrm-contact-shadow/task.md)          | 通常表示で引いて見たときの足元に接地影を加える   | `task-261206052819-simple-vrm-window-light` (open) |
+| [frontend](./frontend/index.md)                               | [task-261206052819-simple-vrm-window-light](./frontend/task-261206052819-simple-vrm-window-light/task.md)              | 通常表示の顔と背景に同じ方向からの窓明かりを表す | なし（着手可）                                     |
 
 ### blocked（停止中） — 3 件
 
@@ -14,19 +25,19 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 784 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 790 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
 | [backend](./backend/index.md)                                               | 0    | 0      | 41   | 41   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 6    | 6    |
-| [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 132  | 134  |
+| [character-sincro-motion](./character-sincro-motion/index.md)               | 4    | 1      | 132  | 138  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |
 | [design-documents](./design-documents/index.md)                             | 0    | 0      | 10   | 10   |
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 0    | 0      | 65   | 65   |
+| [frontend](./frontend/index.md)                                             | 2    | 0      | 65   | 67   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

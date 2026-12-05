@@ -77,7 +77,16 @@ Pose Landmarker は face-only の本流と分けて進める。
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 134 件）
+## タスク一覧（自動生成 / 全 138 件）
+
+### open（未完） — 4 件
+
+| タスク                                                                                         | タイトル                                         | 判定 | 依存                                  |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---- | ------------------------------------- |
+| [task-261206052818-chat-torso-breath](./task-261206052818-chat-torso-breath/task.md)           | 通常会話の胸と肩に呼吸を加える                   | —    | —                                     |
+| [task-261206052819-chat-listening-posture](./task-261206052819-chat-listening-posture/task.md) | 話しかけた相手へ向き直り、発話の切れ目でうなずく | —    | `task-261206052818-chat-torso-breath` |
+| [task-261206052819-chat-reply-wait-gaze](./task-261206052819-chat-reply-wait-gaze/task.md)     | 聞き終わりから返答までを視線でつなぐ             | —    | —                                     |
+| [task-261206052820-speech-vowel-blending](./task-261206052820-speech-vowel-blending/task.md)   | 連続する母音と長音の口形を滑らかにつなぐ         | —    | —                                     |
 
 ### blocked（停止中） — 1 件
 

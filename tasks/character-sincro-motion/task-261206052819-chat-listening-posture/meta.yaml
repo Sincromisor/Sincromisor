@@ -1,0 +1,14 @@
+id: task-261206052819-chat-listening-posture
+title: 話しかけた相手へ向き直り、発話の切れ目でうなずく
+category: character-sincro-motion
+status: open
+depends_on:
+  - task-261206052818-chat-torso-breath
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []
