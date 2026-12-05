@@ -7,6 +7,8 @@ import {
     stopPreviousAudioTracks,
 } from "./userMediaTrackLifecycle";
 
+import { MicrophoneEndedError } from "./userMediaTypes";
+
 /** 機器所有者が通知する使用状態。取得要求中とliveトラックの使用を区別する。 */
 export type MediaUsageState = "idle" | "requesting" | "active";
 
@@ -20,6 +22,7 @@ export class UserMediaAcquisition {
         return this.rawAudioTrack;
     }
     private generation = 0;
+    private onInputFailure?: (error: unknown) => void;
     private readonly ownedTracks = new Set<MediaStreamTrack>();
     private onUsage: (state: MediaUsageState) => void = () => {};
 
@@ -38,6 +41,7 @@ export class UserMediaAcquisition {
         onError: (error: unknown) => void;
     }): void {
         this.close();
+        this.onInputFailure = options.onError;
         const generation = this.generation;
         this.onUsage("requesting");
         // API不在など同期的な取得失敗も、同じ現在世代の結果として返す。
@@ -88,10 +92,9 @@ export class UserMediaAcquisition {
             })
             .catch((error: unknown) => {
                 if (generation !== this.generation) return;
-                this.close();
                 frontendLogger.diagnostic("microphone", diagnosticReason(error));
                 frontendLogger.error("Could not acquire media.", { error });
-                options.onError(error);
+                this.failInput(error);
             });
     }
 
@@ -107,8 +110,8 @@ export class UserMediaAcquisition {
         const previousProcessed = this.audioTrack;
         this.ownedTracks.add(raw);
         this.rawAudioTrack = raw;
-        this.observeUsage(raw);
         try {
+            this.observeUsage(raw);
             const processed = await this.processor.buildProcessedAudioTrack(raw);
             if (generation !== this.generation) {
                 processed.stop();
@@ -125,7 +128,7 @@ export class UserMediaAcquisition {
         } catch (error) {
             raw.stop();
             stopPreviousAudioTracks(previousRaw, previousProcessed);
-            if (generation === this.generation) this.close();
+            if (generation === this.generation) this.failInput(error);
             throw error;
         }
     }
@@ -133,6 +136,7 @@ export class UserMediaAcquisition {
     /** 後着結果を無効化してから元・加工済みトラックと音声処理を終了する。繰り返し可能。 */
     close(): void {
         ++this.generation;
+        this.onInputFailure = undefined;
         for (const track of this.ownedTracks) track.stop();
         this.ownedTracks.clear();
         this.audioTrack = undefined;
@@ -142,12 +146,21 @@ export class UserMediaAcquisition {
         this.onUsage("idle");
     }
 
+    /** 加工待ちも失効させてから通知する。後着した加工結果は次の入力に使わない。 */
+    private failInput(error: unknown): void {
+        const notify = this.onInputFailure;
+        this.close();
+        notify?.(error);
+    }
+
+    /** 明示停止や交換済みトラックの終了は、新しいマイクの障害として扱わない。 */
     private observeUsage(track: MediaStreamTrack): void {
-        this.onUsage(track.readyState === "ended" ? "idle" : "active");
+        if (track.readyState === "ended") throw new MicrophoneEndedError();
+        this.onUsage("active");
         track.addEventListener(
             "ended",
             () => {
-                if (this.rawAudioTrack === track) this.onUsage("idle");
+                if (this.rawAudioTrack === track) this.failInput(new MicrophoneEndedError());
             },
             { once: true },
         );

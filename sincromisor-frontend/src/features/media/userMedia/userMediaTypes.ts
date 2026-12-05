@@ -34,3 +34,10 @@ export type AudioConstraintRuntimeApplyReport = {
 export type LearnedVadStateCallback = (report: LearnedVadStateReport) => void;
 
 export type LearnedVadTuningPatch = Partial<LearnedVadTuningConfig>;
+
+/** 元のマイクトラックが自然終了したことを、取得時の失敗と区別して通知する。 */
+export class MicrophoneEndedError extends Error {
+    constructor() {
+        super("Microphone track ended");
+    }
+}

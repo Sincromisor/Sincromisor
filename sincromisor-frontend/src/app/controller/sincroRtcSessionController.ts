@@ -107,6 +107,7 @@ export class SincroRtcSessionController {
         ++this.generation;
         this.pendingAudioTrack = undefined;
         this.rtcc?.stop();
+        this.rtcc = undefined;
         this.characterBehaviorState.setErrorSource(
             "rtc",
             this.activeTalkMode === "echo"

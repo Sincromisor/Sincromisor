@@ -116,6 +116,9 @@ export class SincroController {
             },
             (reason) => {
                 if (generation !== this.generation || !this.mediaState.experienceActive) return;
+                // 元のマイクを失ったら、古い音声で待機・送信する接続も終了する。
+                // 追跡は継続し、マイクの明示再試行で現在の入力から接続し直す。
+                if (reason === "ended" && this.rtcRequested) this.stopRTC();
                 this.emitEvent({ type: "audio_input_state", state: { status: "failed", reason } });
             },
         );

@@ -20,6 +20,7 @@ vi.mock("../../../features/rtc/rtcTalkClient", () => ({
             ++rtc.stops;
         }
         setMute() {}
+        replaceAudioTrack() {}
     },
 }));
 class Track extends EventTarget {
@@ -465,4 +466,49 @@ it("接続停止後に取得できたマイクは保持し、明示開始までR
     value.start();
     await settle();
     expect(rtc.starts).toBe(1);
+});
+
+it("現用マイクの自然終了は接続を止め、音声だけの再試行で復帰する", async () => {
+    const value = app();
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    value.start();
+    await settle();
+    const previous = raw.find((track) => track.kind === "audio");
+    value.applySettings({ audioInputDeviceId: "next" });
+    await settle();
+    previous?.dispatchEvent(new Event("ended"));
+    expect(rtc.stops).toBe(0);
+    const current = raw.filter((track) => track.kind === "audio").pop();
+    current?.dispatchEvent(new Event("ended"));
+    expect(events.filter((event) => event.type === "audio_input_state").pop()).toMatchObject({
+        state: { status: "failed", reason: "ended" },
+    });
+    expect(rtc.stops).toBe(1);
+    value.retryAudioInput();
+    await settle();
+    expect(rtc.starts).toBe(2);
+    expect(rtc.stops).toBe(1);
+    expect(TrackerRuntime.prototype.startFaceTracking).toHaveBeenCalledTimes(1);
+    expect(events.filter((event) => event.type === "audio_input_state").pop()).toMatchObject({
+        state: { status: "ready" },
+    });
+});
+
+it("加工待ちに終了した元マイクの後着結果を接続しない", async () => {
+    let complete: (track: MediaStreamTrack) => void = () => {};
+    vi.mocked(UserMediaAudioProcessor.prototype.buildProcessedAudioTrack).mockReturnValueOnce(
+        new Promise<MediaStreamTrack>((resolve) => {
+            complete = resolve;
+        }),
+    );
+    const value = app();
+    value.start();
+    await settle();
+    raw.find((track) => track.kind === "audio")?.dispatchEvent(new Event("ended"));
+    const track = new Track("audio");
+    complete(track as unknown as MediaStreamTrack); // reason: 加工待ちの実機トラックを模擬する。
+    await settle();
+    expect(track.readyState).toBe("ended");
+    expect(rtc.starts).toBe(0);
 });
