@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 11 件）
+## タスク一覧（自動生成 / 全 12 件）
 
-### done（完了） — 11 件
+### done（完了） — 12 件
 
 | タスク                                                                                                                                 | タイトル                                        | 判定    | 依存 |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------- | ---- |
@@ -18,6 +18,7 @@
 | [task-261025210425-dependabot-pillow-filelock](./task-261025210425-dependabot-pillow-filelock/task.md)                                 | Pillowとfilelockを修正版へ更新する              | ✅ PASS | —    |
 | [task-261108012755-dependency-declaration-cleanup](./task-261108012755-dependency-declaration-cleanup/task.md)                         | 外部依存の使用箇所と宣言を整理                  | ✅ PASS | —    |
 | [task-261206010420-agent-server-http-glob-updates](./task-261206010420-agent-server-http-glob-updates/task.md)                         | AgentServerのHTTPとファイル検索の依存を更新する | ✅ PASS | —    |
+| [task-261206012155-python-agent-transitive-updates](./task-261206012155-python-agent-transitive-updates/task.md)                       | Pythonのファイルロック依存を更新する            | ✅ PASS | —    |
 | [task-4000-uv-audit-remediation](./task-4000-uv-audit-remediation/task.md)                                                             | uv audit remediation                            | ✅ PASS | —    |
 
 <!-- AUTOGEN:tasks END -->
