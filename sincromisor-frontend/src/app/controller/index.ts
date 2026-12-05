@@ -8,6 +8,7 @@ export type {
     SincroAppEvent,
     SincroAppLifecycleState,
     SincroAppLookingGlassConfigStatus,
+    SincroAppLookingGlassEventDetail,
     SincroAppSettingsSnapshot,
     SincroAppSettingsUiHints,
     SincroAppSettingsUiState,

@@ -1,4 +1,5 @@
 import type { LookingGlassRuntimeConfig } from "../../character/lookingGlass/lookingGlassRuntimeConfig";
+import type { LookingGlassStateEventDetail } from "../../character/lookingGlass/lookingGlassWebXrState";
 import type { ChatMessageViewRecord } from "../../features/conversation/chat/model/chatMessageService";
 import type { TelopTextSegment } from "../../features/conversation/talk/talkManager";
 import type { DialogUiState, DialogVrmUiState } from "../../features/dialog/model/dialogManager";
@@ -88,17 +89,7 @@ export type SincroAppLookingGlassConfigStatus = {
     nextSessionKeys: Array<keyof LookingGlassRuntimeConfig>;
 };
 
-export type SincroAppLookingGlassEventDetail = {
-    state: "idle" | "starting" | "recovering" | "active" | "error";
-    code?:
-        | "button_not_found"
-        | "webxr_unavailable"
-        | "session_start_failed"
-        | "polyfill_init_failed"
-        | "retry_after_error"
-        | "session_ended";
-    message?: string;
-};
+export type SincroAppLookingGlassEventDetail = LookingGlassStateEventDetail;
 
 export type SincroAppLookingGlassConfigUpdatedEventDetail = {
     config: LookingGlassRuntimeConfig;
