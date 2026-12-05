@@ -405,3 +405,97 @@ if (get_env_var("SINCRO_LOG_SYNTHESIS_ENABLED") ?? "true") == "false" {
 }
 true
 '''
+
+[[tests]]
+name = "VOICEVOXの登録拒否を安全に記録する"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = '{"event": "service_registration", "message": "/private-input", "url": "/audio_query?text=%E4%BA%BA", "extra": "private-input", "stage": "register", "outcome": "failed", "exit_code": 22, "level": "error"}'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "normalize"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.exit_code, 22)
+assert_eq!(.level, "error")
+assert_eq!(.event, "service_registration")
+assert!(!contains(encode_json(.), "private-input"))
+assert!(!contains(encode_json(.), "%E4%BA%BA"))
+'''
+
+[[tests]]
+name = "VOICEVOXの登録更新の要約を安全に記録する"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = '{"event": "service_registration", "message": "/private-input", "url": "/audio_query?text=%E4%BA%BA", "extra": "private-input", "stage": "register", "outcome": "summary", "success_count": 8, "period_start": 100, "period_end": 400, "level": "info"}'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "normalize"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.success_count, 8)
+assert_eq!(.period_end, 400)
+assert_eq!(.outcome, "summary")
+assert!(!contains(encode_json(.), "private-input"))
+assert!(!contains(encode_json(.), "%E4%BA%BA"))
+'''
+
+[[tests]]
+name = "VOICEVOXの解除成功を安全に記録する"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = '{"event": "service_registration", "message": "/private-input", "url": "/audio_query?text=%E4%BA%BA", "extra": "private-input", "stage": "deregister", "outcome": "success", "exit_code": 0, "level": "info"}'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "normalize"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.stage, "deregister")
+assert_eq!(.level, "info")
+assert!(!contains(encode_json(.), "private-input"))
+assert!(!contains(encode_json(.), "%E4%BA%BA"))
+'''
+
+[[tests]]
+name = "VOICEVOXの偽装された分類を安全に記録する"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = '{"event": "service_registration", "message": "/private-input", "url": "/audio_query?text=%E4%BA%BA", "extra": "private-input", "stage": "register", "outcome": "/private-input", "exit_code": "private-input", "level": "private-input"}'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "normalize"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.event, "voicevox_diagnostic")
+assert!(!exists(.exit_code))
+assert!(!contains(encode_json(.), "private-input"))
+assert!(!contains(encode_json(.), "%E4%BA%BA"))
+'''

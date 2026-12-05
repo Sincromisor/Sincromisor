@@ -191,14 +191,41 @@ if .level == "warning" { .level = "warn" }
 .event = string(.event) ?? "log"
 # VOICEVOXの固定版には本文の抑止設定がない。無効時は別項目にも原本を複製しない。
 # 不正値も安全側へ倒す。設定値自体の厳密な拒否はPythonサービス起動時に行う。
-if .service == "sincro-voicevox" && (get_env_var("SINCRO_LOG_SYNTHESIS_ENABLED") ?? "true") != "true" {
-    http, http_error = parse_regex(string!(original.message), r'"(?P<method>GET|POST|PUT|DELETE) (?P<path>/[a-z_]+)(?:\?[^ ]*)? HTTP/[0-9.]+" (?P<status>[0-9]{3})')
-    . = {"timestamp": .timestamp, "observed_at": .observed_at, "host": .host, "project": .project,
+wrapper = .service == "sincro-voicevox" && parsed.event == "service_registration"
+if .service == "sincro-voicevox" && (wrapper || (get_env_var("SINCRO_LOG_SYNTHESIS_ENABLED") ?? "true") != "true") {
+    # 登録を名乗る入力も許可した属性から再構成する。自由文には収集元の時刻・識別子だけを添える。
+    . = {"timestamp": original.timestamp, "observed_at": .observed_at, "host": .host, "project": .project,
          "service": .service, "container_id": .container_id, "stream": .stream, "level": .level,
          "event": "voicevox_diagnostic", "message": "VOICEVOX event"}
-    # 任意JSON内のlevelも自由文になり得る。中央に残す重大度は固定語彙に限る。
     if !includes(["trace","debug","info","warn","error","fatal"], .level) { .level = "unknown" }
-    if http_error == null { .http_method = http.method; .http_status = to_int!(http.status) }
+    if wrapper && json_error == null {
+        stage = parsed.stage
+        outcome = parsed.outcome
+        code = int(parsed.exit_code) ?? -1
+        success = (stage == "register" && includes(["success","recovered"], outcome)) ||
+                  (stage == "deregister" && outcome == "success") ||
+                  (includes(["initialize","address_changed"], stage) && outcome == "started")
+        failure = includes(["register","deregister"], stage) && outcome == "failed"
+        count = int(parsed.success_count) ?? 0
+        first = int(parsed.period_start) ?? -1
+        last = int(parsed.period_end) ?? -1
+        summary = stage == "register" && outcome == "summary" && count > 0 && first >= 0 && last >= first
+        if (success && code == 0 && parsed.level == "info") || (failure && code > 0 && code <= 255 && parsed.level == "error") || (summary && parsed.level == "info") {
+            .event = "service_registration"
+            .message = "service_registration"
+            .stage = stage
+            .outcome = outcome
+            .level = if failure { "error" } else { "info" }
+            if summary {
+                .success_count = count
+                .period_start = first
+                .period_end = last
+            } else { .exit_code = code }
+        }
+    } else if !wrapper {
+        http, http_error = parse_regex(string!(original.message), r'"(?P<method>GET|POST|PUT|DELETE) (?P<path>/[a-z_]+)(?:\?[^ ]*)? HTTP/[0-9.]+" (?P<status>[0-9]{3})')
+        if http_error == null { .http_method = http.method; .http_status = to_int!(http.status) }
+    }
 }
 # Vector自身も同じ原本から一度だけ回収する。診断が原本を含んでも固定語彙以外を送らない。
 if original.label."com.docker.compose.service" == "vector" {

@@ -1,0 +1,15 @@
+id: task-261206050955-voicevox-registration-diagnostics
+title: 音声生成の詳細を無効にしてもVOICEVOXの登録結果を検索できるようにする
+category: failure-diagnostics
+status: done
+depends_on:
+  - task-261206040145-voicevox-probe-summary
+  - task-261206040146-shell-registration-summary
+superseded_by: null
+review: APPROVED
+reviewed_sha: 273db069eea602a9f9e48e80fa21770ccff73b6e
+verdict: PASS
+attempts: 1
+created_at: 2026-12-06
+closed_at: 2026-12-06
+legacy_ids: []
