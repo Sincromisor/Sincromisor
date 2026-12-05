@@ -26,6 +26,7 @@ function LookingGlassStatusSummary({ panelState }: SincroControlPanelPageProps) 
     const stateLabels = {
         idle: "停止中",
         starting: "開始中",
+        stopping: "停止処理中",
         recovering: "復旧中",
         active: "表示中",
         error: "開始・表示に失敗",
@@ -38,7 +39,11 @@ function LookingGlassStatusSummary({ panelState }: SincroControlPanelPageProps) 
 
     return (
         <div className="settingsPrimitiveConnectionStatus" role="status">
-            <strong>{stateLabels[lookingGlass.state]}</strong>
+            <strong>
+                {lookingGlass.code === "session_stop_failed"
+                    ? "停止に失敗"
+                    : stateLabels[lookingGlass.state]}
+            </strong>
             {lookingGlass.message || lookingGlass.code ? (
                 <div>{[lookingGlass.message, lookingGlass.code].filter(Boolean).join(" / ")}</div>
             ) : null}
@@ -48,10 +53,11 @@ function LookingGlassStatusSummary({ panelState }: SincroControlPanelPageProps) 
 }
 
 function LookingGlassActionButtons({ panelState }: SincroControlPanelPageProps) {
+    const { state, code } = panelState.lookingGlass;
+    const stopFailed = state === "error" && code === "session_stop_failed";
     const canStart =
-        panelState.lookingGlass.state !== "starting" && panelState.lookingGlass.state !== "active";
-    const canStop =
-        panelState.lookingGlass.state === "active" || panelState.lookingGlass.state === "starting";
+        state === "idle" || state === "recovering" || (state === "error" && !stopFailed);
+    const canStop = state === "active" || state === "starting" || stopFailed;
 
     return (
         <div className="settingsPrimitiveButtonRow">

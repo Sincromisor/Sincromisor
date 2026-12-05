@@ -2,6 +2,7 @@ import type {
     ApplySettingsFn,
     SincroAppLifecycleState,
     SincroAppLookingGlassConfigStatus,
+    SincroAppLookingGlassEventDetail,
     SincroAppSettingsSnapshot,
     SincroAppSettingsUiHints,
     SincroAppSettingsUiState,
@@ -43,7 +44,7 @@ export type PanelConnectionState = {
 };
 
 export type PanelLookingGlassState = {
-    state: "idle" | "starting" | "recovering" | "active" | "error";
+    state: SincroAppLookingGlassEventDetail["state"];
     code: string;
     message: string;
 };

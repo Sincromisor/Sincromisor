@@ -81,13 +81,14 @@ export class LookingGlassVRMScene extends VRMScene {
                     return;
                 }
                 if (
+                    detail.state === "idle" ||
                     detail.state === "starting" ||
                     detail.state === "recovering" ||
                     detail.state === "active"
                 ) {
                     this.refreshCameraInteractionBindings();
                 }
-                if (detail.state === "recovering") {
+                if (detail.state === "recovering" || detail.state === "idle") {
                     // XR 終了直後は renderer/canvas のサイズが崩れることがあるため、次フレームで復元する。
                     requestAnimationFrame(() => {
                         this.refreshRendererLayout();
