@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
-| カテゴリ                                                      | タスク                                                                                                                 | タイトル                                         | 依存状況                                           |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-listening-posture](./character-sincro-motion/task-261206052819-chat-listening-posture/task.md) | 話しかけた相手へ向き直り、発話の切れ目でうなずく | 解決済み（着手可）                                 |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052820-speech-vowel-blending](./character-sincro-motion/task-261206052820-speech-vowel-blending/task.md)   | 連続する母音と長音の口形を滑らかにつなぐ         | なし（着手可）                                     |
-| [frontend](./frontend/index.md)                               | [task-261206052819-simple-vrm-contact-shadow](./frontend/task-261206052819-simple-vrm-contact-shadow/task.md)          | 通常表示で引いて見たときの足元に接地影を加える   | `task-261206052819-simple-vrm-window-light` (open) |
-| [frontend](./frontend/index.md)                               | [task-261206052819-simple-vrm-window-light](./frontend/task-261206052819-simple-vrm-window-light/task.md)              | 通常表示の顔と背景に同じ方向からの窓明かりを表す | なし（着手可）                                     |
+| カテゴリ                                                      | タスク                                                                                                                 | タイトル                                         | 依存状況           |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------ |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-listening-posture](./character-sincro-motion/task-261206052819-chat-listening-posture/task.md) | 話しかけた相手へ向き直り、発話の切れ目でうなずく | 解決済み（着手可） |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052820-speech-vowel-blending](./character-sincro-motion/task-261206052820-speech-vowel-blending/task.md)   | 連続する母音と長音の口形を滑らかにつなぐ         | なし（着手可）     |
+| [frontend](./frontend/index.md)                               | [task-261206052819-simple-vrm-contact-shadow](./frontend/task-261206052819-simple-vrm-contact-shadow/task.md)          | 通常表示で引いて見たときの足元に接地影を加える   | 解決済み（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -35,7 +34,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 2    | 0      | 65   | 67   |
+| [frontend](./frontend/index.md)                                             | 1    | 0      | 66   | 67   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

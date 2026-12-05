@@ -44,6 +44,7 @@ it("保存値を項目別に検証し、精度・機器既定・ページ分離�
     const local = storage();
     const saved = new SincroAppSettingsPersistence("simple-vrm");
     saved.save({
+        transparentBackground: true,
         characterMotionScale: 0.72,
         sincroPoseRetargetScale: 0.68,
         audioInputDeviceId: undefined,
@@ -51,6 +52,7 @@ it("保存値を項目別に検証し、精度・機器既定・ページ分離�
         enableTalk: false,
     });
     expect(new SincroAppSettingsPersistence("simple-vrm").load()).toEqual({
+        transparentBackground: true,
         characterMotionScale: 0.72,
         sincroPoseRetargetScale: 0.68,
         audioInputDeviceId: undefined,

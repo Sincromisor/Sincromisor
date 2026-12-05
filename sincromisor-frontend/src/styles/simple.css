@@ -159,3 +159,11 @@ div#sincroBody.sincroPageShell--modern {
         }
     }
 }
+
+div#sincroBody[data-background="room"] {
+    background-color: #d7d0c5;
+}
+
+div#sincroBody[data-background="transparent"] {
+    background-color: transparent;
+}

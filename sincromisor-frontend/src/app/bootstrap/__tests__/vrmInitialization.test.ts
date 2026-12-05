@@ -169,7 +169,9 @@ it("実際の3ページ入口で設定確定後に手動・OBS開始し、再開
                 expect.objectContaining({
                     ...roots,
                     xrMode: !page.startsWith("simple"),
-                    ...(page.startsWith("simple") ? { enableInitialUpperBodyFraming: true } : {}),
+                    ...(page.startsWith("simple")
+                        ? { enableInitialUpperBodyFraming: true, indoorScene: true }
+                        : {}),
                 }),
             );
             expect(poseSettings).toHaveBeenLastCalledWith(app?.pose.getConfig());

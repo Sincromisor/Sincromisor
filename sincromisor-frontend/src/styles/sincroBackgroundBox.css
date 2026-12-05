@@ -6,3 +6,13 @@ div#sincroBackgroundBox {
             rgb(240, 240, 240, 0.5) 30%,
             rgb(240, 240, 240, 0.9) 100%);
 }
+
+/* 上半身の左上に当たる窓明かりを、背景でも同じ側から広げる。 */
+#sincroBody[data-background="room"] #sincroBackgroundBox {
+    background: radial-gradient(ellipse at 12% 16%, #fff8e8 0%, #eee3d2 36%, transparent 75%),
+        linear-gradient(150deg, #e7ddcb, #c5c7c4 78%, #bcb9b1);
+}
+
+#sincroBody[data-background="transparent"] #sincroBackgroundBox {
+    background: transparent;
+}

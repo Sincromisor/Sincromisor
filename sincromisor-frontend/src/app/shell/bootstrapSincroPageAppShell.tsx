@@ -4,6 +4,7 @@ import { frontendLogger } from "../../shared/logging/appLogger";
 import type { SincroVRMRoots } from "../bootstrap/sincroVrmInitializer";
 import { getActiveSincroAppController } from "../controller/activeSincroAppController";
 import { showBootstrapFailure } from "./bootstrapFailureView";
+import { IndoorSceneContext } from "./indoorSceneContext";
 import { SincroPageAppShell } from "./sincroPageAppShell";
 
 /** 共通画面を直ちに配置し、ページ初期化は一度だけ、常設設定の読込は初回表示時に行う。 */
@@ -11,6 +12,7 @@ export function bootstrapSincroPageAppShell<TModule>(
     loadControlPanel: () => Promise<TModule>,
     renderControlPanel: (module: TModule) => ReactElement,
     initializePage: (roots: SincroVRMRoots) => void,
+    indoorScene = false,
 ): void {
     const mountNode = document.getElementById("sincroPageRoot") ?? document.createElement("div");
     // 回復はページ再読込で行う。モジュールが再取得されても同じ領域へ二重起動しない。
@@ -63,14 +65,16 @@ export function bootstrapSincroPageAppShell<TModule>(
     try {
         root = createRoot(mountNode, { onUncaughtError: reportError });
         root.render(
-            <SincroPageAppShell
-                controlPanel={
-                    <Suspense fallback={<p role="status">設定を読み込んでいます…</p>}>
-                        <ControlPanel />
-                    </Suspense>
-                }
-                onCharacterMounted={onCharacterMounted}
-            />,
+            <IndoorSceneContext.Provider value={indoorScene}>
+                <SincroPageAppShell
+                    controlPanel={
+                        <Suspense fallback={<p role="status">設定を読み込んでいます…</p>}>
+                            <ControlPanel />
+                        </Suspense>
+                    }
+                    onCharacterMounted={onCharacterMounted}
+                />
+            </IndoorSceneContext.Provider>,
         );
     } catch (error) {
         reportError(error);

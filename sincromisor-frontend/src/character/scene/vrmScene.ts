@@ -17,6 +17,8 @@ export type VRMSceneOptions = {
     vrmUrl: string;
     /** 選択所有者から取得する読込中のURL保持。終了通知はモデル読込側が必ず返す。 */
     retainVrmUrl?: (url: string) => () => void;
+    /** 通常ページの窓明かりと背景を有効にする。 */
+    indoorScene?: boolean;
     xrMode?: boolean;
     /** 読込元URLと、画像が現在の描画モデルに属するかを判定する関数を通知する。 */
     onThumbnailLoaded?: (
@@ -43,18 +45,14 @@ export class VRMScene {
     constructor(options: VRMSceneOptions) {
         const xrMode = options.xrMode ?? false;
         this.scene = new Scene();
-        this.vrmLight = new VRMLight();
+        this.vrmLight = new VRMLight(options.indoorScene);
         this.scene.add(this.vrmLight.light);
         this.scene.add(this.vrmLight.ambientLight);
 
-        // 配置調整時の目安用。最終UIでは目立ちにくいが、座標系の確認に使える。
+        // 通常の室内には座標グリッドを表示しない。派生シーンは各ページで切り替える。
         this.gridHelper = new GridHelper(10, 10);
+        this.gridHelper.visible = !options.indoorScene;
         this.scene.add(this.gridHelper);
-        /*
-        const axesHelper = new AxesHelper(5);
-        axesHelper.setColors(new Color('rgb(255,0,0)'), new Color('rgb(0,255,0)'), new Color('rgb(0,0,255)'));
-        this.scene.add(axesHelper);
-        */
         // OrbitControls を含むカメラ設定は専用クラスへ分離し、ページ差分から独立させる。
         this.vrmCamera = new VRMCamera(options.characterControlLayer);
         // VRMロード完了時にサムネイル取得結果を呼び出し元へ返し、UIアイコン更新に利用する。

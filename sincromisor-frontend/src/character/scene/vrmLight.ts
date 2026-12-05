@@ -11,12 +11,21 @@ export class VRMLight {
     public posZ: number = 0.0;
     public intensity: number = 1.0;
 
-    constructor() {
+    /** 室内では画面左上からの暖色光に、影側の表情を読める拡散光を足す。 */
+    constructor(indoorScene = false) {
         this.light = new DirectionalLight(0xffffff, 1.0);
         this.light.castShadow = true;
         this.light.shadow.mapSize.width = 2048;
         this.light.shadow.mapSize.height = 2048;
-        this.light.position.set(0.0, 1.0, 5.0).normalize();
+        if (indoorScene) {
+            this.light.color.set(0xffedd3);
+            this.light.intensity = 1.7;
+            this.light.position.set(-3, 4, 3).normalize();
+            this.ambientLight.color.set(0xeaf1ff);
+            this.ambientLight.intensity = 1.1;
+        } else {
+            this.light.position.set(0.0, 1.0, 5.0).normalize();
+        }
     }
 
     // 360動画から得たライト位置の急変を抑えるため、移動平均でなめらかに追従する。

@@ -21,6 +21,7 @@ export const settingsSchema = z.object({
     titleText: z.string().optional().catch(undefined),
     audioInputDeviceId: z.string().nullable().optional().catch(undefined),
     videoInputDeviceId: z.string().nullable().optional().catch(undefined),
+    transparentBackground: flag,
     enableCharacter: flag,
     enableCharacterGaze: flag,
     enableSincroPoseTracking: flag,

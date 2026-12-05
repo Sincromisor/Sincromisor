@@ -173,6 +173,7 @@ export class SincroVRMInitializer {
             onThumbnailLoaded: (thumbnailImage, isCurrent, modelUrl) => {
                 this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent, modelUrl);
             },
+            indoorScene: true,
             enableInitialUpperBodyFraming: true,
         });
         return vrmScene;

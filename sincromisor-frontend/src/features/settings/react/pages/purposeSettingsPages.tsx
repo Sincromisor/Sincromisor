@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useContext } from "react";
 import type { ApplySettingsFn } from "../../../../app/controller";
 import type { SincroAppControllerSettingsState } from "../../../../app/react/useSincroAppControllerSettingsState";
+import { IndoorSceneContext } from "../../../../app/shell/indoorSceneContext";
 import type {
     SincroMediaDeviceSelectionState,
     SincroMediaDeviceSnapshot,
@@ -16,7 +17,7 @@ import {
     TitleTextField,
     VideoInputDeviceField,
 } from "../fields/settingsFields";
-import { SettingsButton, SettingsHint } from "../primitives/settingsPrimitives";
+import { SettingsButton, SettingsHint, SettingsToggle } from "../primitives/settingsPrimitives";
 import { useSettingsDeviceRefresh } from "../sections/settingsDeviceRefresh";
 import { createCoreSettingsPages } from "./coreSettingsPages";
 
@@ -86,10 +87,23 @@ export function createPurposeSettingsPages({
                     {...fields}
                     onTitleChange={(titleText) => state.applySettings({ titleText })}
                 />
+                <RoomBackgroundField state={state} />
                 <ResetSettingsButton />
             </>
         ),
     });
+}
+
+/** 配信用の透過表示を選択し、背景と床の表示に同じ保存値を渡す。 */
+function RoomBackgroundField({ state }: { state: PurposeSettingsState }) {
+    if (!useContext(IndoorSceneContext)) return null;
+    return (
+        <SettingsToggle
+            label="背景を透過する（配信用）"
+            checked={state.settings.transparentBackground}
+            onChange={(transparentBackground) => state.applySettings({ transparentBackground })}
+        />
+    );
 }
 
 /** 内部のchat/sincro値を保ったまま、利用者向けの体験名と説明を表示する。 */

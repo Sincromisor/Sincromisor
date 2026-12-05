@@ -51,6 +51,7 @@ export type SincroAppSettingsSnapshot = {
     enableVenueNoiseMode: boolean;
     enableInspector: boolean;
     enableVR: boolean;
+    transparentBackground: boolean;
     characterMotionScale: number;
     sincroPoseRetargetScale: number;
     characterEyeTrackingScale: number;

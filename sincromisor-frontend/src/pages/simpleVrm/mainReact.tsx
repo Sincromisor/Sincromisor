@@ -6,4 +6,5 @@ bootstrapSincroPageAppShell(
     () => import("../../app/settings/react/sincroControlPanel"),
     (module) => <module.SincroControlPanel />,
     initializeSimpleVrmPage,
+    true,
 );
