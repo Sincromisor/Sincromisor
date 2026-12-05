@@ -4,7 +4,6 @@ import { frontendLogger } from "../../shared/logging/appLogger";
 import type { SincroVRMRoots } from "../bootstrap/sincroVrmInitializer";
 import { getActiveSincroAppController } from "../controller/activeSincroAppController";
 import { showBootstrapFailure } from "./bootstrapFailureView";
-import { IndoorSceneContext } from "./indoorSceneContext";
 import { SincroPageAppShell } from "./sincroPageAppShell";
 
 /** 共通画面を直ちに配置し、ページ初期化は一度だけ、常設設定の読込は初回表示時に行う。 */
@@ -65,16 +64,15 @@ export function bootstrapSincroPageAppShell<TModule>(
     try {
         root = createRoot(mountNode, { onUncaughtError: reportError });
         root.render(
-            <IndoorSceneContext.Provider value={indoorScene}>
-                <SincroPageAppShell
-                    controlPanel={
-                        <Suspense fallback={<p role="status">設定を読み込んでいます…</p>}>
-                            <ControlPanel />
-                        </Suspense>
-                    }
-                    onCharacterMounted={onCharacterMounted}
-                />
-            </IndoorSceneContext.Provider>,
+            <SincroPageAppShell
+                indoorScene={indoorScene}
+                controlPanel={
+                    <Suspense fallback={<p role="status">設定を読み込んでいます…</p>}>
+                        <ControlPanel />
+                    </Suspense>
+                }
+                onCharacterMounted={onCharacterMounted}
+            />,
         );
     } catch (error) {
         reportError(error);

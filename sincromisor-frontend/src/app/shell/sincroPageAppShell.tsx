@@ -1,4 +1,4 @@
-import { type ReactElement, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnouncer";
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
@@ -18,23 +18,31 @@ import { IndoorSceneContext } from "./indoorSceneContext";
 import { RightToolFrame } from "./react/overlay/rightToolFrame";
 
 type SincroPageAppShellProps = {
+    indoorScene: boolean;
     controlPanel: ReactElement;
     onCharacterMounted: (roots: SincroVRMRoots) => void;
 };
 
 /** 共通画面と制御処理が保持するDOMを配置し、設定内容は最初に開いてから保持する。 */
-export function SincroPageAppShell({ controlPanel, onCharacterMounted }: SincroPageAppShellProps) {
-    const indoor = useContext(IndoorSceneContext);
+export function SincroPageAppShell({
+    controlPanel,
+    onCharacterMounted,
+    indoorScene,
+}: SincroPageAppShellProps) {
     const { settings } = useSincroAppControllerSettingsState();
     const rightToolState = useRightToolPanelState();
 
     return (
-        <>
+        <IndoorSceneContext.Provider value={indoorScene}>
             <ConfigurationDialog />
             <div
                 id="sincroBody"
                 data-background={
-                    indoor ? (settings.transparentBackground ? "transparent" : "room") : undefined
+                    indoorScene
+                        ? settings.transparentBackground
+                            ? "transparent"
+                            : "room"
+                        : undefined
                 }
                 className="sincroPageShell sincroPageShell--modern"
             >
@@ -51,7 +59,7 @@ export function SincroPageAppShell({ controlPanel, onCharacterMounted }: SincroP
                 />
                 <SincroPopRegion />
             </div>
-        </>
+        </IndoorSceneContext.Provider>
     );
 }
 
