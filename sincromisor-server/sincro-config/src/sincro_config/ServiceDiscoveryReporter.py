@@ -1,7 +1,10 @@
+"""PythonサービスをConsulへ定期登録し、結果と終了時の解除を診断ログへ残す。"""
+
 import atexit
 import logging
 import socket
 import time
+from datetime import UTC, datetime
 from logging import Logger
 from threading import Thread
 from typing import Any
@@ -35,36 +38,78 @@ class ServiceDiscoveryReporter(Thread):
         self.__worker_type: str = worker_type
         self.__reserved_ids: set[str] = set()
 
-    # 30秒程度に1回、consulにサービス情報を登録する。
-    # 設定した死活監視が失敗した場合、一定時間で自動的にderegisterされる。
+        self.__last_id: str | None = None
+        self.__failed = False
+        self.__count = 0
+        self.__first = self.__last = ""
+        self.__started = 0.0
+
     def run(self) -> None:
+        """登録を30秒ごとに試み、障害を記録して次の周期で再試行する。"""
         while True:
             try:
-                self.__register()
-            except Exception as error:  # noqa: BLE001 - 常駐登録と終了時解除は未知の障害でも次の周期・終了を妨げない。
-                self.__logger.warning(
-                    {
-                        "event": "service_discovery",
-                        "peer": "consul",
-                        "target_service": self.__worker_type,
-                        "stage": "register",
-                        "outcome": "failed",
-                        **failure_fields(error),
-                    }
-                )
+                service_id = self.__register()
+            except Exception as error:  # noqa: BLE001 - 登録障害は次の周期で再試行する。
+                self.__flush()
+                self.__failed = True
+                self.__log("register", "failed", **failure_fields(error))
+            else:
+                self.__success(service_id)
             time.sleep(30)
 
-    def __register(self) -> None:
-        """現在IPを登録し、成功した場合だけ終了時の解除を予約する。"""
-        self.__logger.info(
+    def __log(self, stage: str, outcome: str, **fields: object) -> None:
+        """サービス名と操作だけで照合できるよう、登録先のIPやIDを出力から除く。"""
+        self.__logger.log(
+            logging.WARNING if outcome == "failed" else logging.INFO,
             {
                 "event": "service_discovery",
                 "peer": "consul",
                 "target_service": self.__worker_type,
-                "stage": "register",
-                "outcome": "started",
-            }
+                "stage": stage,
+                "outcome": outcome,
+                **fields,
+            },
         )
+
+    def __success(self, service_id: str) -> None:
+        """初回・変更・復旧を個別に出し、同じ登録先への更新だけを5分単位で数える。"""
+        if self.__failed or self.__last_id != service_id:
+            self.__flush()
+            change = (
+                "initial"
+                if self.__last_id is None
+                else "address_changed"
+                if self.__last_id != service_id
+                else "unchanged"
+            )
+            self.__log(
+                "register", "recovered" if self.__failed else "success", change=change
+            )
+            self.__last_id = service_id
+            self.__failed = False
+            return
+        now = time.monotonic()
+        self.__last = datetime.now(UTC).isoformat()
+        if not self.__count:
+            self.__started = now
+            self.__first = self.__last
+        self.__count += 1
+        if now - self.__started >= 300:
+            self.__flush()
+
+    def __flush(self) -> None:
+        if self.__count:
+            self.__log(
+                "register",
+                "summary",
+                success_count=self.__count,
+                period_start=self.__first,
+                period_end=self.__last,
+            )
+            self.__count = 0
+
+    def __register(self) -> str:
+        """現在IPを登録し、成功した場合だけ終了時の解除を予約する。"""
         new_ip_address: str = self.__ip_address()
         new_service_id = f"{self.__worker_type}_{self.__public_bind_host}_{new_ip_address}:{self.__public_bind_port}"
 
@@ -91,43 +136,16 @@ class ServiceDiscoveryReporter(Thread):
             check=check,
         )
         self.__reserve_deregister(new_service_id)
-        self.__logger.info(
-            {
-                "event": "service_discovery",
-                "peer": "consul",
-                "target_service": self.__worker_type,
-                "stage": "register",
-                "outcome": "success",
-            }
-        )
+        return new_service_id
 
-    # consulからこのサービスの情報を削除する
-    # register時にderegisterを指定して自動削除するようにしているので、失敗しても差し支えない
     def __deregister(self, target_service_id: str) -> None:
+        """予約したIDを解除する。失敗しても終了を続け、Consulの期限付き解除に委ねる。"""
         try:
             self.__consul.agent.service.deregister(service_id=target_service_id)
-        except Exception as error:  # noqa: BLE001 - 常駐登録と終了時解除は未知の障害でも次の周期・終了を妨げない。
-            # Consul側にも解除期限があるため終了を妨げず、失敗の分類を残す。
-            self.__logger.warning(
-                {
-                    "event": "service_discovery",
-                    "peer": "consul",
-                    "target_service": self.__worker_type,
-                    "stage": "deregister",
-                    "outcome": "failed",
-                    **failure_fields(error),
-                }
-            )
+        except Exception as error:  # noqa: BLE001 - 他のIDの解除処理を続行する。
+            self.__log("deregister", "failed", **failure_fields(error))
         else:
-            self.__logger.info(
-                {
-                    "event": "service_discovery",
-                    "peer": "consul",
-                    "target_service": self.__worker_type,
-                    "stage": "deregister",
-                    "outcome": "success",
-                }
-            )
+            self.__log("deregister", "success")
 
     def __reserve_deregister(self, target_service_id: str) -> None:
         """登録スレッドが初回成功時だけ予約し、IP変更前のIDも終了時に解除する。"""

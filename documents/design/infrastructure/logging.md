@@ -46,6 +46,8 @@ ConsulはDocker DNS `127.0.0.11`へ再帰問い合わせを行い、コンテナ
 広告先の変更はエージェントの再作成で反映する。ローカル死活確認は内部のサービス名を使う。
 bandogは`SincroLogs.service.consul`のDNS応答も必須監視する。実際の投入成功は別途確認する。
 
+Pythonサービスの登録は `event=service_discovery`、`target_service`、`stage=register` で追う。初回・登録先変更は `outcome=success` と `change=initial` / `address_changed`、失敗は `failed` と `reason`、次の成功は `recovered` を記録する。安定した30秒ごとの更新は、5分経過または状態変化時に `outcome=summary`、`success_count`、`period_start`、`period_end` として出す。終了時は登録済みIDごとに `stage=deregister` の結果を記録する。
+
 ## 共通ログ項目
 
 自前サービスは標準出力・標準エラーへ1イベント1行のJSONを出力し、収集側が第三者のテキストも同じ項目に揃える。
