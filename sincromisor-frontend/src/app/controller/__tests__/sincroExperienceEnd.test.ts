@@ -512,3 +512,24 @@ it("加工待ちに終了した元マイクの後着結果を接続しない", a
     expect(track.readyState).toBe("ended");
     expect(rtc.starts).toBe(0);
 });
+
+it("マイク切替時に加工が失敗して現用入力を失った場合もRTCを停止する", async () => {
+    const value = app();
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    value.start();
+    await settle();
+    vi.mocked(UserMediaAudioProcessor.prototype.buildProcessedAudioTrack).mockRejectedValueOnce(
+        new Error("Could not build audio graph"),
+    );
+    value.applySettings({ audioInputDeviceId: "processor-failure" });
+    await settle();
+    expect(rtc.stops).toBe(1);
+    expect(events.filter((event) => event.type === "audio_input_state").pop()).toMatchObject({
+        state: { status: "failed" },
+    });
+    value.retryAudioInput();
+    await settle();
+    expect(rtc.starts).toBe(2);
+    expect(rtc.stops).toBe(1);
+});

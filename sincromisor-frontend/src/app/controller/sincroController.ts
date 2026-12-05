@@ -97,15 +97,18 @@ export class SincroController {
     retryAudioInput(): void {
         this.rtcRequested = true;
         const generation = ++this.generation;
+        let hadReadyInput = false;
         this.emitEvent({ type: "audio_input_state", state: { status: "acquiring" } });
+        if (generation !== this.generation) return;
         this.audioInputController.start(
             (audioTrack: MediaStreamTrack) => {
                 if (generation !== this.generation || !this.mediaState.experienceActive) {
                     audioTrack.stop();
                     return;
                 }
+                hadReadyInput = true;
                 this.emitEvent({ type: "audio_input_state", state: { status: "ready" } });
-                if (this.rtcRequested) this.startRTC(audioTrack);
+                if (this.rtcRequested && generation === this.generation) this.startRTC(audioTrack);
             },
             (audioTrack: MediaStreamTrack) => {
                 if (generation !== this.generation || !this.mediaState.experienceActive) {
@@ -118,7 +121,7 @@ export class SincroController {
                 if (generation !== this.generation || !this.mediaState.experienceActive) return;
                 // 元のマイクを失ったら、古い音声で待機・送信する接続も終了する。
                 // 追跡は継続し、マイクの明示再試行で現在の入力から接続し直す。
-                if (reason === "ended" && this.rtcRequested) this.stopRTC();
+                if (hadReadyInput && this.rtcRequested) this.stopRTC();
                 this.emitEvent({ type: "audio_input_state", state: { status: "failed", reason } });
             },
         );
@@ -138,6 +141,7 @@ export class SincroController {
 
     /** RTC停止とは別に、取得世代を失効させ全機器・音声処理・追跡を終了する。 */
     endExperience(): void {
+        this.rtcRequested = false;
         ++this.generation;
         this.updateMediaState({ experienceActive: false });
         this.emitEvent({ type: "audio_input_state", state: { status: "idle" } });
