@@ -8,6 +8,12 @@ import type {
     SincroRTCConfig,
     SincroRTCConfigManager,
 } from "../../features/rtc/sincroRtcConfigManager";
+import { frontendLogger } from "../../shared/logging/appLogger";
+
+/** RTCクライアント生成前の開始状態。PeerConnectionの通信状態からは判定できない。 */
+export type SincroRtcStartState =
+    | { status: "idle" | "loading" | "ready" }
+    | { status: "failed"; reason: string };
 
 /**
  * 設定取得を待つ開始要求とRTC接続を所有し、会話表示・診断・キャラクター状態へ受信結果を渡す。
@@ -23,7 +29,9 @@ export class SincroRtcSessionController {
     private readonly characterBehaviorState: CharacterBehaviorState;
     private rtcc?: RTCTalkClient;
     private generation = 0;
+    /** 設定待機中・設定失敗後に保持する、音声入力側の送信用トラックへの参照。 */
     private pendingAudioTrack?: MediaStreamTrack;
+    private startState: SincroRtcStartState = { status: "idle" };
     private activeTalkMode = "chat";
     private manuallyMuted = false;
     private automaticallyMuted = false;
@@ -35,6 +43,7 @@ export class SincroRtcSessionController {
             "addTextChannelMessage" | "addTelopChannelMessage" | "beginTelopSession"
         >,
         rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">,
+        private readonly onStartState: (state: SincroRtcStartState) => void = () => {},
     ) {
         this.debugConsoleManager = debugConsoleManager;
         this.talkManager = talkManager;
@@ -49,25 +58,72 @@ export class SincroRtcSessionController {
         this.rtcc = undefined;
         this.pendingAudioTrack = audioTrack;
         this.activeTalkMode = talkMode;
+        this.notifyStart({ status: "loading" });
+        if (generation !== this.generation) return;
+        let config: SincroRTCConfig;
         try {
-            const config = await this.rtcConfigManager.getConfig();
+            config = await this.rtcConfigManager.getConfig();
+        } catch (error) {
             if (generation !== this.generation) return;
-            const track = this.pendingAudioTrack;
-            this.pendingAudioTrack = undefined;
-            const reason = unavailableTalkModeReason(config.conversationModes, talkMode);
-            if (reason) {
-                this.characterBehaviorState.setErrorSource("rtc", reason);
-                return;
-            }
-            if (track !== undefined) this.connect(config, track, talkMode);
-        } catch {
-            if (generation !== this.generation) return;
-            this.pendingAudioTrack = undefined;
-            this.characterBehaviorState.setErrorSource(
-                "rtc",
-                "RTCの接続設定を取得できませんでした。接続を開始し直してください。",
-            );
+            frontendLogger.error("Failed to fetch RTC config for connection.", { error });
+            this.failStart("RTCの接続設定を取得できませんでした。接続を開始し直してください。");
+            return;
         }
+        if (generation !== this.generation) return;
+        const track = this.pendingAudioTrack;
+        const reason = unavailableTalkModeReason(config.conversationModes, talkMode);
+        if (reason) {
+            this.failStart(reason);
+            return;
+        }
+        if (track === undefined) return;
+        try {
+            this.connect(config, track, talkMode);
+        } catch (error) {
+            if (generation !== this.generation) return;
+            this.failClientInitialization(error);
+            return;
+        }
+        if (generation !== this.generation) return;
+        this.pendingAudioTrack = undefined;
+        this.notifyStart({ status: "ready" });
+    }
+
+    /** 保持中の音声がある場合、選び直した会話モードで接続準備だけを再試行する。 */
+    retryStart(talkMode: string): boolean {
+        if (this.startState.status !== "failed" || !this.pendingAudioTrack) return false;
+        void this.start(this.pendingAudioTrack, talkMode);
+        return true;
+    }
+
+    /** 同期的な準備失敗を処理する。非同期の接続交渉失敗はRTCTalkClientが所有する。 */
+    private failClientInitialization(error: unknown): void {
+        // 生成済みクライアントを解放すると送信用トラックも停止するため、再試行時に取得し直す。
+        const client = this.rtcc;
+        if (client) {
+            this.pendingAudioTrack = undefined;
+            this.rtcc = undefined;
+            try {
+                client.stop();
+            } catch (cleanupError) {
+                frontendLogger.error("Failed to clean up partially initialized RTC client.", {
+                    cleanupError,
+                });
+            }
+        }
+        frontendLogger.error("Failed to initialize RTC client.", { error });
+        this.failStart("RTC接続の準備に失敗しました。接続を開始し直してください。");
+    }
+
+    /** 開始準備の失敗を通常表示へ伝え、次の明示操作まで接続を作らない。 */
+    private failStart(reason: string): void {
+        this.characterBehaviorState.setErrorSource("rtc", reason);
+        this.notifyStart({ status: "failed", reason });
+    }
+
+    private notifyStart(state: SincroRtcStartState): void {
+        this.startState = state;
+        this.onStartState(state);
     }
 
     /** 設定確定後に受信通知とミュートを配線し、交渉を開始する。 */
@@ -98,7 +154,7 @@ export class SincroRtcSessionController {
         void rtcc.start();
     }
 
-    /** 設定待機中または接続中の送信トラックを差し替え、音量監視も新トラックへ移す。 */
+    /** 接続準備中・準備失敗後または接続中のトラックを差し替え、音量監視も新トラックへ移す。 */
     replaceAudioTrack(audioTrack: MediaStreamTrack): void {
         this.debugConsoleManager.setLocalAudioTrack(audioTrack);
         if (this.pendingAudioTrack !== undefined) this.pendingAudioTrack = audioTrack;
@@ -111,6 +167,7 @@ export class SincroRtcSessionController {
         this.pendingAudioTrack = undefined;
         this.rtcc?.stop();
         this.rtcc = undefined;
+        this.notifyStart({ status: "idle" });
         this.characterBehaviorState.setErrorSource(
             "rtc",
             this.activeTalkMode === "echo"

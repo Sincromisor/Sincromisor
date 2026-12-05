@@ -62,6 +62,7 @@ export class SincroController {
             this.debugConsoleManager,
             talkManager,
             rtcConfigManager,
+            (state) => this.emitEvent({ type: "rtc_start_state", state }),
         );
         this.audioInputController.setUsageCallback((microphone) =>
             this.updateMediaState({ microphone }),
@@ -131,6 +132,14 @@ export class SincroController {
     startRTC(audioTrack: MediaStreamTrack): void {
         this.rtcSessionController.setManualMute(this.settingsModel.getSetting("muteMicrophone"));
         this.rtcSessionController.start(audioTrack, this.settingsModel.getSetting("talkMode"));
+    }
+
+    /** 接続準備の失敗だけを回復し、追跡や較正を維持したまま最新モードで接続する。 */
+    retryRTC(): void {
+        // クライアント準備中の例外で送信用トラックまで停止済みなら音声から回復する。
+        if (!this.rtcSessionController.retryStart(this.settingsModel.getSetting("talkMode"))) {
+            this.retryAudioInput();
+        }
     }
 
     /** 取得中のマイクは体験に残し、後着したトラックからの接続も止める。 */

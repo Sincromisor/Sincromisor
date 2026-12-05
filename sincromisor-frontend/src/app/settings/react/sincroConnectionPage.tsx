@@ -11,9 +11,26 @@ import type { SincroControlPanelPageProps } from "./sincroControlPanelTypes";
 
 const usageLabels = { idle: "未使用", requesting: "取得中", active: "使用中" };
 
+type ConnectionPageProps = {
+    panelState: Pick<
+        SincroControlPanelPageProps["panelState"],
+        | "settings"
+        | "connectionState"
+        | "startupSettingsStatus"
+        | "lifecycleState"
+        | "hasActiveController"
+        | "startAction"
+        | "stopAction"
+    >;
+};
+
 /** 全分類から見える固定領域に実機器の使用状態と、RTCだけの接続操作を置く。 */
-export function ConnectionSettingsPage({ panelState }: SincroControlPanelPageProps) {
+export function ConnectionSettingsPage({ panelState }: ConnectionPageProps) {
     const { media } = useSincroExperienceState();
+    const reconnectHint =
+        panelState.connectionState.value === "rtc_start_failed"
+            ? ""
+            : createTalkModeReconnectHint(panelState.lifecycleState);
     return (
         <div className="settingsPrimitiveFieldStack">
             <div className="settingsPrimitiveButtonRow" role="status" aria-label="機器の使用状態">
@@ -30,10 +47,8 @@ export function ConnectionSettingsPage({ panelState }: SincroControlPanelPagePro
                 }
                 startupOptionHint={createStartupOptionHint(panelState.startupSettingsStatus)}
             />
-            {createTalkModeReconnectHint(panelState.lifecycleState) ? (
-                <p className="settingsPrimitiveFieldDescription">
-                    {createTalkModeReconnectHint(panelState.lifecycleState)}
-                </p>
+            {reconnectHint ? (
+                <p className="settingsPrimitiveFieldDescription">{reconnectHint}</p>
             ) : null}
             <ConnectionActionButtons panelState={panelState} />
         </div>
@@ -59,11 +74,12 @@ function ConnectionStatusCard({ value, detail, startupOptionHint }: ConnectionSt
 }
 
 /** 未提供の体験では開始を無効にする。設定で選び直すか配置を再確認すると、最新の候補で開始可否を判定し直す。 */
-function ConnectionActionButtons({ panelState }: SincroControlPanelPageProps) {
+function ConnectionActionButtons({ panelState }: ConnectionPageProps) {
     const modes = useConversationModes();
     const unavailable =
         Array.isArray(modes) && unavailableTalkModeReason(modes, panelState.settings.talkMode);
     const inputFailed = panelState.connectionState.value === "input_failed";
+    const rtcStartFailed = panelState.connectionState.value === "rtc_start_failed";
     const alreadyStarting =
         panelState.lifecycleState === "starting" || panelState.lifecycleState === "running";
     return (
@@ -75,10 +91,10 @@ function ConnectionActionButtons({ panelState }: SincroControlPanelPageProps) {
                 disabled={
                     !panelState.hasActiveController ||
                     !!unavailable ||
-                    (alreadyStarting && !inputFailed)
+                    (alreadyStarting && !inputFailed && !rtcStartFailed)
                 }
             >
-                {inputFailed ? "マイクを再試行" : "会話を開始"}
+                {inputFailed ? "マイクを再試行" : rtcStartFailed ? "接続を再試行" : "会話を開始"}
             </SettingsButton>
             <SettingsButton
                 type="button"

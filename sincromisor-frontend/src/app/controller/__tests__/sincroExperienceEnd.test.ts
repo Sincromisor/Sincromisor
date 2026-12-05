@@ -10,10 +10,14 @@ import { SincroAppController } from "../sincroAppController";
 import type { SincroAppEvent } from "../sincroAppTypes";
 import { SincroRtcSessionController } from "../sincroRtcSessionController";
 
-const rtc = vi.hoisted(() => ({ starts: 0, stops: 0 }));
+const rtc = vi.hoisted((): { starts: number; stops: number; startError?: Error } => ({
+    starts: 0,
+    stops: 0,
+}));
 vi.mock("../../../features/rtc/rtcTalkClient", () => ({
     RTCTalkClient: class {
         start() {
+            if (rtc.startError) throw rtc.startError;
             ++rtc.starts;
         }
         stop() {
@@ -59,6 +63,7 @@ async function settle() {
 beforeEach(() => {
     raw.length = processed.length = pending.length = 0;
     rtc.starts = rtc.stops = 0;
+    rtc.startError = undefined;
     defer = false;
     audioFailure = undefined;
     vi.stubGlobal("window", new EventTarget());
@@ -134,6 +139,138 @@ function app() {
     });
     return value;
 }
+it("接続設定の取得失敗を通知し、停止や機器再取得を挟まず明示再試行する", async () => {
+    const value = app();
+    await settle();
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("network unavailable"));
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    value.start();
+    await settle();
+    expect(rtc.starts).toBe(0);
+    expect(events.filter((event) => event.type === "connection_state").slice(-1)[0]).toEqual({
+        type: "connection_state",
+        value: "rtc_start_failed",
+        detail: "RTCの接続設定を取得できませんでした。接続を開始し直してください。",
+    });
+    const current = vi.fn();
+    const unsubscribe = value.subscribe(current);
+    unsubscribe();
+    expect(current).toHaveBeenCalledWith(
+        expect.objectContaining({
+            type: "connection_state",
+            value: "rtc_start_failed",
+        }),
+    );
+    const before = value.calibration.getState();
+    const requestCount = vi.mocked(fetch).mock.calls.length;
+    value.start();
+    value.start();
+    await settle();
+    expect(fetch).toHaveBeenCalledTimes(requestCount + 1);
+    expect(rtc.starts).toBe(1);
+    expect(raw).toHaveLength(2);
+    expect(processed).toHaveLength(1);
+    expect(value.calibration.getState()).toEqual(before);
+    expect(events).toContainEqual({
+        type: "connection_state",
+        value: "connecting",
+        detail: "接続設定を取得中",
+    });
+    expect(events.filter((event) => event.type === "connection_state").slice(-1)[0]).toEqual({
+        type: "connection_state",
+        value: "connecting",
+        detail: "running",
+    });
+});
+
+it("クライアント準備の同期失敗を設定取得失敗と区別し、明示再試行する", async () => {
+    const value = app();
+    rtc.startError = new Error("client setup failed");
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    value.start();
+    await settle();
+    expect(events.filter((event) => event.type === "connection_state").slice(-1)[0]).toMatchObject({
+        value: "rtc_start_failed",
+        detail: "RTC接続の準備に失敗しました。接続を開始し直してください。",
+    });
+    const before = value.calibration.getState();
+    rtc.startError = undefined;
+    value.start();
+    await settle();
+    expect(rtc.starts).toBe(1);
+    expect(processed).toHaveLength(2);
+    expect(value.calibration.getState()).toEqual(before);
+});
+
+it("接続直前に提供対象外となったモードを選び直して再試行できる", async () => {
+    const value = app();
+    await settle();
+    vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(
+            JSON.stringify({
+                offerURL: "/offer",
+                candidateURL: "/candidate",
+                conversationModes: ["chat"],
+                iceServers: [],
+            }),
+        ),
+    );
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    value.start();
+    await settle();
+    expect(rtc.starts).toBe(0);
+    expect(events.filter((event) => event.type === "connection_state").slice(-1)[0]).toMatchObject({
+        value: "rtc_start_failed",
+        detail: expect.stringContaining("キャラクターと話す"),
+    });
+    value.applySettings({ talkMode: "chat" });
+    vi.mocked(fetch).mockResolvedValueOnce(
+        new Response(
+            JSON.stringify({
+                offerURL: "/offer",
+                candidateURL: "/candidate",
+                conversationModes: ["chat"],
+                iceServers: [],
+            }),
+        ),
+    );
+    value.start();
+    await settle();
+    expect(rtc.starts).toBe(1);
+    expect(processed).toHaveLength(1);
+});
+
+it("設定取得待ちを停止した後の失敗は接続状態を変更しない", async () => {
+    const value = app();
+    await settle();
+    let rejectConfig = (_error: Error) => {};
+    vi.mocked(fetch).mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+            rejectConfig = reject;
+        }),
+    );
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    value.start();
+    await settle();
+    value.stopRTC();
+    rejectConfig(new Error("old request"));
+    await settle();
+    expect(rtc.starts).toBe(0);
+    expect(events.filter((event) => event.type === "connection_state").slice(-1)[0]).toMatchObject({
+        value: "stopped",
+    });
+    expect(events).not.toContainEqual(
+        expect.objectContaining({
+            type: "rtc_start_state",
+            state: expect.objectContaining({ status: "failed" }),
+        }),
+    );
+});
+
 it("稼働中の全機器を終了し、設定変更から再取得せず明示再開始だけで新世代を開始する", async () => {
     const value = app();
     const events = vi.fn();

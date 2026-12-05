@@ -14,6 +14,7 @@ import type {
 } from "./sincroAppTypes";
 import type { SincroAudioInputState } from "./sincroAudioInputState";
 import type { SincroController } from "./sincroController";
+import type { SincroRtcStartState } from "./sincroRtcSessionController";
 
 type LifecycleDependencies = {
     core: SincroController;
@@ -28,6 +29,7 @@ type LifecycleDependencies = {
 export class SincroAppLifecycleController {
     state: SincroAppLifecycleState = "idle";
     audioInputState: SincroAudioInputState = { status: "idle" };
+    rtcStartState: SincroRtcStartState = { status: "idle" };
     mediaState: SincroAppMediaState = {
         experienceActive: false,
         microphone: "idle",
@@ -54,7 +56,7 @@ export class SincroAppLifecycleController {
 
     /** 設定復元後の明示開始だけを受理し、重複操作と終了済みアプリの開始を抑止する。 */
     start(): void {
-        // 接続停止後の開始は従来の再開始とし、稼働中の音声失敗だけを個別再試行へ渡す。
+        // 接続停止後の開始は従来の再開始とし、稼働中は失敗した処理だけを個別再試行へ渡す。
         if (
             this.state === "running" &&
             this.audioInputState.status === "failed" &&
@@ -63,7 +65,17 @@ export class SincroAppLifecycleController {
             this.retryAudioInput();
             return;
         }
-        if (this.deps.isReleased() || this.state === "starting" || this.state === "running") return;
+        if (this.deps.isReleased()) return;
+        if (
+            this.state === "running" &&
+            this.rtcStartState.status === "failed" &&
+            this.audioInputState.status === "ready" &&
+            this.mediaState.experienceActive
+        ) {
+            this.deps.core.retryRTC();
+            return;
+        }
+        if (this.state === "starting" || this.state === "running") return;
         const generation = ++this.startGeneration;
         const preparationAbort = new AbortController();
         this.preparationAbort = preparationAbort;
