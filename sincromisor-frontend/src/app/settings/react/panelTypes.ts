@@ -1,5 +1,6 @@
 import type {
     ApplySettingsFn,
+    SincroAppEvent,
     SincroAppLifecycleState,
     SincroAppLookingGlassConfigStatus,
     SincroAppSettingsSnapshot,
@@ -30,15 +31,7 @@ export type PanelLearnedVadState = {
 };
 
 export type PanelConnectionState = {
-    value:
-        | "idle"
-        | "starting"
-        | "connecting"
-        | "connected"
-        | "degraded"
-        | "input_failed"
-        | "stopping"
-        | "stopped";
+    value: Extract<SincroAppEvent, { type: "connection_state" }>["value"];
     detail: string;
 };
 

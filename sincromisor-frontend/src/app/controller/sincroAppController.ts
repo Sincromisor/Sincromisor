@@ -220,6 +220,7 @@ export class SincroAppController {
         const unsubscribe = this.eventHub.subscribe(listener);
         listener({ type: "media_state", state: { ...this.lifecycle.mediaState } });
         listener({ type: "audio_input_state", state: this.lifecycle.audioInputState });
+        listener({ type: "rtc_start_state", state: this.lifecycle.rtcStartState });
         emitSincroAppControllerInitialSnapshot({
             listener,
             lifecycleState: this.lifecycleState,
@@ -236,6 +237,7 @@ export class SincroAppController {
                     iceConnectionState: this.iceConnectionState,
                     signalingState: this.signalingState,
                     audioInputState: this.lifecycle.audioInputState,
+                    rtcStartState: this.lifecycle.rtcStartState,
                 }),
         });
         return unsubscribe;
@@ -381,11 +383,23 @@ export class SincroAppController {
         }
     }
 
-    // 状態を保持してから配信し、音声取得結果と接続表示を同じ通知回に揃える。
+    // 音声取得・RTC開始準備の状態を保持してから配信し、接続表示を同じ通知回に揃える。
     private emitEvent(event: SincroAppEvent): void {
         if (event.type === "media_state") this.lifecycle?.updateMediaState(event.state);
         if (event.type === "audio_input_state" && this.lifecycle) {
             this.lifecycle.audioInputState = event.state;
+            this.eventHub.emit(event);
+            this.emitDerivedConnectionState();
+            return;
+        }
+        if (event.type === "rtc_start_state" && this.lifecycle) {
+            this.lifecycle.rtcStartState = event.state;
+            if (event.state.status === "loading") {
+                // 新規接続の準備を始めたら旧PeerConnectionの診断値を表示に使わない。
+                this.connectionState = undefined;
+                this.iceConnectionState = "";
+                this.signalingState = "";
+            }
             this.eventHub.emit(event);
             this.emitDerivedConnectionState();
             return;
@@ -459,6 +473,7 @@ export class SincroAppController {
                 iceConnectionState: this.iceConnectionState,
                 signalingState: this.signalingState,
                 audioInputState: this.lifecycle.audioInputState,
+                rtcStartState: this.lifecycle.rtcStartState,
             }),
         );
     }

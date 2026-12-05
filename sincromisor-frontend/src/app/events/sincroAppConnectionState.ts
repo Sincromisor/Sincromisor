@@ -3,15 +3,19 @@ import {
     audioInputFailureMessage,
     type SincroAudioInputState,
 } from "../controller/sincroAudioInputState";
+import type { SincroRtcStartState } from "../controller/sincroRtcSessionController";
 
-/** 停止中・停止済みの操作状態を優先し、残った診断値で接続中へ戻さずUI向け接続状態へ変換する。 */
-export function buildSincroAppConnectionStateEvent(params: {
+type ConnectionStateParams = {
     lifecycleState: SincroAppLifecycleState;
     connectionState?: RTCPeerConnectionState;
     iceConnectionState: string;
     signalingState: string;
     audioInputState?: SincroAudioInputState;
-}): SincroAppEvent {
+    rtcStartState?: SincroRtcStartState;
+};
+
+/** 停止中・停止済みの操作状態を優先し、残った診断値で接続中へ戻さずUI向け接続状態へ変換する。 */
+export function buildSincroAppConnectionStateEvent(params: ConnectionStateParams): SincroAppEvent {
     if (params.lifecycleState === "stopping") {
         return { type: "connection_state", value: "stopping" };
     }
@@ -29,6 +33,22 @@ export function buildSincroAppConnectionStateEvent(params: {
     if (params.audioInputState?.status === "acquiring") {
         return { type: "connection_state", value: "starting", detail: "マイクを準備中" };
     }
+    // RTCクライアント生成前の準備・失敗を、旧PeerConnectionの接続状態より優先する。
+    if (params.rtcStartState?.status === "failed") {
+        return {
+            type: "connection_state",
+            value: "rtc_start_failed",
+            detail: params.rtcStartState.reason,
+        };
+    }
+    if (params.rtcStartState?.status === "loading") {
+        return { type: "connection_state", value: "connecting", detail: "接続設定を取得中" };
+    }
+    return buildTransportConnectionStateEvent(params);
+}
+
+/** 通信状態を優先して表示し、診断値で接続状態を判定できなければ体験の状態を使う。 */
+function buildTransportConnectionStateEvent(params: ConnectionStateParams): SincroAppEvent {
     const ice = params.iceConnectionState.toLowerCase();
     const signaling = params.signalingState.toLowerCase();
 

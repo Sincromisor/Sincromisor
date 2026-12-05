@@ -8,6 +8,7 @@ import type { MediaUsageState } from "../../features/media/userMedia/userMediaAc
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import type { AppSettingsUiHints, AppSettingsUiState } from "../settings/sincroAppSettingsPolicy";
 import type { SincroAudioInputState } from "./sincroAudioInputState";
+import type { SincroRtcStartState } from "./sincroRtcSessionController";
 
 // SincroAppController を境界にした UI 向けの共通型定義。
 // React UI / initializer / helper 群で同じ契約を共有するために Controller 本体から分離している。
@@ -110,6 +111,7 @@ export type SincroAppLookingGlassConfigUpdatedEventDetail = {
 // camera quality の observedAtMs は UI hysteresis の唯一の clock であり、consumer 側で再採時しない。
 export type SincroAppEvent =
     | { type: "audio_input_state"; state: SincroAudioInputState }
+    | { type: "rtc_start_state"; state: SincroRtcStartState }
     | { type: "media_state"; state: SincroAppMediaState }
     | {
           type: "lifecycle";
@@ -171,6 +173,7 @@ export type SincroAppEvent =
               | "connected"
               | "degraded"
               | "input_failed"
+              | "rtc_start_failed"
               | "stopping"
               | "stopped";
           detail?: string;

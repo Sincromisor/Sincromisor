@@ -14,6 +14,8 @@ export function connectionStatusLabel(value: string): string {
             return "接続中";
         case "degraded":
             return "要確認";
+        case "rtc_start_failed":
+            return "接続を開始できません";
         case "input_failed":
             return "マイクを開始できません";
         case "stopping":
