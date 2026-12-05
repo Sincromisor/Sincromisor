@@ -180,6 +180,45 @@ describe("TrackerRuntime", () => {
         expect(getFrameCallback()).toBeUndefined();
     });
 
+    it("旧世代の姿勢初期化失敗は新しい追跡の代替通知を発生させない", async () => {
+        vi.stubGlobal("HTMLMediaElement", { HAVE_CURRENT_DATA: 2 });
+        vi.stubGlobal("MediaStream", FakeMediaStream);
+        vi.spyOn(SincroTrackerWorkerClient, "isSupported").mockReturnValue(false);
+        const { video } = createFakeVideo();
+        const pose = new FreshPoseTracker();
+        let rejectOldInit: (error: Error) => void = () => {};
+        const init = vi.spyOn(pose, "initVision").mockImplementationOnce(
+            () =>
+                new Promise<void>((_, reject) => {
+                    rejectOldInit = reject;
+                }),
+        );
+        const runtime = new TrackerRuntime(video, new RecordingFaceTracker(), pose);
+        const old = runtime.startFaceTracking(
+            createFakeTrack(),
+            {
+                onFaceMotion: vi.fn(),
+            },
+            15,
+            { enabled: true },
+        );
+        await vi.waitFor(() => expect(init).toHaveBeenCalledOnce());
+        const fallback = vi.fn();
+        await runtime.startFaceTracking(
+            createFakeTrack(),
+            {
+                onFaceMotion: vi.fn(),
+                onPoseFallback: fallback,
+            },
+            15,
+            { enabled: true },
+        );
+        rejectOldInit(new Error("旧世代の初期化失敗"));
+        await old;
+        expect(fallback).not.toHaveBeenCalled();
+        runtime.stopFaceTracking();
+    });
+
     it("状態を置き換えた後も共通コールバックが現在の状態を更新する", () => {
         const { video } = createFakeVideo();
         const runtime = new TrackerRuntime(video);

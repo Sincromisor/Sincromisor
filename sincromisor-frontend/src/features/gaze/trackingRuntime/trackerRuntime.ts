@@ -216,6 +216,7 @@ export class TrackerRuntime {
     }
 
     private async initializeTrackerEngine(preferWorker: boolean): Promise<boolean> {
+        const generation = this.startGeneration;
         return initializeTrackerRuntimeEngine({
             faceTracker: this.faceTracker,
             poseTracker: this.poseTracker,
@@ -227,6 +228,12 @@ export class TrackerRuntime {
             gestureTrackingEnabled: this.state.gestureTrackingEnabled,
             faceRoiTrackingEnabled: this.state.faceRoiTrackingEnabled,
             preferWorker,
+            // モデル初期化の各段階で確認し、旧入力の代替通知が現在の追跡を変更しないようにする。
+            assertCurrent: () => {
+                if (generation !== this.startGeneration) {
+                    throw new DOMException("Tracking initialization cancelled.", "AbortError");
+                }
+            },
             onWorkerFallback: (reason) => this.applyMainThreadFallback(reason),
             onPoseInitializationFallback: (reason, nowMs) =>
                 this.degradePoseToFaceOnly(reason, nowMs),
@@ -413,17 +420,20 @@ export class TrackerRuntime {
         if (this.state.switchingToMainThreadFallback) {
             return;
         }
+        const generation = this.startGeneration;
         this.state.switchingToMainThreadFallback = true;
         this.applyMainThreadFallback(formatTrackerRuntimeErrorDetail(error));
         this.workerClient.dispose();
         this.state.useWorkerTracking = false;
         try {
             await this.initializeTrackerEngine(false);
+            if (generation !== this.startGeneration) return;
             this.state.switchingToMainThreadFallback = false;
             if (this.frameLoop.enabled) {
                 this.frameLoop.schedule();
             }
         } catch (fallbackError) {
+            if (generation !== this.startGeneration) return;
             this.state.switchingToMainThreadFallback = false;
             this.handleRuntimeError(fallbackError);
         }
