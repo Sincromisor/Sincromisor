@@ -20,6 +20,7 @@ vector_buffer_size_bytes{component_id="central"} 1024
 vector_component_sent_events_total{component_id="central"} 12
 vector_component_discarded_events_total{component_id="central",intentional="true"} 3
 vector_buffer_discarded_events_total{component_id="central"} 7
+vector_component_discarded_events_total{component_id="probe_central"} 4
 vector_component_discarded_events_total{component_id="unrelated"} 99
 vector_component_errors_total{component_id="central",error_type="request_failed",private="secret"} 2
 `
@@ -27,7 +28,7 @@ vector_component_errors_total{component_id="central",error_type="request_failed"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if values["sent_events"] != 12 || values["discarded_events"] != 10 || values["errors"] != 2 || len(values) != 5 {
+	if values["sent_events"] != 12 || values["discarded_events"] != 10 || values["errors"] != 2 || values["probe_discarded_events"] != 4 || len(values) != 6 {
 		t.Fatal(values)
 	}
 	for _, bad := range []string{"", strings.Replace(raw, "1024", "NaN", 1), strings.Replace(raw, "1024", "-1", 1)} {
@@ -108,6 +109,17 @@ func TestDeliveryStateTransitions(t *testing.T) {
 	if err := o.delivery(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	metrics = strings.Replace(metrics, "buffer_size_events{component_id=\"central\"} 2", "buffer_size_events{component_id=\"central\"} 0", 1)
+	metrics += "vector_component_errors_total{component_id=\"probe_central\"} 1\n"
+	for range 2 {
+		if err := o.delivery(context.Background()); err == nil || err.Error() != "delivery_retrying" {
+			t.Fatal(err)
+		}
+	}
+	metrics += "vector_component_sent_events_total{component_id=\"probe_central\"} 1\n"
+	if err := o.delivery(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func containsEvent(rows []map[string]any, event string) bool {
@@ -117,4 +129,27 @@ func containsEvent(rows []map[string]any, event string) bool {
 		}
 	}
 	return false
+}
+
+// 配送件数の変化だけでは出力せず、監視失敗と復旧は次の要約時刻を待たない。
+func TestDeliverySummaryAndSeverity(t *testing.T) {
+	var rows []map[string]any
+	o := observer{previous: map[string]string{}, emit: func(row map[string]any) { rows = append(rows, row) }}
+	start := time.Unix(1000, 0).UTC()
+	values := map[string]float64{"sent_events": 10}
+	for i := 0; i <= 60; i++ {
+		values["sent_events"] = float64(10 + i)
+		o.reportDelivery(start.Add(time.Duration(i)*5*time.Second), values, nil)
+	}
+	if len(rows) != 2 || rows[1]["outcome"] != "summary" || rows[1]["sent_count"] != float64(60) {
+		t.Fatal(rows)
+	}
+	err := fmt.Errorf("delivery_retrying")
+	o.reportDelivery(start.Add(305*time.Second), values, err)
+	o.failure("logging_delivery", err)
+	o.reportDelivery(start.Add(310*time.Second), values, nil)
+	o.failure("logging_delivery", nil)
+	if len(rows) != 6 || rows[2]["level"] != "error" || rows[3]["level"] != "error" || rows[5]["level"] != "info" {
+		t.Fatal(rows)
+	}
 }

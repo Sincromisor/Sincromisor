@@ -50,6 +50,9 @@ type observer struct {
 	collectorReady atomic.Bool
 	vectorStarted  string
 	deliveryState  deliveryState
+	reportSince    time.Time
+	reportSent     float64
+	reportStatus   string
 }
 
 // changedは同じ状態の連続出力を抑止する。比較値はプロセス内だけに保持する。
@@ -122,11 +125,11 @@ func (o *observer) run(ctx context.Context) {
 
 // failureは状態の悪化と復旧を同じキーで出力し、相手の本文やURLは保存しない。
 func (o *observer) failure(source string, err error) {
-	status, reason := "passing", "available"
+	status, reason, level := "passing", "available", "info"
 	if err != nil {
-		status, reason = "critical", err.Error()
+		status, reason, level = "critical", err.Error(), "error"
 	}
-	o.changed("query:"+source, map[string]any{"event": "observer_query", "source": source, "status": status, "reason": reason})
+	o.changed("query:"+source, map[string]any{"event": "observer_query", "level": level, "source": source, "status": status, "reason": reason})
 }
 
 // mainだけが状態ファイル、HTTPサーバー、終了シグナルの寿命を所有する。
@@ -138,7 +141,10 @@ func main() {
 		if _, ok := row["timestamp"]; !ok {
 			row["timestamp"] = time.Now().UTC().Format(time.RFC3339Nano)
 		}
-		row["level"], row["message"] = "info", row["event"]
+		if _, ok := row["level"]; !ok {
+			row["level"] = "info"
+		}
+		row["message"] = row["event"]
 		if encoder.Encode(row) != nil {
 			stop()
 		}
@@ -147,7 +153,7 @@ func main() {
 	// 旧形式にはDockerのStartedAtが含まれる。起動識別子がなければ累計を引き継がず不明区間として扱う。
 	if data, err := os.ReadFile(deliveryStatePath); err == nil && len(data) <= 4096 {
 		if json.Unmarshal(data, &o.deliveryState) != nil {
-			emit(map[string]any{"event": "observer_startup_failed", "reason": "delivery_state_invalid"})
+			emit(map[string]any{"event": "observer_startup_failed", "level": "error", "reason": "delivery_state_invalid"})
 		}
 	}
 	server := &http.Server{Addr: ":8687", ReadHeaderTimeout: 3 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -167,6 +173,6 @@ func main() {
 	}()
 	o.run(ctx)
 	if server.Close() != nil {
-		emit(map[string]any{"event": "observer_shutdown_failed"})
+		emit(map[string]any{"event": "observer_shutdown_failed", "level": "error"})
 	}
 }

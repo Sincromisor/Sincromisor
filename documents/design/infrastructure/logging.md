@@ -144,7 +144,7 @@ bandogのDNS確認は少なくとも1台の正常なサービスの存在を示�
 
 短時間コンテナの起動順を特別扱いしない。`host_journal`の入力名と`vector-data`を維持し、起動時は確定cursorから読む。Vectorの終了待機60秒に対しComposeは70秒待つ。`journal_cursor`と`journal_boot_id`、`host`で同じ原本の再送を識別できる。コンテナ再作成によるID変更を本文の連番と混同しない。厳密に一度だけの保存は約束しない。
 
-`log-observer`は中央sinkの送信成功累計、送信エラー、破棄累計、バッファ件数・容量を`http://vector:9598/metrics`から読み、`logging_delivery`として記録する。`last_success_observed_at`は成功累計の増加を観測した時刻であり、中央の厳密な受理時刻ではない。`observer-data`に前回観測と累計を保存し、収集不在・再作成の区間を`logging_loss_unknown` / `logging_recovery`へ残す。中央停止時もobserverのDocker journalに残り、復旧後に届く。再起動前後の未観測分は件数不明とする。
+`log-observer`は通常ログと死活確認の各送信先の送信成功累計、送信エラー、破棄累計、バッファ件数・容量を`http://vector:9598/metrics`から読み、`logging_delivery`として記録する。判定と累計保存は5秒ごとに行い、初回・状態変化を即時に、平常時は5分ごとに出力する。`outcome=summary` の `sent_count` は両送信先の期間内の配送件数で、死活確認用の個別指標には `probe_` が付く。`observer_query` は `status=critical` で `level=error`、復旧時は `status=passing` で `level=info` を記録する。`last_success_observed_at`は成功累計の増加を観測した時刻であり、中央の厳密な受理時刻ではない。`observer-data`に前回観測と累計を保存し、収集不在・再作成の区間を`logging_loss_unknown` / `logging_recovery`へ残す。中央停止時もobserverのDocker journalに残り、復旧後に届く。再起動前後の未観測分は件数不明とする。
 
 送信再試行中の滞留、観測不能、破棄をConsulの収集・observerチェックへ反映する。破棄の増分は`logging_discarded`に残る。起動前とhealthcheckで確定cursorの原本消失を調べ、`vector-data/journal-gap.json`に最後の原本確認から消失検知までの区間を保存する。件数を推測せず、markerが残る間はcriticalを維持する。読取や状態保存が失敗しても異常とする。
 

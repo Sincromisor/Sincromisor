@@ -21,9 +21,11 @@ import (
 type deliveryState struct {
 	LastObserved, LastSuccess, VectorStarted string
 	Sent, Discarded, Errors                  float64
+	ProbeSent, ProbeDiscarded, ProbeErrors   float64
+	ProbeRetrying                            bool
 }
 
-// deliveryMetricsは固定版Vectorの中央sinkだけを読む。任意labelや指標名は出力しない。
+// deliveryMetricsは固定版Vectorの通常・死活確認用の送信先だけを読む。任意labelや指標名は出力しない。
 func deliveryMetrics(reader io.Reader) (map[string]float64, error) {
 	names := map[string]string{
 		"vector_buffer_size_bytes": "buffer_bytes", "vector_buffer_max_size_events": "buffer_limit_events",
@@ -36,7 +38,10 @@ func deliveryMetrics(reader io.Reader) (map[string]float64, error) {
 	scanner := bufio.NewScanner(io.LimitReader(reader, 2<<20))
 	for scanner.Scan() {
 		line := scanner.Text()
-		if !strings.Contains(line, `component_id="central"`) {
+		prefix := ""
+		if strings.Contains(line, `component_id="probe_central"`) {
+			prefix = "probe_"
+		} else if !strings.Contains(line, `component_id="central"`) {
 			continue
 		}
 		parts := strings.Fields(line)
@@ -55,7 +60,7 @@ func deliveryMetrics(reader io.Reader) (map[string]float64, error) {
 		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) || value < 0 {
 			return nil, fmt.Errorf("metrics_invalid")
 		}
-		values[field] += value
+		values[prefix+field] += value
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("metrics_invalid")
@@ -102,26 +107,79 @@ func (o *observer) delivery(ctx context.Context) error {
 		prior.Sent = 0
 		prior.Discarded = 0
 		prior.Errors = 0
+		prior.ProbeSent, prior.ProbeDiscarded, prior.ProbeErrors = 0, 0, 0
+		prior.ProbeRetrying = false
+		o.reportSince = time.Time{}
 	}
-	if values["sent_events"] > prior.Sent {
+	if values["sent_events"] > prior.Sent || values["probe_sent_events"] > prior.ProbeSent {
 		o.deliveryState.LastSuccess = now
 	}
 	if prior.LastObserved == "" {
 		// Dockerのnon-blockingメモリバッファには破棄数の公開指標がない。原本以前は常に未計測と明示する。
 		o.changed("delivery:unmeasured", map[string]any{"event": "logging_loss_unknown", "reason": "docker_buffer_unmeasured", "from": now, "loss_count": nil})
 	}
-	row := map[string]any{"event": "logging_delivery", "last_success_observed_at": o.deliveryState.LastSuccess, "loss_count": nil}
-	for key, value := range values {
-		row[key] = value
+	// 二つの送信先を別々に比較し、一方の送信成功で他方の滞留を隠さない。
+	discarded := max(0, values["discarded_events"]-prior.Discarded) + max(0, values["probe_discarded_events"]-prior.ProbeDiscarded)
+	if discarded > 0 {
+		o.emit(map[string]any{"event": "logging_discarded", "level": "error", "count": discarded, "from": prior.LastObserved, "to": now})
 	}
-	o.changed("delivery:metrics", row)
-	if values["discarded_events"] > prior.Discarded {
-		o.changed("delivery:discard", map[string]any{"event": "logging_discarded", "count": values["discarded_events"] - prior.Discarded, "from": prior.LastObserved, "to": now})
-	}
-	o.deliveryState = deliveryState{LastObserved: now, LastSuccess: o.deliveryState.LastSuccess, VectorStarted: o.vectorStarted, Sent: values["sent_events"], Discarded: values["discarded_events"], Errors: values["errors"]}
+	// HTTP要求が送信中はメモリバッファが空になる。再試行待ちの間は次の受理・破棄まで異常を保持する。
+	probeRetrying := (prior.ProbeRetrying || values["probe_errors"] > prior.ProbeErrors) &&
+		values["probe_sent_events"] <= prior.ProbeSent && values["probe_discarded_events"] <= prior.ProbeDiscarded
+	o.deliveryState = deliveryState{ProbeRetrying: probeRetrying, LastObserved: now, LastSuccess: o.deliveryState.LastSuccess, VectorStarted: o.vectorStarted, Sent: values["sent_events"], Discarded: values["discarded_events"], Errors: values["errors"],
+		ProbeSent: values["probe_sent_events"], ProbeDiscarded: values["probe_discarded_events"], ProbeErrors: values["probe_errors"]}
 	if err := o.saveDelivery(); err != nil {
 		return err
 	}
+	err = o.gapError()
+	if err == nil {
+		switch {
+		case discarded > 0:
+			err = errors.New("delivery_discarded")
+		case values["errors"] > 0 && values["buffer_events"] > 0 && values["sent_events"] <= prior.Sent,
+			probeRetrying,
+			values["probe_errors"] > 0 && values["probe_buffer_events"] > 0 && values["probe_sent_events"] <= prior.ProbeSent:
+			err = errors.New("delivery_retrying")
+		}
+	}
+	o.reportDelivery(observerNow().UTC(), values, err)
+	return err
+}
+
+// reportDeliveryは観測を5秒ごとに続け、初回・状態変化と5分間の差分だけを出力する。
+func (o *observer) reportDelivery(now time.Time, values map[string]float64, problem error) {
+	status := "available"
+	if problem != nil {
+		status = problem.Error()
+	}
+	first := o.reportSince.IsZero()
+	changed := first || status != o.reportStatus
+	if !changed && (problem != nil || now.Sub(o.reportSince) < 5*time.Minute) {
+		return
+	}
+	sent := values["sent_events"] + values["probe_sent_events"]
+	row := map[string]any{"event": "logging_delivery", "reason": status, "last_success_observed_at": o.deliveryState.LastSuccess, "loss_count": nil}
+	for key, value := range values {
+		row[key] = value
+	}
+	row["outcome"] = "state"
+	if !first {
+		row["sent_count"] = max(0, sent-o.reportSent)
+		row["period_start"] = o.reportSince.Format(time.RFC3339Nano)
+		row["period_end"] = now.Format(time.RFC3339Nano)
+		if !changed {
+			row["outcome"] = "summary"
+		}
+	}
+	if problem != nil {
+		row["level"] = "error"
+	}
+	o.emit(row)
+	o.reportSince, o.reportSent, o.reportStatus = now, sent, status
+}
+
+// gapErrorは保持できなかった原本の区間を独立して記録し、解除されるまで異常を返す。
+func (o *observer) gapError() error {
 	// cursor消失は再読取開始前またはhealthcheckで残す。確認後の手動解除まで異常を維持する。
 	gap, err := os.ReadFile(journalGapPath)
 	if err == nil {
@@ -140,12 +198,6 @@ func (o *observer) delivery(ctx context.Context) error {
 	}
 	if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("journal_gap_state_unreadable")
-	}
-	if values["discarded_events"] > prior.Discarded {
-		return fmt.Errorf("delivery_discarded")
-	}
-	if values["errors"] > 0 && values["buffer_events"] > 0 && values["sent_events"] <= prior.Sent {
-		return fmt.Errorf("delivery_retrying")
 	}
 	return nil
 }
