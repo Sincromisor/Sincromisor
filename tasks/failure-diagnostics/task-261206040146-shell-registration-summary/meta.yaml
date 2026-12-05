@@ -1,0 +1,13 @@
+id: task-261206040146-shell-registration-summary
+title: シェルのConsul登録ログに重大度を付けて正常な再登録をまとめる
+category: failure-diagnostics
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []

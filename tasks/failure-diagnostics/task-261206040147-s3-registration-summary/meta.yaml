@@ -1,0 +1,13 @@
+id: task-261206040147-s3-registration-summary
+title: S3のConsul登録結果を正しく記録し正常な更新をまとめる
+category: failure-diagnostics
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []

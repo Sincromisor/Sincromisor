@@ -1,0 +1,13 @@
+id: task-261206040148-operations-log-guide
+title: サービス探索とログ収集の障害を切り分ける手順を整える
+category: failure-diagnostics
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []

@@ -1,0 +1,13 @@
+id: task-261206040146-python-registration-summary
+title: PythonサービスのConsul再登録ログを状態変化と定期要約にまとめる
+category: failure-diagnostics
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []

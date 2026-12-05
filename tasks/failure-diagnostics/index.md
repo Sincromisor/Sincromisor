@@ -37,7 +37,22 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 19 件）
+## タスク一覧（自動生成 / 全 29 件）
+
+### open（未完） — 10 件
+
+| タスク                                                                                                   | タイトル                                                             | 判定 | 依存                                          |
+| -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---- | --------------------------------------------- |
+| [task-261206040145-frontend-probe-summary](./task-261206040145-frontend-probe-summary/task.md)           | フロントエンドの正常な死活確認ログをVectorで集約する                 | —    | —                                             |
+| [task-261206040145-python-probe-logs](./task-261206040145-python-probe-logs/task.md)                     | Python APIの死活確認ログを安全に分類し正常応答を集約する             | —    | —                                             |
+| [task-261206040145-voicevox-probe-summary](./task-261206040145-voicevox-probe-summary/task.md)           | VOICEVOXの死活確認ログを音声生成の記録設定に合わせて集約する         | —    | `task-261206040145-frontend-probe-summary`    |
+| [task-261206040146-python-registration-summary](./task-261206040146-python-registration-summary/task.md) | PythonサービスのConsul再登録ログを状態変化と定期要約にまとめる       | —    | —                                             |
+| [task-261206040146-shell-registration-summary](./task-261206040146-shell-registration-summary/task.md)   | シェルのConsul登録ログに重大度を付けて正常な再登録をまとめる         | —    | —                                             |
+| [task-261206040147-observer-delivery-summary](./task-261206040147-observer-delivery-summary/task.md)     | ログ配送の正常時出力をまとめて収集異常を重大度で検索できるようにする | —    | —                                             |
+| [task-261206040147-rtc-connection-log-events](./task-261206040147-rtc-connection-log-events/task.md)     | RTCのパイプライン接続結果をイベント名で検索できるようにする          | —    | —                                             |
+| [task-261206040147-s3-registration-summary](./task-261206040147-s3-registration-summary/task.md)         | S3のConsul登録結果を正しく記録し正常な更新をまとめる                 | —    | —                                             |
+| [task-261206040148-conversation-log-guide](./task-261206040148-conversation-log-guide/task.md)           | 字幕と返答音声の不調をログで切り分ける手順を整える                   | —    | `task-261206040147-rtc-connection-log-events` |
+| [task-261206040148-operations-log-guide](./task-261206040148-operations-log-guide/task.md)               | サービス探索とログ収集の障害を切り分ける手順を整える                 | —    | —                                             |
 
 ### done（完了） — 19 件
 

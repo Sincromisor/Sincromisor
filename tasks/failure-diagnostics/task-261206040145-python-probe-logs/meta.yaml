@@ -1,0 +1,13 @@
+id: task-261206040145-python-probe-logs
+title: Python APIの死活確認ログを安全に分類し正常応答を集約する
+category: failure-diagnostics
+status: open
+depends_on: []
+superseded_by: null
+review: APPROVED
+reviewed_sha: ff55fe4a4d7d7d57c695286ce7450d34cc4bb161
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []
