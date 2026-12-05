@@ -1,5 +1,4 @@
 import { frontendLogger } from "../../shared/logging/appLogger";
-import type { DebugConsoleManager } from "../debug/model/debugConsoleManager";
 import { createRtcDataChannels, type RtcDataChannels } from "./rtcDataChannels";
 import type { ChatMessage, TelopChannelMessage } from "./rtcMessage";
 import { setupRtcPeerConnectionEvents } from "./rtcPeerConnectionEvents";
@@ -8,7 +7,9 @@ import type { SincroRTCConfig } from "./sincroRtcConfigManager";
 
 type RtcPeerConnectionFactoryParams = {
     audioTrack: MediaStreamTrack;
-    logger: DebugConsoleManager;
+    logger: Parameters<typeof setupRtcPeerConnectionEvents>[0]["logger"] &
+        Parameters<typeof setupRtcRemoteTrackHandlers>[0]["logger"] &
+        Parameters<typeof createRtcDataChannels>[0]["logger"];
     onConnectionStateChange: (state: RTCPeerConnectionState) => void;
     onIceConnectionStateChange: (state: RTCIceConnectionState) => void;
     onTelopMessage: (msg: TelopChannelMessage) => void;
@@ -36,33 +37,22 @@ export function createRtcPeerConnectionBundle(
     });
 
     const peerConnection = new RTCPeerConnection(config);
-    setupRtcPeerConnectionEvents({
-        logger: params.logger,
-        onConnectionStateChange: params.onConnectionStateChange,
-        onIceConnectionStateChange: params.onIceConnectionStateChange,
-        peerConnection,
-        signal: params.signal,
-        sendIceCandidate: params.sendIceCandidate,
-    });
-    setupRtcRemoteTrackHandlers({
-        logger: params.logger,
-        peerConnection,
-        signal: params.signal,
-    });
-    const dataChannels = createRtcDataChannels({
-        logger: params.logger,
-        onTelopMessage: params.onTelopMessage,
-        onTextMessage: params.onTextMessage,
-        peerConnection,
-        signal: params.signal,
-    });
-    peerConnection.addTrack(params.audioTrack);
-
-    return {
-        peerConnection,
-        telopChannel: dataChannels.telopChannel,
-        textChannel: dataChannels.textChannel,
-    };
+    // 登録途中で失敗した接続にも後着イベントがあり得る。購読を外してから
+    // PeerConnectionとそのチャネルを閉じ、再試行で使うマイクは取得側に残す。
+    const setup = new AbortController();
+    const signal = AbortSignal.any([params.signal, setup.signal]);
+    try {
+        const events = { ...params, peerConnection, signal };
+        setupRtcPeerConnectionEvents(events);
+        setupRtcRemoteTrackHandlers(events);
+        const channels = createRtcDataChannels(events);
+        peerConnection.addTrack(params.audioTrack);
+        return { peerConnection, ...channels };
+    } catch (error) {
+        setup.abort();
+        peerConnection.close();
+        throw error;
+    }
 }
 
 function createRtcConfiguration(sincroConfig: SincroRTCConfig): RTCConfiguration {

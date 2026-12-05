@@ -2,9 +2,26 @@ import { afterEach, expect, it, vi } from "vitest";
 import { createRtcDataChannels } from "../rtcDataChannels";
 import { ChatMessageBuilder } from "../rtcMessage";
 import { setupRtcPeerConnectionEvents } from "../rtcPeerConnectionEvents";
+import { createRtcPeerConnectionBundle } from "../rtcPeerConnectionFactory";
 import { setupRtcRemoteTrackHandlers } from "../rtcRemoteTrackHandlers";
 
 afterEach(() => vi.unstubAllGlobals());
+
+function createLogger() {
+    return {
+        addRtcEventLog: vi.fn(),
+        updateConnectionState: vi.fn(),
+        addTelopChannelLog: vi.fn(),
+        addTextChannelLog: vi.fn(),
+        newIceConnectionState: vi.fn(),
+        newIceGatheringState: vi.fn(),
+        newSignalingState: vi.fn(),
+        updateIceConnectionState: vi.fn(),
+        updateIceGatheringState: vi.fn(),
+        updateSignalingState: vi.fn(),
+        setRemoteAudioTrack: vi.fn(),
+    };
+}
 
 it("世代中断でICE・シグナリング・トラック・DataChannelの購読をすべて解除する", () => {
     const controller = new AbortController();
@@ -21,19 +38,7 @@ it("世代中断でICE・シグナリング・トラック・DataChannelの購�
         },
     });
     const peerConnection = target as unknown as RTCPeerConnection; // reason: ブラウザー通信だけを代替し、購読と解除は標準EventTargetで検証する。
-    const logger = {
-        addRtcEventLog: vi.fn(),
-        updateConnectionState: vi.fn(),
-        addTelopChannelLog: vi.fn(),
-        addTextChannelLog: vi.fn(),
-        newIceConnectionState: vi.fn(),
-        newIceGatheringState: vi.fn(),
-        newSignalingState: vi.fn(),
-        updateIceConnectionState: vi.fn(),
-        updateIceGatheringState: vi.fn(),
-        updateSignalingState: vi.fn(),
-        setRemoteAudioTrack: vi.fn(),
-    };
+    const logger = createLogger();
     const onConnectionStateChange = vi.fn();
     const onIceConnectionStateChange = vi.fn();
     const sendIceCandidate = vi.fn();
@@ -117,4 +122,41 @@ it("世代中断でICE・シグナリング・トラック・DataChannelの購�
     ]) {
         expect(callback).not.toHaveBeenCalled();
     }
+});
+
+it("接続準備の途中失敗はチャネルと購読を回収し、再試行用の音声を保持する", () => {
+    const close = vi.fn();
+    const channel = new EventTarget();
+    class Peer extends EventTarget {
+        close = close;
+        createDataChannel = () => channel;
+        addTrack() {
+            throw new Error("Cannot attach track");
+        }
+    }
+    vi.stubGlobal("RTCPeerConnection", Peer);
+    const logger = createLogger();
+    const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+    expect(() =>
+        createRtcPeerConnectionBundle({
+            audioTrack: track as unknown as MediaStreamTrack, // reason: 停止呼び出しの有無を模擬トラックで検証する。
+            logger,
+            onConnectionStateChange: vi.fn(),
+            onIceConnectionStateChange: vi.fn(),
+            onTelopMessage: vi.fn(),
+            onTextMessage: vi.fn(),
+            sendIceCandidate: vi.fn(),
+            sincroConfig: {
+                offerURL: "/offer",
+                candidateURL: "/candidate",
+                conversationModes: ["chat"],
+                iceServers: [],
+            },
+            signal: new AbortController().signal,
+        }),
+    ).toThrow("Cannot attach track");
+    expect(close).toHaveBeenCalledOnce();
+    expect(track.stop).not.toHaveBeenCalled();
+    channel.dispatchEvent(new Event("open"));
+    expect(logger.addRtcEventLog).not.toHaveBeenCalled();
 });
