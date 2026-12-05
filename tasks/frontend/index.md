@@ -4,15 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 65 件）
 
-### open（未完） — 3 件
-
-| タスク                                                                                                     | タイトル                                          | 判定 | 依存 |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---- | ---- |
-| [task-261205230142-cancel-pending-looking-glass](./task-261205230142-cancel-pending-looking-glass/task.md) | 開始待ちのLooking Glass表示を停止できるようにする | —    | —    |
-| [task-261205230142-rtc-config-retry](./task-261205230142-rtc-config-retry/task.md)                         | RTC設定の取得失敗を表示して再試行可能にする       | —    | —    |
-| [task-261205230143-cancel-pending-motion-camera](./task-261205230143-cancel-pending-motion-camera/task.md) | 動作診断のカメラ取得待ちと入力切り替えを取り消す  | —    | —    |
-
-### done（完了） — 62 件
+### done（完了） — 65 件
 
 | タスク                                                                                                                 | タイトル                                                   | 判定    | 依存                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
@@ -75,8 +67,11 @@
 | [task-261122001914-reset-across-tabs](./task-261122001914-reset-across-tabs/task.md)                                   | 全設定初期化後の別タブからの再保存を防ぐ                   | ✅ PASS | —                                                                                                         |
 | [task-261122001915-audio-controls-applied](./task-261122001915-audio-controls-applied/task.md)                         | 音声診断で調整値の反映状態を正しく表示する                 | ✅ PASS | —                                                                                                         |
 | [task-261122001915-looking-glass-input-owner](./task-261122001915-looking-glass-input-owner/task.md)                   | Looking Glass再開時の視点操作を一度だけ適用する            | ✅ PASS | —                                                                                                         |
+| [task-261205230142-cancel-pending-looking-glass](./task-261205230142-cancel-pending-looking-glass/task.md)             | 開始待ちのLooking Glass表示を停止できるようにする          | ✅ PASS | —                                                                                                         |
 | [task-261205230142-recover-ended-microphone](./task-261205230142-recover-ended-microphone/task.md)                     | 使用中に終了したマイクを再試行できるようにする             | ✅ PASS | —                                                                                                         |
+| [task-261205230142-rtc-config-retry](./task-261205230142-rtc-config-retry/task.md)                                     | RTC設定の取得失敗を表示して再試行可能にする                | ✅ PASS | —                                                                                                         |
 | [task-261205230142-stop-pending-rtc](./task-261205230142-stop-pending-rtc/task.md)                                     | マイク取得待ちに停止したRTC接続の開始を防ぐ                | ✅ PASS | —                                                                                                         |
+| [task-261205230143-cancel-pending-motion-camera](./task-261205230143-cancel-pending-motion-camera/task.md)             | 動作診断のカメラ取得待ちと入力切り替えを取り消す           | ✅ PASS | —                                                                                                         |
 | [task-261205230143-scope-telop-session](./task-261205230143-scope-telop-session/task.md)                               | 新しいRTCセッションのテロップを別の発話として扱う          | ✅ PASS | —                                                                                                         |
 
 <!-- AUTOGEN:tasks END -->
