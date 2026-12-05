@@ -4,14 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 6 件 / blocked 3 件）
+## 進行中タスク（open 5 件 / blocked 3 件）
 
-### open（未完） — 6 件
+### open（未完） — 5 件
 
 | カテゴリ                                                      | タスク                                                                                                                 | タイトル                                         | 依存状況                                           |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052818-chat-torso-breath](./character-sincro-motion/task-261206052818-chat-torso-breath/task.md)           | 通常会話の胸と肩に呼吸を加える                   | なし（着手可）                                     |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-listening-posture](./character-sincro-motion/task-261206052819-chat-listening-posture/task.md) | 話しかけた相手へ向き直り、発話の切れ目でうなずく | `task-261206052818-chat-torso-breath` (open)       |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-listening-posture](./character-sincro-motion/task-261206052819-chat-listening-posture/task.md) | 話しかけた相手へ向き直り、発話の切れ目でうなずく | 解決済み（着手可）                                 |
 | [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052819-chat-reply-wait-gaze](./character-sincro-motion/task-261206052819-chat-reply-wait-gaze/task.md)     | 聞き終わりから返答までを視線でつなぐ             | なし（着手可）                                     |
 | [character-sincro-motion](./character-sincro-motion/index.md) | [task-261206052820-speech-vowel-blending](./character-sincro-motion/task-261206052820-speech-vowel-blending/task.md)   | 連続する母音と長音の口形を滑らかにつなぐ         | なし（着手可）                                     |
 | [frontend](./frontend/index.md)                               | [task-261206052819-simple-vrm-contact-shadow](./frontend/task-261206052819-simple-vrm-contact-shadow/task.md)          | 通常表示で引いて見たときの足元に接地影を加える   | `task-261206052819-simple-vrm-window-light` (open) |
@@ -31,7 +30,7 @@
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
 | [backend](./backend/index.md)                                               | 0    | 0      | 41   | 41   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 6    | 6    |
-| [character-sincro-motion](./character-sincro-motion/index.md)               | 4    | 1      | 132  | 138  |
+| [character-sincro-motion](./character-sincro-motion/index.md)               | 3    | 1      | 133  | 138  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |
 | [design-documents](./design-documents/index.md)                             | 0    | 0      | 10   | 10   |
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |

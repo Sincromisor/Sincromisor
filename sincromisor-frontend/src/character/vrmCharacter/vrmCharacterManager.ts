@@ -26,7 +26,10 @@ import {
 } from "../runtime/sincroVrmPoseComposer";
 import type { VRMCamera } from "../scene/vrmCamera";
 import type { ArmBoneController } from "./armBoneController";
-import type { CharacterMotionTuning } from "./characterMotionConfig";
+import {
+    type CharacterMotionTuning,
+    DEFAULT_CHARACTER_MOTION_TUNING,
+} from "./characterMotionConfig";
 import type { CharacterRootStabilizer } from "./characterRootStabilizer";
 import type { LegBoneController } from "./legBoneController";
 import {
@@ -234,6 +237,16 @@ export class VRMCharacterManager {
         this.diagnostics?.onPoseRetargetFrame?.(sincroPose);
         const composerResult = this.poseComposer.compose({
             frame: sincroPose,
+            chatTorso:
+                this.latestBehaviorSnapshot.talkMode === "chat"
+                    ? {
+                          elapsedSeconds: nowMs / 1000,
+                          motionScale:
+                              (this.motionTuning.motionScale ??
+                                  DEFAULT_CHARACTER_MOTION_TUNING.motionScale) *
+                              this.latestBehaviorSnapshot.motionPolicy.idleMotionScale,
+                      }
+                    : undefined,
             profile: avatarMotionProfile,
             semanticFinger: {
                 intent: this.latestBehaviorSnapshot.sincroMotionPipeline?.intent,
@@ -245,8 +258,9 @@ export class VRMCharacterManager {
                 observedAtMs:
                     this.latestBehaviorSnapshot.sincroMotionPipeline?.hand?.lastUpdatedAtMs,
             },
-            deltaSeconds: motionDeltaSeconds,
-            mediaTimeMs: motionTimeMs,
+            deltaSeconds:
+                this.latestBehaviorSnapshot.talkMode === "chat" ? deltaSeconds : motionDeltaSeconds,
+            mediaTimeMs: this.latestBehaviorSnapshot.talkMode === "chat" ? nowMs : motionTimeMs,
         });
         this.headBoneController?.update(this.latestBehaviorSnapshot, sincroFace);
         this.eyeBehaviorController?.update(this.latestBehaviorSnapshot, sincroFace);

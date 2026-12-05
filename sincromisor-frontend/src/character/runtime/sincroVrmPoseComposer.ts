@@ -31,6 +31,8 @@ export type SincroVrmPoseComposerInput = {
     frame?: SincroPoseRetargetFrame;
     profile?: AvatarMotionProfile | MinimalAvatarMotionProfile;
     semanticFinger?: SincroVrmPoseComposerSemanticFingerInput;
+    /** 通常会話の描画時計と、利用者設定・モード移行を反映済みの動作強度。 */
+    chatTorso?: { elapsedSeconds: number; motionScale: number };
     previousFinalPose?: VrmNormalizedLocalPose;
     deltaSeconds?: number;
     /** 仮想/観測時計の同一時刻は合成履歴を二度進めない。 */
@@ -110,9 +112,15 @@ export class SincroVrmPoseComposerService {
         )
             this.reset();
         const profile = normalizeProfile(input.profile);
-        const layerResult = createComposerLayers(input.frame, input.profile, input.semanticFinger, {
-            previousFinger: this.previousFinger,
-        });
+        const layerResult = createComposerLayers(
+            input.frame,
+            input.profile,
+            input.semanticFinger,
+            {
+                previousFinger: this.previousFinger,
+            },
+            input.chatTorso,
+        );
         const previousFinalPose = input.previousFinalPose ?? this.previousFinalPose;
         const result = composeVrmPose({
             layers: layerResult.layers,

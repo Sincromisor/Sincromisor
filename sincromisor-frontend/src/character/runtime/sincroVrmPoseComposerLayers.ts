@@ -7,6 +7,7 @@ import type {
     SincroPoseRetargetFrame,
 } from "../retargeting/sincroPoseRetargeter";
 import { CHARACTER_ARM_REST_POSE } from "../vrmCharacter/characterMotionConfig";
+import { chatTorsoOffsets } from "../vrmCharacter/characterMotionTorsoComposerLayer";
 import { createTorsoFallbackLayer } from "../vrmPose/vrmPoseTorsoFallback";
 import type {
     VrmNormalizedLocalPose,
@@ -54,11 +55,12 @@ export function createComposerLayers(
     profile: AvatarMotionProfile | MinimalAvatarMotionProfile,
     semanticFinger: SincroVrmPoseComposerInput["semanticFinger"],
     state: SincroVrmPoseComposerSemanticFingerState,
+    chatTorso?: SincroVrmPoseComposerInput["chatTorso"],
 ): { layers: VrmPoseLayer[]; warnings: string[]; previousFinger: typeof state.previousFinger } {
     const semanticFingerResult = createSemanticFingerComposerLayers(profile, semanticFinger, state);
     return {
         layers: [
-            ...createBaseComposerLayers(frame, profile, semanticFinger),
+            ...createBaseComposerLayers(frame, profile, semanticFinger, chatTorso),
             ...semanticFingerResult.layers,
         ],
         warnings: semanticFingerResult.warnings,
@@ -71,6 +73,7 @@ function createBaseComposerLayers(
     frame: SincroPoseRetargetFrame,
     profile: AvatarMotionProfile | MinimalAvatarMotionProfile,
     semanticFinger?: SincroVrmPoseComposerInput["semanticFinger"],
+    chatTorso?: SincroVrmPoseComposerInput["chatTorso"],
 ): VrmPoseLayer[] {
     const torso =
         frame.upperBody.torsoQuaternion &&
@@ -89,7 +92,7 @@ function createBaseComposerLayers(
             kind: "fallback",
             blendMode: "override",
             weight: 1,
-            pose: createFallbackPose(),
+            pose: createFallbackPose(profile.torso.distribution, chatTorso),
             ownedBones: [...FALLBACK_BONES],
         },
         torso
@@ -142,10 +145,24 @@ function createBaseComposerLayers(
     追跡 frame が無効でも現在 frame の結果を生成し、前回の追跡姿勢を残さない。
     torso / shoulder は正規化基準へ戻す一方、腕は T ポーズを避けるため既定の待機姿勢へ戻す。
 */
-function createFallbackPose(): VrmNormalizedLocalPose {
+function createFallbackPose(
+    distribution: MinimalAvatarMotionProfile["torso"]["distribution"],
+    chatTorso?: SincroVrmPoseComposerInput["chatTorso"],
+): VrmNormalizedLocalPose {
     const pose: VrmNormalizedLocalPose = {};
     for (const bone of FALLBACK_BONES) {
         pose[bone] = identityQuaternion();
+    }
+    // 通常会話の胸と肩は同じ代替層が所有し、腕の休止姿勢と別の層を競合させない。
+    if (chatTorso) {
+        const offsets = chatTorsoOffsets(
+            chatTorso.elapsedSeconds,
+            chatTorso.motionScale,
+            distribution,
+        );
+        for (const bone of Object.keys(offsets) as (keyof typeof offsets)[]) {
+            pose[bone] = eulerQuaternion(offsets[bone]);
+        }
     }
     pose.leftUpperArm = eulerQuaternion(CHARACTER_ARM_REST_POSE.left.upperArm);
     pose.leftLowerArm = eulerQuaternion(CHARACTER_ARM_REST_POSE.left.lowerArm);

@@ -9,8 +9,11 @@ import type {
     VrmPoseQuaternion,
 } from "../vrmPose/vrmPoseTypes";
 import type { CharacterMotionBone } from "./characterMotionBones";
-import { CHARACTER_IDLE_MOTION_CONFIG } from "./characterMotionConfig";
-import type { AiSpeechExpressionMotionProfile } from "./characterMotionExpression";
+import { CHARACTER_IDLE_MOTION_CONFIG, sineWave } from "./characterMotionConfig";
+import {
+    type AiSpeechExpressionMotionProfile,
+    getAiSpeechExpressionMotionProfile,
+} from "./characterMotionExpression";
 
 type TorsoDistribution = MinimalAvatarMotionProfile["torso"]["distribution"];
 
@@ -131,6 +134,33 @@ function createTorsoShoulderPose(
             input.bones.get("rightShoulder") ?? input.bones.get("rightUpperArm"),
             rightShoulderOffset(input.motion),
         ),
+    };
+}
+
+/** 通常会話の代替姿勢へ重ねる正規化ローカル回転。描画時計とモデルの体幹配分だけで計算する。 */
+export function chatTorsoOffsets(
+    elapsedSeconds: number,
+    motionScale: number,
+    distribution: TorsoDistribution,
+) {
+    const phase = CHARACTER_IDLE_MOTION_CONFIG.breath.periodSeconds;
+    const motion: CharacterMotionTorsoShoulderMotionInput = {
+        breathWave: sineWave(elapsedSeconds, phase),
+        secondaryWave: sineWave(elapsedSeconds, phase, Math.PI / 4),
+        intensity: 1,
+        motionScale,
+        listening: 0,
+        backchannelNod: 0,
+        sideWave: 0,
+        aiSpeaking: 0,
+        aiGesture: 0,
+        aiSpeechBeatDirection: 0,
+        expression: getAiSpeechExpressionMotionProfile(undefined),
+    };
+    return {
+        ...createDistributedTorsoOffsets(motion, distribution),
+        leftShoulder: leftShoulderOffset(motion),
+        rightShoulder: rightShoulderOffset(motion),
     };
 }
 

@@ -474,6 +474,10 @@
     - 基準JSONは `src/character/motionEvaluation/motionMetricBaselineSchema.ts`の `parseMotionMetricBaseline()`を正本にし、スキーマバージョンは `sincro.motion-metric-baseline.v1`とする。
     - `motion-debug`ウィンドウAPIは再生読み込み済みログに対して `calculateReplayMetrics(config)`を公開し、API内では時刻を生成せず `config.generatedAtIso`を要約へ渡す。
 
+## 通常会話の動作
+
+通常会話では描画時計で呼吸を進め、背骨・胸・上胸への配分と左右の肩の持ち上げを代替姿勢に含める。利用者の動作強度とモード移行時の強度を掛け合わせる。腕には休止姿勢を使い、シンクロモードの体幹は追跡と既存の代替姿勢が担当する。
+
 ## 本番適用の判定条件
 
 本番の上半身姿勢は合成済みの `finalPose` をVRMへ一括適用する。ルート位置とhips回転は `CharacterRootStabilizer.update()` が担当する。

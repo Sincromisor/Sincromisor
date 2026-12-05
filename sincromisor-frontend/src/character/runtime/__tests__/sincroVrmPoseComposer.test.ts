@@ -71,6 +71,29 @@ describe("SincroVrmPoseComposerService", () => {
         });
     });
 
+    it("通常会話では胸と肩だけに呼吸を重ね、動作強度ゼロで基準姿勢へ戻す", () => {
+        const pose = (elapsedSeconds: number, motionScale?: number) =>
+            new SincroVrmPoseComposerService().compose({
+                profile: COMPLETE_PROFILE,
+                frame: NEUTRAL_POSE_FRAME,
+                chatTorso: motionScale === undefined ? undefined : { elapsedSeconds, motionScale },
+            });
+        const baseline = pose(1);
+        const inhale = pose(1, 1);
+        const exhale = pose(3, 1);
+        expect(inhale.result?.finalPose.chest?.x).toBeLessThan(
+            exhale.result?.finalPose.chest?.x ?? 0,
+        );
+        expect(inhale.result?.finalPose.leftShoulder).not.toEqual(
+            exhale.result?.finalPose.leftShoulder,
+        );
+        expect(pose(1, 0).result?.finalPose).toEqual(baseline.result?.finalPose);
+        expect(inhale.result?.finalPose.leftUpperArm).toEqual(
+            baseline.result?.finalPose.leftUpperArm,
+        );
+        expect(inhale.warnings).toEqual(baseline.warnings);
+    });
+
     it("uses the lowered arm rest pose when tracking is inactive", () => {
         const result = new SincroVrmPoseComposerService().compose({
             frame: NEUTRAL_POSE_FRAME,
