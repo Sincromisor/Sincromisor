@@ -50,6 +50,8 @@ Pythonサービスの登録は `event=service_discovery`、`target_service`、`s
 
 RedisとVOICEVOXのシェル登録は `event=service_registration`、`stage=register` / `deregister` を使う。初回成功・アドレス変更・失敗・復旧を個別に残し、安定した更新は5分ごと、または状態変化時に `outcome=summary`、`success_count`、`period_start`、`period_end`（Unix秒）で記録する。失敗は `level=error` と `exit_code`、正常完了は `level=info` で検索できる。フロントエンドは同じ項目で単発の登録と解除を記録する。
 
+S3の登録担当は同じ `service_registration` で、S3の `stage=reachability`（`reachable` / `unreachable`）と、その後のConsul操作（`register` / `deregister`）を別々に記録する。到達不能時も解除の成否を確認する。失敗した操作は毎回 `outcome=failed`、`level=error` とcurlの終了コードを残す。安定時は登録・解除それぞれの成功を5分ごと、または状態変化時に要約する。
+
 ## 共通ログ項目
 
 自前サービスは標準出力・標準エラーへ1イベント1行のJSONを出力し、収集側が第三者のテキストも同じ項目に揃える。
