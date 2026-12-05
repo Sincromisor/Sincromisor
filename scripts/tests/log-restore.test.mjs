@@ -1,4 +1,4 @@
-/** 採用版VictoriaLogsで過去・未来の日付を持つ人工ログを隔離復元する。 */
+/** 採用版VictoriaLogsで過去・未来の日付を持つテスト用ログを隔離復元する。 */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -24,7 +24,7 @@ done
 now=$(/busybox date -u +%s)
 for offset in -30 10; do
     stamp=$(/busybox date -u -d "@$((now + offset * 86400))" +%Y-%m-%dT%H:%M:%SZ)
-    row=$(printf '{"timestamp":"%s","message":"人工ログ"}' "$stamp")
+    row=$(printf '{"timestamp":"%s","message":"テスト用ログ"}' "$stamp")
     printf '%s\n' "$row" >/tmp/log.jsonl
     /busybox wget -q -Y off -T 5 -O /dev/null --header 'Content-Type: application/stream+json' \
         --post-file /tmp/log.jsonl "$url/insert/jsonline?_time_field=timestamp&_msg_field=message"

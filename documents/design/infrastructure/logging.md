@@ -90,7 +90,7 @@ Python4サービスは対話設定を受け取り、認識・対話ワーカー�
 ## 検索と検証
 
 利用者の検索例と記録設定の反映は[ログ利用ガイド](../../guides/logging.md)を参照する。
-人工ログを使う隔離Composeの検証は `scripts/tests/logging-foundation.test.mjs` が担う。
+テスト用ログを使う隔離Composeの検証は `scripts/tests/logging-foundation.test.mjs` が担う。
 設定・公開先を変える際は標準構成と分散用Compose、Consul登録、bandog、保存領域を同時確認する。
 
 ## 各ホストの収集
@@ -166,7 +166,7 @@ Vectorはjournalの読取権限を持ち、observerは共有状態と配送指�
 ### 収集の確認
 
 `vector test`で`configs/vector.toml`と`configs/vector-tests.toml`を読み、正規化・識別子偽装・秘密属性の除去を確認する。
-`node --test scripts/tests/log-collector.test.mjs`は人工ログだけの隔離Composeを使う。
+`node --test scripts/tests/log-collector.test.mjs`はテスト用ログだけの隔離Composeを使う。
 `node --test scripts/tests/log-diagnostics.test.mjs`はGoの実WebSocket代役とPythonのHTTP合成・配送失敗代役から本番JSONLを生成し、同じjournal入力・Vector設定・VictoriaLogs検索へ通す。本文無効で切断原因、再接続、未受信・破棄件数、合成後の配送失敗を確認する。保存は専用tmpfsで、既存のサービス・ボリュームを変更しない。複数ホスト間の到達や実GPU推論はこの試験の対象外。
 
 2026-09-22に[Docker journald](https://docs.docker.com/engine/logging/drivers/journald/)、[非同期ログの破棄条件](https://docs.docker.com/engine/logging/configure/)、[Vector HTTP送信](https://vector.dev/docs/reference/configuration/sinks/http/)を確認した。2026-10-24に再確認した固定版の[journal入力実装](https://github.com/vectordotdev/vector/blob/v0.60.0/src/sources/journald.rs)はinclude条件をORで評価し、入力バッチの配送確認後にcursorを更新する。通常ログと死活確認ログの確認時点は上表のとおりである。

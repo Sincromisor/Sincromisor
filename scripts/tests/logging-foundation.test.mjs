@@ -196,7 +196,7 @@ test("中央の設定・検索・永続化とConsulの停止・復旧・DNS更�
 		console.error(agent("consul", "members"));
 		throw error;
 	} finally {
-		// この実行専用の人工ログ領域だけを削除する。
+		// この実行専用のテスト用ログ領域だけを削除する。
 		compose("down", "-v");
 		rmSync(dir, { recursive: true, force: true });
 	}

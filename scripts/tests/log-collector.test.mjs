@@ -1,4 +1,4 @@
-/** 人工ログだけのComposeで、ソケットなしのjournal収集・転送・停止中の保持を確認する。 */
+/** テスト用ログだけのComposeで、ソケットなしのjournal収集・転送・停止中の保持を確認する。 */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -144,7 +144,7 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 		);
 		emit(
 			JSON.stringify({
-				message: "日本語の人工ログ",
+				message: "日本語のテスト用ログ",
 				level: "INFO",
 				event: "fixture",
 				host: "forged",
@@ -152,11 +152,11 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 				session_id: "fixture-session",
 			}),
 		);
-		emit("解析できない人工ログ");
+		emit("解析できないテスト用ログ");
 		emit('time=2026-09-22T00:00:00Z level=ERROR msg="構造付きテキスト"');
 		emit("Traceback (人工例外):\n  人工スタック\nRuntimeError: 人工失敗");
-		await wait(() => rows().some((r) => r._msg === "日本語の人工ログ"));
-		const row = rows().find((r) => r._msg === "日本語の人工ログ");
+		await wait(() => rows().some((r) => r._msg === "日本語のテスト用ログ"));
+		const row = rows().find((r) => r._msg === "日本語のテスト用ログ");
 		assert.equal(row.host, "local");
 		assert.equal(row.service, "fixture");
 		assert.equal(row.project, project);
@@ -164,7 +164,7 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 		assert.equal(row.session_id, "fixture-session");
 		assert.ok(row.observed_at);
 		assert.ok(row.container_id);
-		await wait(() => rows().some((r) => r._msg === "解析できない人工ログ"));
+		await wait(() => rows().some((r) => r._msg === "解析できないテスト用ログ"));
 		await wait(() => rows().some((r) => r._msg.includes("人工失敗")));
 		// 未登録とDNS停止は中央のIPを直接渡さず、Caddyの失敗と再送で確認する。
 		const routerPost = () =>
