@@ -7,6 +7,7 @@ import type { CharacterMotionTuning } from "../vrmCharacter/characterMotionConfi
 import { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import type { VRMDiagnostics } from "../vrmCharacter/vrmDiagnostics";
 import { VRMCamera } from "./vrmCamera";
+import { VrmContactShadow } from "./vrmContactShadow";
 import { VRMLight } from "./vrmLight";
 
 /** ページの配置先とVRM設定。診断通知先はキャラクター管理へそのまま渡す。 */
@@ -35,6 +36,7 @@ export type VRMSceneOptions = {
 export class VRMScene {
     protected readonly scene: Scene;
     protected readonly renderer: WebGLRenderer;
+    private readonly contactShadow?: VrmContactShadow;
     private readonly gridHelper: GridHelper;
     private readonly vrmCharacterManager: VRMCharacterManager;
     private readonly vrmCamera: VRMCamera;
@@ -53,6 +55,10 @@ export class VRMScene {
         this.gridHelper = new GridHelper(10, 10);
         this.gridHelper.visible = !options.indoorScene;
         this.scene.add(this.gridHelper);
+        if (options.indoorScene) {
+            this.contactShadow = new VrmContactShadow();
+            this.scene.add(this.contactShadow);
+        }
         // OrbitControls を含むカメラ設定は専用クラスへ分離し、ページ差分から独立させる。
         this.vrmCamera = new VRMCamera(options.characterControlLayer);
         // VRMロード完了時にサムネイル取得結果を呼び出し元へ返し、UIアイコン更新に利用する。
@@ -64,6 +70,7 @@ export class VRMScene {
             retainVrmUrl: options.retainVrmUrl,
             onThumbnailLoaded: options.onThumbnailLoaded,
             loadSignal: options.loadSignal,
+            onModelBounds: this.contactShadow?.fitModel.bind(this.contactShadow),
             enableInitialUpperBodyFraming: options.enableInitialUpperBodyFraming,
         });
 
@@ -184,6 +191,12 @@ export class VRMScene {
     // 起動後の設定変更（Character ON/OFF）で VRM 本体の表示を切り替える。
     setCharacterVisible(visible: boolean): void {
         this.vrmCharacterManager.setVisible(visible);
+        if (this.contactShadow) this.contactShadow.visible = visible;
+    }
+
+    /** 配信用の透過時は床影の描画も止める。モデル自体の可視状態とは独立に扱う。 */
+    setTransparentBackground(transparent: boolean): void {
+        if (this.contactShadow) this.contactShadow.material.visible = !transparent;
     }
 
     setCharacterMotionTuning(tuning: Partial<CharacterMotionTuning>): void {

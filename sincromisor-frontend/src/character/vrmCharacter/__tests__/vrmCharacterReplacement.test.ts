@@ -1,9 +1,10 @@
 import { VRMUtils } from "@pixiv/three-vrm";
-import { Group, Scene } from "three";
+import { BoxGeometry, Group, Mesh, Object3D, Scene } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { frontendLogger } from "../../../shared/logging/appLogger";
 import type { VRMCamera } from "../../scene/vrmCamera";
+import { VrmContactShadow } from "../../scene/vrmContactShadow";
 import { VRMCharacterManager } from "../vrmCharacterManager";
 import { createVrmModelRuntime } from "../vrmModelRuntime";
 
@@ -163,4 +164,36 @@ it("停止・解除のAbortSignal後に届く候補も反映しない", async ()
     await rejected;
     expect(manager.vrm).toBe(a.userData.vrm);
     expect(VRMUtils.deepDispose).toHaveBeenCalledExactlyOnceWith(b.scene);
+});
+
+it("採用したモデルの高さと足元を初回と交換後の床影へ反映する", async () => {
+    const shadow = new VrmContactShadow();
+    const manager = new VRMCharacterManager({
+        scene: new Scene(),
+        vrmCamera: {} as VRMCamera,
+        vrmUrl: "A",
+        onModelBounds: (vrm, bounds) => shadow.fitModel(vrm, bounds),
+    });
+    const load = (index: number, x: number, height: number) => {
+        const gltf = model(String(index));
+        const vrm = gltf.userData.vrm;
+        const body = new Mesh(new BoxGeometry(1, height, 1));
+        body.position.y = height / 2;
+        gltf.scene.add(body);
+        gltf.scene.position.set(x, 1, 2);
+        const foot = new Object3D();
+        foot.position.set(0.2, 0.1, 0.1);
+        gltf.scene.add(foot);
+        vrm.humanoid.getNormalizedBoneNode = () => foot;
+        requests[index]?.success(gltf);
+    };
+    load(0, 0, 2);
+    await manager.ready;
+    expect(shadow.position.toArray()).toEqual([0.2, 1, 2.1]);
+    const width = shadow.scale.x;
+    const next = manager.replaceVrm("B");
+    load(1, 3, 4);
+    await next;
+    expect(shadow.position.toArray()).toEqual([3.2, 1, 2.1]);
+    expect(shadow.scale.x).toBeCloseTo(width * 2);
 });

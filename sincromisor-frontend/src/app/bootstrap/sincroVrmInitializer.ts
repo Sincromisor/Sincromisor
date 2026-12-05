@@ -208,6 +208,7 @@ export class SincroVRMInitializer {
 
     /** シーン生成後の可視性・動作強度を同期する。姿勢調整は専用購読で反映する。 */
     protected syncSceneRuntimeSettings(settings: {
+        transparentBackground: boolean;
         enableCharacter: boolean;
         characterMotionScale: number;
         sincroPoseRetargetScale: number;
@@ -216,6 +217,7 @@ export class SincroVRMInitializer {
         if (!this.activeScene) {
             return;
         }
+        this.activeScene.setTransparentBackground(settings.transparentBackground);
         this.activeScene.setCharacterVisible(settings.enableCharacter);
         this.activeScene.setCharacterMotionTuning({
             motionScale: settings.characterMotionScale,

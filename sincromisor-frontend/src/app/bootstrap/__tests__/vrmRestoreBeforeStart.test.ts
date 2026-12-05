@@ -33,6 +33,7 @@ vi.mock("../../../character/scene/vrmScene", () => ({
         }
         start() {}
         setSincroPoseRetargetConfig() {}
+        setTransparentBackground() {}
         setCharacterVisible() {}
         setCharacterMotionTuning() {}
     },

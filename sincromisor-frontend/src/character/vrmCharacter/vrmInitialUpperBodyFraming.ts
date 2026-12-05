@@ -1,5 +1,5 @@
 import type { VRM } from "@pixiv/three-vrm";
-import { Box3, Vector3 } from "three";
+import { type Box3, Vector3 } from "three";
 import type { VRMCamera } from "../scene/vrmCamera";
 
 const SIMPLE_VRM_AUTO_FRAMING_TARGET = {
@@ -26,9 +26,8 @@ const SIMPLE_VRM_AUTO_FRAMING_BBOX_FALLBACK = {
     faceAimHeightRatio: 0.66,
 } as const;
 
-export function applyInitialUpperBodyFraming(vrm: VRM, vrmCamera: VRMCamera): void {
-    vrm.scene.updateMatrixWorld(true);
-    const bbox = new Box3().setFromObject(vrm.scene);
+/** モデル採用時に計測した全身の境界とボーン位置から上半身の構図を決める。 */
+export function applyInitialUpperBodyFraming(vrm: VRM, vrmCamera: VRMCamera, bbox: Box3): void {
     const bonePositions = getUpperBodyBonePositions(vrm);
 
     if (bonePositions.head && bonePositions.chestBase) {

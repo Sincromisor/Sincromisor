@@ -1,7 +1,7 @@
 // reason: structure-threshold-exception VRM読込と毎フレーム制御の所有を保つ。URL利用期間は読込境界に閉じ、選択側の所有管理は別層へ委ねる。
 import { type VRM, VRMUtils } from "@pixiv/three-vrm";
 import type { Object3D, Scene } from "three";
-import { Timer, Vector3 } from "three";
+import { Box3, Timer, Vector3 } from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { toMinimalAvatarMotionProfile } from "../avatarProfile/avatarMotionProfileClone";
@@ -57,6 +57,8 @@ export type VRMCharacterManagerOptions = {
     ) => void;
     loadSignal?: AbortSignal;
     enableInitialUpperBodyFraming?: boolean;
+    /** 採用するモデルとワールド座標の境界を床影の配置へ通知する。 */
+    onModelBounds?: (vrm: VRM, bounds: Box3) => void;
 };
 
 /**
@@ -92,6 +94,7 @@ export class VRMCharacterManager {
     // VRMロード完了後、UI層へthumbnailImageを通知するためのフック。
     private readonly onThumbnailLoaded?: VRMCharacterManagerOptions["onThumbnailLoaded"];
     private readonly diagnostics?: VRMDiagnostics;
+    private readonly onModelBounds?: VRMCharacterManagerOptions["onModelBounds"];
     private readonly enableInitialUpperBodyFraming: boolean;
     private visible: boolean = true;
     private readonly retainVrmUrl?: (url: string) => () => void;
@@ -107,6 +110,7 @@ export class VRMCharacterManager {
         this.onThumbnailLoaded = options.onThumbnailLoaded;
         this.retainVrmUrl = options.retainVrmUrl;
         this.enableInitialUpperBodyFraming = options.enableInitialUpperBodyFraming ?? false;
+        this.onModelBounds = options.onModelBounds;
         this.behaviorState = CharacterBehaviorState.getManager();
         this.ready = this.replaceVrm(options.vrmUrl, options.loadSignal);
         // 初回失敗はreplaceVrmで記録済み。readyを待たない診断ページでも未処理拒否にしない。
@@ -174,8 +178,13 @@ export class VRMCharacterManager {
         const thumbnailIsCurrent = () => (adopted ? this.vrm === candidate : isCurrent());
         this.onThumbnailLoaded?.(thumbnail, thumbnailIsCurrent, modelUrl);
         if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
-        if (this.enableInitialUpperBodyFraming)
-            applyInitialUpperBodyFraming(candidate, this.vrmCamera);
+        if (this.enableInitialUpperBodyFraming || this.onModelBounds) {
+            candidate.scene.updateMatrixWorld(true);
+            const bounds = new Box3().setFromObject(candidate.scene);
+            if (this.enableInitialUpperBodyFraming)
+                applyInitialUpperBodyFraming(candidate, this.vrmCamera, bounds);
+            this.onModelBounds?.(candidate, bounds);
+        }
         const previous = this.vrm;
         this.scene.add(candidate.scene);
         Object.assign(this, next);
