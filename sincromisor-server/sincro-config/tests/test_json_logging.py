@@ -205,3 +205,52 @@ def test_deep_traceback_retains_origin():
     assert len(frames) == 32
     assert frames[-1]["function"] == "origin"
     assert "private-origin" not in json.dumps(row)
+
+
+@pytest.mark.parametrize(
+    "worker", ["SpeechRecognizer", "SpeechRecognizerCPU", "SpeechRecognizerGemma"]
+)
+def test_uvicorn_probe_summaries(tmp_path, worker):
+    """採用版の応答送信から標準出力・ファイルまでを通し、集計と秘匿を確認する。"""
+    script = """
+import asyncio, logging, logging.config, sys
+from unittest.mock import Mock, patch
+from sincro_config import SincromisorLoggerConfig
+from uvicorn.protocols.http.h11_impl import RequestResponseCycle
+logging.config.dictConfig(SincromisorLoggerConfig.generate(sys.argv[1], probe_service="TextProcessor"))
+logging.config.dictConfig(SincromisorLoggerConfig.generate(sys.argv[1], probe_service=sys.argv[2]))
+async def run():
+    path = f"/api/v1/{sys.argv[2]}/statuses"
+    for code, url, clock in [(200,path,0),(200,path,30),(204,path,300),(503,path,305),
+                             (200,path,310),(500,"/api/secret-client?secret-text",315)]:
+        route, _, query = url.partition("?")
+        scope = dict(path=route,root_path="",method="GET",query_string=query.encode(),
+                     headers=[],http_version="1.1",client=("secret-client",1234))
+        cycle = RequestResponseCycle(scope, Mock(), Mock(), Mock(write_paused=False),
+            logging.getLogger("uvicorn.error"), logging.getLogger("uvicorn.access"),
+            True, [], asyncio.Event(), lambda: None)
+        with patch("sincro_config.probe_logging.time.monotonic", return_value=clock):
+            await cycle.send({"type":"http.response.start","status":code})
+asyncio.run(run())
+"""
+    path = tmp_path / "probe.jsonl"
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(path), worker],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout == path.read_text()
+    assert "secret-" not in result.stdout
+    rows = [json.loads(line) for line in result.stdout.splitlines()]
+    assert [row.get("outcome", row["event"]) for row in rows] == [
+        "summary",
+        "failure",
+        "recovered",
+        "http_request_failed",
+    ]
+    assert rows[0]["probe_target"] == worker
+    assert rows[0]["success_count"] == 3
+    assert rows[0]["period_start"] <= rows[0]["period_end"]
+    assert [row["http_status"] for row in rows[1:]] == [503, 200, 500]
+    assert [row["level"] for row in rows[1:]] == ["error", "info", "error"]

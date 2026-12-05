@@ -129,7 +129,9 @@ def main() -> None:
 
     args: SpeechExtractorProcessArgument = SpeechExtractorProcessArgument.argparse()
     logging.config.dictConfig(
-        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+        SincromisorLoggerConfig.generate(
+            log_file=args.log_file, stdout=True, probe_service="SpeechExtractor"
+        ),
     )
     SpeechExtractorProcess(args=args).start()
 

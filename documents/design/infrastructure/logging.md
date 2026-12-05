@@ -167,6 +167,9 @@ Vectorはjournalの読取権限を持ち、observerは共有状態と配送指�
 
 ## PythonのJSONL出力
 
+Uvicornのアクセス記録は各プロセスで一度だけ分類する。SpeechExtractor、SpeechRecognizer、SpeechRecognizerCPU、SpeechRecognizerGemma、TextProcessor、VoiceSynthesizer は自サービスの `GET /api/v1/<サービス名>/statuses` の2xxを数える。5分経過後の最初の成功、または障害の直前に `event=health_probe`、`outcome=summary`、`probe_target`、`period_start`、`period_end`、`success_count` を出力する。プロセス終了時の未出力分は失効する。
+死活確認の失敗・復旧は `outcome=failure` / `recovered`、他の要求の非2xxは `event=http_request_failed` と `http_status` で検索する。未知の雛形は `library_log` として扱い、いずれもクライアントやURL、元の引数は出力しない。
+
 4サービスは標準`logging`の共通設定を使い、Uvicornの既定設定による上書きを止める。
 通常ログも例外も物理的に1行とし、`timestamp`、`level`、`logger`、`event`、`message`を保持する。
 辞書メッセージと`extra`の属性はJSONの項目になる。未対応のオブジェクトは型名だけにし、モデル全体の暗黙の文字列化をしない。

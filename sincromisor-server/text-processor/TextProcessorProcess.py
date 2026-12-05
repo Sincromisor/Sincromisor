@@ -166,7 +166,9 @@ def main() -> None:
 
     args: TextProcessorProcessArgument = TextProcessorProcessArgument.argparse()
     logging.config.dictConfig(
-        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+        SincromisorLoggerConfig.generate(
+            log_file=args.log_file, stdout=True, probe_service="TextProcessor"
+        ),
     )
     TextProcessorProcess(args=args).start()
 

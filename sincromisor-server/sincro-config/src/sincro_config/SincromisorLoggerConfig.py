@@ -10,6 +10,7 @@ from collections import deque
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .probe_logging import ProbeAccessFilter
 from .runtime_diagnostics import failure_fields
 
 _RECORD_FIELDS = set(logging.makeLogRecord({}).__dict__) | {
@@ -173,8 +174,14 @@ class SincromisorLoggerConfig:
         return value == "true"
 
     @classmethod
-    def generate(cls, log_file: str | None = None, stdout: bool = True) -> dict:
-        """呼出しごとに独立した設定を作り、指定された出力先だけを開く。"""
+    def generate(
+        cls,
+        log_file: str | None = None,
+        stdout: bool = True,
+        *,
+        probe_service: str | None = None,
+    ) -> dict:
+        """出力先を設定し、probe_serviceに指定したConsulのサービス名で死活確認を識別する。"""
         cls.conversation_enabled()
         cls.synthesis_enabled()
         logging.captureWarnings(True)
@@ -201,11 +208,17 @@ class SincromisorLoggerConfig:
             "uvicorn.access",
             "nemo_logger",
         }
+        loggers = {name: {"handlers": [], "propagate": True} for name in names}
+        # 配送前に発生元で分類することで、標準出力とファイルを併用しても一度だけ数える。
+        loggers["uvicorn.access"]["filters"] = ["access"]
         return {
+            "filters": {
+                "access": {"()": ProbeAccessFilter.configure, "service": probe_service}
+            },
             "version": 1,
             "disable_existing_loggers": False,
             "formatters": {"json": {"()": JsonLogFormatter}},
             "handlers": handlers,
-            "loggers": {name: {"handlers": [], "propagate": True} for name in names},
+            "loggers": loggers,
             "root": {"level": "INFO", "handlers": list(handlers)},
         }

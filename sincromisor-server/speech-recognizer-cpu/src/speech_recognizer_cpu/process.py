@@ -85,7 +85,9 @@ def main() -> None:
     setproctitle("SPRecognizerCPU")
     settings = CPUSettings.argparse()
     logging.config.dictConfig(
-        SincromisorLoggerConfig.generate(log_file=settings.log_file, stdout=True)
+        SincromisorLoggerConfig.generate(
+            log_file=settings.log_file, stdout=True, probe_service="SpeechRecognizerCPU"
+        )
     )
     start(settings)
 

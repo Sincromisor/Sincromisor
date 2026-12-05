@@ -166,7 +166,9 @@ def main() -> None:
         SpeechRecognizerNemoProcessArgument.argparse()
     )
     logging.config.dictConfig(
-        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+        SincromisorLoggerConfig.generate(
+            log_file=args.log_file, stdout=True, probe_service="SpeechRecognizer"
+        ),
     )
     SpeechRecognizerNemoProcess(args=args).start()
 

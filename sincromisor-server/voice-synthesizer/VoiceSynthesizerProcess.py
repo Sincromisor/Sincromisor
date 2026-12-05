@@ -182,7 +182,9 @@ def main() -> None:
 
     args: VoiceSynthesizerProcessArgument = VoiceSynthesizerProcessArgument.argparse()
     logging.config.dictConfig(
-        SincromisorLoggerConfig.generate(log_file=args.log_file, stdout=True),
+        SincromisorLoggerConfig.generate(
+            log_file=args.log_file, stdout=True, probe_service="VoiceSynthesizer"
+        ),
     )
     VoiceSynthesizerProcess(args=args).start()
 

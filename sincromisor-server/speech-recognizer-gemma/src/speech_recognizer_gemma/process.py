@@ -122,7 +122,11 @@ def main() -> None:
     setproctitle("SPRecognizerGemma")
     settings = GemmaSettings.argparse()
     logging.config.dictConfig(
-        SincromisorLoggerConfig.generate(log_file=settings.log_file, stdout=True)
+        SincromisorLoggerConfig.generate(
+            log_file=settings.log_file,
+            stdout=True,
+            probe_service="SpeechRecognizerGemma",
+        )
     )
     asyncio.run(serve(settings))
 
