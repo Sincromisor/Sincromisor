@@ -63,7 +63,7 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 
 Gemmaは`SpeechRecognizerGemma`として登録し、内部待受8003・分散公開8007を使う。`SINCRO_GEMMA_RECOGNIZER_HOST/PORT`と`PUBLIC_BIND_HOST/PORT`を分け、分散時は後者へ管理IPv4と8007を指定する。専用Consulのgossipは8323を使う。CPU補助は同サービス内に含み、独立CPU・NeMoは起動しない。
 
-`gemma-chat`は転写専用`llama-transcriber`と`transcriber-model-initializer`も`full/backend`へ含める。固定E4B本体・専用投影器・4096文脈・1枠を返答用LLMと分け、`/health`が通ってから認識器を起動する。保存領域は`SINCRO_GEMMA_RECOGNIZER_MODEL_DIR`で指定する。転写用URLと本体は返答用モデルの設定変更に追随しない。旧配置の停止では、不要になった転写サーバーも停止対象に含める。
+`gemma-chat`は転写専用`llama-transcriber`と`transcriber-model-initializer`も`full/backend`へ含める。実行イメージは `llama-server` と共通の `${SINCRO_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda13}` を使う。固定E4B本体・専用投影器・4096文脈・1枠を返答用LLMと分け、`/health`が通ってから認識器を起動する。保存領域は`SINCRO_GEMMA_RECOGNIZER_MODEL_DIR`で指定する。転写用URLと本体は返答用モデルの設定変更に追随しない。旧配置の停止では、不要になった転写サーバーも停止対象に含める。
 
 ## チャット用LLM
 
@@ -72,7 +72,7 @@ Gemmaは`SpeechRecognizerGemma`として登録し、内部待受8003・分散公
 内部待受は `0.0.0.0:8080`、OpenAI互換URLは `http://llama-server:8080/v1`、
 既定のモデル識別子は `gemma-4-E2B-it`。ホストへポートを公開しない。
 
-公式CUDA 13イメージのダイジェストと推論設定の正本は `examples/compose.env`と `compose/llama-server.yml`。
+公式CUDA 13チャネルイメージ（`ghcr.io/ggml-org/llama.cpp:server-cuda13`）と推論設定の正本は `compose/llama-server.yml` と `compose/speech-recognizer-gemma.yml` である。`examples/compose.env` の `SINCRO_LLAMA_IMAGE` は空欄の任意上書き項目とし、既存 `.env` に旧ダイジェスト値が残っている場合は空欄へ戻して既定チャネルへ追随させる。更新時は `docker compose pull` の前に現用イメージIDを控え、更新後の `/health` と最小推論を確認する。
 NVIDIA GPUを1台予約し、`--n-gpu-layers 99`でモデル全層を配置する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
 `--reasoning off`で思考生成を無効にする。`SINCRO_LLAMA_*`はルート `.env`からコマンドとマウントへ渡す。
 イメージ内の `curl --fail`が `/health`を確認し、ロード中の503とロード済みの200を区別する。

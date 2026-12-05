@@ -262,3 +262,37 @@ test("コミット済み実Composeの全プロファイルから得た対象とp
     assert(actual.some((line) => line.startsWith(`${name}: `)));
   assert(!actual.some((line) => line.startsWith("llama-server:")));
 });
+
+test("--prune-local指定時は全件の匿名取得確認後だけローカル履歴タグを削除する", (t) => {
+  const invoke = mockCli(t);
+  const { result, calls } = invoke(["publish", "--prune-local"]);
+  assert.equal(result.status, 0, result.stderr);
+  const removals = calls.filter(
+    (c) => c[0] === "docker" && c[1] === "image" && c[2] === "rm",
+  );
+  assert.equal(removals.length, 5);
+  const lastAnonIndex = calls.findLastIndex(
+    (c) => c[0] === "docker" && c[1] === "--config",
+  );
+  const firstRemovalIndex = calls.indexOf(removals[0]);
+  assert(
+    lastAnonIndex >= 0 && firstRemovalIndex > lastAnonIndex,
+    "匿名取得確認より前にローカル履歴タグを削除しない",
+  );
+  for (const call of removals) {
+    assert(!call.includes("--force") && !call.includes("-f"));
+    assert.match(call[3], /^ghcr\.io\/sincromisor\/[^:]+:\d{8}t\d{6}-a{12}$/);
+  }
+
+  const failed = invoke(["publish", "--prune-local"], "fail-anon");
+  assert.equal(failed.result.status, 1);
+  assert.equal(
+    failed.calls.filter(
+      (c) => c[0] === "docker" && c[1] === "image" && c[2] === "rm",
+    ).length,
+    0,
+  );
+
+  const invalid = invoke(["plan", "--prune-local"]);
+  assert.equal(invalid.result.status, 1);
+});

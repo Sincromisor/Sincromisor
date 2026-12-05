@@ -1,0 +1,222 @@
+/** イメージ棚卸しCLIの分類ロジック・削除対象選定・引数検証を確認する。 */
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import test from "node:test";
+import {
+	classifyImages,
+	collectDockerfileBaseImages,
+	normalizeImageRef,
+	parseArgs,
+	parseDockerfileBaseImages,
+	selectCleanTargets,
+} from "../docker-images-audit.mjs";
+
+test("Dockerイメージ参照の暗黙接頭辞とタグを正規化できる", () => {
+	assert.equal(normalizeImageRef("ubuntu:24.04"), "ubuntu:24.04");
+	assert.equal(
+		normalizeImageRef("docker.io/library/ubuntu:24.04"),
+		"ubuntu:24.04",
+	);
+	assert.equal(normalizeImageRef("redis"), "redis:latest");
+	assert.equal(
+		normalizeImageRef("127.0.0.1:5000/sincro-rtc"),
+		"127.0.0.1:5000/sincro-rtc:latest",
+	);
+	assert.equal(
+		normalizeImageRef("ghcr.io/ggml-org/llama.cpp:server-cuda13"),
+		"ghcr.io/ggml-org/llama.cpp:server-cuda13",
+	);
+});
+
+test("Dockerfileからマルチステージエイリアスを除いた基底イメージを抽出する", () => {
+	const refs = parseDockerfileBaseImages(`
+		# syntax=docker/dockerfile:1
+		FROM node:26.12.1 AS builder
+		FROM ubuntu:24.04 AS runner
+		FROM builder AS ignored
+		FROM scratch
+	`);
+	assert.deepEqual(refs.sort(), ["node:26.12.1", "ubuntu:24.04"]);
+});
+
+test("実リポジトリのDockerfileに@sha256:ダイジェスト固定が残っていない", () => {
+	const refs = [...collectDockerfileBaseImages(resolve("."))];
+	assert(refs.includes("ubuntu:24.04"));
+	assert(refs.includes("ubuntu:26.04"));
+	assert(refs.includes("victoriametrics/victoria-logs:v1.53.0"));
+	assert(refs.includes("hashicorp/consul:2.1.0"));
+	for (const ref of refs) {
+		assert(!ref.includes("@sha256:"), `ダイジェスト固定が残存: ${ref}`);
+	}
+});
+
+test("イメージを active / ephemeral / stale / unrelated に安全に分類し削除対象を絞る", () => {
+	const images = [
+		{
+			id: "sha256:active-rtc",
+			repoTags: [
+				"ghcr.io/sincromisor/sincro-rtc:latest",
+				"local.sincromisor.test/sincro-rtc:task-1",
+			],
+			repoDigests: [],
+			size: 500_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:active-container-only",
+			repoTags: ["ghcr.io/sincromisor/vector:0.58.0"],
+			repoDigests: [],
+			size: 200_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:base-ubuntu",
+			repoTags: ["ubuntu:24.04"],
+			repoDigests: [],
+			size: 80_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:ephemeral-legacy",
+			repoTags: ["sincro-task:voicevox"],
+			repoDigests: [],
+			size: 1_500_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:ephemeral-legacy-ns",
+			repoTags: ["sincromisor-custom/sincro-rtc:20261201-abc"],
+			repoDigests: [],
+			size: 900_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:ephemeral-label",
+			repoTags: ["custom/check:v1"],
+			repoDigests: [],
+			size: 300_000_000,
+			labels: {
+				"dev.sincromisor.ephemeral": "true",
+				"dev.sincromisor.task": "task-123",
+			},
+		},
+		{
+			id: "sha256:stale-history",
+			repoTags: ["ghcr.io/sincromisor/sincro-rtc:20261018t010203-abcdef012345"],
+			repoDigests: [],
+			size: 500_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:stale-old-external",
+			repoTags: ["hashicorp/consul:2.0.4"],
+			repoDigests: [],
+			size: 150_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:stale-dangling",
+			repoTags: [],
+			repoDigests: [],
+			size: 400_000_000,
+			labels: {},
+		},
+		{
+			id: "sha256:other-project",
+			repoTags: ["postgres:16-alpine"],
+			repoDigests: [],
+			size: 250_000_000,
+			labels: {},
+		},
+	];
+
+	const entries = classifyImages(images, {
+		composeRefs: new Set([
+			"ghcr.io/sincromisor/sincro-rtc:latest",
+			"ghcr.io/sincromisor/vector:0.60.0",
+			"hashicorp/consul:2.1.0",
+		]),
+		dockerfileRefs: new Set(["ubuntu:24.04"]),
+		containerImageIds: new Map([
+			["sha256:active-container-only", ["sincromisor-vector-1"]],
+		]),
+		registries: new Set(["ghcr.io/sincromisor"]),
+	});
+
+	const byRef = new Map(entries.map((e) => [e.ref, e]));
+	assert.equal(byRef.get("ghcr.io/sincromisor/sincro-rtc:latest").category, "active");
+	assert.equal(byRef.get("ghcr.io/sincromisor/vector:0.58.0").category, "active");
+	assert.equal(byRef.get("ubuntu:24.04").category, "active");
+
+	// 現役IDを共有する一時タグは ephemeral 扱いだが、タグ解除のみとして識別される。
+	const sharedEphemeral = byRef.get("local.sincromisor.test/sincro-rtc:task-1");
+	assert.equal(sharedEphemeral.category, "ephemeral");
+	assert.equal(sharedEphemeral.sharedWithActiveId, true);
+	assert.equal(sharedEphemeral.removable, true);
+	assert.equal(
+		sharedEphemeral.removeTarget,
+		"local.sincromisor.test/sincro-rtc:task-1",
+	);
+
+	assert.equal(byRef.get("sincro-task:voicevox").category, "ephemeral");
+	assert.equal(
+		byRef.get("sincromisor-custom/sincro-rtc:20261201-abc").category,
+		"ephemeral",
+	);
+	assert.equal(byRef.get("custom/check:v1").category, "ephemeral");
+	assert.equal(
+		byRef.get("ghcr.io/sincromisor/sincro-rtc:20261018t010203-abcdef012345")
+			.category,
+		"stale",
+	);
+	assert.equal(byRef.get("hashicorp/consul:2.0.4").category, "stale");
+	assert.equal(byRef.get("<none>:<none>").category, "stale");
+	assert.equal(byRef.get("postgres:16-alpine").category, "unrelated");
+
+	const ephemeralTargets = selectCleanTargets(entries, "ephemeral").map(
+		(e) => e.removeTarget,
+	);
+	assert.deepEqual(ephemeralTargets.sort(), [
+		"custom/check:v1",
+		"local.sincromisor.test/sincro-rtc:task-1",
+		"sincro-task:voicevox",
+		"sincromisor-custom/sincro-rtc:20261201-abc",
+	]);
+
+	const staleTargets = selectCleanTargets(entries, "stale").map(
+		(e) => e.removeTarget,
+	);
+	assert.deepEqual(staleTargets.sort(), [
+		"ghcr.io/sincromisor/sincro-rtc:20261018t010203-abcdef012345",
+		"hashicorp/consul:2.0.4",
+		"sha256:stale-dangling",
+	]);
+
+	// active と unrelated は all 指定でも削除対象にならない。
+	const allTargets = selectCleanTargets(entries, "all").map(
+		(e) => e.removeTarget,
+	);
+	assert(!allTargets.includes("ghcr.io/sincromisor/sincro-rtc:latest"));
+	assert(!allTargets.includes("ghcr.io/sincromisor/vector:0.58.0"));
+	assert(!allTargets.includes("ubuntu:24.04"));
+	assert(!allTargets.includes("postgres:16-alpine"));
+});
+
+test("CLI引数の解析と不正オプションの拒否を確認する", () => {
+	assert.deepEqual(parseArgs([]), {
+		command: "audit",
+		json: false,
+		apply: false,
+		target: "ephemeral",
+	});
+	assert.deepEqual(parseArgs(["clean", "--target=all", "--apply"]), {
+		command: "clean",
+		json: false,
+		apply: true,
+		target: "all",
+	});
+	assert.throws(() => parseArgs(["audit", "--apply"]));
+	assert.throws(() => parseArgs(["clean", "--target=active"]));
+	assert.throws(() => parseArgs(["unknown"]));
+	assert.throws(() => parseArgs(["--unknown"]));
+});

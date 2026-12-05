@@ -1,0 +1,37 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["config:recommended"],
+	"timezone": "Asia/Tokyo",
+	"schedule": ["before 6am on monday"],
+	"pinDigests": false,
+	"dockerfile": {
+		"managerFilePatterns": ["/^Docker/.*/Dockerfile$/"]
+	},
+	"docker-compose": {
+		"managerFilePatterns": ["/^compose\\.yml$/", "/^compose/.*\\.yml$/"]
+	},
+	"packageRules": [
+		{
+			"description": "ComposeとDockerfileの外部イメージ更新を週次でまとめる（ダイジェスト固定は行わない）",
+			"matchDatasources": ["docker"],
+			"groupName": "container images",
+			"pinDigests": false
+		},
+		{
+			"description": "OS・CUDA・llama.cppのチャネルタグはpull/buildで追従するため自動PRの版固定対象外とする",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": [
+				"ubuntu",
+				"nvidia/cuda",
+				"ghcr.io/ggml-org/llama.cpp"
+			],
+			"enabled": false
+		},
+		{
+			"description": "自前公開イメージはRenovateの更新対象外とする",
+			"matchDatasources": ["docker"],
+			"matchPackagePrefixes": ["ghcr.io/sincromisor/"],
+			"enabled": false
+		}
+	]
+}

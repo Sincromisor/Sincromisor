@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-test("llama-serverはchat専用で固定イメージと読み取り専用モデルを使う", () => {
+test("llama-serverはchat専用でCUDA 13チャネルイメージと読み取り専用モデルを使う", () => {
 	for (const profile of ["full", "backend", "rtc", "chat"]) {
 		const { services } = JSON.parse(
 			execFileSync(
@@ -28,7 +28,8 @@ test("llama-serverはchat専用で固定イメージと読み取り専用モデ�
 			assert.equal(llama, undefined);
 			continue;
 		}
-		assert.match(llama.image, /@sha256:[a-f0-9]{64}$/);
+		assert.equal(llama.image, "ghcr.io/ggml-org/llama.cpp:server-cuda13");
+		assert(!llama.image.includes("@sha256:"));
 		for (const name of ["llama-server", "agent-server", "consul-agent-chat"])
 			assert.equal(services[name].restart, "unless-stopped");
 		assert.equal(
@@ -113,3 +114,60 @@ for (const [file, model] of [
 		);
 	});
 }
+
+test("SINCRO_LLAMA_IMAGEの上書きがllama-serverとllama-transcriberの両方へ反映される", () => {
+	const customImage = "ghcr.io/ggml-org/llama.cpp:server-cuda13-custom";
+	const { services } = JSON.parse(
+		execFileSync(
+			"docker",
+			[
+				"compose",
+				"--env-file",
+				"examples/compose.env",
+				"config",
+				"--format",
+				"json",
+			],
+			{
+				encoding: "utf8",
+				env: {
+					...process.env,
+					COMPOSE_PROFILES: "full,chat",
+					SINCRO_RECOGNIZER_LAYOUT: "gemma-chat",
+					SINCRO_LLAMA_IMAGE: customImage,
+				},
+			},
+		),
+	);
+	assert.equal(services["llama-server"].image, customImage);
+	assert.equal(services["llama-transcriber"].image, customImage);
+});
+
+test("gemma-chatのllama-transcriberも既定のCUDA 13チャネルイメージを使う", () => {
+	const { services } = JSON.parse(
+		execFileSync(
+			"docker",
+			[
+				"compose",
+				"--env-file",
+				"examples/compose.env",
+				"config",
+				"--format",
+				"json",
+			],
+			{
+				encoding: "utf8",
+				env: {
+					...process.env,
+					COMPOSE_PROFILES: "full",
+					SINCRO_RECOGNIZER_LAYOUT: "gemma-chat",
+				},
+			},
+		),
+	);
+	assert.equal(
+		services["llama-transcriber"].image,
+		"ghcr.io/ggml-org/llama.cpp:server-cuda13",
+	);
+	assert(!services["llama-transcriber"].image.includes("@sha256:"));
+});

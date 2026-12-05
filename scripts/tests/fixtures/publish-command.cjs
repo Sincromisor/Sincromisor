@@ -108,7 +108,7 @@ if (tool === "docker" && args[2] === "create" && mode === "fail-tag")
   process.exit(1);
 if (tool === "docker" && args[0] === "--config" && mode === "fail-anon")
   process.exit(1);
-if (tool === "docker" && args[0] === "image")
+if (tool === "docker" && args[0] === "image" && args[1] === "inspect")
   console.log(
     JSON.stringify([
       {

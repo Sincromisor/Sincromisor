@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM hashicorp/consul:2.1.0@sha256:259fd02f2544fe1aa03fa49efd3b105c8dd67106d710a72f5e898110266356f7 AS consul
+FROM hashicorp/consul:2.1.0 AS consul
 
 FROM python:3.14.9-slim-bookworm AS source
 ARG ENGINE_REVISION=7ebc23342bd812f5a72816330f62f110ccca8bdc

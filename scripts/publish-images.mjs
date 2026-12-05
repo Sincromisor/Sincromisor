@@ -2,7 +2,7 @@
 /**
  * 現行Composeの自作イメージをGHCRへ公開する。Node.js、Git、Docker、ghを使う。
  * コミット済みソースだけを一時展開し、運用中の.env、辞書、キャッシュを混入させない。
- * 使い方: node scripts/publish-images.mjs plan|build|publish|push|inventory|delete-retired [タグまたは名前...]
+ * 使い方: node scripts/publish-images.mjs plan|build|publish|push|inventory|delete-retired [--prune-local] [タグまたは名前...]
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -14,7 +14,11 @@ import { registry, targets } from "./image-publish-targets.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 const repository = "Sincromisor/Sincromisor";
-const [command = "plan", ...names] = process.argv.slice(2);
+const rawArgs = process.argv.slice(2);
+const pruneLocal = rawArgs.includes("--prune-local");
+const [command = "plan", ...names] = rawArgs.filter(
+  (arg) => arg !== "--prune-local",
+);
 
 /** シェルを介さず実行し、失敗した段階で停止する。認証情報は出力しない。 */
 function run(program, args, options = {}) {
@@ -121,6 +125,13 @@ function publishImages(images, tag) {
     );
   }
   verifyAnonymous(images);
+  // 全件の公開・匿名取得確認が終わってから、指定時だけローカルの履歴タグを片付ける。
+  if (pruneLocal) {
+    for (const { image } of images) {
+      run("docker", ["image", "rm", `${image}:${tag}`], { stdio: "inherit" });
+      console.log(`ローカル履歴タグ削除: ${image}:${tag}`);
+    }
+  }
 }
 
 /** 保存済み認証を使わず、Compose指定タグを匿名利用者が取得できることを確認する。 */
@@ -185,12 +196,13 @@ function main() {
       "inventory",
       "delete-retired",
     ].includes(command) ||
+    (pruneLocal && !["publish", "push"].includes(command)) ||
     (!["delete-retired", "push"].includes(command) && names.length) ||
     (command === "push" &&
       (names.length !== 1 || !/^\d{8}t\d{6}-[a-f0-9]{12}$/.test(names[0])))
   ) {
     throw new Error(
-      "使い方: node scripts/publish-images.mjs plan|build|publish|push|inventory|delete-retired [タグまたは旧パッケージ名...]",
+      "使い方: node scripts/publish-images.mjs plan|build|publish|push|inventory|delete-retired [--prune-local] [タグまたは旧パッケージ名...]",
     );
   }
   const sha = run("git", ["rev-parse", "HEAD"]).trim();

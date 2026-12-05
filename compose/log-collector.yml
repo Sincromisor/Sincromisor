@@ -4,6 +4,7 @@ services:
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
         build: ../Docker/logging/vector
         image: ${SINCRO_REGISTRY_NAME}/vector:0.60.0
+        pull_policy: build
         restart: unless-stopped
         # 時間切れで孤児化したヘルスチェックの子プロセスを回収する。
         init: true
@@ -39,6 +40,7 @@ services:
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
         build: ../Docker/logging/observer
         image: ${SINCRO_REGISTRY_NAME}/log-observer:latest
+        pull_policy: build
         restart: unless-stopped
         volumes:
             - vector-data:/var/lib/vector:ro

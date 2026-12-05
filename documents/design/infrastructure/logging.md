@@ -12,7 +12,7 @@
 業務サービスは中央の起動・正常性を待たない。分散配置では中央を置く1台だけで`full`または`logs`を選ぶ。
 `logs`単独は既存Consulサーバーへ参加するため、`SINCRO_CONSUL_SERVER_HOST`を設定する。
 
-VictoriaLogs v1.53.0の公式イメージをダイジェストで固定し、HTTP確認用のBusyBoxだけを追加する。
+VictoriaLogs `v1.53.0` の公式イメージにHTTP確認用のBusyBoxだけを追加する。
 `/busybox wget -q -O /dev/null http://127.0.0.1:9428/health`の成功をDockerの正常状態とする。
 `SINCRO_LOG_RETENTION`は既定`7d`で、起動引数の`-retentionPeriod`へ渡す。変更は再作成で反映する。
 

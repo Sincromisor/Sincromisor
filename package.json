@@ -35,6 +35,7 @@
 		"format:md": "prettier --config .prettierrc.json --ignore-path .prettierignore --write \"*.md\" \".agents/CUSTOMIZATIONS.md\" \".agents/skills/new-task/SKILL.md\" \".agents/skills/run-task/SKILL.md\" \".claude/agents/*.md\" \".claude/commands/*.md\" \"documents/**/*.md\" \"sincromisor-server/**/*.md\" \"tasks/**/*.md\" \"sincromisor-frontend/**/*.md\" \"utils/**/*.md\"",
 		"preinstall": "node scripts/check-node-version.mjs",
 		"check:runtime": "node scripts/check-node-version.mjs",
+		"images:audit": "node scripts/docker-images-audit.mjs",
 		"browser": "playwright-cli",
 		"browser:install": "playwright install chrome",
 		"browser:test": "playwright test",

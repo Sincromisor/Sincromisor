@@ -46,7 +46,7 @@ node scripts/publish-images.mjs inventory
 
 ```sh
 node scripts/publish-images.mjs plan
-node scripts/publish-images.mjs publish
+node scripts/publish-images.mjs publish --prune-local
 ```
 
 `--pull`で基底イメージを確認し、ビルドキャッシュを再利用する。
@@ -56,7 +56,7 @@ node scripts/publish-images.mjs publish
 
 全イメージのビルドが成功した後、UTC日時とソースコミットを含む履歴タグを全件送信し、その後Composeの `image`が指定するタグを順次更新する。
 タグ省略時だけ `latest`とし、Vectorの `0.60.0`やVictoriaLogsの `v1.53.0`もその指定タグへ公開する。固定タグの対象へ追加の `latest`は作らない。
-各イメージの履歴タグとCompose指定タグのダイジェスト一致、および指定タグの匿名取得を確認する。履歴タグは自動削除しない。
+各イメージの履歴タグとCompose指定タグのダイジェスト一致、および指定タグの匿名取得を確認する。GHCR上の履歴タグは自動削除しない。ローカルの履歴タグは `--prune-local` を指定した場合だけ全件の公開・匿名取得確認後に削除し、不要イメージの累積を防ぐ。ローカル全体の棚卸しは `npm run images:audit` で確認する。
 公開処理は稼働中のComposeを停止・再作成しない。配布物の公開と導入先への反映は別の操作であり、導入先の管理者が更新を行う場合は次の手順を使う。
 
 ## 各ホストへの反映と復旧
