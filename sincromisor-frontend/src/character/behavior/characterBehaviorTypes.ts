@@ -107,7 +107,9 @@ export const BEHAVIOR_TIMING = {
     aiSpeechHoldMs: 360,
     aiSpeechCadenceBeatMs: 680,
     aiSpeechPhrasePauseSeconds: 0.24,
-    thinkingHoldMs: 1600,
+    // 聞き終わりから視線を外すまでの間と、無応答でも正面に戻る上限。
+    replyGazeDelayMs: 850,
+    replyWaitLimitMs: 6000,
     gazeStaleMs: 1200,
     modeNeutralTransitionMs: 420,
 } as const;

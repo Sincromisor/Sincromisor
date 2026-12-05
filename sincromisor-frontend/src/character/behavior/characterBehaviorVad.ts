@@ -6,14 +6,12 @@ type ApplyCharacterBehaviorVadReportOptions = {
     report: VadStateReport;
     currentVad: CharacterBehaviorVadSnapshot;
     pendingRawSpeechStartedAtMs?: number;
-    lastUserSpeechEndedAtMs?: number;
     nowMs: number;
 };
 
 type CharacterBehaviorVadUpdate = {
     vad: CharacterBehaviorVadSnapshot;
     pendingRawSpeechStartedAtMs?: number;
-    lastUserSpeechEndedAtMs?: number;
 };
 
 export function applyCharacterBehaviorVadReport(
@@ -40,7 +38,6 @@ export function applyCharacterBehaviorVadReport(
             lastUpdatedAtMs: options.nowMs,
         },
         pendingRawSpeechStartedAtMs: speech.pendingRawSpeechStartedAtMs,
-        lastUserSpeechEndedAtMs: speech.lastUserSpeechEndedAtMs,
     };
 }
 
@@ -51,7 +48,6 @@ function deriveVadSpeechTiming(options: ApplyCharacterBehaviorVadReportOptions):
     lastSpeechEndedAtMs?: number;
     lastSpeechDurationMs: number;
     lastSpeechAtMs?: number;
-    lastUserSpeechEndedAtMs?: number;
 } {
     const wasSpeech = options.currentVad.isSpeech;
     let pendingRawSpeechStartedAtMs = updatePendingRawSpeechStart(options, wasSpeech);
@@ -90,10 +86,6 @@ function deriveVadSpeechTiming(options: ApplyCharacterBehaviorVadReportOptions):
         lastSpeechDurationMs:
             wasSpeech && !isSpeech ? speechDurationMs : options.currentVad.lastSpeechDurationMs,
         lastSpeechAtMs,
-        lastUserSpeechEndedAtMs:
-            wasSpeech && !isSpeech && completedMeaningfulSpeech
-                ? options.nowMs
-                : options.lastUserSpeechEndedAtMs,
     };
 }
 

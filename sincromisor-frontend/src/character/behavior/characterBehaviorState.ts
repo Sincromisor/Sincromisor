@@ -48,6 +48,7 @@ import type {
     CharacterInteractionState,
     CharacterTalkMode,
 } from "./characterBehaviorTypes";
+import { BEHAVIOR_TIMING } from "./characterBehaviorTypes";
 import { applyCharacterBehaviorVadReport } from "./characterBehaviorVad";
 
 export type {
@@ -77,7 +78,8 @@ export class CharacterBehaviorState {
     private errorMessage: string | undefined;
     private readonly errorMessagesBySource = new Map<string, string>();
     private readonly expressionCodeBySpeechId = new Map<number, number>();
-    private lastUserSpeechEndedAtMs: number | undefined;
+    /** 現在の一往復で、相手の発話が終わった描画時計の時刻。 */
+    private replyWaitStartedAtMs: number | undefined;
     private pendingRawSpeechStartedAtMs: number | undefined;
     private vad: CharacterBehaviorVadSnapshot = createDefaultBehaviorVadSnapshot();
     private gaze: CharacterBehaviorGazeSnapshot = createDefaultBehaviorGazeSnapshot();
@@ -104,12 +106,20 @@ export class CharacterBehaviorState {
             report,
             currentVad: this.vad,
             pendingRawSpeechStartedAtMs: this.pendingRawSpeechStartedAtMs,
-            lastUserSpeechEndedAtMs: this.lastUserSpeechEndedAtMs,
             nowMs,
         });
+        if (update.vad.isSpeech) this.replyWaitStartedAtMs = undefined;
+        else if (
+            this.talkMode === "chat" &&
+            !this.errorMessage &&
+            !this.aiSpeech.isSpeaking &&
+            this.vad.isSpeech &&
+            update.vad.lastSpeechEndedAtMs === nowMs
+        ) {
+            this.replyWaitStartedAtMs = nowMs;
+        }
         this.vad = update.vad;
         this.pendingRawSpeechStartedAtMs = update.pendingRawSpeechStartedAtMs;
-        this.lastUserSpeechEndedAtMs = update.lastUserSpeechEndedAtMs;
     }
 
     applyGazeState(
@@ -172,7 +182,8 @@ export class CharacterBehaviorState {
         this.motionClock.reset();
         this.talkMode = nextMode;
         this.talkModeChangedAtMs = nowMs;
-        this.lastUserSpeechEndedAtMs = undefined;
+        this.replyWaitStartedAtMs = undefined;
+        this.vad = createDefaultBehaviorVadSnapshot();
         this.pendingRawSpeechStartedAtMs = undefined;
         this.sincroMotionPipeline = undefined;
 
@@ -237,6 +248,14 @@ export class CharacterBehaviorState {
     update(nowMs: number = performance.now()): CharacterBehaviorSnapshot {
         this.refreshGazeStaleness(nowMs);
         this.refreshAiSpeechFromCurrentMora(nowMs);
+        if (
+            this.errorMessage ||
+            this.aiSpeech.isSpeaking ||
+            (this.replyWaitStartedAtMs !== undefined &&
+                nowMs - this.replyWaitStartedAtMs >= BEHAVIOR_TIMING.replyWaitLimitMs)
+        ) {
+            this.replyWaitStartedAtMs = undefined;
+        }
         const nextState = this.deriveState(nowMs);
         if (nextState !== this.state) {
             this.previousState = this.state;
@@ -284,6 +303,7 @@ export class CharacterBehaviorState {
     }
 
     private applyTelopChannelMessage(message: TelopChannelMessage, nowMs: number): void {
+        this.replyWaitStartedAtMs = undefined;
         this.aiSpeech = applyTelopChannelMessageToAiSpeech({
             message,
             currentAiSpeech: this.aiSpeech,
@@ -309,7 +329,7 @@ export class CharacterBehaviorState {
             vad: this.vad,
             gaze: this.gaze,
             faceMotion: this.faceMotion,
-            lastUserSpeechEndedAtMs: this.lastUserSpeechEndedAtMs,
+            replyWaitStartedAtMs: this.replyWaitStartedAtMs,
             nowMs,
         });
     }

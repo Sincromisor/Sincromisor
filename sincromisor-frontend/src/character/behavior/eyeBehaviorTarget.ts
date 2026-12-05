@@ -1,13 +1,11 @@
 import { MathUtils } from "three";
 import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
+import { BEHAVIOR_TIMING } from "./characterBehaviorTypes";
 import { EYE_BEHAVIOR_CONFIG, type EyeTarget } from "./eyeBehaviorValues";
 
 export type EyeTargetRuntimeState = {
     microsaccade: EyeTarget;
     nextMicrosaccadeAtMs: number;
-    aversionTarget?: EyeTarget;
-    aversionUntilMs: number;
-    nextAversionAtMs: number;
 };
 
 type UpdateEyeTargetOptions = {
@@ -22,8 +20,6 @@ export function createEyeTargetRuntimeState(
     return {
         microsaccade: { x: 0, y: 0 },
         nextMicrosaccadeAtMs: nowMs + 900,
-        aversionUntilMs: 0,
-        nextAversionAtMs: nowMs + 900,
     };
 }
 
@@ -33,7 +29,7 @@ export function updateEyeTarget(options: UpdateEyeTargetOptions): EyeTarget {
         snapshot.motionPolicy.allowGazeMotion && snapshot.gaze.detected
             ? { x: snapshot.gaze.targetX, y: snapshot.gaze.targetY }
             : { x: 0.5, y: 0.5 };
-    const aversion = updateAversion(snapshot, nowMs, state);
+    const aversion = replyWaitOffset(snapshot, nowMs);
     const microsaccade = updateMicrosaccade(snapshot, nowMs, state);
     const aiSpeechOffset = getAiSpeechEyeOffset(snapshot);
 
@@ -71,36 +67,20 @@ function getAiSpeechEyeOffset(snapshot: CharacterBehaviorSnapshot): EyeTarget {
     }
 }
 
-function updateAversion(
-    snapshot: CharacterBehaviorSnapshot,
-    nowMs: number,
-    state: EyeTargetRuntimeState,
-): EyeTarget {
+/** 聞き終わりは相手へ目を残し、間が空いた一往復だけ一定方向へ外す。 */
+function replyWaitOffset(snapshot: CharacterBehaviorSnapshot, nowMs: number): EyeTarget {
     if (
-        !snapshot.motionPolicy.allowThinkingAversion ||
-        snapshot.state !== "thinking" ||
-        !snapshot.gaze.detected
+        snapshot.motionPolicy.allowThinkingAversion &&
+        snapshot.state === "thinking" &&
+        nowMs - (snapshot.vad.lastSpeechEndedAtMs ?? snapshot.stateChangedAtMs) >=
+            BEHAVIOR_TIMING.replyGazeDelayMs
     ) {
-        state.aversionTarget = undefined;
-        return { x: 0, y: 0 };
+        return {
+            x: EYE_BEHAVIOR_CONFIG.thinkingAversionOffsetX,
+            y: EYE_BEHAVIOR_CONFIG.thinkingAversionOffsetY,
+        };
     }
-    if (state.aversionTarget && nowMs <= state.aversionUntilMs) {
-        return state.aversionTarget;
-    }
-    if (nowMs < state.nextAversionAtMs) {
-        state.aversionTarget = undefined;
-        return { x: 0, y: 0 };
-    }
-
-    const direction = Math.random() < 0.5 ? -1 : 1;
-    state.aversionTarget = {
-        x: EYE_BEHAVIOR_CONFIG.thinkingAversionOffsetX * direction,
-        y: EYE_BEHAVIOR_CONFIG.thinkingAversionOffsetY * (Math.random() < 0.65 ? 1 : -0.65),
-    };
-    state.aversionUntilMs = nowMs + EYE_BEHAVIOR_CONFIG.thinkingAversionDurationMs;
-    state.nextAversionAtMs =
-        nowMs + EYE_BEHAVIOR_CONFIG.thinkingAversionMinIntervalMs + randomRange(0, 850);
-    return state.aversionTarget;
+    return { x: 0, y: 0 };
 }
 
 function updateMicrosaccade(

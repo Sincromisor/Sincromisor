@@ -62,7 +62,7 @@ export function applyTextChannelMessageToAiSpeech(
             ? expressionCode
             : options.currentAiSpeech.expressionCode,
         lastTextMessage: options.message,
-        lastUpdatedAtMs: options.nowMs,
+        // テキストの到着だけでは再生開始・継続と判定しない。
     };
 }
 

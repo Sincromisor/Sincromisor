@@ -33,8 +33,6 @@ export const EYE_BEHAVIOR_CONFIG = {
     attentionMicrosaccadeAmplitude: 0.007,
     thinkingAversionOffsetX: -0.075,
     thinkingAversionOffsetY: 0.035,
-    thinkingAversionDurationMs: 520,
-    thinkingAversionMinIntervalMs: 1500,
     smoothingTimeConstantMs: 95,
     fallbackSmoothingTimeConstantMs: 240,
     blinkDurationMs: 170,

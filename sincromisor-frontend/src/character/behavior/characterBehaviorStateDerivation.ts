@@ -17,7 +17,7 @@ type DeriveCharacterInteractionStateOptions = {
     vad: CharacterBehaviorVadSnapshot;
     gaze: CharacterBehaviorGazeSnapshot;
     faceMotion: SincroFaceMotionSnapshot;
-    lastUserSpeechEndedAtMs?: number;
+    replyWaitStartedAtMs?: number;
     nowMs: number;
 };
 
@@ -40,11 +40,7 @@ export function deriveCharacterInteractionState(
     if (options.vad.isSpeech) {
         return "user_speaking";
     }
-    if (
-        options.talkMode === "chat" &&
-        options.lastUserSpeechEndedAtMs !== undefined &&
-        options.nowMs - options.lastUserSpeechEndedAtMs <= BEHAVIOR_TIMING.thinkingHoldMs
-    ) {
+    if (options.talkMode === "chat" && options.replyWaitStartedAtMs !== undefined) {
         return "thinking";
     }
     if (options.talkMode === "chat" && options.gaze.trackingEnabled && !options.gaze.detected) {
