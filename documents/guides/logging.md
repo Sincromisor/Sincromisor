@@ -74,12 +74,57 @@ docker compose up -d --no-deps speech-extractor speech-recognizer text-processor
 音声生成の記録を止めても、VOICEVOXの要求URLはDockerのjournal原本に残り得る。中央では除去されるが、原本の保持期限・容量による削除までは管理者が読める。
 LLMやVOICEVOX内部の詳細診断も減るため、コンテナの状態や周辺サービスの処理結果と合わせて調べる。
 
-## ログが見つからないとき
+## サービスが見つからないとき
 
-1. 中央ホストで `docker compose ps victoria-logs` を確認する。検索画面が開かない場合は、中央を起動する `full` または `logs` プロファイルとURLを確認する。
-2. 検索期間を広げ、会話IDや重大度の条件を外す。過去ログは、現在の記録設定を変えても復元されない。
-3. 出力元ホストで `docker compose ps vector log-observer log-router` と `docker compose logs --tail 100 vector log-observer log-router` を確認する。共有前に本文や秘密の混入を確認する。
-4. journalの存在・読取権限・空き容量、中央への到達性を確認する。分散配置では一意の `SINCRO_LOG_HOST`、Consulの収集・転送・中央のチェックも確認する。
+最初に、問題が起きた時間帯の探索・登録・DNS監視をまとめて検索する。
+
+```logsql
+_time:1h (event:="service_discovery" OR event:="service_registration" OR event:="bandog_dns") | sort by (_time)
+```
+
+`host` と `service` は**ログを出した側**を表す。Python・bandogは `target_service`、RTCの探索は `peer` で監視対象を選ぶ。シェルの登録結果は登録元のサービスで絞る。各出力元について、最後に成功した探索・登録、最初の異常、その後に候補を取得できた時刻を順に照合する。
+
+| 最初に見つかった異常                                         | 最後に確認できた段階と次の確認先                                                                                                                                                        |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pythonの `no_passing_instances`、RTCの `no_healthy_instance` | Consulから応答があり、正常候補は0件。登録元の `stage=register` と直近の成功・要約を確認し、Consulで対象サービスの登録IDと各チェックの状態を調べる。登録成功後にもチェックは失敗し得る。 |
+| 探索の `connection_failed` / `timeout`                       | 呼び出し元でConsulへの接続・応答待ちが失敗した。対象サービスの稼働状態は未判定。呼び出し元のConsulエージェントとその到達性を確認する。                                                  |
+| `bandog_dns` の異常                                          | bandogから見たDNSの状態である。対象の登録・チェックと、bandogが使うDNSを確認する。                                                                                                      |
+
+## 中央ログが途切れたとき
+
+中央を利用できない場合は、**出力元ホスト**で稼働中と同じCompose設定を使い、収集・転送と原本を確認する。
+
+```sh
+docker compose ps --all vector log-observer log-router consul-agent-logging
+docker compose logs --tail 100 vector log-observer log-router
+journalctl --merge --since '1 hour ago' COM_DOCKER_COMPOSE_PROJECT='example-project'
+```
+
+最後のコマンドは `example-project` を実際の値に置き換えて実行する。業務コンテナの原本が続いていればVectorの読取権限、journalとバッファの空き容量、転送先のConsul登録を調べる。ホストやjournal自体が停止した時間帯はOSの状態を確認する。中央ホストでは `docker compose ps victoria-logs` と検索画面のURL・保持期間を確認する。
+
+中央を参照できる場合は、まず次の検索で異常を探す。以前の `level=info` の異常も同じ条件で見つかる。
+
+```logsql
+_time:1h event:="observer_query" status:="critical"
+```
+
+見つけた行の `host`、`service=log-observer`、`source`（`collector_state` または `logging_delivery`）で対象を絞り、時刻順に前後の状態を見る。次の例では配送監視の最後の `passing`、最初の `critical` と同じ対象の次の `passing` が復旧の手掛かりになる。記録が途絶えたままなら出力元のjournalへ戻る。
+
+```logsql
+_time:1h service:="log-observer" event:="observer_query" source:="logging_delivery" | sort by (_time)
+```
+
+- `delivery_retrying` は配送の滞留を示す。`logging_delivery` のバッファ件数・送信エラー・最終成功観測時刻を見て、転送先と中央の受理を確認する。
+- `delivery_discarded` は破棄の増加を示す。同じ期間の `event=logging_discarded` の `count` で確認する。
+- `collector_metrics_unavailable`、期限切れ、`journal_cursor_missing` は観測・原本の問題を示す。`logging_loss_unknown` の区間を調べる。`loss_count=null` は件数不明である。再起動の `logging_recovery` と、実際の `passing` への復旧を照合する。
+
+サービス・イベント・重大度別の行数は次の検索で比較できる。変更前後で期間の長さ、ホスト、サービスを揃える。要約1行は監視1回とは限らない。死活確認・登録の成功回数は `success_count`、配送の件数は `sent_count` と個別の状態変化行を確認する。
+
+```logsql
+_time:1h | stats by (service, event, level) count() as rows
+```
+
+個別のConsulチェックやホストの状態は中央の収集対象外である。原本の保持と収集範囲は[ログ基盤設計](../design/infrastructure/logging.md#コンテナ状態とチェック診断)を参照する。
 
 中央の保持期間は `.env` の `SINCRO_LOG_RETENTION` で指定し、既定は `7d` である。変更後は中央の `docker compose up -d --no-deps victoria-logs` で反映する。
 期限外のログは投入時にも破棄される。保持期間は容量上限ではないため、中央と各ホストのディスク空き容量を別に監視する。
