@@ -74,6 +74,39 @@ docker compose up -d --no-deps speech-extractor speech-recognizer text-processor
 音声生成の記録を止めても、VOICEVOXの要求URLはDockerのjournal原本に残り得る。中央では除去されるが、原本の保持期限・容量による削除までは管理者が読める。
 LLMやVOICEVOX内部の詳細診断も減るため、コンテナの状態や周辺サービスの処理結果と合わせて調べる。
 
+## 字幕が出ないとき
+
+会話IDが分かれば、次の `example-session` を置き換えてRTCの段階を時刻順に並べる。会話IDがまだなければ、`_time:1h event:="browser_diagnostic" client_id:="example-client"` で対象タブを探す。`received_at` はRTCが診断を受け取った時刻である。受信記録もない場合は、端末のマイク許可・シグナリング要求の結果とフロントの到達性を端末側で確かめる。
+
+```logsql
+_time:1h service:="sincro-rtc" session_id:="example-session" | sort by (_time)
+```
+
+| 最後に確認できた段階               | 次に確認すること                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 接続試行                           | `pipeline_connect_failed` の `peer`、`connect_stage`、`reason` と、同じ `generation` の `pipeline_connect_result` を見る。再試行で成功したらその時刻以降を追う。                                                                                                                                                                              |
+| `stage=recognition_request_sent`   | 認識器へ要求を送信済み。同じ `session_id` と `speech_id` の `recognizer_result_received` を探す。見つからなければ認識器側の処理・WebSocket終了を確認する。要求自体がなければマイク入力、RTCの音声受信と区間抽出から調べる。                                                                                                                   |
+| `stage=recognizer_result_received` | 認識結果はRTCまで届いている。利用者の字幕が出なければRTCの `operation=publish_text` の失敗と、ブラウザーのDataChannelの受信・字幕表示を調べる。暫定認識だけの間は応答処理に進まない。                                                                                                                                                         |
+| `stage=processor_request_sent`     | 確定認識が応答処理へ渡った。同じ `sequence_id` の `conversation_processing` の `outcome` と `processor_result_received` を確認する。AgentServerを使う会話なら、同じ `session_id` の `agent_request_started`、`agent_request_dispatched`、`agent_request_failed` を見る。引き渡しはSSE応答の開始で、生成の完了はTextProcessorとRTCで確認する。 |
+| `stage=processor_result_received`  | 返答の断片がRTCに届いた。`end_of_response=true` なら最終結果まで受信済み。返答字幕が出なければ、RTCの文字出力、DataChannel、端末の描画の順に確かめる。                                                                                                                                                                                        |
+
+段階によって記録されるIDは異なる。`session_id` で始め、認識要求にある `speech_id` と `sequence_id` で発話と応答系列を対応付ける。接続と中断の `generation` を使って再接続前後を区切る。すべての行に四つのIDを同時指定すると、IDのない段階が検索結果から消える。
+
+## 返答字幕は出るが音が出ないとき
+
+同じ会話の合成要求、生成、配送、RTC受信を並べる。
+
+```logsql
+_time:1h session_id:="example-session" (stage:="processor_result_received" OR event:="synthesis_received" OR event:="synthesis_processing" OR event:="synthesis_generated" OR event:="synthesis_delivery" OR stage:="synthesizer_result_received" OR event:="pipeline_interrupted") | sort by (_time)
+```
+
+1. `processor_result_received` の `voice_text_present` を見る。`false` の断片では合成要求は発生しない。`true` で `synthesis_received` がなければ、RTCの `operation=send_synthesis` の失敗と合成サービスへの接続を調べる。
+2. 合成側では `session_id`、`sequence_id`、`speech_id` で絞り、同じ接続内は `request_number` も合わせる。`synthesis_processing`、`synthesis_operation` で生成・キャッシュ・エンジンの失敗を探す。生成が進んでも `synthesis_delivery` が `operation=send`、`outcome=failed` なら、次の確認先は合成サービスとRTCのWebSocketである。
+3. RTCで `stage=synthesizer_result_received` を探す。`request_id` と `chunk_sequence` は受信した音声片、`confirmed=true` は最終片を示す。中断があれば同じ世代の `synthesis_unreceived` と `discarded_audio` を確認する。前者は要求と最終受信の差、後者はRTC内部キューの破棄件数である。
+4. RTCまで受信済みなら音声復号と `operation=encode_opus` / `write_rtp` の失敗を探す。次は端末のWebRTC受信統計、音声トラック、再生許可、ミュート、音量、出力デバイスを確認する。サーバーの送信成功から実機の再生完了は判断できない。
+
+対話本文と音声生成の詳細を無効にしても、これらの処理段階、結果、IDと件数は追える。実際の字幕の文言、読み上げ内容、端末で聞こえた音は中央ログの判定対象外である。
+
 ## サービスが見つからないとき
 
 最初に、問題が起きた時間帯の探索・登録・DNS監視をまとめて検索する。
