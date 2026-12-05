@@ -230,3 +230,178 @@ source = '''
 assert_eq!(.status, 500)
 assert!(!exists(.request))
 '''
+
+[[tests]]
+name = "VOICEVOXの正常な監視だけを期間集計する"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version HTTP/1.1" 200 OK'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version HTTP/1.1" 200 OK'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version HTTP/1.1" 200 OK'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version HTTP/1.1" 503 Service Unavailable'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "probe_period"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.success_count, 2)
+assert_eq!(.probe_target, "VOICEVOX")
+assert!(!contains(encode_json(.), "/version"))
+'''
+
+[[tests]]
+name = "VOICEVOXの失敗はステータスを保持する"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version HTTP/1.1" 503 Service Unavailable'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "probe_output._unmatched"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.outcome, "failure")
+assert_eq!(.http_status, 503)
+'''
+
+[[tests]]
+name = "VOICEVOXの異常後の最初の成功は個別に出す"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version HTTP/1.1" 503 Service Unavailable'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version HTTP/1.1" 200 OK'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "probe_output._unmatched"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+if .http_status == 200 { assert_eq!(.outcome, "recovered") } else { assert_eq!(.outcome, "failure") }
+'''
+
+[[tests]]
+name = "VOICEVOXの音声合成の失敗を通常経路へ送る"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "POST /audio_query?text=%E4%BA%BA HTTP/1.1" 500 Internal Server Error'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "normalize"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+if (get_env_var("SINCRO_LOG_SYNTHESIS_ENABLED") ?? "true") == "false" {
+  assert_eq!(.http_status, 500)
+  assert!(!contains(encode_json(.), "%E4%BA%BA"))
+  assert!(!contains(encode_json(.), "/"))
+} else { assert!(contains(string!(.message), "%E4%BA%BA")) }
+'''
+
+[[tests]]
+name = "VOICEVOXのクエリ付きの監視要求を通常経路へ送る"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = 'INFO:     192.0.2.1:4321 - "GET /version?text=%E4%BA%BA HTTP/1.1" 500 Internal Server Error'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "normalize"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+if (get_env_var("SINCRO_LOG_SYNTHESIS_ENABLED") ?? "true") == "false" {
+  assert_eq!(.http_status, 500)
+  assert!(!contains(encode_json(.), "%E4%BA%BA"))
+  assert!(!contains(encode_json(.), "/"))
+} else { assert!(contains(string!(.message), "%E4%BA%BA")) }
+'''
+
+[[tests]]
+name = "未知のVOICEVOX形式に含まれる自由文を無効時に残さない"
+[[tests.inputs]]
+insert_at = "probe_classify"
+type = "log"
+[tests.inputs.log_fields]
+timestamp = "2026-12-01T00:00:00Z"
+container_id = "engine"
+message = '{"level":"/version?%E4%BA%BA","message":"%E4%BA%BA"}'
+[tests.inputs.log_fields.label]
+"com.docker.compose.project" = "fixture"
+"com.docker.compose.service" = "sincro-voicevox"
+[[tests.outputs]]
+extract_from = "normalize"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+if (get_env_var("SINCRO_LOG_SYNTHESIS_ENABLED") ?? "true") == "false" {
+  assert_eq!(.level, "unknown")
+  assert!(!contains(encode_json(.), "%E4%BA%BA"))
+}
+true
+'''
