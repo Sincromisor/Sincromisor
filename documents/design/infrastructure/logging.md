@@ -48,6 +48,8 @@ bandogは`SincroLogs.service.consul`のDNS応答も必須監視する。実際�
 
 Pythonサービスの登録は `event=service_discovery`、`target_service`、`stage=register` で追う。初回・登録先変更は `outcome=success` と `change=initial` / `address_changed`、失敗は `failed` と `reason`、次の成功は `recovered` を記録する。安定した30秒ごとの更新は、5分経過または状態変化時に `outcome=summary`、`success_count`、`period_start`、`period_end` として出す。終了時は登録済みIDごとに `stage=deregister` の結果を記録する。
 
+RedisとVOICEVOXのシェル登録は `event=service_registration`、`stage=register` / `deregister` を使う。初回成功・アドレス変更・失敗・復旧を個別に残し、安定した更新は5分ごと、または状態変化時に `outcome=summary`、`success_count`、`period_start`、`period_end`（Unix秒）で記録する。失敗は `level=error` と `exit_code`、正常完了は `level=info` で検索できる。フロントエンドは同じ項目で単発の登録と解除を記録する。
+
 ## 共通ログ項目
 
 自前サービスは標準出力・標準エラーへ1イベント1行のJSONを出力し、収集側が第三者のテキストも同じ項目に揃える。

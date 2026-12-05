@@ -39,8 +39,9 @@ test("登録とS3署名確認の失敗を成功にせず秘密を出さない", 
 		assert.equal(registered.status, 7);
 		assert.deepEqual(
 			rows(registered).map((row) => row.outcome),
-			["started", "failed"],
+			["failed"],
 		);
+		assert.equal(rows(registered)[0].level, "error");
 		assert(!registered.stdout.includes("private-"));
 		command("weed", "cat; echo private-response-token; exit 0");
 		command("curl", "exit 22");
@@ -73,4 +74,37 @@ test("登録とS3署名確認の失敗を成功にせず秘密を出さない", 
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("登録ループの実行回数とログの期間・復旧を別々に数える", () => {
+	const result = spawnSync("sh", ["-c", `
+. Docker/common/service-register.sh
+calls=0
+consul() { calls=$((calls + 1)); [ "$calls" -ne 5 ] || return 7; }
+date() { echo $((calls * 150)); }
+for step in 1 2 3 4 5 6; do register_service fake || [ "$?" = 7 ] || exit 1; done
+[ "$calls" = 6 ]`], { encoding: "utf8" });
+	assert.equal(result.status, 0, result.stderr);
+	const rows = result.stdout.trim().split("\n").map(JSON.parse);
+	assert.deepEqual(rows.map(row=>row.outcome), ["success","summary","failed","recovered"]);
+	assert.deepEqual([rows[1].success_count,rows[1].period_start,rows[1].period_end],[3,300,600]);
+});
+
+test("Redisの監視ループはIP変更時に旧IDを解除して再登録する", () => {
+	const result = spawnSync("sh", ["-c", `
+. Docker/common/service-register.sh
+cycle=0
+kill() { [ "$cycle" -lt 3 ]; }
+sleep() { [ "$1" = 30 ] && cycle=$((cycle+1)); }
+hostname() { if [ "$cycle" -lt 3 ]; then echo first; else echo second; fi; }
+replace_template_vars() { :; }
+consul() { echo "$2" >&3; }
+exec 3>&2
+register_service fixture
+monitor_ip_and_reregister redis 6379 fixture 1`], { encoding: "utf8" });
+	assert.equal(result.status, 0);
+	assert.deepEqual(result.stderr.trim().split("\n"),["register","register","register","deregister","register"]);
+	const rows=result.stdout.trim().split("\n").map(JSON.parse);
+	assert.deepEqual(rows.map(row=>row.stage),["register","register","address_changed","deregister","register"]);
+	assert.equal(rows[1].success_count,2);
 });

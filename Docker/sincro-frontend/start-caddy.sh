@@ -27,11 +27,18 @@ replace_template_vars() {
         "${TEMPLATE_JSON}" > "${REGISTER_JSON}"
 }
 
+# 単発のConsul操作の結果を、定期登録と共通の項目で出力する。
+registration_result() {
+    local outcome=success level=info
+    if [ "$2" -ne 0 ]; then outcome=failed; level=error; fi
+    printf '{"event":"service_registration","stage":"%s","outcome":"%s","level":"%s","exit_code":%s}\n' "$1" "$outcome" "$level" "$2"
+}
+
 # Consulサービス登録解除
 unregister_service() {
     result=0
     consul services deregister -id "${SINCRO_FRONTEND_ID}" >/dev/null 2>&1 || result=$?
-    printf '{"event":"service_registration","stage":"deregister","exit_code":%s}\n' "$result"
+    registration_result deregister "$result"
 }
 
 replace_template_vars
@@ -40,7 +47,7 @@ trap unregister_service TERM INT EXIT
 
 result=0
 consul services register "${REGISTER_JSON}" >/dev/null 2>&1 || result=$?
-printf '{"event":"service_registration","stage":"register","exit_code":%s}\n' "$result"
+registration_result register "$result"
 [ "$result" -eq 0 ] || exit "$result"
 
 caddy run --config "${CADDY_CONFIG}" --adapter "${CADDY_ADAPTER}" &

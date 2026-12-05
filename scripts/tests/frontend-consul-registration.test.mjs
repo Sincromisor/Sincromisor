@@ -28,16 +28,17 @@ test("再起動で登録先を更新し、Caddyの終了コードを返す", () 
 		);
 		writeFileSync(
 			join(dir, "consul"),
-			'#!/bin/sh\nif [ "$2" = register ]; then cat "$3" > "$TEST_REGISTRATION"; fi\n',
+			'#!/bin/sh\nif [ "$2" = register ]; then cat "$3" > "$TEST_REGISTRATION"; exit "$TEST_REGISTER_EXIT"; fi\n',
 			{ mode: 0o755 },
 		);
 		writeFileSync(join(dir, "caddy"), '#!/bin/sh\nexit "$TEST_CADDY_EXIT"\n', {
 			mode: 0o755,
 		});
-		for (const [address, exitCode] of [
+		for (const [address, exitCode, registrationCode = 0] of [
 			["192.0.2.10", 0],
 			["192.0.2.20", 0],
 			["192.0.2.30", 7],
+			["192.0.2.40", 12, 12],
 		]) {
 			const registration = join(dir, "registered.json");
 			const result = spawnSync("sh", [join(dir, "start.sh")], {
@@ -48,11 +49,17 @@ test("再起動で登録先を更新し、Caddyの終了コードを返す", () 
 					SINCRO_CONSUL_AGENT_HOST: "consul-agent-frontend",
 					SINCRO_CONSUL_AGENT_PORT: "8500",
 					TEST_IP: address,
+					TEST_REGISTER_EXIT: String(registrationCode),
 					TEST_REGISTRATION: registration,
 					TEST_CADDY_EXIT: String(exitCode),
 				},
 			});
 			assert.equal(result.status, exitCode, result.stderr);
+            const entries = result.stdout.split("\n").filter(line=>line.startsWith("{")).map(JSON.parse);
+            const registered = entries.find(row=>row.stage==="register");
+            assert.equal(registered.level, registrationCode ? "error" : "info");
+            assert.equal(registered.outcome, registrationCode ? "failed" : "success");
+            assert.equal(entries.at(-1).stage, "deregister");
 			const { service } = JSON.parse(readFileSync(registration, "utf8"));
 			assert.equal(service.address, address);
 			assert.equal(service.id, `SincroFrontend_frontend_${address}:80`);
