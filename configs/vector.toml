@@ -35,9 +35,129 @@ stream = if .PRIORITY == "3" { "stderr" } else { "stdout" }
      "partial_message": .CONTAINER_PARTIAL_MESSAGE}
 '''
 
-[transforms.normalize]
+# 分類用の印は収集側で付ける。通常ログの本文が付けた同名属性では分岐しない。
+[transforms.probe_classify]
 type = "remap"
 inputs = ["container_journal"]
+source = """
+service = .label."com.docker.compose.service"
+target = null
+status = 0
+if service == "sincro-frontend" {
+    access = parse_json(string!(.message)) ?? {}
+    if access.request.method == "GET" && access.request.uri == "/api/v1/Frontend/statuses" && is_integer(access.status) {
+        target = "Frontend"
+        status = int!(access.status)
+    }
+}
+if target != null && is_string(.container_id) && status >= 100 && status <= 599 {
+    . = {"probe_target": target, "http_status": status, "timestamp": .timestamp,
+         "observed_at": now(), "host": get_env_var!("SINCRO_LOG_HOST"), "project": .label."com.docker.compose.project",
+         "service": service, "container_id": .container_id, "stream": .stream,
+         "journal_cursor": .journal_cursor, "journal_boot_id": .journal_boot_id}
+}
+"""
+
+[transforms.probe_route]
+type = "route"
+inputs = ["probe_classify"]
+route.probe = 'exists(.probe_target)'
+
+# Lua v1は直前のイベントをグローバル変数に保持する。後続の入力が止まっても
+# 配送済みの原本を解放できるよう、入力と同じ順序で解放用の印を渡す。
+[transforms.probe_pair]
+type = "remap"
+inputs = ["probe_route.probe"]
+source = '. = [., {"release": true}]'
+
+# 固定版では非推奨のLua v1が元のイベントを編集し、配送確認をreduceへ引き継ぐ。
+# Lua v2はイベントを作り直すため、更新時は中断・再送試験で配送確認を再検証する。
+[transforms.probe_state]
+type = "lua"
+version = "1"
+inputs = ["probe_pair"]
+source = """
+if event.release then
+    event = nil
+    collectgarbage("collect")
+    return
+end
+local now = os.time()
+previous = previous or {}
+if not sweep or now >= sweep then
+    for key, state in pairs(previous) do
+        if now - state.seen >= 3600 then previous[key] = nil end
+    end
+    sweep = now + 60
+end
+local key = event.container_id .. "/" .. event.probe_target
+local status = tonumber(event.http_status)
+local passing = status >= 200 and status < 300
+local last = previous[key]
+if not passing then
+    event.outcome = "failure"
+elseif not last or now - last.seen >= 3600 then
+    event.outcome = "unknown"
+elseif not last.passing then
+    event.outcome = "recovered"
+else
+    event.outcome = "summary"
+end
+-- 復旧前後の成功を別々の期間に集計する。
+local run = last and last.run
+if event.outcome ~= "summary" then
+    serial = (serial or 0) + 1
+    run = tostring(serial)
+else
+    event.probe_run = run
+end
+previous[key] = {passing = passing, seen = now, run = run}
+"""
+
+[transforms.probe_record]
+type = "remap"
+inputs = ["probe_state"]
+source = """
+.event = "health_probe"
+.message = "health_probe"
+.level = if .outcome == "failure" { "error" } else { "info" }
+if .outcome == "summary" {
+    .success_count = 1
+    .period_start = .timestamp
+    .period_end = .timestamp
+    del(.http_status)
+    del(.journal_cursor)
+    del(.journal_boot_id)
+}
+"""
+
+# 失敗・初回・復旧は即時に送り、安定時だけ収集側の時計で5分ごとに確定する。
+[transforms.probe_output]
+type = "route"
+inputs = ["probe_record"]
+route.summary = '.outcome == "summary"'
+
+[transforms.probe_summary]
+type = "reduce"
+inputs = ["probe_output.summary"]
+group_by = ["container_id", "probe_target", "probe_run"]
+end_every_period_ms = 300000
+expire_after_ms = 300000
+[transforms.probe_summary.merge_strategies]
+period_start = "discard"
+period_end = "retain"
+timestamp = "discard"
+observed_at = "retain"
+success_count = "sum"
+
+[transforms.probe_period]
+type = "remap"
+inputs = ["probe_summary"]
+source = 'del(.probe_run)'
+
+[transforms.normalize]
+type = "remap"
+inputs = ["probe_route._unmatched"]
 source = '''
 # 識別子は収集元を正とし、本文が偽装した値を採用しない。
 original = .
@@ -111,11 +231,28 @@ framing.method = "newline_delimited"
 compression = "gzip"
 # 中央不在でも収集プロセスを起動し、HTTPの失敗は既存の再試行へ返す。
 healthcheck.enabled = false
-# 中央受理までcursor確定を待ち、同期前の停止では残存原本から再読取する。
+# ディスクへ渡したログはバッファから再送する。
 acknowledgements.enabled = true
 batch.timeout_secs = 1
 buffer.type = "disk"
 buffer.max_size = 268435488
+buffer.when_full = "block"
+request.headers.Content-Type = "application/stream+json"
+
+# 死活確認の原本はjournalに残る。メモリバッファを使い、ディスク書き込み時点で
+# 配送済みになることを避けて、要約を含むHTTP要求の受理まで原本のcursorを保留する。
+[sinks.probe_central]
+type = "http"
+inputs = ["probe_output._unmatched", "probe_period"]
+uri = "http://log-router:8080/insert/jsonline?_time_field=timestamp&_msg_field=message&_stream_fields=host,project,service"
+method = "post"
+encoding.codec = "json"
+framing.method = "newline_delimited"
+compression = "gzip"
+healthcheck.enabled = false
+acknowledgements.enabled = true
+batch.timeout_secs = 1
+buffer.type = "memory"
 buffer.when_full = "block"
 request.headers.Content-Type = "application/stream+json"
 

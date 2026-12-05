@@ -342,3 +342,17 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 		rmSync(dir, { recursive: true, force: true });
 	}
 });
+
+test(
+  "要約の中央受理まで原本を保持し、中断後に再送する",
+  {
+    skip: !(process.env.VECTOR_BIN && process.env.VICTORIA_LOGS_BIN),
+  },
+  async () => {
+    const { checkProbeReplay } = await import("./log-probe-replay.mjs");
+    await checkProbeReplay(
+      process.env.VECTOR_BIN,
+      process.env.VICTORIA_LOGS_BIN,
+    );
+  },
+);

@@ -39,11 +39,10 @@
 
 ## タスク一覧（自動生成 / 全 29 件）
 
-### open（未完） — 10 件
+### open（未完） — 9 件
 
 | タスク                                                                                                   | タイトル                                                             | 判定 | 依存                                          |
 | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---- | --------------------------------------------- |
-| [task-261206040145-frontend-probe-summary](./task-261206040145-frontend-probe-summary/task.md)           | フロントエンドの正常な死活確認ログをVectorで集約する                 | —    | —                                             |
 | [task-261206040145-python-probe-logs](./task-261206040145-python-probe-logs/task.md)                     | Python APIの死活確認ログを安全に分類し正常応答を集約する             | —    | —                                             |
 | [task-261206040145-voicevox-probe-summary](./task-261206040145-voicevox-probe-summary/task.md)           | VOICEVOXの死活確認ログを音声生成の記録設定に合わせて集約する         | —    | `task-261206040145-frontend-probe-summary`    |
 | [task-261206040146-python-registration-summary](./task-261206040146-python-registration-summary/task.md) | PythonサービスのConsul再登録ログを状態変化と定期要約にまとめる       | —    | —                                             |
@@ -54,7 +53,7 @@
 | [task-261206040148-conversation-log-guide](./task-261206040148-conversation-log-guide/task.md)           | 字幕と返答音声の不調をログで切り分ける手順を整える                   | —    | `task-261206040147-rtc-connection-log-events` |
 | [task-261206040148-operations-log-guide](./task-261206040148-operations-log-guide/task.md)               | サービス探索とログ収集の障害を切り分ける手順を整える                 | —    | —                                             |
 
-### done（完了） — 19 件
+### done（完了） — 20 件
 
 | タスク                                                                                                               | タイトル                                               | 判定    | 依存                                                                                                                                                                                                                                                                                                                                             |
 | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -77,5 +76,6 @@
 | [task-261017221327-go-panic-source-location](./task-261017221327-go-panic-source-location/task.md)                   | Goの回復したpanicに安全な発生位置を残す                | ✅ PASS | `task-261017221322-websocket-close-diagnostics`, `task-261017221324-pipeline-runtime-causes`                                                                                                                                                                                                                                                     |
 | [task-261018011035-synthesis-keepalive-investigation](./task-261018011035-synthesis-keepalive-investigation/task.md) | 音声合成WebSocketの生存確認タイムアウトを調査する      | ✅ PASS | —                                                                                                                                                                                                                                                                                                                                                |
 | [task-261122183845-update-log-directory-guide](./task-261122183845-update-log-directory-guide/task.md)               | サーバーのログディレクトリから現行の検索手順を案内する | ✅ PASS | —                                                                                                                                                                                                                                                                                                                                                |
+| [task-261206040145-frontend-probe-summary](./task-261206040145-frontend-probe-summary/task.md)                       | フロントエンドの正常な死活確認ログをVectorで集約する   | ✅ PASS | —                                                                                                                                                                                                                                                                                                                                                |
 
 <!-- AUTOGEN:tasks END -->

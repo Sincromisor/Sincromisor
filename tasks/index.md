@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 10 件 / blocked 3 件）
+## 進行中タスク（open 9 件 / blocked 3 件）
 
-### open（未完） — 10 件
+### open（未完） — 9 件
 
 | カテゴリ                                              | タスク                                                                                                                       | タイトル                                                             | 依存状況                                             |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------- |
-| [failure-diagnostics](./failure-diagnostics/index.md) | [task-261206040145-frontend-probe-summary](./failure-diagnostics/task-261206040145-frontend-probe-summary/task.md)           | フロントエンドの正常な死活確認ログをVectorで集約する                 | なし（着手可）                                       |
 | [failure-diagnostics](./failure-diagnostics/index.md) | [task-261206040145-python-probe-logs](./failure-diagnostics/task-261206040145-python-probe-logs/task.md)                     | Python APIの死活確認ログを安全に分類し正常応答を集約する             | なし（着手可）                                       |
-| [failure-diagnostics](./failure-diagnostics/index.md) | [task-261206040145-voicevox-probe-summary](./failure-diagnostics/task-261206040145-voicevox-probe-summary/task.md)           | VOICEVOXの死活確認ログを音声生成の記録設定に合わせて集約する         | `task-261206040145-frontend-probe-summary` (open)    |
+| [failure-diagnostics](./failure-diagnostics/index.md) | [task-261206040145-voicevox-probe-summary](./failure-diagnostics/task-261206040145-voicevox-probe-summary/task.md)           | VOICEVOXの死活確認ログを音声生成の記録設定に合わせて集約する         | 解決済み（着手可）                                   |
 | [failure-diagnostics](./failure-diagnostics/index.md) | [task-261206040146-python-registration-summary](./failure-diagnostics/task-261206040146-python-registration-summary/task.md) | PythonサービスのConsul再登録ログを状態変化と定期要約にまとめる       | なし（着手可）                                       |
 | [failure-diagnostics](./failure-diagnostics/index.md) | [task-261206040146-shell-registration-summary](./failure-diagnostics/task-261206040146-shell-registration-summary/task.md)   | シェルのConsul登録ログに重大度を付けて正常な再登録をまとめる         | なし（着手可）                                       |
 | [failure-diagnostics](./failure-diagnostics/index.md) | [task-261206040147-observer-delivery-summary](./failure-diagnostics/task-261206040147-observer-delivery-summary/task.md)     | ログ配送の正常時出力をまとめて収集異常を重大度で検索できるようにする | なし（着手可）                                       |
@@ -40,7 +39,7 @@
 | [design-documents](./design-documents/index.md)                             | 0    | 0      | 10   | 10   |
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
-| [failure-diagnostics](./failure-diagnostics/index.md)                       | 10   | 0      | 19   | 29   |
+| [failure-diagnostics](./failure-diagnostics/index.md)                       | 9    | 0      | 20   | 29   |
 | [frontend](./frontend/index.md)                                             | 0    | 0      | 65   | 65   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |

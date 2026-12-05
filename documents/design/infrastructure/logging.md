@@ -106,6 +106,12 @@ JSONと構造付きテキストを展開し、認識不能な本文も保持す�
 0.60.0は環境変数展開が既定で無効のため、固定設定のプロジェクト条件を展開するフラグを明示する。
 Vectorへ認証情報や業務サービスの環境変数を渡さない。
 
+### 死活確認の集約
+
+VectorはDockerのサービス名とクエリを含む要求先を照合する。フロントエンドは `sincro-frontend` の `GET /api/v1/Frontend/statuses` が対象である。
+中央では `event=health_probe`、`probe_target=Frontend`、`container_id` で検索する。非2xxは `outcome=failure`、復旧は `recovered`、直前の状態が不明な最初の成功は `unknown` とし、各応答の `http_status` を残す。状態は収集再開時と1時間の無通信で失効する。
+連続した成功は収集側の時計で5分ごとに `outcome=summary` として送る。`success_count` は個別記録を除いた件数、`period_start` と `period_end` は最初と最後の原本の発生時刻である。要求属性は要約へ渡さない。再送により同じ原本が複数回計上される場合がある。HTTP 400など再試行できない拒否は破棄として監視する。
+
 ### Consul経由の投入
 
 Vectorは内部の`http://log-router:8080/insert/jsonline`へJSONLを送り、時刻・本文・ストリームのクエリ引数を保持する。
@@ -125,12 +131,12 @@ bandogのDNS確認は少なくとも1台の正常なサービスの存在を示�
 
 これは従来の`local`ドライバーからの保存方式の変更である。コンテナの再作成が必要で、旧local原本は新入力へ自動移行しない。必要な旧ログは再作成前に管理者が`docker compose logs`等で非公開領域へ退避する。
 
-| 境界                                   | 保持・回収と限界                                                                                                                |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| プロセスからDockerの4MiBメモリバッファ | 満杯時は捨てる。Dockerに破棄数の公開指標がないため`docker_buffer_unmeasured`、`loss_count=null`で未計測とする。0件保証はしない  |
-| ホストjournal原本                      | 永続保存を前提とし、停止済み・削除済みコンテナ、残存世代を再読取する。journaldの容量・レート制限・ホスト故障より前には戻れない  |
-| Vectorの送信待ち                       | `vector-data`内の約256MiBディスクバッファ。満杯時は入力を待たせ、原本に保持する。同期前の強制終了は原本から再読取する           |
-| 中央受理                               | HTTP ACKを受けてnative cursorを確定する。受理応答やcursorの同期前に停止すると重複し得る。中央受理は別ホストへの複製を意味しない |
+| 境界                                   | 保持・回収と限界                                                                                                                                                                                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| プロセスからDockerの4MiBメモリバッファ | 満杯時は捨てる。Dockerに破棄数の公開指標がないため`docker_buffer_unmeasured`、`loss_count=null`で未計測とする。0件保証はしない                                                                                                                           |
+| ホストjournal原本                      | 永続保存を前提とし、停止済み・削除済みコンテナ、残存世代を再読取する。journaldの容量・レート制限・ホスト故障より前には戻れない                                                                                                                           |
+| Vectorの送信待ち                       | `vector-data`内の約256MiBディスクバッファ。満杯時は入力を待たせ、原本に保持する。同期前の強制終了は原本から再読取する                                                                                                                                    |
+| 中央受理                               | 通常ログはディスクバッファへの引き渡しで入力を確定し、バッファから中央へ再送する。死活確認ログは専用のメモリバッファを経由し、HTTP受理後に原本のcursorを確定する。受理応答やcursorの同期前に停止すると重複し得る。中央受理は別ホストへの複製を意味しない |
 
 短時間コンテナの起動順を特別扱いしない。`host_journal`の入力名と`vector-data`を維持し、起動時は確定cursorから読む。Vectorの終了待機60秒に対しComposeは70秒待つ。`journal_cursor`と`journal_boot_id`、`host`で同じ原本の再送を識別できる。コンテナ再作成によるID変更を本文の連番と混同しない。厳密に一度だけの保存は約束しない。
 
@@ -157,7 +163,7 @@ Vectorはjournalの読取権限を持ち、observerは共有状態と配送指�
 `node --test scripts/tests/log-collector.test.mjs`は人工ログだけの隔離Composeを使う。
 `node --test scripts/tests/log-diagnostics.test.mjs`はGoの実WebSocket代役とPythonのHTTP合成・配送失敗代役から本番JSONLを生成し、同じjournal入力・Vector設定・VictoriaLogs検索へ通す。本文無効で切断原因、再接続、未受信・破棄件数、合成後の配送失敗を確認する。保存は専用tmpfsで、既存のサービス・ボリュームを変更しない。複数ホスト間の到達や実GPU推論はこの試験の対象外。
 
-2026-09-22に[Docker journald](https://docs.docker.com/engine/logging/drivers/journald/)、[非同期ログの破棄条件](https://docs.docker.com/engine/logging/configure/)、[Vector HTTP送信](https://vector.dev/docs/reference/configuration/sinks/http/)を確認した。2026-10-24に再確認した固定版の[journal入力実装](https://github.com/vectordotdev/vector/blob/v0.60.0/src/sources/journald.rs)はinclude条件をORで評価し、中央受理後にcursorを更新する。
+2026-09-22に[Docker journald](https://docs.docker.com/engine/logging/drivers/journald/)、[非同期ログの破棄条件](https://docs.docker.com/engine/logging/configure/)、[Vector HTTP送信](https://vector.dev/docs/reference/configuration/sinks/http/)を確認した。2026-10-24に再確認した固定版の[journal入力実装](https://github.com/vectordotdev/vector/blob/v0.60.0/src/sources/journald.rs)はinclude条件をORで評価し、入力バッチの配送確認後にcursorを更新する。通常ログと死活確認ログの確認時点は上表のとおりである。
 
 ## PythonのJSONL出力
 
