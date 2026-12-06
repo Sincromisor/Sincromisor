@@ -20,6 +20,7 @@ const room = {
     background: "room",
     lighting: roomLight,
     contactShadow: true,
+    upperBodyShadows: false,
 } as const;
 const lowAmbient = { ...roomLight, ambientIntensity: 0.65 };
 
@@ -38,11 +39,19 @@ export const conversationScenes = [
         },
     },
     {
+        ...room,
+        id: "room-shadow",
+        label: "室内・上半身に落ち影",
+        lighting: lowAmbient,
+        upperBodyShadows: true,
+    },
+    {
         id: "obs",
         label: "OBS用・背景透過",
         background: "transparent",
         lighting: roomLight,
         contactShadow: false,
+        upperBodyShadows: false,
     },
 ] as const;
 

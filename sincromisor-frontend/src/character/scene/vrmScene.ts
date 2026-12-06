@@ -10,6 +10,7 @@ import { type ConversationSceneId, resolveConversationScene } from "./conversati
 import { VRMCamera } from "./vrmCamera";
 import { VrmContactShadow } from "./vrmContactShadow";
 import { VRMLight } from "./vrmLight";
+import { VrmUpperBodyShadows } from "./vrmUpperBodyShadows";
 
 /** ページの配置先とVRM設定。診断通知先はキャラクター管理へそのまま渡す。 */
 export type VRMSceneOptions = {
@@ -38,6 +39,7 @@ export class VRMScene {
     protected readonly scene: Scene;
     protected readonly renderer: WebGLRenderer;
     private readonly contactShadow?: VrmContactShadow;
+    private readonly upperBodyShadows?: VrmUpperBodyShadows;
     private conversationScene?: ReturnType<typeof resolveConversationScene>;
     private readonly gridHelper: GridHelper;
     private readonly vrmCharacterManager: VRMCharacterManager;
@@ -57,7 +59,14 @@ export class VRMScene {
         this.gridHelper = new GridHelper(10, 10);
         this.gridHelper.visible = !options.indoorScene;
         this.scene.add(this.gridHelper);
+        // アルファ付きキャンバスを背景と会話表示に重ねる。
+        this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
         if (options.indoorScene) {
+            this.upperBodyShadows = new VrmUpperBodyShadows(
+                this.vrmLight.light,
+                this.scene,
+                this.renderer,
+            );
             this.contactShadow = new VrmContactShadow();
             this.scene.add(this.contactShadow);
             this.setConversationScene("room");
@@ -73,12 +82,15 @@ export class VRMScene {
             retainVrmUrl: options.retainVrmUrl,
             onThumbnailLoaded: options.onThumbnailLoaded,
             loadSignal: options.loadSignal,
-            onModelBounds: this.contactShadow?.fitModel.bind(this.contactShadow),
+            onModelBounds: options.indoorScene
+                ? (vrm, bounds) => {
+                      this.contactShadow?.fitModel(vrm, bounds);
+                      this.upperBodyShadows?.fitModel(vrm, bounds);
+                  }
+                : undefined,
             enableInitialUpperBodyFraming: options.enableInitialUpperBodyFraming,
         });
 
-        // レンダラーを設定する。背景透過にして UI オーバーレイ（chat/telop/debug）と重ねる。
-        this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
         this.renderer.setSize(
             positiveDimensionOrDefault(options.canvasRoot.clientWidth, window.innerWidth),
             positiveDimensionOrDefault(options.canvasRoot.clientHeight, window.innerHeight),
@@ -205,6 +217,7 @@ export class VRMScene {
         this.conversationScene = scene;
         this.vrmLight.applyLighting(scene.lighting, this.scene);
         this.contactShadow.material.visible = scene.contactShadow;
+        this.upperBodyShadows?.setEnabled(scene.upperBodyShadows, scene.lighting.direction);
     }
 
     setCharacterMotionTuning(tuning: Partial<CharacterMotionTuning>): void {
