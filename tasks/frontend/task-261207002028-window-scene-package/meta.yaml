@@ -1,0 +1,14 @@
+id: task-261207002028-window-scene-package
+title: 窓辺の素材と環境表現を標準の背景パッケージに移す
+category: frontend
+status: open
+depends_on:
+  - task-261207002027-scene-package-runtime
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-07
+closed_at: null
+legacy_ids: []

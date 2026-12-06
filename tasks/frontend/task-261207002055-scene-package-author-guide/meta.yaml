@@ -1,0 +1,16 @@
+id: task-261207002055-scene-package-author-guide
+title: 同じ作例で背景の作成・個人追加・管理者配布を通して確認する
+category: frontend
+status: open
+depends_on:
+  - task-261207002028-window-scene-package
+  - task-261207002054-scene-package-catalog
+  - task-261207002055-scene-package-library
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-07
+closed_at: null
+legacy_ids: []

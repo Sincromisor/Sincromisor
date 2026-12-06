@@ -1,0 +1,14 @@
+id: task-261207002054-scene-package-import
+title: 利用者の背景パッケージを検証してブラウザーに保存する
+category: frontend
+status: open
+depends_on:
+  - task-261207002027-scene-package-format
+superseded_by: null
+review: APPROVED
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-07
+closed_at: null
+legacy_ids: []

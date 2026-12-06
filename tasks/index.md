@@ -4,7 +4,19 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 3 件）
+## 進行中タスク（open 7 件 / blocked 3 件）
+
+### open（未完） — 7 件
+
+| カテゴリ                        | タスク                                                                                                          | タイトル                                                   | 依存状況                                                                                                                                            |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [frontend](./frontend/index.md) | [task-261207002027-scene-package-format](./frontend/task-261207002027-scene-package-format/task.md)             | 背景シーンパッケージの形式と読み込み検証を定める           | なし（着手可）                                                                                                                                      |
+| [frontend](./frontend/index.md) | [task-261207002027-scene-package-runtime](./frontend/task-261207002027-scene-package-runtime/task.md)           | 会話画面のシーン選択と描画をパッケージから解決する         | `task-261207002027-scene-package-format` (open)                                                                                                     |
+| [frontend](./frontend/index.md) | [task-261207002028-window-scene-package](./frontend/task-261207002028-window-scene-package/task.md)             | 窓辺の素材と環境表現を標準の背景パッケージに移す           | `task-261207002027-scene-package-runtime` (open)                                                                                                    |
+| [frontend](./frontend/index.md) | [task-261207002054-scene-package-catalog](./frontend/task-261207002054-scene-package-catalog/task.md)           | 管理者が静的カタログで背景を全利用者へ配布できるようにする | `task-261207002027-scene-package-format` (open), `task-261207002027-scene-package-runtime` (open)                                                   |
+| [frontend](./frontend/index.md) | [task-261207002054-scene-package-import](./frontend/task-261207002054-scene-package-import/task.md)             | 利用者の背景パッケージを検証してブラウザーに保存する       | `task-261207002027-scene-package-format` (open)                                                                                                     |
+| [frontend](./frontend/index.md) | [task-261207002055-scene-package-author-guide](./frontend/task-261207002055-scene-package-author-guide/task.md) | 同じ作例で背景の作成・個人追加・管理者配布を通して確認する | `task-261207002028-window-scene-package` (open), `task-261207002054-scene-package-catalog` (open), `task-261207002055-scene-package-library` (open) |
+| [frontend](./frontend/index.md) | [task-261207002055-scene-package-library](./frontend/task-261207002055-scene-package-library/task.md)           | 設定画面から個人の背景を追加・選択・削除できるようにする   | `task-261207002027-scene-package-runtime` (open), `task-261207002054-scene-package-import` (open)                                                   |
 
 ### blocked（停止中） — 3 件
 
@@ -14,7 +26,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 806 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 813 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -26,7 +38,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 0    | 0      | 82   | 83   |
+| [frontend](./frontend/index.md)                                             | 7    | 0      | 82   | 90   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

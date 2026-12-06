@@ -1,0 +1,15 @@
+id: task-261207002054-scene-package-catalog
+title: 管理者が静的カタログで背景を全利用者へ配布できるようにする
+category: frontend
+status: open
+depends_on:
+  - task-261207002027-scene-package-format
+  - task-261207002027-scene-package-runtime
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-07
+closed_at: null
+legacy_ids: []
