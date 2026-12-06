@@ -19,6 +19,7 @@ export type SincroAppSettingKey =
     | "windowMonth"
     | "windowHour"
     | "windowWeather"
+    | "windowQuality"
     | "enableCharacter"
     | "enableTalk"
     | "muteMicrophone"
@@ -95,6 +96,7 @@ export const defaultSincroAppSettings: SincroAppSettings = {
     windowMonth: "live",
     windowHour: "live",
     windowWeather: "sunny",
+    windowQuality: "auto",
     characterMotionScale: 0.72,
     sincroPoseRetargetScale: 0.68,
     characterEyeTrackingScale: 0.68,
@@ -181,6 +183,7 @@ export const defaultSincroAppSettingsDisabledState: Record<SincroAppSettingKey, 
     windowMonth: false,
     windowHour: false,
     windowWeather: false,
+    windowQuality: false,
     characterMotionScale: false,
     sincroPoseRetargetScale: false,
     characterEyeTrackingScale: false,

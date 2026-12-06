@@ -5,7 +5,11 @@ export type WindowSettings = {
     windowMonth: number | "live";
     windowHour: number | "live";
     windowWeather: WindowWeather;
+    windowQuality: (typeof windowQualityModes)[number];
 };
+
+/** 自動判定・手動指定を区別して保存する窓辺の描画品質。 */
+export const windowQualityModes = ["auto", "rich", "light", "still"] as const;
 
 /** 設定欄と保存形式で共用する天候の識別子。 */
 export const windowWeatherTypes = ["sunny", "cloudy", "rain", "snow"] as const;
@@ -35,7 +39,10 @@ const weatherLight = {
 };
 
 /** 月・時刻・天候から背景と人物が共有する光を求める。時計の参照も乱数の生成も行わない。 */
-export function resolveWindowEnvironment(settings: WindowSettings, localTime: Date) {
+export function resolveWindowEnvironment(
+    settings: Omit<WindowSettings, "windowQuality">,
+    localTime: Date,
+) {
     const month = settings.windowMonth === "live" ? localTime.getMonth() + 1 : settings.windowMonth;
     const hour = settings.windowHour === "live" ? localTime.getHours() : settings.windowHour;
     const { season, hue } = months[month - 1];

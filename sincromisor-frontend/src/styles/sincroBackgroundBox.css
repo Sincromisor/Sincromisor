@@ -1,3 +1,5 @@
+@import "./windowWeather.css";
+
 div#sincroBackgroundBox {
     width: 100%;
     height: 100%;
@@ -35,6 +37,9 @@ div#sincroBackgroundBox {
 }
 .windowBackdropArt {
     position: absolute;
+    --room: url("/images/scenes/window-room.webp");
+    --sunlit-room: url("/images/scenes/window-sunlight.webp");
+    --far-layer: block;
     width: max(100cqw, 177.69cqh);
     aspect-ratio: 1672 / 941;
     top: 50%;
@@ -62,18 +67,6 @@ div#sincroBackgroundBox {
     background: rgb(255 149 89 / var(--window-dusk));
     opacity: var(--window-glass-light);
 }
-.windowBackdropArt[data-weather="rain"] .windowBackdropView::after {
-    background:
-        radial-gradient(ellipse 2px 4px at 23% 36%, #d7edffb0 45%, transparent 75%) 0 0 / 31px 47px,
-        radial-gradient(ellipse 1px 5px at 73% 63%, #cce5ffd9 30%, transparent 90%) 0 0 / 47px 39px,
-        #68788742;
-}
-.windowBackdropArt[data-weather="snow"] .windowBackdropView::after {
-    background:
-        radial-gradient(circle at 22% 32%, #fff 1.6px, transparent 2.8px) 0 0 / 39px 49px,
-        radial-gradient(circle at 72% 58%, #fff9 0.9px, transparent 2px) 0 0 / 27px 33px,
-        linear-gradient(0deg, #f2f7ffde, #eff7ff30 37%);
-}
 .windowBackdropArt::before,
 .windowBackdropArt::after {
     content: "";
@@ -81,22 +74,22 @@ div#sincroBackgroundBox {
     inset: 0;
 }
 .windowBackdropArt::before {
-    background: url("/images/scenes/window-room.webp") center / 100% 100% no-repeat;
+    background: var(--room) center / 100% 100% no-repeat;
     filter: brightness(var(--window-room-brightness));
 }
 .windowBackdropArt::before { z-index: 1; }
+.windowBackdropArt[data-sunlit="true"]::before { background-image: var(--sunlit-room); }
 .windowBackdropArt::after {
     z-index: 2;
     background:
-        radial-gradient(ellipse at 9% 30%, rgb(255 227 164 / var(--window-sun)), transparent 70%),
         radial-gradient(ellipse at 98% 80%, rgb(255 184 109 / var(--window-lamp)), transparent 74%);
 }
 
-/* 原画の昼光から抽出した木漏れ日を、晴れて窓から光が入る時間だけ壁に重ねる。 */
+/* 朝夕は原画全体を重ね、窓枠・カーテン・棚に当たる光も壁と一緒に変化させる。 */
 .windowSunlight {
     position: absolute;
     inset: 0;
     z-index: 2;
-    background: url("/images/scenes/window-sunlight.webp") center / 100% 100% no-repeat;
+    background: var(--sunlit-room) center / 100% 100% no-repeat;
     opacity: var(--window-daylight);
 }
