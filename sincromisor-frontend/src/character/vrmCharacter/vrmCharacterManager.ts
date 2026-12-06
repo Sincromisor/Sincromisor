@@ -40,6 +40,7 @@ import type { VRMDiagnostics } from "./vrmDiagnostics";
 import { applyInitialUpperBodyFraming } from "./vrmInitialUpperBodyFraming";
 import { loadVrmModel } from "./vrmModelLoader";
 import { createVrmModelRuntime } from "./vrmModelRuntime";
+import { getVrmPortrait, type PrepareVrmPortrait } from "./vrmPortraitImage";
 
 /** VRM読込・表示設定と、呼び出し側が所有する任意の診断通知先。 */
 export type VRMCharacterManagerOptions = {
@@ -49,12 +50,7 @@ export type VRMCharacterManagerOptions = {
     vrmUrl: string;
     /** 読込終端で呼ぶ冪等な終了通知を返す。外部URLの場合は省略できる。 */
     retainVrmUrl?: (url: string) => () => void;
-    /** 読込元URLと、画像が現在の描画モデルに属するかを判定する関数を通知する。 */
-    onThumbnailLoaded?: (
-        thumbnailImage: HTMLImageElement | undefined,
-        isCurrent: () => boolean,
-        modelUrl: string,
-    ) => void;
+    preparePortrait?: PrepareVrmPortrait;
     loadSignal?: AbortSignal;
     enableInitialUpperBodyFraming?: boolean;
     /** 採用するモデルとワールド座標の境界を床影の配置へ通知する。 */
@@ -91,8 +87,8 @@ export class VRMCharacterManager {
     private poseComposer = new SincroVrmPoseComposerService();
     private latestBehaviorSnapshot?: CharacterBehaviorSnapshot;
     private motionElapsedSeconds = 0;
-    // VRMロード完了後、UI層へthumbnailImageを通知するためのフック。
-    private readonly onThumbnailLoaded?: VRMCharacterManagerOptions["onThumbnailLoaded"];
+    /** 採用前に画像を準備し、モデル交換の成功後に表示へ反映する。 */
+    private readonly preparePortrait?: PrepareVrmPortrait;
     private readonly diagnostics?: VRMDiagnostics;
     private readonly onModelBounds?: VRMCharacterManagerOptions["onModelBounds"];
     private readonly enableInitialUpperBodyFraming: boolean;
@@ -107,7 +103,7 @@ export class VRMCharacterManager {
         this.diagnostics = options.diagnostics;
         this.scene = options.scene;
         this.vrmCamera = options.vrmCamera;
-        this.onThumbnailLoaded = options.onThumbnailLoaded;
+        this.preparePortrait = options.preparePortrait;
         this.retainVrmUrl = options.retainVrmUrl;
         this.enableInitialUpperBodyFraming = options.enableInitialUpperBodyFraming ?? false;
         this.onModelBounds = options.onModelBounds;
@@ -132,9 +128,30 @@ export class VRMCharacterManager {
         try {
             gltf = await loadVrmModel(url);
             if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
-            this.attachLoadedVrm(gltf, isCurrent, url);
+            const candidate: unknown = gltf.userData.vrm;
+            if (!isLoadedVrm(candidate))
+                throw new Error("Loaded GLTF does not contain a VRM instance.");
+            let showPortrait: (() => void) | undefined;
+            try {
+                // 同じモデルで再開始しても、採用済み画像の保存は続けられる。
+                const portraitIsCurrent = () => (adopted ? this.vrm === candidate : isCurrent());
+                showPortrait = await this.preparePortrait?.(
+                    () => getVrmPortrait(candidate),
+                    portraitIsCurrent,
+                    url,
+                );
+            } catch (error) {
+                frontendLogger.warn("Failed to prepare VRM portrait.", { error });
+            }
+            if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
+            this.attachLoadedVrm(gltf, candidate, isCurrent);
             this.activeUrl = url;
             adopted = true;
+            try {
+                showPortrait?.();
+            } catch (error) {
+                frontendLogger.warn("Failed to display VRM portrait.", { error });
+            }
             frontendLogger.diagnostic("model", "ready");
         } catch (error) {
             if (gltf && !adopted) VRMUtils.deepDispose(gltf.scene);
@@ -145,10 +162,7 @@ export class VRMCharacterManager {
         }
     }
 
-    private attachLoadedVrm(gltf: GLTF, isCurrent: () => boolean, modelUrl: string): void {
-        const candidate: unknown = gltf.userData.vrm;
-        if (!isLoadedVrm(candidate))
-            throw new Error("Loaded GLTF does not contain a VRM instance.");
+    private attachLoadedVrm(gltf: GLTF, candidate: VRM, isCurrent: () => boolean): void {
         // 候補側の変換器と合成器も新規に作り、準備失敗で旧モデルの内部状態を壊さない。
         const next = createVrmModelRuntime({
             vrm: candidate,
@@ -169,14 +183,6 @@ export class VRMCharacterManager {
         this.diagnostics?.onAvatarMotionProfile?.(
             profile ? toMinimalAvatarMotionProfile(profile) : undefined,
         );
-        const thumbnail =
-            candidate.meta.metaVersion === "1"
-                ? (candidate.meta.thumbnailImage ?? undefined)
-                : undefined;
-        let adopted = false;
-        // 採用後の画像は要求世代ではなく表示中モデルへ結び、同一モデル再開始でも有効に保つ。
-        const thumbnailIsCurrent = () => (adopted ? this.vrm === candidate : isCurrent());
-        this.onThumbnailLoaded?.(thumbnail, thumbnailIsCurrent, modelUrl);
         if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
         if (this.enableInitialUpperBodyFraming || this.onModelBounds) {
             candidate.scene.updateMatrixWorld(true);
@@ -188,7 +194,6 @@ export class VRMCharacterManager {
         const previous = this.vrm;
         this.scene.add(candidate.scene);
         Object.assign(this, next);
-        adopted = true;
         this.motionSeries = undefined;
         this.lastMotionTimeMs = undefined;
         // 交換が成功するまで旧シーンと制御を保持し、その後だけ旧GPU資源を解放する。

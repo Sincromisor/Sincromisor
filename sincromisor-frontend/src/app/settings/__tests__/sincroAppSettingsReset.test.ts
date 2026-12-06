@@ -43,6 +43,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
             await waiting.promise;
             cacheData.set(new URL(key, href).href, value);
         }),
+        match: async (key: string) => cacheData.get(new URL(key, href).href),
         keys: async () => [...cacheData.keys()].map((url) => new Request(url)),
         delete: vi.fn(async (request: Request) => cacheData.delete(request.url)),
     };
@@ -73,6 +74,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
     expect(reload).not.toHaveBeenCalled();
 
     const files = new DialogVrmFileService();
+    await files.loadVrmFileBlob();
     const writing = files.saveVrmThumbnailBlob(new Blob(["thumbnail"]));
     await putStarted.promise;
     confirm.mockReturnValue(true);

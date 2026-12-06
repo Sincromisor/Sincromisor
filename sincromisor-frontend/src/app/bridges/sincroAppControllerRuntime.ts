@@ -84,12 +84,11 @@ export function createSincroAppRuntimeBundle(params: {
             isVREnabled: () => settingsModel.getSetting("enableVR"),
             isInspectorEnabled: () => settingsModel.getSetting("enableInspector"),
             loadVrmThumbnailBlob: () => dialogManager.loadVrmThumbnailBlob(),
-            saveVrmThumbnailBlob: async (blob) => {
-                await dialogManager.saveVrmThumbnailBlob(blob);
+            saveVrmThumbnailBlob: async (blob, isCurrent) => {
+                await dialogManager.saveVrmThumbnailBlob(blob, isCurrent);
             },
             getSelectedVrmUrl: () => dialogManager.getSelectedVrmUrl(),
             setVrmModelStatus: (text) => dialogManager.setVrmModelStatus(text),
-            clearVrmThumbnailCache: () => dialogManager.clearVrmThumbnailCache(),
             retainVrmUrl: (url) => dialogManager.retainVrmUrl(url),
             waitForVrmSelection: () => dialogManager.waitForVrmSelection(),
         },

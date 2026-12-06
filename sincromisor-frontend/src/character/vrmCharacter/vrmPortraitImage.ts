@@ -5,6 +5,13 @@ import { captureVrmFace, PORTRAIT_SIZE } from "./vrmFacePortrait";
 /** Blobは表示・保存用。変換できない内蔵画像はローダー所有のURLのまま表示できる。 */
 export type VrmPortraitImage = Blob | string | undefined;
 
+/** 保存画像がある場合は取得を省き、候補の採用成功後にだけ呼ぶ表示処理を返す。 */
+export type PrepareVrmPortrait = (
+    readPortrait: () => Promise<VrmPortraitImage>,
+    isCurrent: () => boolean,
+    modelUrl: string,
+) => Promise<(() => void) | undefined>;
+
 /** 採用候補の初期姿勢でアイコンを用意する。撮影失敗時にも利用可能な作者の画像を返す。 */
 export async function getVrmPortrait(vrm: VRM): Promise<VrmPortraitImage> {
     const image = vrm.meta.metaVersion === "1" ? vrm.meta.thumbnailImage : undefined;

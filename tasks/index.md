@@ -4,13 +4,7 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 1 件 / blocked 3 件）
-
-### open（未完） — 1 件
-
-| カテゴリ                        | タスク                                                                                              | タイトル                                                                  | 依存状況           |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------ |
-| [frontend](./frontend/index.md) | [task-261206211419-vrm-upload-chat-icon](./frontend/task-261206211419-vrm-upload-chat-icon/task.md) | アップロードしたVRMの顔アイコンを初回表示時に反映し、次回起動時に復元する | 解決済み（着手可） |
+## 進行中タスク（open 0 件 / blocked 3 件）
 
 ### blocked（停止中） — 3 件
 
@@ -32,7 +26,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 1    | 0      | 73   | 75   |
+| [frontend](./frontend/index.md)                                             | 0    | 0      | 74   | 75   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

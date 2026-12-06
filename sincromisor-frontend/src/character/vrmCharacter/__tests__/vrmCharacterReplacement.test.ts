@@ -64,7 +64,7 @@ async function setup() {
         scene,
         vrmCamera: {} as VRMCamera,
         vrmUrl: "A",
-        onThumbnailLoaded: thumbnails,
+        preparePortrait: thumbnails,
     });
     const a = model("A");
     requests[0]?.success(a);
@@ -93,10 +93,10 @@ it("同一モデルを再利用し、交換成功まで旧モデル・制御を�
     expect(thumbnailIsCurrent()).toBe(false);
 });
 
-it.each(["network", "controls", "thumbnail"])(
+it.each(["network", "controls"])(
     "%s失敗でも旧モデル・旧制御を保ち、同じ選択を再試行できる",
     async (failure) => {
-        const { manager, a, thumbnails } = await setup();
+        const { manager, a } = await setup();
         const oldController = manager.headBoneController;
         const replacing = manager.replaceVrm("B");
         const b = model("B");
@@ -105,10 +105,6 @@ it.each(["network", "controls", "thumbnail"])(
             if (failure === "controls")
                 vi.mocked(createVrmModelRuntime).mockImplementationOnce(() => {
                     throw new Error("controls failed");
-                });
-            if (failure === "thumbnail")
-                thumbnails.mockImplementationOnce(() => {
-                    throw new Error("thumbnail failed");
                 });
             requests[1]?.success(b);
         }
@@ -123,6 +119,20 @@ it.each(["network", "controls", "thumbnail"])(
         expect(manager.vrm?.scene.name).toBe("retry");
     },
 );
+
+it("アイコン準備後に採用が失敗すると、前のアイコンを置き換えない", async () => {
+    const { manager, a, thumbnails } = await setup();
+    const show = vi.fn();
+    thumbnails.mockResolvedValueOnce(show);
+    const replacing = manager.replaceVrm("B");
+    vi.mocked(createVrmModelRuntime).mockImplementationOnce(() => {
+        throw new Error("controls failed");
+    });
+    requests[1]?.success(model("B"));
+    await expect(replacing).rejects.toThrow("controls failed");
+    expect(manager.vrm).toBe(a.userData.vrm);
+    expect(show).not.toHaveBeenCalled();
+});
 
 it("BよりCが先に完了してもBを反映せず、不採用モデルを解放する", async () => {
     const { manager } = await setup();

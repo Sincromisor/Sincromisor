@@ -54,7 +54,6 @@ beforeEach(() => {
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     vi.spyOn(DialogVrmFileService.prototype, "loadVrmFileBlob").mockResolvedValue(undefined);
     vi.spyOn(DialogVrmFileService.prototype, "saveVrmFile").mockResolvedValue();
-    vi.spyOn(DialogVrmFileService.prototype, "clearVrmThumbnailCache").mockResolvedValue();
     vi.spyOn(DialogNotificationService.prototype, "writeInfo").mockImplementation(() => {});
     vi.spyOn(DialogNotificationService.prototype, "writeError").mockImplementation(() => {});
     vi.spyOn(DialogNotificationService.prototype, "writePageError").mockImplementation(() => {});
@@ -77,13 +76,17 @@ async function select(controller: DialogVrmStateController, name: string) {
     controller.applySelectedVrmFile(new File([name], name));
     await controller.waitForSelection();
 }
-function load(controller: DialogVrmStateController, url: string, onThumbnailLoaded?: () => void) {
+function load(
+    controller: DialogVrmStateController,
+    url: string,
+    preparePortrait?: () => Promise<undefined>,
+) {
     return new VRMCharacterManager({
         scene: new Scene(),
         vrmCamera: {} as VRMCamera,
         vrmUrl: url,
         retainVrmUrl: (source) => controller.retainVrmUrl(source),
-        onThumbnailLoaded,
+        preparePortrait,
     });
 }
 function loadedModel(): GLTF {
@@ -153,7 +156,7 @@ it.each(["failure", "abort", "attach", "thumbnail", "sync"])(
                 controller,
                 state.getSelectedVrmUrl(),
                 outcome === "thumbnail"
-                    ? () => {
+                    ? async () => {
                           throw new Error("thumbnail failed");
                       }
                     : undefined,
@@ -170,7 +173,8 @@ it.each(["failure", "abort", "attach", "thumbnail", "sync"])(
                         outcome === "abort" ? "AbortError" : "NetworkError",
                     ),
                 );
-            await expect(manager.ready).rejects.toBeDefined();
+            if (outcome === "thumbnail") await manager.ready;
+            else await expect(manager.ready).rejects.toBeDefined();
         }
         expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:vrm-1");
         expect(state.getSelectedVrmUrl()).toBe("blob:vrm-2");
@@ -240,20 +244,54 @@ it("復元の重複要求と復元・保存中の不採用選択からURLを生�
 });
 
 it("旧サムネイルの保存終端を待ってからキャッシュを消し、後着保存で旧画像を戻さない", async () => {
-    vi.mocked(DialogVrmFileService.prototype.clearVrmThumbnailCache).mockRestore();
+    vi.mocked(DialogVrmFileService.prototype.saveVrmFile).mockRestore();
     let finishPut!: () => void;
     const writing = new Promise<void>((resolve) => {
         finishPut = resolve;
     });
-    const cache = { put: vi.fn(() => writing), delete: vi.fn(async () => true) };
+    const cache = {
+        put: vi.fn(() => writing),
+        delete: vi.fn(async () => true),
+        match: async () => undefined,
+    };
     vi.stubGlobal("caches", { open: async () => cache });
     const files = new DialogVrmFileService();
     const saved = files.saveVrmThumbnailBlob(new Blob(["old thumbnail"]));
-    const cleared = files.clearVrmThumbnailCache();
+    const cleared = files.saveVrmFile(new File(["new"], "new.vrm"));
     await vi.waitFor(() => expect(cache.put).toHaveBeenCalledOnce());
     expect(cache.delete).not.toHaveBeenCalled();
     finishPut();
     await saved;
     await cleared;
     expect(cache.delete).toHaveBeenCalledExactlyOnceWith("sincroVrmThumbnail");
+});
+
+it("旧方式の保存モデルを復元して顔を更新し、別タブでの再選択後は後着保存を捨てる", async () => {
+    vi.mocked(DialogVrmFileService.prototype.loadVrmFileBlob).mockRestore();
+    vi.mocked(DialogVrmFileService.prototype.saveVrmFile).mockRestore();
+    const records = new Map<string, Response>([
+        ["sincroVrmFile", new Response("old file")],
+        ["sincroVrmThumbnail", new Response("opaque thumbnail")],
+    ]);
+    vi.stubGlobal("caches", {
+        open: async () => ({
+            match: async (key: string) => records.get(key)?.clone(),
+            put: async (key: string, value: Response) => records.set(key, value),
+            delete: async (key: string) => records.delete(key),
+        }),
+    });
+    const first = new DialogVrmFileService();
+    expect(await (await first.loadVrmFileBlob())?.text()).toBe("old file");
+    expect(await first.loadVrmThumbnailBlob()).toBeUndefined();
+    await first.saveVrmThumbnailBlob(new Blob(["new portrait"]));
+    const next = new DialogVrmFileService();
+    await next.loadVrmFileBlob();
+    expect(await (await next.loadVrmThumbnailBlob())?.text()).toBe("new portrait");
+    await next.saveVrmFile(new File(["another file"], "new.vrm"));
+    await next.saveVrmThumbnailBlob(new Blob(["another portrait"]));
+    await first.saveVrmThumbnailBlob(new Blob(["late"]));
+    expect(await (await next.loadVrmThumbnailBlob())?.text()).toBe("another portrait");
+    expect(await first.loadVrmThumbnailBlob()).toBeUndefined();
+    await next.saveVrmThumbnailBlob(new Blob(["cancelled"]), () => false);
+    expect(await (await next.loadVrmThumbnailBlob())?.text()).toBe("another portrait");
 });

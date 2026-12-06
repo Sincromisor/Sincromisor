@@ -1,120 +1,88 @@
+import type { VrmPortraitImage } from "../../character/vrmCharacter/vrmPortraitImage";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import type { SincroAppController } from "../controller";
 
 const DEFAULT_SYSTEM_ICON_URL = "/images/icon-system.webp";
 
-/** サムネイルの復元・画像読込・変換と自前URLを所有し、旧モデルの後着結果を捨てる。 */
+type PortraitServices = {
+    dialog: Pick<
+        SincroAppController["dialog"],
+        "loadVrmThumbnailBlob" | "saveVrmThumbnailBlob" | "waitForVrmSelection"
+    >;
+    chat: Pick<SincroAppController["chat"], "setSystemIcon">;
+};
+
+/** 選択ごとに顔アイコンを復元・保存し、チャットと履歴が参照するURLを所有する。 */
 export class SincroVrmThumbnailController {
     private generation = 0;
     private released = false;
     private generatedUrl?: string;
+    private hasPortrait = false;
+    private restoring?: Promise<void>;
 
-    constructor(private readonly app: Pick<SincroAppController, "dialog" | "chat">) {}
+    constructor(private readonly app: PortraitServices) {}
 
-    /** 選択変更時点で旧モデルの変換とキャッシュ復元を無効にする。表示中アイコンは反映まで保つ。 */
+    /** 新しい選択が採用されるまで、表示中のモデルとそのアイコンを保つ。 */
     invalidate(): void {
         ++this.generation;
+        this.hasPortrait = false;
     }
 
-    /** 初回キャッシュは、その後のモデル選択・反映がなければ即時表示へ使う。 */
+    /** 開始前の履歴にも保存画像を表示する。直後に開始された場合は同じ復元結果を使う。 */
     restoreCached(): void {
         const generation = this.generation;
-        void this.app.dialog
-            .loadVrmThumbnailBlob()
-            .then((blob) => {
-                if (!blob || !this.isCurrent(generation)) return;
-                this.applyBlob(blob);
-            })
-            .catch((error) => {
-                frontendLogger.warn("Failed to load cached VRM thumbnail.", { error });
-            });
+        this.restoring = (async () => {
+            await this.app.dialog.waitForVrmSelection();
+            if (!this.isCurrent(generation)) return;
+            const blob = await this.app.dialog.loadVrmThumbnailBlob();
+            if (blob && this.isCurrent(generation)) this.display(blob);
+        })().catch((error) => {
+            frontendLogger.warn("Failed to load cached VRM thumbnail.", { error });
+        });
     }
 
-    /** 現在世代の画像だけを表示・保存する。サムネイルなしのモデルは既定アイコンへ戻す。 */
-    update(image: HTMLImageElement | undefined, modelIsCurrent: () => boolean): void {
-        if (!modelIsCurrent()) return;
-        const generation = ++this.generation;
+    /** 撮影中も旧アイコンを表示し、採用側に渡した関数が呼ばれた時だけ置き換える。 */
+    async prepare(
+        readPortrait: () => Promise<VrmPortraitImage>,
+        modelIsCurrent: () => boolean,
+    ): Promise<(() => void) | undefined> {
+        const generation = this.generation;
         const isCurrent = () => this.isCurrent(generation) && modelIsCurrent();
-        if (!image) {
-            if (!isCurrent()) return;
-            this.applyIcon(DEFAULT_SYSTEM_ICON_URL);
-            void this.app.dialog.clearVrmThumbnailCache().catch((error) => {
-                frontendLogger.warn("Failed to clear VRM thumbnail.", { error });
-            });
-            return;
-        }
-        if (!image.complete) {
-            void image
-                .decode()
-                .then(() => {
-                    if (isCurrent()) this.convert(image, isCurrent);
-                })
-                .catch((error) => {
-                    if (!isCurrent()) return;
-                    frontendLogger.warn("Failed to decode VRM thumbnail.", { error });
-                    this.applyIcon(DEFAULT_SYSTEM_ICON_URL);
-                });
-            return;
-        }
-        this.convert(image, isCurrent);
-    }
-
-    private convert(image: HTMLImageElement, isCurrent: () => boolean): void {
-        if (!isCurrent()) return;
-        const width = image.naturalWidth || image.width;
-        const height = image.naturalHeight || image.height;
-        if (!width || !height) {
-            this.applyIcon(DEFAULT_SYSTEM_ICON_URL);
-            return;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext("2d");
-        if (!context) {
-            this.applyIcon(image.src);
-            return;
-        }
+        await this.restoring;
+        if (!isCurrent() || this.hasPortrait) return undefined;
+        let image: VrmPortraitImage;
         try {
-            context.drawImage(image, 0, 0, width, height);
+            image = await readPortrait();
         } catch (error) {
-            frontendLogger.warn("Failed to draw VRM thumbnail image.", { error });
-            this.applyIcon(image.src);
-            return;
+            frontendLogger.warn("Failed to obtain VRM portrait.", { error });
         }
-        canvas.toBlob((blob) => {
+        return () => {
             if (!isCurrent()) return;
-            if (!blob) {
-                this.applyIcon(image.src);
-                return;
+            this.display(image);
+            if (image instanceof Blob && isCurrent()) {
+                void this.app.dialog.saveVrmThumbnailBlob(image, isCurrent).catch((error) => {
+                    frontendLogger.warn("Failed to cache VRM thumbnail.", { error });
+                });
             }
-            void this.app.dialog.saveVrmThumbnailBlob(blob).catch((error) => {
-                frontendLogger.warn("Failed to cache VRM thumbnail.", { error });
-            });
-            this.applyBlob(blob);
-        }, "image/png");
+        };
     }
 
     private isCurrent(generation: number): boolean {
         return !this.released && generation === this.generation;
     }
-    private applyBlob(blob: Blob): void {
-        const url = URL.createObjectURL(blob);
+
+    private display(image: VrmPortraitImage): void {
+        const ownedUrl = image instanceof Blob ? URL.createObjectURL(image) : undefined;
         if (this.generatedUrl) URL.revokeObjectURL(this.generatedUrl);
-        // 同期購読でアプリが解除されても、通知前に登録した自前URLを解放できる。
-        this.generatedUrl = url;
-        this.app.chat.setSystemIcon(url);
+        // 通知でアプリが解除されても自前のURLだけを解放できるよう、先に登録する。
+        this.generatedUrl = ownedUrl;
+        this.hasPortrait = image !== undefined;
+        this.app.chat.setSystemIcon(
+            typeof image === "string" ? image : (ownedUrl ?? DEFAULT_SYSTEM_ICON_URL),
+        );
     }
 
-    private applyIcon(url: string): void {
-        if (url === this.generatedUrl) return;
-        if (this.generatedUrl) URL.revokeObjectURL(this.generatedUrl);
-        // image.srcがBlob URLでも所有権は取得しない。自前生成はapplyBlobだけで記録する。
-        this.generatedUrl = undefined;
-        this.app.chat.setSystemIcon(url);
-    }
-
-    /** アプリ解除後の後着画像を無効にし、自前のアイコンURLだけを解放する。 */
+    /** 解除後の復元・撮影結果を無効にし、表示用に生成したURLを解放する。 */
     release(): void {
         this.released = true;
         this.invalidate();

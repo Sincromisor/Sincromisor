@@ -7,7 +7,7 @@ export type SincroAppDialogFacade = {
     closeDialog(): void;
     showDialog(): void;
     loadVrmThumbnailBlob(): Promise<Blob | undefined>;
-    saveVrmThumbnailBlob(blob: Blob): Promise<void>;
+    saveVrmThumbnailBlob(blob: Blob, isCurrent: () => boolean): Promise<void>;
     getSelectedVrmUrl(): string;
 
     getDialogUiState(): DialogUiState;

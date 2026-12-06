@@ -132,16 +132,12 @@ export class DialogVrmStateController {
         this.emitCurrentState();
     }
 
-    async saveThumbnailBlob(blob: Blob): Promise<void> {
-        await this.vrmFileService.saveVrmThumbnailBlob(blob);
+    async saveThumbnailBlob(blob: Blob, isCurrent: () => boolean): Promise<void> {
+        await this.vrmFileService.saveVrmThumbnailBlob(blob, isCurrent);
     }
 
     async loadThumbnailBlob(): Promise<Blob | undefined> {
         return this.vrmFileService.loadVrmThumbnailBlob();
-    }
-
-    async clearThumbnailCache(): Promise<void> {
-        await this.vrmFileService.clearVrmThumbnailCache();
     }
 
     setDragOver(isDragOver: boolean): void {

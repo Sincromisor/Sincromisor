@@ -1,5 +1,6 @@
 import type { ConversationSceneId } from "../../character/scene/conversationScenes";
 import { VRMScene } from "../../character/scene/vrmScene";
+import type { PrepareVrmPortrait } from "../../character/vrmCharacter/vrmPortraitImage";
 import { UserMediaManager } from "../../features/media/userMedia/userMediaManager";
 import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
 import { rtcConfigManager } from "../../features/rtc/sincroRtcConfigManager";
@@ -171,26 +172,19 @@ export class SincroVRMInitializer {
             loadSignal: signal,
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: false,
-            onThumbnailLoaded: (thumbnailImage, isCurrent, modelUrl) => {
-                this.updateSystemIconFromThumbnail(thumbnailImage, isCurrent, modelUrl);
-            },
+            preparePortrait: this.preparePortrait,
             indoorScene: true,
             enableInitialUpperBodyFraming: true,
         });
         return vrmScene;
     }
 
-    /** 選択中のVRMに属し、描画側の読込も有効な画像だけを反映する。 */
-    protected updateSystemIconFromThumbnail(
-        image: HTMLImageElement | undefined,
-        isCurrent: () => boolean,
-        modelUrl: string,
-    ): void {
-        this.thumbnails.update(
-            image,
+    /** 描画側の候補と画面の選択が一致する間だけ、アイコンを準備・反映する。 */
+    protected readonly preparePortrait: PrepareVrmPortrait = (readPortrait, isCurrent, modelUrl) =>
+        this.thumbnails.prepare(
+            readPortrait,
             () => isCurrent() && modelUrl === this.appController.dialog.getSelectedVrmUrl(),
         );
-    }
 
     /** 起動後の通常設定を生成済みシーンへ通知する。生成前の通知は初回接続時に補う。 */
     protected bindRuntimeSettingsSync(): void {

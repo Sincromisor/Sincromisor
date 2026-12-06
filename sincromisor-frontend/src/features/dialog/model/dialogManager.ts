@@ -125,17 +125,12 @@ export class DialogManager {
     }
 
     /** 変換済みサムネイル画像を保存する。保存失敗は呼び出し元へ伝播する。 */
-    async saveVrmThumbnailBlob(blob: Blob): Promise<void> {
-        await this.vrmStateController.saveThumbnailBlob(blob);
+    async saveVrmThumbnailBlob(blob: Blob, isCurrent: () => boolean): Promise<void> {
+        await this.vrmStateController.saveThumbnailBlob(blob, isCurrent);
     }
 
     /** 起動時に前回のサムネイルを取得する。未保存ならundefinedを返す。 */
     async loadVrmThumbnailBlob(): Promise<Blob | undefined> {
         return this.vrmStateController.loadThumbnailBlob();
-    }
-
-    // モデル更新時にキャッシュ不整合を防ぐための明示削除。
-    async clearVrmThumbnailCache(): Promise<void> {
-        await this.vrmStateController.clearThumbnailCache();
     }
 }

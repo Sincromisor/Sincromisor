@@ -31,8 +31,7 @@ export class ChatMessageService {
     private static instance: ChatMessageService;
     private readonly systemUserID: string = "GloriousAI";
     private readonly systemUserName: string = "Glorious AI";
-    // systemメッセージだけは、VRMのthumbnailImageに動的に差し替え可能にする。
-    // 取得前/未設定VRM向けに既存アイコンをデフォルト値として保持する。
+    // モデルの顔アイコンを用意できるまでは、チャットと履歴で既定画像を共有する。
     private snapshot: ChatMessageSnapshot = {
         messages: [],
         systemIconUrl: "../images/icon-system.webp",

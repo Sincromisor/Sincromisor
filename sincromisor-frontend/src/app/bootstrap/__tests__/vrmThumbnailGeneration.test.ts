@@ -1,112 +1,89 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { SincroAppController } from "../../controller";
 import { SincroVrmThumbnailController } from "../sincroVrmThumbnailController";
 
 const app = {
     dialog: {
+        waitForVrmSelection: () => undefined,
         loadVrmThumbnailBlob: vi.fn(async (): Promise<Blob | undefined> => undefined),
-        saveVrmThumbnailBlob: vi.fn(async (_blob: Blob) => {}),
-        clearVrmThumbnailCache: vi.fn(async () => {}),
+        saveVrmThumbnailBlob: vi.fn(async (_blob: Blob, _isCurrent: () => boolean) => {}),
     },
     chat: { setSystemIcon: vi.fn() },
 };
-let callbacks: BlobCallback[];
+const current = () => true;
 beforeEach(() => {
-    callbacks = [];
     vi.clearAllMocks();
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:owned-icon");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-    vi.stubGlobal("document", {
-        createElement: () => ({
-            getContext: () => ({ drawImage() {} }),
-            toBlob: (callback: BlobCallback) => callbacks.push(callback),
-        }),
-    });
 });
-afterEach(() => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-});
-function controller() {
-    return new SincroVrmThumbnailController(app as unknown as SincroAppController);
-}
-function image(extra = {}): HTMLImageElement {
-    return {
-        src: "blob:loader-owned",
-        complete: true,
-        naturalWidth: 1,
-        naturalHeight: 1,
-        ...extra,
-    } as HTMLImageElement;
-}
+afterEach(() => vi.restoreAllMocks());
 
-it("旧モデルのtoBlob後着と、選択変更前の変換結果を保存・表示しない", () => {
-    const thumbs = controller();
-    thumbs.update(image(), () => true);
-    thumbs.update(undefined, () => true);
-    callbacks[0]?.(new Blob(["old"]));
-    expect(app.chat.setSystemIcon).toHaveBeenCalledExactlyOnceWith("/images/icon-system.webp");
-    expect(app.dialog.saveVrmThumbnailBlob).not.toHaveBeenCalled();
-    thumbs.update(image(), () => true);
-    thumbs.invalidate();
-    callbacks[1]?.(new Blob(["obsolete"]));
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
-});
-
-it("旧画像のdecode後着と旧キャッシュ復元を新モデルへ適用しない", async () => {
-    const thumbs = controller();
-    let decoded!: () => void;
-    const decode = new Promise<void>((resolve) => {
-        decoded = resolve;
-    });
-    thumbs.update(image({ complete: false, decode: () => decode }), () => true);
-    let restored!: (blob: Blob) => void;
-    app.dialog.loadVrmThumbnailBlob.mockReturnValueOnce(
-        new Promise((resolve) => {
-            restored = resolve;
-        }),
-    );
+it("復元中の開始は保存画像を待ち、同じ選択を撮影・再保存しない", async () => {
+    const thumbs = new SincroVrmThumbnailController(app);
+    const read = vi.fn(async () => new Blob());
+    const cached = pendingBlob();
+    app.dialog.loadVrmThumbnailBlob.mockReturnValueOnce(cached.promise);
     thumbs.restoreCached();
-    thumbs.update(undefined, () => true);
-    decoded();
-    restored(new Blob(["old"]));
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(callbacks).toHaveLength(0);
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
-});
-
-it("選択外のモデルから届いた画像は、新しい選択の変換結果を無効にしない", () => {
-    const thumbs = controller();
-    thumbs.update(image(), () => true);
-    thumbs.update(image(), () => false);
-    callbacks[0]?.(new Blob(["新モデル"]));
-    expect(callbacks).toHaveLength(1);
-    expect(app.dialog.saveVrmThumbnailBlob).toHaveBeenCalledOnce();
-});
-
-it("自前URLだけを解放し、ローダー由来のBlob URLを所有しない", () => {
-    const thumbs = controller();
-    thumbs.update(image(), () => true);
-    callbacks[0]?.(new Blob(["current"]));
-    expect(app.chat.setSystemIcon).toHaveBeenLastCalledWith("blob:owned-icon");
-    thumbs.update(image(), () => true);
-    callbacks[1]?.(null);
-    expect(app.chat.setSystemIcon).toHaveBeenLastCalledWith("blob:loader-owned");
-    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:owned-icon");
-    thumbs.release();
-    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
-});
-
-it("解除後のtoBlob結果はURLを生成せず、モデル世代が無効なら反映しない", () => {
-    const thumbs = controller();
-    let current = true;
-    thumbs.update(image(), () => current);
-    current = false;
-    callbacks[0]?.(new Blob(["obsolete"]));
-    thumbs.update(image(), () => true);
-    thumbs.release();
-    callbacks[1]?.(new Blob(["released"]));
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    const prepared = thumbs.prepare(read, current);
+    cached.resolve(new Blob());
+    expect(await prepared).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    expect(app.chat.setSystemIcon).toHaveBeenCalledExactlyOnceWith("blob:owned-icon");
     expect(app.dialog.saveVrmThumbnailBlob).not.toHaveBeenCalled();
 });
+
+it("モデル採用後にだけ顔を表示し、保存が失敗しても再開始で使い回す", async () => {
+    const thumbs = new SincroVrmThumbnailController(app);
+    app.dialog.saveVrmThumbnailBlob.mockRejectedValueOnce(new Error("cache unavailable"));
+    const read = vi.fn(async () => new Blob());
+    const show = await thumbs.prepare(read, current);
+    expect(app.chat.setSystemIcon).not.toHaveBeenCalled();
+    show?.();
+    expect(app.chat.setSystemIcon).toHaveBeenCalledExactlyOnceWith("blob:owned-icon");
+    expect(app.dialog.saveVrmThumbnailBlob).toHaveBeenCalledOnce();
+    expect(await thumbs.prepare(read, current)).toBeUndefined();
+    expect(read).toHaveBeenCalledOnce();
+});
+
+it.each(["選び直し", "解除", "読込取消し"])(
+    "%s後に完了した撮影は表示・保存しない",
+    async (reason) => {
+        const thumbs = new SincroVrmThumbnailController(app);
+        const shot = pendingBlob();
+        let loading = true;
+        const read = vi.fn(() => shot.promise);
+        const pending = thumbs.prepare(read, () => loading);
+        await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+        if (reason === "解除") thumbs.release();
+        else if (reason === "選び直し") thumbs.invalidate();
+        else loading = false;
+        shot.resolve(new Blob());
+        (await pending)?.();
+        expect(URL.createObjectURL).not.toHaveBeenCalled();
+        expect(app.dialog.saveVrmThumbnailBlob).not.toHaveBeenCalled();
+    },
+);
+
+it("復元の後着を捨て、画像なしなら既定へ戻し、ローダー所有のURLを解放しない", async () => {
+    const thumbs = new SincroVrmThumbnailController(app);
+    const cached = pendingBlob();
+    app.dialog.loadVrmThumbnailBlob.mockReturnValueOnce(cached.promise);
+    thumbs.restoreCached();
+    await vi.waitFor(() => expect(app.dialog.loadVrmThumbnailBlob).toHaveBeenCalledOnce());
+    thumbs.invalidate();
+    cached.resolve(new Blob());
+    (await thumbs.prepare(async () => "blob:embedded", current))?.();
+    expect(app.chat.setSystemIcon).toHaveBeenCalledExactlyOnceWith("blob:embedded");
+    thumbs.invalidate();
+    (await thumbs.prepare(async () => undefined, current))?.();
+    expect(app.chat.setSystemIcon).toHaveBeenLastCalledWith("/images/icon-system.webp");
+    thumbs.release();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+});
+
+function pendingBlob() {
+    let resolve = (_blob: Blob) => {};
+    const promise = new Promise<Blob>((done) => {
+        resolve = done;
+    });
+    return { promise, resolve };
+}

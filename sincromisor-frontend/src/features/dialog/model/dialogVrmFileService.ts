@@ -11,6 +11,11 @@ export class DialogVrmFileService {
     private static readonly vrmFileCacheKey = "sincroVrmFile";
     private static readonly vrmThumbnailCacheKey = "sincroVrmThumbnail";
 
+    // ファイルの選択IDと取得方式を応答ヘッダーに残し、古いタブや旧方式の画像を区別する。
+    private static readonly selectionHeader = "X-Sincro-Vrm-Selection";
+    private static readonly portraitHeader = "X-Sincro-Vrm-Portrait-V1";
+    private selectionId = "default";
+
     private static writesStopped = false;
     private static readonly pendingWrites = new Set<Promise<void>>();
     private selectionGeneration?: UserStorageResetGeneration;
@@ -38,7 +43,14 @@ export class DialogVrmFileService {
             await Promise.allSettled(DialogVrmFileService.pendingWrites);
             const cache = await caches.open(DialogVrmFileService.fileCacheName);
             await cache.delete(DialogVrmFileService.vrmThumbnailCacheKey);
-            await cache.put(DialogVrmFileService.vrmFileCacheKey, new Response(file));
+            const selectionId = crypto.randomUUID();
+            await cache.put(
+                DialogVrmFileService.vrmFileCacheKey,
+                new Response(file, {
+                    headers: { [DialogVrmFileService.selectionHeader]: selectionId },
+                }),
+            );
+            this.selectionId = selectionId;
             this.selectionGeneration = generation;
         });
     }
@@ -47,18 +59,31 @@ export class DialogVrmFileService {
     async loadVrmFileBlob(): Promise<Blob | undefined> {
         return withUserStorageLock(async () => {
             this.selectionGeneration = readUserStorageResetGeneration();
-            return this.loadBlob(DialogVrmFileService.vrmFileCacheKey);
+            const cache = await caches.open(DialogVrmFileService.fileCacheName);
+            const file = await cache.match(DialogVrmFileService.vrmFileCacheKey);
+            const blob = await file?.blob();
+            this.selectionId = DialogVrmFileService.fileSelectionId(file);
+            return blob;
         });
     }
 
     /** 選択を復元・保存した時の世代と一致するサムネイルだけを保存する。 */
-    async saveVrmThumbnailBlob(blob: Blob): Promise<void> {
+    async saveVrmThumbnailBlob(blob: Blob, isCurrent: () => boolean = () => true): Promise<void> {
+        const selectionId = this.selectionId;
         const generation = this.currentSelectionGeneration();
         await withUserStorageLock(async () => {
             if (!this.canWrite(generation)) return;
             const writing = (async () => {
                 const cache = await caches.open(DialogVrmFileService.fileCacheName);
-                await cache.put(DialogVrmFileService.vrmThumbnailCacheKey, new Response(blob));
+                const file = await cache.match(DialogVrmFileService.vrmFileCacheKey);
+                if (!isCurrent() || selectionId !== DialogVrmFileService.fileSelectionId(file))
+                    return;
+                await cache.put(
+                    DialogVrmFileService.vrmThumbnailCacheKey,
+                    new Response(blob, {
+                        headers: { [DialogVrmFileService.portraitHeader]: selectionId },
+                    }),
+                );
             })();
             DialogVrmFileService.pendingWrites.add(writing);
             try {
@@ -69,20 +94,14 @@ export class DialogVrmFileService {
         });
     }
 
-    /** 前回のサムネイルを取得する。未保存ならundefinedを返す。 */
+    /** 現在の選択から取得済みの顔アイコンだけを返す。旧方式の画像は初回表示時に更新する。 */
     async loadVrmThumbnailBlob(): Promise<Blob | undefined> {
-        return withUserStorageLock(() => this.loadBlob(DialogVrmFileService.vrmThumbnailCacheKey));
-    }
-
-    /** サムネイルを持たないモデルに合わせ、同じ世代の保存画像を消す。 */
-    async clearVrmThumbnailCache(): Promise<void> {
-        const generation = this.currentSelectionGeneration();
-        await withUserStorageLock(async () => {
-            if (!this.canWrite(generation)) return;
-            // Web Locksを使えない環境では、このタブで進行中の画像書込みを先に終える。
-            await Promise.allSettled(DialogVrmFileService.pendingWrites);
+        return withUserStorageLock(async () => {
             const cache = await caches.open(DialogVrmFileService.fileCacheName);
-            await cache.delete(DialogVrmFileService.vrmThumbnailCacheKey);
+            const image = await cache.match(DialogVrmFileService.vrmThumbnailCacheKey);
+            if (image?.headers.get(DialogVrmFileService.portraitHeader) === this.selectionId)
+                return image.blob();
+            return undefined;
         });
     }
 
@@ -112,10 +131,11 @@ export class DialogVrmFileService {
         }
     }
 
-    /** URL生成を選択側へ任せるため、保存時のBlobだけを返す。 */
-    private async loadBlob(key: string): Promise<Blob | undefined> {
-        const cache = await caches.open(DialogVrmFileService.fileCacheName);
-        return (await cache.match(key))?.blob();
+    /** 選択ID導入前の保存ファイルも再アップロードせずに使う。 */
+    private static fileSelectionId(file: Response | undefined): string {
+        return file
+            ? (file.headers.get(DialogVrmFileService.selectionHeader) ?? "legacy")
+            : "default";
     }
 
     /** 初回復元前の既定モデルの画像も、最初に扱った世代に結び付ける。 */

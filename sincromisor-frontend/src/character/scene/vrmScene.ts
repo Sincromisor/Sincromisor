@@ -6,6 +6,7 @@ import type { SincroPoseRetargetConfig } from "../retargeting/sincroPoseRetarget
 import type { CharacterMotionTuning } from "../vrmCharacter/characterMotionConfig";
 import { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import type { VRMDiagnostics } from "../vrmCharacter/vrmDiagnostics";
+import type { PrepareVrmPortrait } from "../vrmCharacter/vrmPortraitImage";
 import { type ConversationSceneId, resolveConversationScene } from "./conversationScenes";
 import { VRMCamera } from "./vrmCamera";
 import { VrmContactShadow } from "./vrmContactShadow";
@@ -24,12 +25,7 @@ export type VRMSceneOptions = {
     /** 通常ページの窓明かりと背景を有効にする。 */
     indoorScene?: boolean;
     xrMode?: boolean;
-    /** 読込元URLと、画像が現在の描画モデルに属するかを判定する関数を通知する。 */
-    onThumbnailLoaded?: (
-        thumbnailImage: HTMLImageElement | undefined,
-        isCurrent: () => boolean,
-        modelUrl: string,
-    ) => void;
+    preparePortrait?: PrepareVrmPortrait;
     loadSignal?: AbortSignal;
     enableInitialUpperBodyFraming?: boolean;
 };
@@ -76,14 +72,14 @@ export class VRMScene {
         }
         // OrbitControls を含むカメラ設定は専用クラスへ分離し、ページ差分から独立させる。
         this.vrmCamera = new VRMCamera(options.characterControlLayer);
-        // VRMロード完了時にサムネイル取得結果を呼び出し元へ返し、UIアイコン更新に利用する。
+        // 各ページで共通のアイコン準備処理を、モデルの採用境界へ渡す。
         this.vrmCharacterManager = new VRMCharacterManager({
             diagnostics: options.diagnostics,
             scene: this.scene,
             vrmCamera: this.vrmCamera,
             vrmUrl: options.vrmUrl,
             retainVrmUrl: options.retainVrmUrl,
-            onThumbnailLoaded: options.onThumbnailLoaded,
+            preparePortrait: options.preparePortrait,
             loadSignal: options.loadSignal,
             onModelBounds: options.indoorScene
                 ? (vrm, bounds) => {
