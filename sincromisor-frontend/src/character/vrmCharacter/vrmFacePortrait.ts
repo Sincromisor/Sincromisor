@@ -13,7 +13,7 @@ import { getFacePortraitFrame } from "./vrmInitialUpperBodyFraming";
 
 export const PORTRAIT_SIZE = 128;
 
-/** 待機姿勢の顔を吹き出し側に向け、表示シーンへの採用前に透過背景で撮影する。 */
+/** 待機姿勢のモデルを斜めから撮り、顔と肩が吹き出し側を向く透過画像を作る。 */
 export async function captureVrmFace(vrm: VRM): Promise<Blob> {
     const model = vrm.scene;
     if (model.parent) throw new Error("Portrait capture requires an unattached VRM");
@@ -27,8 +27,8 @@ export async function captureVrmFace(vrm: VRM): Promise<Blob> {
         0.001,
         halfSize * 20,
     );
-    camera.position.copy(center);
-    camera.position.z += halfSize * 10;
+    // 顔の中心を基準にカメラを左へ回すと、モデルの正面は画像内で右の吹き出し側を向く。
+    camera.position.setFromCylindricalCoords(halfSize * 10, MathUtils.degToRad(-15), 0).add(center);
     camera.lookAt(center);
     const scene = new Scene();
     const light = new DirectionalLight(0xfff6eb, 1.7);
@@ -42,11 +42,6 @@ export async function captureVrmFace(vrm: VRM): Promise<Blob> {
         scene.add(model);
         // 初回表示と同じ待機姿勢を固定時刻で適用し、描画用の骨にも転送する。
         new ArmBoneController(vrm).update(0);
-        // 正面カメラでは正のY軸回転が画面右の吹き出し側に当たる。首がないモデルは頭を使う。
-        const face =
-            vrm.humanoid.getNormalizedBoneNode("neck") ??
-            vrm.humanoid.getNormalizedBoneNode("head");
-        face?.rotateY(MathUtils.degToRad(15));
         vrm.humanoid.update();
         renderer.render(scene, camera);
         // 描画バッファが破棄される前にPNGの書き出しを開始する。
