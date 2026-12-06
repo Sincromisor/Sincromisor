@@ -75,6 +75,8 @@ Linuxホストでは[journalの保存と読み取りの設定](documents/guides/
 360度動画やカメラを使う場合は、トップページの「360度カメラ（実験的）」を開いてください。
 「Looking Glass（専用機器が必要）」は[Looking Glass](https://lookingglassfactory.com/looking-glass-portrait)向けの画面です。
 
+会話画面の背景は「画面・保存」で選べます。自分の画像を使う場合や全利用者に背景を配布する場合は、[背景パッケージの作り方と追加手順](documents/guides/scene-packages.md)を参照してください。
+
 ## キャラクターを差し替える
 
 キャラクターには[VRM 1.0形式](https://vrm.dev/vrm1/)のモデルを利用できます。

@@ -20,12 +20,7 @@
         ],
         "aspect": 1.7768331562167907,
         "anchor": 0.12,
-        "inset": [
-            0,
-            0.77,
-            0.15,
-            0.06
-        ],
+        "inset": [0, 0.77, 0.15, 0.06],
         "rain": "window-rain.webp",
         "snow": "window-snow.webp",
         "room": {

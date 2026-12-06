@@ -122,6 +122,8 @@
 
 [窓辺の環境設定](../../../../sincromisor-frontend/src/character/scene/windowEnvironment.ts)が表示する月、時刻に応じた太陽の方向、天候による直射光と環境光の強さを決める。VRMの主光源には背景と同じ太陽の方向を使い、曇天や夜は室内光で顔を照らす。人物への落ち影と接地影は使わず、MToonの顔の肌だけ作者設定を基準に明暗の境界を柔らかくする。景色と照明の設定値は、設定変更とリアルタイム表示の正時・タブ復帰で更新する。
 
+窓辺の画像の役割、縦横比、切り抜き位置は[同梱パッケージの定義](../../../../sincromisor-frontend/public/images/scenes/scene.json)で指定する。配布・個人追加の窓辺も同じ描画と太陽の計算を使う。
+
 ## 変更時の確認
 
 - 動作方針を変える場合は `motion.md`を確認する。
@@ -135,5 +137,3 @@
 - `documents/design/frontend/character/tracking.md`
 - `documents/design/contracts/frontend-rtc.md`
 - `documents/design/archive/legacy-flat/frontend_character.md`
-
-窓辺の画像の役割、縦横比、切り抜き位置は[同梱パッケージの定義](../../../../sincromisor-frontend/public/images/scenes/scene.json)で指定する。配布・個人追加の窓辺も同じ描画と太陽の計算を使う。

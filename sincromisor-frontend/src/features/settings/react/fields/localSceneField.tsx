@@ -70,7 +70,12 @@ export function LocalSceneField({ sceneId, label }: { sceneId: string; label: st
                     if (file) void add(file);
                 }}
             />
-            <SettingsHint>追加した背景は、このブラウザーで利用できます。</SettingsHint>
+            <SettingsHint>
+                追加した背景は、このブラウザーで利用できます。{" "}
+                <a href="/scene-examples/afternoon-room.zip" download>
+                    作例ZIPをダウンロード
+                </a>
+            </SettingsHint>
             {sceneId.startsWith("local:") && (
                 <SettingsButton
                     type="button"

@@ -4,6 +4,7 @@
 *.tar.xz
 *.7z
 *.zip
+!/sincromisor-frontend/public/scene-examples/afternoon-room.zip
 .vscode
 __pycache__
 node_modules

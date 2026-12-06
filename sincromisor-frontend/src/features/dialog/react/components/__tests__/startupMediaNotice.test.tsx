@@ -15,6 +15,6 @@ it("通常体験だけ認識データの保存を示し、詳細の保存先を�
             talkMode === "chat" || talkMode === "sincro",
         );
         expect(html.includes("会話履歴もサーバーに保存します。")).toBe(talkMode === "chat");
-        expect(html).toContain("VRMはサーバーへアップロードしません");
+        expect(html).toContain("VRMや個人背景のファイルはサーバーへ送りません");
     }
 });
