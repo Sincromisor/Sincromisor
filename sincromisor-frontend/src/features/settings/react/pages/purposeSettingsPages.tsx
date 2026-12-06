@@ -1,7 +1,11 @@
-import { type ReactNode, useContext } from "react";
+import { type ReactNode, useContext, useId } from "react";
 import type { ApplySettingsFn } from "../../../../app/controller";
 import type { SincroAppControllerSettingsState } from "../../../../app/react/useSincroAppControllerSettingsState";
 import { IndoorSceneContext } from "../../../../app/shell/indoorSceneContext";
+import {
+    conversationScenes,
+    resolveConversationScene,
+} from "../../../../character/scene/conversationScenes";
 import type {
     SincroMediaDeviceSelectionState,
     SincroMediaDeviceSnapshot,
@@ -17,7 +21,7 @@ import {
     TitleTextField,
     VideoInputDeviceField,
 } from "../fields/settingsFields";
-import { SettingsButton, SettingsHint, SettingsToggle } from "../primitives/settingsPrimitives";
+import { SettingsButton, SettingsHint, SettingsSelect } from "../primitives/settingsPrimitives";
 import { useSettingsDeviceRefresh } from "../sections/settingsDeviceRefresh";
 import { createCoreSettingsPages } from "./coreSettingsPages";
 
@@ -87,22 +91,36 @@ export function createPurposeSettingsPages({
                     {...fields}
                     onTitleChange={(titleText) => state.applySettings({ titleText })}
                 />
-                <RoomBackgroundField state={state} />
+                <ConversationSceneField state={state} />
                 <ResetSettingsButton />
             </>
         ),
     });
 }
 
-/** 配信用の透過表示を選択し、背景と床の表示に同じ保存値を渡す。 */
-function RoomBackgroundField({ state }: { state: PurposeSettingsState }) {
+/** 通常ページの起動前後に同じ一覧を表示し、選んだ識別子を保存・描画へ渡す。 */
+function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
+    const id = useId();
     if (!useContext(IndoorSceneContext)) return null;
     return (
-        <SettingsToggle
-            label="背景を透過する（配信用）"
-            checked={state.settings.transparentBackground}
-            onChange={(transparentBackground) => state.applySettings({ transparentBackground })}
-        />
+        <div className="settingsPrimitiveFieldStack">
+            <label htmlFor={id}>シーン</label>
+            <SettingsSelect
+                id={id}
+                value={state.settings.sceneId}
+                onChange={(event) =>
+                    state.applySettings({
+                        sceneId: resolveConversationScene(event.currentTarget.value).id,
+                    })
+                }
+            >
+                {conversationScenes.map(({ id, label }) => (
+                    <option key={id} value={id}>
+                        {label}
+                    </option>
+                ))}
+            </SettingsSelect>
+        </div>
     );
 }
 

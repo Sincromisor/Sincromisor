@@ -1,5 +1,10 @@
 /** ページ別の保存文書を検証し、通常・診断設定の編集差分を合成する。 */
+
 import { z } from "zod";
+import {
+    resolveConversationScene,
+    sceneFromTransparency,
+} from "../../character/scene/conversationScenes";
 import { DEFAULT_FILTER_PROFILE } from "../../features/media/userMedia/userMediaAudioProfiles";
 import {
     type SincroAppNumericSettingKey,
@@ -21,7 +26,10 @@ export const settingsSchema = z.object({
     titleText: z.string().optional().catch(undefined),
     audioInputDeviceId: z.string().nullable().optional().catch(undefined),
     videoInputDeviceId: z.string().nullable().optional().catch(undefined),
-    transparentBackground: flag,
+    sceneId: z
+        .unknown()
+        .transform((id) => resolveConversationScene(id).id)
+        .optional(),
     enableCharacter: flag,
     enableCharacterGaze: flag,
     enableSincroPoseTracking: flag,
@@ -46,7 +54,14 @@ export const settingsSchema = z.object({
 /** 旧版と壊れた調整値を起動時に判定する保存形式。 */
 export const documentSchema = z.object({
     version: z.literal(1),
-    settings: settingsSchema,
+    // 読み取り時だけ旧スイッチを変換する。部分保存では未編集の選択を上書きしない。
+    settings: settingsSchema
+        .extend({ transparentBackground: flag })
+        .transform(({ transparentBackground, ...settings }) =>
+            settings.sceneId === undefined && transparentBackground !== undefined
+                ? { ...settings, sceneId: sceneFromTransparency(transparentBackground) }
+                : settings,
+        ),
     audio: sincroAudioTuningSchema.optional().catch(undefined),
     gaze: sincroGazeTuningSchema.optional().catch(undefined),
     pose: sincroPoseTuningSchema.optional().catch(undefined),

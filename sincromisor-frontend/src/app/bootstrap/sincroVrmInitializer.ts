@@ -1,4 +1,4 @@
-import { sceneFromTransparency } from "../../character/scene/conversationScenes";
+import type { ConversationSceneId } from "../../character/scene/conversationScenes";
 import { VRMScene } from "../../character/scene/vrmScene";
 import { UserMediaManager } from "../../features/media/userMedia/userMediaManager";
 import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
@@ -209,7 +209,7 @@ export class SincroVRMInitializer {
 
     /** シーン生成後の可視性・動作強度を同期する。姿勢調整は専用購読で反映する。 */
     protected syncSceneRuntimeSettings(settings: {
-        transparentBackground: boolean;
+        sceneId: ConversationSceneId;
         enableCharacter: boolean;
         characterMotionScale: number;
         sincroPoseRetargetScale: number;
@@ -218,9 +218,7 @@ export class SincroVRMInitializer {
         if (!this.activeScene) {
             return;
         }
-        this.activeScene.setConversationScene(
-            sceneFromTransparency(settings.transparentBackground),
-        );
+        this.activeScene.setConversationScene(settings.sceneId);
         this.activeScene.setCharacterVisible(settings.enableCharacter);
         this.activeScene.setCharacterMotionTuning({
             motionScale: settings.characterMotionScale,

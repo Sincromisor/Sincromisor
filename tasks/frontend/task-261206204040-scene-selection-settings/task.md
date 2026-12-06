@@ -10,6 +10,10 @@
 
 ## 完了条件と確認
 
-- [ ] 有効なシーン識別子があれば優先し、旧設定だけの場合は `transparentBackground: true` をOBS透過、`false` を標準室内として復元する。未設定・未知の識別子は標準室内に戻す。他の設定を保持することも[保存・復元テスト](../../../sincromisor-frontend/src/app/settings/__tests__/sincroAppSettingsPersistence.test.ts)で確認する。
-- [ ] 起動前の選択で表示が始まり、会話中の変更が背景と人物に反映される。ページ再読込、RTC再接続、VRM再読込を伴わず、カメラの向きと会話・追跡が継続する。再訪時は最後の選択で起動する。
-- [ ] 通常ページで室内と透過を往復して確認し、[設定の設計](../../../documents/design/frontend/setting-and-debug-ui/settings-design.md)に操作場所、既定値、旧設定の扱いを反映する。
+- [x] 有効なシーン識別子があれば優先し、旧設定だけの場合は `transparentBackground: true` をOBS透過、`false` を標準室内として復元する。未設定・未知の識別子は標準室内に戻す。他の設定を保持することも[保存・復元テスト](../../../sincromisor-frontend/src/app/settings/__tests__/sincroAppSettingsPersistence.test.ts)で確認する。
+- [x] 起動前の選択で表示が始まり、会話中の変更が背景と人物に反映される。ページ再読込、RTC再接続、VRM再読込を伴わず、カメラの向きと会話・追跡が継続する。再訪時は最後の選択で起動する。
+- [x] 通常ページで室内と透過を往復して確認し、[設定の設計](../../../documents/design/frontend/setting-and-debug-ui/settings-design.md)に操作場所、既定値、旧設定の扱いを反映する。
+
+## 確認結果
+
+設定と初期化の対象テスト37件、型検査が通った。Chromeの起動前設定で透過を選び、再読込後の初回描画でも床影が無効だった。テスト用の対向ブラウザーとRTC接続し、マイク・カメラ使用中に室内と透過を往復した。モデルとカメラ行列を保持し、Offerは初回の1件、通信路は接続済みだった。

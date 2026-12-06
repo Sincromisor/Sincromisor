@@ -44,7 +44,7 @@ it("保存値を項目別に検証し、精度・機器既定・ページ分離�
     const local = storage();
     const saved = new SincroAppSettingsPersistence("simple-vrm");
     saved.save({
-        transparentBackground: true,
+        sceneId: "obs",
         characterMotionScale: 0.72,
         sincroPoseRetargetScale: 0.68,
         audioInputDeviceId: undefined,
@@ -52,7 +52,7 @@ it("保存値を項目別に検証し、精度・機器既定・ページ分離�
         enableTalk: false,
     });
     expect(new SincroAppSettingsPersistence("simple-vrm").load()).toEqual({
-        transparentBackground: true,
+        sceneId: "obs",
         characterMotionScale: 0.72,
         sincroPoseRetargetScale: 0.68,
         audioInputDeviceId: undefined,
@@ -234,4 +234,25 @@ it("適用値を保って未保存状態を通知し、再試行の成功を同�
     expect(new SincroAppSettingsPersistence("simple-vrm").load().titleText).toBe("保持する入力");
     expect(notify).toHaveBeenCalled();
     unsubscribe();
+});
+
+it.each([
+    [{ transparentBackground: true }, "obs"],
+    [{ transparentBackground: false }, "room"],
+    [{ sceneId: "room", transparentBackground: true }, "room"],
+    [{ sceneId: "obs", transparentBackground: false }, "obs"],
+    [{ sceneId: "unknown", transparentBackground: true }, "room"],
+    [{ sceneId: null, transparentBackground: true }, "room"],
+] as const)("旧設定とシーン識別子の優先順位を保って再保存する %j", (input, expected) => {
+    const local = storage();
+    const key = sincroSettingsStorageKey("simple-vrm");
+    local.setItem(key, JSON.stringify({ version: 1, settings: { ...input, titleText: "題名" } }));
+    const saved = new SincroAppSettingsPersistence("simple-vrm");
+    expect(saved.load()).toEqual({ sceneId: expected, titleText: "題名" });
+    saved.save({ characterMotionScale: 0.5 });
+    expect(JSON.parse(local.getItem(key) ?? "{}").settings).toEqual({
+        sceneId: expected,
+        titleText: "題名",
+        characterMotionScale: 0.5,
+    });
 });

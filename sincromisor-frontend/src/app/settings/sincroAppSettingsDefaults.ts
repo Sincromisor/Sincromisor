@@ -15,7 +15,7 @@ export type SincroAppSettingKey =
     | "titleText"
     | "audioInputDeviceId"
     | "videoInputDeviceId"
-    | "transparentBackground"
+    | "sceneId"
     | "enableCharacter"
     | "enableTalk"
     | "muteMicrophone"
@@ -88,7 +88,7 @@ export const defaultSincroAppSettings: SincroAppSettings = {
     enableVenueNoiseMode: false,
     enableInspector: false,
     enableVR: false,
-    transparentBackground: false,
+    sceneId: "room",
     characterMotionScale: 0.72,
     sincroPoseRetargetScale: 0.68,
     characterEyeTrackingScale: 0.68,
@@ -171,7 +171,7 @@ export const defaultSincroAppSettingsDisabledState: Record<SincroAppSettingKey, 
     enableVenueNoiseMode: false,
     enableInspector: false,
     enableVR: false,
-    transparentBackground: false,
+    sceneId: false,
     characterMotionScale: false,
     sincroPoseRetargetScale: false,
     characterEyeTrackingScale: false,

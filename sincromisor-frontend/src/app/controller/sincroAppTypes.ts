@@ -1,5 +1,6 @@
 import type { LookingGlassRuntimeConfig } from "../../character/lookingGlass/lookingGlassRuntimeConfig";
 import type { LookingGlassStateEventDetail } from "../../character/lookingGlass/lookingGlassWebXrState";
+import type { ConversationSceneId } from "../../character/scene/conversationScenes";
 import type { ChatMessageViewRecord } from "../../features/conversation/chat/model/chatMessageService";
 import type { TelopTextSegment } from "../../features/conversation/talk/talkManager";
 import type { DialogUiState, DialogVrmUiState } from "../../features/dialog/model/dialogManager";
@@ -51,7 +52,7 @@ export type SincroAppSettingsSnapshot = {
     enableVenueNoiseMode: boolean;
     enableInspector: boolean;
     enableVR: boolean;
-    transparentBackground: boolean;
+    sceneId: ConversationSceneId;
     characterMotionScale: number;
     sincroPoseRetargetScale: number;
     characterEyeTrackingScale: number;
