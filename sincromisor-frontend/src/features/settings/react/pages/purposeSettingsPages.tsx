@@ -1,11 +1,16 @@
-import { type ReactNode, useContext, useId } from "react";
+import { type ReactNode, useContext, useId, useSyncExternalStore } from "react";
 import type { ApplySettingsFn } from "../../../../app/controller";
 import type { SincroAppControllerSettingsState } from "../../../../app/react/useSincroAppControllerSettingsState";
 import { IndoorSceneContext } from "../../../../app/shell/indoorSceneContext";
+import { SceneBackdrop } from "../../../../app/shell/sceneBackdrop";
 import {
     conversationScenes,
     resolveConversationScene,
 } from "../../../../character/scene/conversationScenes";
+import {
+    registeredPackages,
+    subscribePackages,
+} from "../../../../character/scene/packages/sceneRegistry";
 import type {
     SincroMediaDeviceSelectionState,
     SincroMediaDeviceSnapshot,
@@ -102,6 +107,8 @@ export function createPurposeSettingsPages({
 /** 通常ページの起動前後に同じ一覧を表示し、選んだ識別子を保存・描画へ渡す。 */
 function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
     const id = useId();
+    const entries = useSyncExternalStore(subscribePackages, registeredPackages);
+    const scene = resolveConversationScene(state.settings.sceneId);
     if (!useContext(IndoorSceneContext)) return null;
     return (
         <div className="settingsPrimitiveFieldStack">
@@ -120,8 +127,18 @@ function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
                         {label}
                     </option>
                 ))}
+                {Array.from(entries, ([id, pkg]) => (
+                    <option key={id} value={id}>
+                        {pkg.manifest.label}（{id.startsWith("local:") ? "個人" : "配布"}）
+                    </option>
+                ))}
             </SettingsSelect>
-            {state.settings.sceneId === "window" && (
+            {(scene.background === "window" || scene.background === "image") && (
+                <div className="windowSettingsPreview">
+                    <SceneBackdrop scene={scene} settings={state.settings} />
+                </div>
+            )}
+            {scene.background === "window" && (
                 <WindowEnvironmentFields settings={state.settings} apply={state.applySettings} />
             )}
         </div>

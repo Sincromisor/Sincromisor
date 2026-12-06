@@ -1,10 +1,7 @@
 /** ページ別の保存文書を検証し、通常・診断設定の編集差分を合成する。 */
 
 import { z } from "zod";
-import {
-    resolveConversationScene,
-    sceneFromTransparency,
-} from "../../character/scene/conversationScenes";
+import { savedSceneId, sceneFromTransparency } from "../../character/scene/conversationScenes";
 import { windowQualityModes, windowWeatherTypes } from "../../character/scene/windowEnvironment";
 import { DEFAULT_FILTER_PROFILE } from "../../features/media/userMedia/userMediaAudioProfiles";
 import {
@@ -27,10 +24,7 @@ export const settingsSchema = z.object({
     titleText: z.string().optional().catch(undefined),
     audioInputDeviceId: z.string().nullable().optional().catch(undefined),
     videoInputDeviceId: z.string().nullable().optional().catch(undefined),
-    sceneId: z
-        .unknown()
-        .transform((id) => resolveConversationScene(id).id)
-        .optional(),
+    sceneId: z.unknown().transform(savedSceneId).optional(),
     windowMonth: z
         .union([z.literal("live"), z.int().min(1).max(12)])
         .optional()

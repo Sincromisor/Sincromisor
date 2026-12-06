@@ -1,3 +1,5 @@
+import { type RegisteredPackage, registeredPackages } from "./packages/sceneRegistry";
+
 /** 通常ページで共有する光源の色、強度、主光源の向き。 */
 export type ConversationLighting = {
     keyColor: number;
@@ -71,11 +73,47 @@ export const conversationScenes = [
     },
 ] as const;
 
-export type ConversationSceneId = (typeof conversationScenes)[number]["id"];
+type BuiltinId = (typeof conversationScenes)[number]["id"];
+export type ConversationSceneId = BuiltinId | `local:${string}` | `catalog:${string}`;
+export type ConversationScene = {
+    id: ConversationSceneId;
+    label: string;
+    background: "room" | "window" | "transparent" | "image";
+    lighting: ConversationLighting;
+    contactShadow: boolean;
+    upperBodyShadows: boolean;
+    faceToonyScale: number;
+    package?: RegisteredPackage;
+};
 
-/** 選択から現在の描画設定を求める。DOMやレンダラーの状態には依存しない。 */
-export function resolveConversationScene(id: unknown) {
-    return conversationScenes.find((scene) => scene.id === id) ?? conversationScenes[0];
+/** 配布元をまだ読み込んでいない保存IDも復元できるよう、形式と存在確認を分離する。 */
+export function savedSceneId(id: unknown): ConversationSceneId {
+    if (typeof id === "string" && /^(local|catalog):[a-z0-9][a-z0-9-]{0,63}$/.test(id))
+        return id as ConversationSceneId;
+    return conversationScenes.find((scene) => scene.id === id)?.id ?? "room";
+}
+
+const resolved = new WeakMap<RegisteredPackage, ConversationScene>();
+/** 同じ定義を再利用して、設定と素材の更新時だけ描画を切り替える。 */
+export function resolveConversationScene(id: unknown): ConversationScene {
+    const key = savedSceneId(id);
+    const pkg = registeredPackages().get(key);
+    if (!pkg) return conversationScenes.find((scene) => scene.id === key) ?? conversationScenes[0];
+    const cached = resolved.get(pkg);
+    if (cached && cached.id === key) return cached;
+    const window = pkg.manifest.art.kind === "window";
+    const scene: ConversationScene = {
+        ...room,
+        id: key,
+        label: pkg.manifest.label,
+        background: pkg.manifest.art.kind,
+        lighting: pkg.manifest.lighting === "room-low" ? lowAmbient : roomLight,
+        contactShadow: false,
+        faceToonyScale: window ? 0.4 : 1,
+        package: pkg,
+    };
+    resolved.set(pkg, scene);
+    return scene;
 }
 
 /** 既存の配信用スイッチを共通の選択に変換する。 */

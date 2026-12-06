@@ -1,3 +1,5 @@
+import { resolveConversationScene } from "../../character/scene/conversationScenes";
+import { subscribePackages } from "../../character/scene/packages/sceneRegistry";
 import { VRMScene } from "../../character/scene/vrmScene";
 import { subscribeWindowClock } from "../../character/scene/windowClock";
 import { resolveWindowEnvironment } from "../../character/scene/windowEnvironment";
@@ -27,6 +29,7 @@ export class SincroVRMInitializer {
     private stopWindowClock?: () => void;
     protected activeScene?: VRMScene;
     protected readonly settingsPage: SincroSettingsPage = "simple-vrm";
+    private stopPackages?: () => void;
     protected readonly initialSettings: Partial<SincroAppSettingsSnapshot> = {};
 
     /** 配置済みの領域とページ設定を受け取り、初期化成功時だけOBS自動開始へ進む。 */
@@ -58,6 +61,7 @@ export class SincroVRMInitializer {
         this.appController.setStartHooks({
             prepareStart: (signal) => this.prepareStart(signal),
             onRelease: () => {
+                this.stopPackages?.();
                 this.stopWindowClock?.();
                 this.thumbnails.release();
             },
@@ -81,6 +85,10 @@ export class SincroVRMInitializer {
                 initialSettings,
             );
             this.initializePageBindings();
+            if (this.settingsPage === "simple-vrm")
+                this.stopPackages = subscribePackages(() =>
+                    this.syncSceneRuntimeSettings(this.appController.state.getSettingsSnapshot()),
+                );
             this.initialized = true;
         } catch (error) {
             this.appController.releaseEventSubscriptions();
@@ -211,7 +219,9 @@ export class SincroVRMInitializer {
         if (!this.activeScene) {
             return;
         }
-        const windowScene = this.settingsPage === "simple-vrm" && settings.sceneId === "window";
+        const windowScene =
+            this.settingsPage === "simple-vrm" &&
+            resolveConversationScene(settings.sceneId).background === "window";
         const live =
             windowScene && (settings.windowMonth === "live" || settings.windowHour === "live");
         // 正時の変化を照明へ反映する。手動設定・他シーン・アプリ解除時には購読を外す。

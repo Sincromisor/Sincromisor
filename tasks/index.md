@@ -4,18 +4,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 6 件 / blocked 3 件）
+## 進行中タスク（open 5 件 / blocked 3 件）
 
-### open（未完） — 6 件
+### open（未完） — 5 件
 
 | カテゴリ                        | タスク                                                                                                          | タイトル                                                   | 依存状況                                                                                                                                            |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [frontend](./frontend/index.md) | [task-261207002027-scene-package-runtime](./frontend/task-261207002027-scene-package-runtime/task.md)           | 会話画面のシーン選択と描画をパッケージから解決する         | 解決済み（着手可）                                                                                                                                  |
-| [frontend](./frontend/index.md) | [task-261207002028-window-scene-package](./frontend/task-261207002028-window-scene-package/task.md)             | 窓辺の素材と環境表現を標準の背景パッケージに移す           | `task-261207002027-scene-package-runtime` (open)                                                                                                    |
-| [frontend](./frontend/index.md) | [task-261207002054-scene-package-catalog](./frontend/task-261207002054-scene-package-catalog/task.md)           | 管理者が静的カタログで背景を全利用者へ配布できるようにする | `task-261207002027-scene-package-runtime` (open)                                                                                                    |
+| [frontend](./frontend/index.md) | [task-261207002028-window-scene-package](./frontend/task-261207002028-window-scene-package/task.md)             | 窓辺の素材と環境表現を標準の背景パッケージに移す           | 解決済み（着手可）                                                                                                                                  |
+| [frontend](./frontend/index.md) | [task-261207002054-scene-package-catalog](./frontend/task-261207002054-scene-package-catalog/task.md)           | 管理者が静的カタログで背景を全利用者へ配布できるようにする | 解決済み（着手可）                                                                                                                                  |
 | [frontend](./frontend/index.md) | [task-261207002054-scene-package-import](./frontend/task-261207002054-scene-package-import/task.md)             | 利用者の背景パッケージを検証してブラウザーに保存する       | 解決済み（着手可）                                                                                                                                  |
 | [frontend](./frontend/index.md) | [task-261207002055-scene-package-author-guide](./frontend/task-261207002055-scene-package-author-guide/task.md) | 同じ作例で背景の作成・個人追加・管理者配布を通して確認する | `task-261207002028-window-scene-package` (open), `task-261207002054-scene-package-catalog` (open), `task-261207002055-scene-package-library` (open) |
-| [frontend](./frontend/index.md) | [task-261207002055-scene-package-library](./frontend/task-261207002055-scene-package-library/task.md)           | 設定画面から個人の背景を追加・選択・削除できるようにする   | `task-261207002027-scene-package-runtime` (open), `task-261207002054-scene-package-import` (open)                                                   |
+| [frontend](./frontend/index.md) | [task-261207002055-scene-package-library](./frontend/task-261207002055-scene-package-library/task.md)           | 設定画面から個人の背景を追加・選択・削除できるようにする   | `task-261207002054-scene-package-import` (open)                                                                                                     |
 
 ### blocked（停止中） — 3 件
 
@@ -37,7 +36,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 6    | 0      | 83   | 90   |
+| [frontend](./frontend/index.md)                                             | 5    | 0      | 84   | 90   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

@@ -1,6 +1,17 @@
-import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+    type ReactElement,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from "react";
 import { resolveConversationScene } from "../../character/scene/conversationScenes";
-import type { WindowSettings } from "../../character/scene/windowEnvironment";
+import {
+    missingPackage,
+    registeredPackages,
+    subscribePackages,
+} from "../../character/scene/packages/sceneRegistry";
 import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnouncer";
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
@@ -19,7 +30,7 @@ import {
 import { useSincroAppControllerSettingsState } from "../react/useSincroAppControllerSettingsState";
 import { IndoorSceneContext } from "./indoorSceneContext";
 import { RightToolFrame } from "./react/overlay/rightToolFrame";
-import { WindowBackdrop } from "./windowBackdrop";
+import { SceneBackdrop } from "./sceneBackdrop";
 
 type SincroPageAppShellProps = {
     indoorScene: boolean;
@@ -33,7 +44,13 @@ export function SincroPageAppShell({
     onCharacterMounted,
     indoorScene,
 }: SincroPageAppShellProps) {
-    const { settings } = useSincroAppControllerSettingsState();
+    const { settings, currentController } = useSincroAppControllerSettingsState();
+    const entries = useSyncExternalStore(subscribePackages, registeredPackages);
+    useEffect(() => {
+        if (indoorScene && !entries.has(settings.sceneId) && missingPackage(settings.sceneId))
+            currentController?.applySettings({ sceneId: "room" });
+    }, [currentController, indoorScene, entries, settings.sceneId]);
+    const scene = resolveConversationScene(settings.sceneId);
     const rightToolState = useRightToolPanelState();
 
     return (
@@ -41,9 +58,7 @@ export function SincroPageAppShell({
             <ConfigurationDialog />
             <div
                 id="sincroBody"
-                data-background={
-                    indoorScene ? resolveConversationScene(settings.sceneId).background : undefined
-                }
+                data-background={indoorScene ? scene.background : undefined}
                 className="sincroPageShell sincroPageShell--modern"
             >
                 <SincroShellHeader />
@@ -51,11 +66,11 @@ export function SincroPageAppShell({
                 <ChatAnnouncer />
                 <SincroChatRegion hidden={rightToolState.activePanel === "history"} />
                 <SincroCharacterRegion onMounted={onCharacterMounted} />
-                <SincroBackgroundRegion
-                    windowSettings={
-                        indoorScene && settings.sceneId === "window" ? settings : undefined
-                    }
-                />
+                <div id="sincroBackgroundContainer">
+                    <div id="sincroBackgroundBox">
+                        {indoorScene && <SceneBackdrop scene={scene} settings={settings} />}
+                    </div>
+                </div>
                 <SincroFooterRegion />
                 <SincroRightToolFrames
                     activePanel={rightToolState.activePanel}
@@ -155,17 +170,6 @@ function SincroCharacterRegion({ onMounted }: { onMounted: (roots: SincroVRMRoot
                     ref={characterControlLayer}
                     aria-hidden="true"
                 ></div>
-            </div>
-        </div>
-    );
-}
-
-/** 背景用の領域は常設し、窓辺の画像と時計は選択中だけ使う。 */
-function SincroBackgroundRegion({ windowSettings }: { windowSettings?: WindowSettings }) {
-    return (
-        <div id="sincroBackgroundContainer">
-            <div id="sincroBackgroundBox">
-                {windowSettings && <WindowBackdrop settings={windowSettings} />}
             </div>
         </div>
     );

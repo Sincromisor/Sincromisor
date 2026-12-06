@@ -1,6 +1,5 @@
 import { useId } from "react";
 import type { ApplySettingsFn } from "../../../../app/controller";
-import { WindowBackdrop } from "../../../../app/shell/windowBackdrop";
 import {
     type WindowSettings,
     type WindowWeather,
@@ -33,9 +32,6 @@ export function WindowEnvironmentFields({
     const id = useId();
     return (
         <>
-            <div className="windowSettingsPreview">
-                <WindowBackdrop settings={settings} />
-            </div>
             {(["windowMonth", "windowHour"] as const).map((key) => {
                 const month = key === "windowMonth";
                 return (
