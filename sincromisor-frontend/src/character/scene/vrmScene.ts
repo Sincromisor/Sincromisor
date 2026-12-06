@@ -38,6 +38,7 @@ export class VRMScene {
     protected readonly scene: Scene;
     protected readonly renderer: WebGLRenderer;
     private readonly contactShadow?: VrmContactShadow;
+    private conversationScene?: ReturnType<typeof resolveConversationScene>;
     private readonly gridHelper: GridHelper;
     private readonly vrmCharacterManager: VRMCharacterManager;
     private readonly vrmCamera: VRMCamera;
@@ -200,7 +201,9 @@ export class VRMScene {
     setConversationScene(id: ConversationSceneId): void {
         if (!this.contactShadow) return;
         const scene = resolveConversationScene(id);
-        this.vrmLight.applyLighting(scene.lighting);
+        if (scene === this.conversationScene) return;
+        this.conversationScene = scene;
+        this.vrmLight.applyLighting(scene.lighting, this.scene);
         this.contactShadow.material.visible = scene.contactShadow;
     }
 

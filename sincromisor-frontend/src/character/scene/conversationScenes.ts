@@ -5,6 +5,7 @@ export type ConversationLighting = {
     direction: readonly [number, number, number];
     ambientColor: number;
     ambientIntensity: number;
+    hemisphere?: { sky: number; ground: number; intensity: number };
 };
 
 const roomLight: ConversationLighting = {
@@ -15,14 +16,26 @@ const roomLight: ConversationLighting = {
     ambientIntensity: 1.1,
 };
 
+const room = {
+    background: "room",
+    lighting: roomLight,
+    contactShadow: true,
+} as const;
+const lowAmbient = { ...roomLight, ambientIntensity: 0.65 };
+
 /** 表示名と保存用識別子を背景・照明・床影の組に対応付ける。 */
 export const conversationScenes = [
+    { ...room, id: "room", label: "室内・標準" },
+    { ...room, id: "room-low", label: "室内・環境光を弱める", lighting: lowAmbient },
     {
-        id: "room",
-        label: "室内・標準",
-        background: "room",
-        lighting: roomLight,
-        contactShadow: true,
+        ...room,
+        id: "room-hemisphere",
+        label: "室内・半球光",
+        lighting: {
+            ...roomLight,
+            ambientIntensity: 0.15,
+            hemisphere: { sky: 0xf0f6ff, ground: 0xdfbba2, intensity: 0.5 },
+        },
     },
     {
         id: "obs",

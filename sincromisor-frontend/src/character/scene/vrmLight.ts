@@ -1,5 +1,5 @@
-import type { Vector3 } from "three";
-import { AmbientLight, DirectionalLight } from "three";
+import type { Scene, Vector3 } from "three";
+import { AmbientLight, DirectionalLight, HemisphereLight } from "three";
 
 import type { ConversationLighting } from "./conversationScenes";
 
@@ -8,6 +8,7 @@ import type { ConversationLighting } from "./conversationScenes";
 export class VRMLight {
     public readonly light: DirectionalLight;
     public readonly ambientLight: AmbientLight = new AmbientLight(0xffffff, 1.5);
+    private readonly hemisphere = new HemisphereLight();
     public posX: number = 0.0;
     public posY: number = 0.0;
     public posZ: number = 0.0;
@@ -22,12 +23,21 @@ export class VRMLight {
     }
 
     /** 描画中の光源を再利用し、カメラとモデルを保持したまま室内照明を切り替える。 */
-    applyLighting(lighting: ConversationLighting): void {
+    applyLighting(lighting: ConversationLighting, scene: Scene): void {
         this.light.color.set(lighting.keyColor);
         this.light.intensity = lighting.keyIntensity;
         this.light.position.set(...lighting.direction).normalize();
         this.ambientLight.color.set(lighting.ambientColor);
         this.ambientLight.intensity = lighting.ambientIntensity;
+        if (lighting.hemisphere) {
+            const { sky, ground, intensity } = lighting.hemisphere;
+            this.hemisphere.color.set(sky);
+            this.hemisphere.groundColor.set(ground);
+            this.hemisphere.intensity = intensity;
+            scene.add(this.hemisphere);
+        } else {
+            this.hemisphere.removeFromParent();
+        }
     }
 
     // 360動画から得たライト位置の急変を抑えるため、移動平均でなめらかに追従する。

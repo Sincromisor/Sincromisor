@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 3 件）
+## 進行中タスク（open 2 件 / blocked 3 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
-| カテゴリ                        | タスク                                                                                                      | タイトル                                             | 依存状況                                         |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------ |
-| [frontend](./frontend/index.md) | [task-261206204040-scene-indoor-lighting](./frontend/task-261206204040-scene-indoor-lighting/task.md)       | 会話画面に環境光を抑えた室内と半球光の室内を追加する | 解決済み（着手可）                               |
-| [frontend](./frontend/index.md) | [task-261206204040-scene-upper-body-shadows](./frontend/task-261206204040-scene-upper-body-shadows/task.md) | 顔の表情を保ちながら胸元と袖に落ち影を付ける         | `task-261206204040-scene-indoor-lighting` (open) |
-| [frontend](./frontend/index.md) | [task-261206204040-scene-window-portrait](./frontend/task-261206204040-scene-window-portrait/task.md)       | 顔の陰影を抑えた午後の窓辺を会話シーンに追加する     | 解決済み（着手可）                               |
+| カテゴリ                        | タスク                                                                                                      | タイトル                                         | 依存状況           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------ |
+| [frontend](./frontend/index.md) | [task-261206204040-scene-upper-body-shadows](./frontend/task-261206204040-scene-upper-body-shadows/task.md) | 顔の表情を保ちながら胸元と袖に落ち影を付ける     | 解決済み（着手可） |
+| [frontend](./frontend/index.md) | [task-261206204040-scene-window-portrait](./frontend/task-261206204040-scene-window-portrait/task.md)       | 顔の陰影を抑えた午後の窓辺を会話シーンに追加する | 解決済み（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -34,7 +33,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 3    | 0      | 69   | 73   |
+| [frontend](./frontend/index.md)                                             | 2    | 0      | 70   | 73   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

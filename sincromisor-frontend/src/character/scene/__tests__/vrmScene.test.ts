@@ -1,3 +1,4 @@
+import { HemisphereLight, Scene } from "three";
 import { afterEach, expect, it, vi } from "vitest";
 import { VrmContactShadow } from "../vrmContactShadow";
 import { VRMLight } from "../vrmLight";
@@ -78,4 +79,26 @@ it.each([true, false])("室内表示の有無（%s）に応じて人物と透過
     expect(visible()).toBe(false);
     scene.setConversationScene("room");
     expect(visible()).toBe(indoor);
+});
+
+it("半球光を含む室内照明を往復し、選択中の光だけを使う", () => {
+    const runtime: VRMScene = Object.create(VRMScene.prototype);
+    const scene = new Scene();
+    const light = new VRMLight();
+    Object.assign(runtime, { scene, vrmLight: light, contactShadow: new VrmContactShadow() });
+    for (const [id, ambient, hemi] of [
+        ["room", 1.1, 0],
+        ["room-hemisphere", 0.15, 0.5],
+        ["room-low", 0.65, 0],
+        ["room", 1.1, 0],
+    ] as const) {
+        runtime.setConversationScene(id);
+        expect(light.light.intensity).toBe(1.7);
+        expect(light.ambientLight.intensity).toBe(ambient);
+        expect(
+            scene.children
+                .filter((child) => child instanceof HemisphereLight)
+                .map((light) => light.intensity),
+        ).toEqual(hemi ? [hemi] : []);
+    }
 });
