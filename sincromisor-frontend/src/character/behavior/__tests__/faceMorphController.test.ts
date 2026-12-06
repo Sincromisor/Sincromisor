@@ -13,6 +13,7 @@ import { buildCharacterMotionPolicy } from "../characterBehaviorStateDerivation"
 import type {
     CharacterBehaviorAiSpeechSnapshot,
     CharacterBehaviorSnapshot,
+    CharacterTalkMode,
 } from "../characterBehaviorTypes";
 import { FaceMorphController } from "../faceMorphController";
 
@@ -60,6 +61,38 @@ describe("FaceMorphController", () => {
             return values.get("oh");
         });
         expect(opening).toEqual([0, 0.75, 1, 0.75, 0.5, 0.25, 0]);
+    });
+
+    it("chatの連続発話では母音ごとに開きを抑え、境目をつないで無音で閉じる", () => {
+        const { controller, values } = createController();
+        let start = 0;
+        for (const [vowel, preset, peak] of [
+            ["a", "aa", 0.72],
+            ["i", "ih", 0.55],
+            ["u", "ou", 0.55],
+            ["e", "ee", 0.62],
+            ["o", "oh", 0.68],
+        ] as const) {
+            const speech = {
+                ...createDefaultBehaviorAiSpeechSnapshot(),
+                isSpeaking: true,
+                currentMoraId: start,
+                currentVowel: vowel,
+                currentLengthSeconds: 0.12,
+            };
+            const previous = new Map(values);
+            controller.update(createSnapshot(start, speech, "chat"));
+            for (const [key, value] of previous) expect(values.get(key)).toBe(value);
+            controller.update(createSnapshot(start + 60, speech, "chat"));
+            expect(values.get(preset)).toBeCloseTo(peak);
+            controller.update(createSnapshot(start + 120, speech, "chat"));
+            expect(values.get(preset)).toBeCloseTo(peak * 0.7);
+            start += 120;
+        }
+        controller.update(
+            createSnapshot(start + 48, createDefaultBehaviorAiSpeechSnapshot(), "chat"),
+        );
+        expect([...values.values()].every((weight) => weight === 0)).toBe(true);
     });
 
     it("長音を保ち、異なる母音と撥音・未知母音・無音へ現在の口形から移る", () => {
@@ -155,22 +188,16 @@ function createController(): {
 function createSnapshot(
     nowMs: number,
     aiSpeech: CharacterBehaviorAiSpeechSnapshot = createDefaultBehaviorAiSpeechSnapshot(),
+    talkMode: CharacterTalkMode = "sincro",
 ): CharacterBehaviorSnapshot {
     return buildCharacterBehaviorSnapshot({
-        talkMode: "sincro",
-        motionPolicy: {
-            talkMode: "sincro",
-            primaryInput: "faceMotion",
-            neutralTransition: false,
-            allowGazeMotion: false,
-            allowFaceRetarget: true,
-            allowPoseRetarget: false,
-            allowAiSpeechGesture: false,
-            allowAiLipSync: true,
-            allowAiEmotion: false,
-            allowThinkingAversion: false,
-            idleMotionScale: 0.42,
-        },
+        talkMode,
+        motionPolicy: buildCharacterMotionPolicy({
+            talkMode,
+            talkModeChangedAtMs: -1000,
+            poseMotion: createDefaultBehaviorPoseMotionSnapshot(),
+            nowMs,
+        }),
         state: "attending",
         previousState: "attending",
         stateChangedAtMs: 0,

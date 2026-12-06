@@ -15,6 +15,15 @@ const VOWEL_PRESETS = new Map<string, MouthPreset>([
 // 母音の切り替えと、後続音がないときに口を閉じる時間。
 const BLEND_MS = 48;
 
+// 会話時は各表情を控えめに使う。ア・オは開きを残し、イ・ウは唇の形で区別する。
+const CHAT_VOWEL_PEAK: Record<MouthPreset, number> = {
+    aa: 0.72,
+    ih: 0.55,
+    ou: 0.55,
+    ee: 0.62,
+    oh: 0.68,
+};
+
 /**
  * カメラの顔追従と `telop_ch` の母音情報から、VRM の口形を制御する。
  *
@@ -58,7 +67,7 @@ export class FaceMorphController {
                 this.startMs = snapshot.nowMs;
                 this.durationMs = Math.max(0, speech.currentLengthSeconds * 1000);
             }
-            this.blendMouth(snapshot.nowMs);
+            this.blendMouth(snapshot);
             return;
         }
 
@@ -75,11 +84,15 @@ export class FaceMorphController {
     }
 
     /** 母音の中央で最も大きく開き、音の終わりに残した開きを次の口形へつなぐ。 */
-    private blendMouth(nowMs: number): void {
+    private blendMouth({ nowMs, talkMode }: CharacterBehaviorSnapshot): void {
         const elapsed = Math.max(0, nowMs - this.startMs);
         const progress = Math.min(1, elapsed / Math.max(1, this.durationMs));
-        // 両端には半分の開きを残す。長音の境目で閉じず、一音の後半でも口元が動く。
-        const openness = 1 - Math.abs(progress - 0.5);
+        const emphasis = 1 - Math.abs(2 * progress - 1);
+        // 会話では母音の境目にも頂点の7割を残し、短い音が続くときの開閉を小さくする。
+        const openness =
+            talkMode === "chat" && this.target
+                ? CHAT_VOWEL_PEAK[this.target] * MathUtils.lerp(0.7, 1, emphasis)
+                : MathUtils.lerp(0.5, 1, emphasis);
         const attack = Math.min(1, elapsed / Math.max(1, Math.min(BLEND_MS, this.durationMs / 2)));
         const release = 1 - MathUtils.clamp((elapsed - this.durationMs) / BLEND_MS, 0, 1);
         for (const preset of this.weights.keys()) {
