@@ -4,15 +4,14 @@
 
 ## タスク一覧（自動生成 / 全 90 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
 | タスク                                                                                                 | タイトル                                                   | 判定 | 依存                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [task-261207002054-scene-package-import](./task-261207002054-scene-package-import/task.md)             | 利用者の背景パッケージを検証してブラウザーに保存する       | —    | `task-261207002027-scene-package-format`                                                                                       |
 | [task-261207002055-scene-package-author-guide](./task-261207002055-scene-package-author-guide/task.md) | 同じ作例で背景の作成・個人追加・管理者配布を通して確認する | —    | `task-261207002028-window-scene-package`, `task-261207002054-scene-package-catalog`, `task-261207002055-scene-package-library` |
 | [task-261207002055-scene-package-library](./task-261207002055-scene-package-library/task.md)           | 設定画面から個人の背景を追加・選択・削除できるようにする   | —    | `task-261207002027-scene-package-runtime`, `task-261207002054-scene-package-import`                                            |
 
-### done（完了） — 86 件
+### done（完了） — 87 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
@@ -102,6 +101,7 @@
 | [task-261207002027-scene-package-runtime](./task-261207002027-scene-package-runtime/task.md)                           | 会話画面のシーン選択と描画をパッケージから解決する                        | ✅ PASS | `task-261207002027-scene-package-format`                                                                  |
 | [task-261207002028-window-scene-package](./task-261207002028-window-scene-package/task.md)                             | 窓辺の素材と環境表現を標準の背景パッケージに移す                          | ✅ PASS | `task-261207002027-scene-package-runtime`                                                                 |
 | [task-261207002054-scene-package-catalog](./task-261207002054-scene-package-catalog/task.md)                           | 管理者が静的カタログで背景を全利用者へ配布できるようにする                | ✅ PASS | `task-261207002027-scene-package-format`, `task-261207002027-scene-package-runtime`                       |
+| [task-261207002054-scene-package-import](./task-261207002054-scene-package-import/task.md)                             | 利用者の背景パッケージを検証してブラウザーに保存する                      | ✅ PASS | `task-261207002027-scene-package-format`                                                                  |
 
 ### superseded（廃止） — 1 件
 
