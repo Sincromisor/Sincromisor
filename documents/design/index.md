@@ -37,6 +37,7 @@
     - 設定UI・デバッグUIの設計と全項目一覧。既定値、入力範囲、表示条件、反映タイミング
 - [VAD](frontend/audio/vad.md)
     - フロント側VADと診断Consoleの観測項目
+- [背景シーンパッケージ](frontend/scene-packages.md)
 - [キャラクター概要](frontend/character/overview.md)
     - VRM描画、会話モード、動作 / 追跡の大枠
 - [キャラクター動作](frontend/character/motion.md)

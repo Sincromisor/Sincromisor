@@ -4,11 +4,10 @@
 
 ## タスク一覧（自動生成 / 全 90 件）
 
-### open（未完） — 7 件
+### open（未完） — 6 件
 
 | タスク                                                                                                 | タイトル                                                   | 判定 | 依存                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
-| [task-261207002027-scene-package-format](./task-261207002027-scene-package-format/task.md)             | 背景シーンパッケージの形式と読み込み検証を定める           | —    | —                                                                                                                              |
 | [task-261207002027-scene-package-runtime](./task-261207002027-scene-package-runtime/task.md)           | 会話画面のシーン選択と描画をパッケージから解決する         | —    | `task-261207002027-scene-package-format`                                                                                       |
 | [task-261207002028-window-scene-package](./task-261207002028-window-scene-package/task.md)             | 窓辺の素材と環境表現を標準の背景パッケージに移す           | —    | `task-261207002027-scene-package-runtime`                                                                                      |
 | [task-261207002054-scene-package-catalog](./task-261207002054-scene-package-catalog/task.md)           | 管理者が静的カタログで背景を全利用者へ配布できるようにする | —    | `task-261207002027-scene-package-format`, `task-261207002027-scene-package-runtime`                                            |
@@ -16,7 +15,7 @@
 | [task-261207002055-scene-package-author-guide](./task-261207002055-scene-package-author-guide/task.md) | 同じ作例で背景の作成・個人追加・管理者配布を通して確認する | —    | `task-261207002028-window-scene-package`, `task-261207002054-scene-package-catalog`, `task-261207002055-scene-package-library` |
 | [task-261207002055-scene-package-library](./task-261207002055-scene-package-library/task.md)           | 設定画面から個人の背景を追加・選択・削除できるようにする   | —    | `task-261207002027-scene-package-runtime`, `task-261207002054-scene-package-import`                                            |
 
-### done（完了） — 82 件
+### done（完了） — 83 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
@@ -102,6 +101,7 @@
 | [task-261206230751-window-weather-motion](./task-261206230751-window-weather-motion/task.md)                           | 窓辺の原画の光を戻し、雨雪の動きと描画品質を選べるようにする              | ✅ PASS | —                                                                                                         |
 | [task-261206233109-monthly-window-views](./task-261206233109-monthly-window-views/task.md)                             | 窓辺に12か月の景色を用意し、雨に残る等間隔の点を取り除く                  | ✅ PASS | —                                                                                                         |
 | [task-261207000107-window-solar-light](./task-261207000107-window-solar-light/task.md)                                 | 窓辺の日差しと人物の照明に太陽の位置を反映する                            | ✅ PASS | —                                                                                                         |
+| [task-261207002027-scene-package-format](./task-261207002027-scene-package-format/task.md)                             | 背景シーンパッケージの形式と読み込み検証を定める                          | ✅ PASS | —                                                                                                         |
 
 ### superseded（廃止） — 1 件
 
