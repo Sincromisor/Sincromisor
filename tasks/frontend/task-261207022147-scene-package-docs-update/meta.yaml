@@ -1,0 +1,14 @@
+id: task-261207022147-scene-package-docs-update
+title: 整理後のシーン定義に合わせて設計文書と作成ガイドを更新する
+category: frontend
+status: open
+depends_on:
+  - task-261207022141-scene-package-format-redesign
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-07
+closed_at: null
+legacy_ids: []

@@ -29,21 +29,22 @@ export function WindowBackdrop({
     );
     const env = resolveWindowEnvironment(settings, new Date(time), art.timeline);
     const { daylight, sun, cycle } = env;
-    const room = windowRoomPaint(art, env),
-        sky = windowSkyPaint(env);
+    const room = windowRoomPaint(art, env);
+    const sky = windowSkyPaint(env);
+    const precipitation =
+        env.weather === "rain" ? art.rain : env.weather === "snow" ? art.snow : undefined;
     const image = (path: string) => `url("${assets.url(path)}")`;
     const style: CSSProperties & Record<`--window-${string}`, string | number> = {
-        "--window-room": room.opacity >= 1 ? "none" : image(art.room.rich),
+        "--window-room": room.opacity >= 1 && room.base ? "none" : image(art.room.rich),
         "--window-lite-room": image(room.light),
-        "--window-sun-base": image(room.base),
+        "--window-sun-base": room.base ? image(room.base) : "none",
         "--window-sun-overlay": room.overlay ? image(room.overlay) : "none",
         "--window-sun-mix": room.mix,
         "--window-direct": room.opacity,
         "--window-sky": sky ? image(sky.base) : "none",
         "--window-sky-lite": sky ? image(sky.near) : "none",
         "--window-view": image(art.months[env.month - 1]),
-        "--window-precipitation":
-            env.weather === "rain" || env.weather === "snow" ? image(art[env.weather]) : "none",
+        "--window-precipitation": precipitation ? image(precipitation) : "none",
         "--window-aspect": art.aspect,
         "--window-art-width": `${art.aspect * 100}cqh`,
         "--window-anchor": `${art.anchor * 100}%`,
@@ -75,11 +76,9 @@ export function WindowBackdrop({
                             )}
                         </div>
                     )}
-                    {(env.weather === "rain" || env.weather === "snow") && (
-                        <div className="windowPrecipitation" />
-                    )}
+                    {precipitation && <div className="windowPrecipitation" />}
                 </div>
-                {room.opacity > 0 && <div className="windowSunlight" />}
+                {room.opacity > 0 && room.base && <div className="windowSunlight" />}
             </div>
         </div>
     );

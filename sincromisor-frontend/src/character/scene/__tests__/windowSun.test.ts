@@ -1,25 +1,33 @@
 import { expect, it } from "vitest";
+import type { SunlightStop } from "../packages/scenePackage";
 import { resolveWindowEnvironment } from "../windowEnvironment";
+import { resolveSunlightPaint } from "../windowPaint";
 import { windowSun } from "../windowSun";
 
-it("夏と冬の正午は南から照らし、高度に応じて窓台と棚を照らし分ける", () => {
+const defaultStops: SunlightStop[] = [
+    { angle: 32, image: { rich: "low.webp", light: "low.webp" } },
+    { angle: 48, image: { rich: "middle.webp", light: "middle.webp" } },
+    { angle: 74, image: { rich: "high.webp", light: "high.webp" } },
+];
+
+it("夏と冬の正午は南から照らし、投影角に応じて低い日差しと高い日差しを選ぶ", () => {
     const summer = windowSun(6, 12);
     const winter = windowSun(12, 12);
     expect(summer.altitude).toBeCloseTo(78, 0);
     expect(winter.altitude).toBeCloseTo(32, 0);
-    expect(summer.plates.nearest).toBe("high");
-    expect(winter.plates.nearest).toBe("low");
+    expect(resolveSunlightPaint(defaultStops, summer.projectedAngle)?.first.rich).toBe("high.webp");
+    expect(resolveSunlightPaint(defaultStops, winter.projectedAngle)?.first.rich).toBe("low.webp");
     expect(summer.incidence).toBe(1);
     expect(winter.incidence).toBe(1);
 });
 
-it("春の午前と午後は同じ高度でも壁に光が届く位置と人物を照らす方向が変わる", () => {
+it("春の午前と午後は同じ高度でも壁への投影角と人物を照らす方向が変わる", () => {
     const am = windowSun(3, 9);
     const pm = windowSun(3, 15);
     expect(am.altitude).toBeCloseTo(pm.altitude);
     expect(am.east).toBeGreaterThan(0);
     expect(pm.east).toBeCloseTo(-am.east);
-    expect(am.plates.nearest).not.toBe(pm.plates.nearest);
+    expect(am.projectedAngle).not.toBeCloseTo(pm.projectedAngle);
     const time = new Date(2026, 2, 15, 9);
     const settings = { windowMonth: "live", windowHour: "live", windowWeather: "sunny" } as const;
     const morning = resolveWindowEnvironment(settings, time);

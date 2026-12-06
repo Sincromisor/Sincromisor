@@ -1,0 +1,13 @@
+id: task-261207022141-scene-package-format-redesign
+title: シーン定義形式を区間指定と任意日差しで整理する
+category: frontend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-07
+closed_at: 2026-12-07
+legacy_ids: []
