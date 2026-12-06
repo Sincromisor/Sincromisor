@@ -285,7 +285,9 @@ it("旧方式の保存モデルを復元して顔を更新し、別タブでの�
     expect(await first.loadVrmThumbnailBlob()).toBeUndefined();
     records.set(
         "sincroVrmThumbnail",
-        new Response("T-pose portrait", { headers: { "X-Sincro-Vrm-Portrait-V1": "legacy" } }),
+        new Response("front-facing portrait", {
+            headers: { "X-Sincro-Vrm-Portrait-V2": "legacy" },
+        }),
     );
     expect(await first.loadVrmThumbnailBlob()).toBeUndefined();
     await first.saveVrmThumbnailBlob(new Blob(["new portrait"]));

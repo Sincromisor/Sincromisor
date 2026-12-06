@@ -3,6 +3,7 @@ import {
     AmbientLight,
     Box3,
     DirectionalLight,
+    MathUtils,
     OrthographicCamera,
     Scene,
     WebGLRenderer,
@@ -12,7 +13,7 @@ import { getFacePortraitFrame } from "./vrmInitialUpperBodyFraming";
 
 export const PORTRAIT_SIZE = 128;
 
-/** 表示シーンに採用する前のモデルを正面から撮る。撮影専用のカメラ・照明・描画先を使う。 */
+/** 待機姿勢の顔を吹き出し側に向け、表示シーンへの採用前に透過背景で撮影する。 */
 export async function captureVrmFace(vrm: VRM): Promise<Blob> {
     const model = vrm.scene;
     if (model.parent) throw new Error("Portrait capture requires an unattached VRM");
@@ -41,6 +42,11 @@ export async function captureVrmFace(vrm: VRM): Promise<Blob> {
         scene.add(model);
         // 初回表示と同じ待機姿勢を固定時刻で適用し、描画用の骨にも転送する。
         new ArmBoneController(vrm).update(0);
+        // 正面カメラでは正のY軸回転が画面右の吹き出し側に当たる。首がないモデルは頭を使う。
+        const face =
+            vrm.humanoid.getNormalizedBoneNode("neck") ??
+            vrm.humanoid.getNormalizedBoneNode("head");
+        face?.rotateY(MathUtils.degToRad(15));
         vrm.humanoid.update();
         renderer.render(scene, camera);
         // 描画バッファが破棄される前にPNGの書き出しを開始する。

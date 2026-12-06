@@ -13,7 +13,7 @@ export class DialogVrmFileService {
 
     // ファイルの選択IDと取得方式を応答ヘッダーに残し、古いタブや旧方式の画像を区別する。
     private static readonly selectionHeader = "X-Sincro-Vrm-Selection";
-    private static readonly portraitHeader = "X-Sincro-Vrm-Portrait-V2";
+    private static readonly portraitHeader = "X-Sincro-Vrm-Portrait-V3";
     private selectionId = "default";
 
     private static writesStopped = false;

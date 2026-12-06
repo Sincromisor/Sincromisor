@@ -1,0 +1,13 @@
+id: task-261206214600-portrait-face-bubble
+title: 顔アイコンの撮影時にキャラクターを吹き出しの方向へ軽く向ける
+category: frontend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-06
+closed_at: 2026-12-06
+legacy_ids: []
