@@ -306,6 +306,7 @@ export class CharacterBehaviorState {
         this.replyWaitStartedAtMs = undefined;
         this.aiSpeech = applyTelopChannelMessageToAiSpeech({
             message,
+            currentMora: TalkManager.getManager().currentMora(),
             currentAiSpeech: this.aiSpeech,
             expressionCodeBySpeechId: this.expressionCodeBySpeechId,
             nowMs,

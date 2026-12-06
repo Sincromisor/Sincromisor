@@ -44,10 +44,14 @@ describe("FaceMorphController", () => {
         controller.update(createSnapshot(0, speech), cameraMouth());
         controller.update(createSnapshot(50, speech), cameraMouth());
 
-        expect(Object.fromEntries(values)).toEqual({ aa: 1, ih: 0, ou: 0, oh: 0, ee: 0 });
+        expect(values.get("aa")).toBeGreaterThan(0.7);
+        expect(values.get("ih")).toBe(0);
+        expect(values.get("ou")).toBe(0);
+        expect(values.get("oh")).toBe(0);
+        expect(values.get("ee")).toBe(0);
     });
 
-    it("母音の途中で開きが最大になり、後半は次の音に向けて徐々に緩む", () => {
+    it("母音の途中で開きが最大になり、後半は次の音に向けて徐々に緩んで後続なしなら閉じる", () => {
         const { controller, values } = createController();
         const speech = {
             ...createDefaultBehaviorAiSpeechSnapshot(),
@@ -56,91 +60,201 @@ describe("FaceMorphController", () => {
             currentVowel: "o",
             currentLengthSeconds: 0.24,
         };
-        const opening = [0, 60, 120, 180, 240, 264, 288].map((time) => {
+        const samples = new Map<number, number>();
+        for (let time = 0; time <= 520; time += 20) {
             controller.update(createSnapshot(time, speech));
-            return values.get("oh");
-        });
-        expect(opening).toEqual([0, 0.75, 1, 0.75, 0.5, 0.25, 0]);
+            samples.set(time, values.get("oh") ?? 0);
+        }
+
+        expect(samples.get(0)).toBe(0);
+        const mid = samples.get(120) ?? 0;
+        const late = samples.get(240) ?? 0;
+        const graceEnd = samples.get(260) ?? 0;
+        const closed = samples.get(520) ?? 0;
+        expect(mid).toBeGreaterThan(0.9);
+        expect(late).toBeGreaterThan(0.45);
+        expect(late).toBeLessThan(mid);
+        // 20ms の送信境界超過ではまだ閉じ始めて大きく落ち込まない。
+        expect(graceEnd).toBeGreaterThan(0.45);
+        expect(closed).toBeLessThan(0.01);
     });
 
-    it("chatの連続発話では母音ごとに開きを抑え、境目をつないで無音で閉じる", () => {
+    it("chatの連続発話では母音ごとに開きを抑え、60fpsでカタつかず境目をつないで無音で閉じる", () => {
         const { controller, values } = createController();
-        let start = 0;
-        for (const [vowel, preset, peak] of [
+        const moras = [
             ["a", "aa", 0.72],
             ["i", "ih", 0.55],
             ["u", "ou", 0.55],
             ["e", "ee", 0.62],
             ["o", "oh", 0.68],
-        ] as const) {
+        ] as const;
+        const frameMs = 1000 / 60;
+        let nowMs = 0;
+        const previousWeights = new Map<VRMExpressionPresetName, number>(
+            MOUTH_PRESETS.map((preset) => [preset, 0]),
+        );
+        const previousDeltas = new Map<VRMExpressionPresetName, number>(
+            MOUTH_PRESETS.map((preset) => [preset, 0]),
+        );
+        let maxJerk = 0;
+
+        for (let index = 0; index < moras.length; index++) {
+            const [vowel, preset, peak] = moras[index];
             const speech = {
                 ...createDefaultBehaviorAiSpeechSnapshot(),
                 isSpeaking: true,
-                currentMoraId: start,
+                currentMoraId: index + 1,
                 currentVowel: vowel,
-                currentLengthSeconds: 0.12,
+                currentLengthSeconds: 0.14,
             };
-            const previous = new Map(values);
-            controller.update(createSnapshot(start, speech, "chat"));
-            for (const [key, value] of previous) expect(values.get(key)).toBe(value);
-            controller.update(createSnapshot(start + 60, speech, "chat"));
-            expect(values.get(preset)).toBeCloseTo(peak);
-            controller.update(createSnapshot(start + 120, speech, "chat"));
-            expect(values.get(preset)).toBeCloseTo(peak * 0.7);
-            start += 120;
+            let observedPeak = 0;
+            const moraEndMs = (index + 1) * 140;
+            while (nowMs < moraEndMs) {
+                controller.update(createSnapshot(nowMs, speech, "chat"));
+                observedPeak = Math.max(observedPeak, values.get(preset) ?? 0);
+                for (const key of MOUTH_PRESETS) {
+                    const current = values.get(key) ?? 0;
+                    const delta = current - (previousWeights.get(key) ?? 0);
+                    const jerk = Math.abs(delta - (previousDeltas.get(key) ?? 0));
+                    maxJerk = Math.max(maxJerk, jerk);
+                    previousDeltas.set(key, delta);
+                    previousWeights.set(key, current);
+                }
+                nowMs += frameMs;
+            }
+            expect(observedPeak).toBeGreaterThan(peak * 0.8);
+            expect(observedPeak).toBeLessThanOrEqual(peak + 0.02);
+            // 境目で口全体がいったん閉じない。
+            const totalAtBoundary = MOUTH_PRESETS.reduce(
+                (sum, key) => sum + (values.get(key) ?? 0),
+                0,
+            );
+            expect(totalAtBoundary).toBeGreaterThan(peak * 0.65);
         }
-        controller.update(
-            createSnapshot(start + 48, createDefaultBehaviorAiSpeechSnapshot(), "chat"),
-        );
-        expect([...values.values()].every((weight) => weight === 0)).toBe(true);
+
+        // 急開・急ブレーキによる極端な加速度ジャンプを抑えている。
+        expect(maxJerk).toBeLessThan(0.15);
+
+        // 発話終了後はスナップせず滑らかに閉じ切る。
+        controller.update(createSnapshot(nowMs, createDefaultBehaviorAiSpeechSnapshot(), "chat"));
+        expect(values.get("oh")).toBeGreaterThan(0.2);
+        for (let step = 1; step <= 24; step++) {
+            controller.update(
+                createSnapshot(
+                    nowMs + step * frameMs,
+                    createDefaultBehaviorAiSpeechSnapshot(),
+                    "chat",
+                ),
+            );
+        }
+        expect([...values.values()].every((weight) => weight < 0.01)).toBe(true);
     });
 
     it("長音を保ち、異なる母音と撥音・未知母音・無音へ現在の口形から移る", () => {
         const { controller, values } = createController();
-        function mora(id: number, vowel: string, time: number) {
-            controller.update(
-                createSnapshot(time, {
-                    ...createDefaultBehaviorAiSpeechSnapshot(),
-                    isSpeaking: true,
-                    currentMoraId: id,
-                    currentVowel: vowel,
-                    currentLengthSeconds: 0.1,
-                }),
-            );
+        function runMora(
+            id: number,
+            vowel: string,
+            startMs: number,
+            durationMs: number,
+            talkMode: CharacterTalkMode = "sincro",
+        ): number[] {
+            const history: number[] = [];
+            const speech = {
+                ...createDefaultBehaviorAiSpeechSnapshot(),
+                isSpeaking: true,
+                currentMoraId: id,
+                currentVowel: vowel,
+                currentLengthSeconds: durationMs / 1000,
+            };
+            for (let t = startMs; t < startMs + durationMs; t += 20) {
+                controller.update(createSnapshot(t, speech, talkMode));
+                history.push(values.get("oh") ?? 0);
+            }
+            return history;
         }
-        mora(1, "o", 0);
-        mora(1, "o", 99);
-        const firstEnding = values.get("oh");
-        expect(firstEnding).toBeGreaterThan(0);
-        mora(2, "O", 100);
-        expect(values.get("oh")).toBe(firstEnding);
-        mora(2, "O", 199);
-        const secondEnding = values.get("oh") ?? 0;
-        expect(secondEnding).toBeGreaterThan(0);
-        mora(3, "u", 200);
-        expect(values.get("oh")).toBe(secondEnding);
-        mora(3, "u", 224);
-        expect(values.get("oh")).toBeCloseTo(secondEnding / 2);
-        expect(values.get("ou")).toBeGreaterThan(0);
-        mora(3, "u", 299);
-        mora(4, "N", 300);
-        mora(4, "N", 349);
-        expect(values.get("ou")).toBe(0);
-        for (const ending of ["pau", "?", ""]) {
-            mora(5, "a", 400);
-            mora(5, "a", 450);
-            mora(6, ending, 500);
-            mora(6, ending, 550);
-            expect([...values.values()].every((value) => value === 0)).toBe(true);
+
+        // 長音（o -> O）では境界で閉じず高い開きを保つ。
+        runMora(1, "o", 0, 120, "chat");
+        const firstEnding = values.get("oh") ?? 0;
+        expect(firstEnding).toBeGreaterThan(0.45);
+        const continuation = runMora(2, "O", 120, 120, "chat");
+        expect(Math.min(...continuation)).toBeGreaterThan(0.45);
+
+        // 異なる母音（o -> u）へは現在重みから滑らかにクロスフェードする。
+        const uSpeech = {
+            ...createDefaultBehaviorAiSpeechSnapshot(),
+            isSpeaking: true,
+            currentMoraId: 3,
+            currentVowel: "u",
+            currentLengthSeconds: 0.14,
+        };
+        controller.update(createSnapshot(240, uSpeech, "chat"));
+        expect(values.get("oh")).toBeGreaterThan(0.2);
+        expect(values.get("ou")).toBeGreaterThan(0.05);
+        for (let t = 260; t <= 360; t += 20) {
+            controller.update(createSnapshot(t, uSpeech, "chat"));
         }
-        mora(7, "i", 600);
-        mora(7, "i", 650);
-        mora(7, "i", 750);
-        expect(values.get("ih")).toBe(0);
-        mora(8, "a", 800);
-        mora(8, "a", 850);
-        controller.update(createSnapshot(851), cameraMouth());
+        expect(values.get("oh")).toBeLessThan(0.05);
+        expect(values.get("ou")).toBeGreaterThan(0.35);
+
+        // 撥音・休止・未知母音・空文字で滑らかに閉じる。
+        let cursor = 380;
+        let nextId = 4;
+        for (const ending of ["N", "pau", "?", ""]) {
+            const aSpeech = {
+                ...createDefaultBehaviorAiSpeechSnapshot(),
+                isSpeaking: true,
+                currentMoraId: nextId++,
+                currentVowel: "a",
+                currentLengthSeconds: 0.14,
+            };
+            for (let t = 0; t < 140; t += 20) {
+                controller.update(createSnapshot(cursor + t, aSpeech, "chat"));
+            }
+            expect(values.get("aa")).toBeGreaterThan(0.45);
+            cursor += 140;
+            const endSpeech = {
+                ...createDefaultBehaviorAiSpeechSnapshot(),
+                isSpeaking: true,
+                currentMoraId: nextId++,
+                currentVowel: ending,
+                currentLengthSeconds: 0.14,
+            };
+            for (let t = 0; t < 240; t += 20) {
+                controller.update(createSnapshot(cursor + t, endSpeech, "chat"));
+            }
+            expect([...values.values()].every((value) => value < 0.01)).toBe(true);
+            cursor += 240;
+        }
+
+        // 発話終了後は sincro のカメラ口形へ復帰する。
+        controller.update(createSnapshot(cursor + 20), cameraMouth());
         expect(values.get("aa")).toBe(0.1);
+    });
+
+    it("再バッファ後に同じモーラの期限が延びると口形を復帰できる", () => {
+        const { controller, values } = createController();
+        const baseSpeech = {
+            ...createDefaultBehaviorAiSpeechSnapshot(),
+            isSpeaking: true,
+            currentMoraId: 10,
+            currentVowel: "a",
+            currentLengthSeconds: 0.2,
+            currentMoraDeadlineMs: 200,
+        };
+        for (let t = 0; t <= 420; t += 20) {
+            controller.update(createSnapshot(t, baseSpeech, "chat"));
+        }
+        // 期限切れ後にいったん閉じる。
+        expect(values.get("aa")).toBeLessThan(0.02);
+
+        // 再バッファ後に期限が 560ms まで延長された同じモーラで再び開く。
+        const resumedSpeech = { ...baseSpeech, currentMoraDeadlineMs: 560 };
+        for (let t = 440; t <= 500; t += 20) {
+            controller.update(createSnapshot(t, resumedSpeech, "chat"));
+        }
+        expect(values.get("aa")).toBeGreaterThan(0.4);
     });
 
     it("AI 発話中に母音が未着でもカメラ口形へ戻さない", () => {

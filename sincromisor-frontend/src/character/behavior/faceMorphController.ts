@@ -12,8 +12,16 @@ const VOWEL_PRESETS = new Map<string, MouthPreset>([
     ["O", "oh"],
 ] as const);
 
-// 母音の切り替えと、後続音がないときに口を閉じる時間。
-const BLEND_MS = 48;
+// telop_ch は20ms間隔で切り替わるため、モーラ終端のわずかな超過で閉じ始めてカタつかない猶予を置く。
+const RELEASE_GRACE_MS = 32;
+
+// 臨界減衰スプリングの応答時定数（ミリ秒）。
+// 線形補間や短モーラ短縮による急開・急ブレーキ・2フレーム急閉を抑えつつ、70ms前後の撥音にも追従させる。
+const OPEN_SMOOTH_TIME_MS = 36;
+const CLOSE_SMOOTH_TIME_MS = 40;
+
+// 無音へ収束しきった微小な残留値と速度を0へ丸めるしきい値。
+const STOP_EPSILON = 1e-4;
 
 // 会話時は各表情を控えめに使う。ア・オは開きを残し、イ・ウは唇の形で区別する。
 const CHAT_VOWEL_PEAK: Record<MouthPreset, number> = {
@@ -28,16 +36,19 @@ const CHAT_VOWEL_PEAK: Record<MouthPreset, number> = {
  * カメラの顔追従と `telop_ch` の母音情報から、VRM の口形を制御する。
  *
  * キャラクターの発話中は合成音声と同期する母音口形を優先し、母音未着時もカメラ口形へ戻さない。
+ * 発話中の各母音重みは臨界減衰スプリングで速度連続に追従させ、モーラ境目や短音でのカタつきを防ぐ。
  * 発話していない間だけカメラ口形を適用する。
  */
 export class FaceMorphController {
     private readonly expressionManager: VRMExpressionManager;
     private readonly weights = new Map<MouthPreset, number>();
-    private from = new Map<MouthPreset, number>();
+    private readonly velocities = new Map<MouthPreset, number>();
     private moraId?: number;
     private target?: MouthPreset;
+    private sameVowelContinuation = false;
     private startMs = 0;
     private durationMs = 0;
+    private lastNowMs?: number;
 
     /** 利用可能な標準母音表情を検出し、モデル差で欠けた口形を安全に無視できるようにする。 */
     constructor(expressionManager: VRMExpressionManager) {
@@ -46,62 +57,156 @@ export class FaceMorphController {
             const expression = this.expressionManager.getExpression(preset) ?? undefined;
             if (expression !== undefined) {
                 this.weights.set(preset, 0);
+                this.velocities.set(preset, 0);
             }
         }
     }
 
     /** キャラクター全体と同じ描画ループで、現在の優先入力に応じた口形を適用する。 */
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
+        const dtMs = this.advanceClock(snapshot.nowMs);
         const speech = snapshot.aiSpeech;
         if (
             snapshot.motionPolicy.allowAiLipSync &&
             speech.isSpeaking &&
             speech.currentMoraId !== undefined
         ) {
-            const target = VOWEL_PRESETS.get(speech.currentVowel?.toUpperCase() ?? "");
-            if (this.moraId !== speech.currentMoraId || target !== this.target) {
-                // 同じ母音が続くときも、境目では直前に表示した開きを引き継ぐ。
-                this.from = new Map(this.weights);
-                this.target = target;
-                this.moraId = speech.currentMoraId;
-                this.startMs = snapshot.nowMs;
-                this.durationMs = Math.max(0, speech.currentLengthSeconds * 1000);
-            }
-            this.blendMouth(snapshot);
+            this.syncMoraState(speech, snapshot.nowMs);
+            this.stepSpeechMouth(snapshot, dtMs);
             return;
         }
 
-        this.moraId = undefined;
-        const camera =
-            !speech.isSpeaking &&
-            snapshot.motionPolicy.allowFaceRetarget &&
-            snapshot.faceMotion.trackingEnabled
-                ? sincroFace?.expressions
-                : undefined;
+        this.clearMoraState();
+        const camera = resolveCameraMouth(snapshot, sincroFace);
+        if (camera !== undefined) {
+            this.applyCameraMouth(camera);
+            return;
+        }
+
+        // 発話終了後や母音未着時は0へ即時に落とさず、同じ追従カーブで滑らかに閉じる。
         for (const preset of this.weights.keys()) {
-            this.writeWeight(preset, MathUtils.clamp(camera?.[preset] ?? 0, 0, 1));
+            this.stepPresetToward(preset, 0, dtMs);
         }
     }
 
-    /** 母音の中央で最も大きく開き、音の終わりに残した開きを次の口形へつなぐ。 */
-    private blendMouth({ nowMs, talkMode }: CharacterBehaviorSnapshot): void {
-        const elapsed = Math.max(0, nowMs - this.startMs);
-        const progress = Math.min(1, elapsed / Math.max(1, this.durationMs));
-        const emphasis = 1 - Math.abs(2 * progress - 1);
-        // 会話では母音の境目にも頂点の7割を残し、短い音が続くときの開閉を小さくする。
-        const openness =
-            talkMode === "chat" && this.target
-                ? CHAT_VOWEL_PEAK[this.target] * MathUtils.lerp(0.7, 1, emphasis)
-                : MathUtils.lerp(0.5, 1, emphasis);
-        const attack = Math.min(1, elapsed / Math.max(1, Math.min(BLEND_MS, this.durationMs / 2)));
-        const release = 1 - MathUtils.clamp((elapsed - this.durationMs) / BLEND_MS, 0, 1);
+    private advanceClock(nowMs: number): number {
+        const rawDtMs = this.lastNowMs === undefined ? 0 : nowMs - this.lastNowMs;
+        if (rawDtMs < 0) {
+            this.resetVelocities();
+        }
+        this.lastNowMs = nowMs;
+        return Math.max(0, rawDtMs);
+    }
+
+    private syncMoraState(speech: CharacterBehaviorSnapshot["aiSpeech"], nowMs: number): void {
+        const target = VOWEL_PRESETS.get(speech.currentVowel?.toUpperCase() ?? "");
+        if (this.moraId === speech.currentMoraId && target === this.target) {
+            return;
+        }
+        // 直前まで実際に開いていた同じ母音が続く長音では、境目の谷を浅くして上下の波打ちを抑える。
+        const previousWeight = target ? (this.weights.get(target) ?? 0) : 0;
+        this.sameVowelContinuation =
+            target !== undefined && target === this.target && previousWeight > 0.1;
+        this.target = target;
+        this.moraId = speech.currentMoraId;
+        this.startMs = nowMs;
+        this.durationMs = Math.max(0, speech.currentLengthSeconds * 1000);
+    }
+
+    private clearMoraState(): void {
+        this.moraId = undefined;
+        this.target = undefined;
+        this.sameVowelContinuation = false;
+    }
+
+    private applyCameraMouth(camera: SincroFaceRetargetFrame["expressions"]): void {
+        this.resetVelocities();
         for (const preset of this.weights.keys()) {
-            const weight = MathUtils.lerp(
-                this.from.get(preset) ?? 0,
-                preset === this.target ? openness : 0,
-                attack,
-            );
-            this.writeWeight(preset, weight * release);
+            this.writeWeight(preset, MathUtils.clamp(camera[preset] ?? 0, 0, 1));
+        }
+    }
+
+    /** 現在モーラの目標開き量を滑らかな曲線から求め、各母音重みを時間ベースで追従させる。 */
+    private stepSpeechMouth(snapshot: CharacterBehaviorSnapshot, dtMs: number): void {
+        const desiredTarget = this.computeDesiredTarget(snapshot);
+        for (const preset of this.weights.keys()) {
+            const desired = preset === this.target ? desiredTarget : 0;
+            this.stepPresetToward(preset, desired, dtMs);
+        }
+    }
+
+    private computeDesiredTarget({ nowMs, talkMode, aiSpeech }: CharacterBehaviorSnapshot): number {
+        if (this.target === undefined) {
+            return 0;
+        }
+        const elapsed = Math.max(0, nowMs - this.startMs);
+        const deadlineMs = aiSpeech.currentMoraDeadlineMs;
+        const expired =
+            deadlineMs !== undefined
+                ? nowMs > deadlineMs + RELEASE_GRACE_MS
+                : elapsed > this.durationMs + RELEASE_GRACE_MS;
+        if (expired) {
+            return 0;
+        }
+        const effectiveElapsed = this.resolveEffectiveElapsed(elapsed, nowMs, deadlineMs);
+        const progress = MathUtils.clamp(effectiveElapsed / Math.max(1, this.durationMs), 0, 1);
+        // 両端と頂点の傾きが0になるコサイン曲線で、モーラ中央の折れ曲がりをなくす。
+        const emphasis = 0.5 - 0.5 * Math.cos(2 * Math.PI * progress);
+        if (talkMode === "chat") {
+            const floor = this.sameVowelContinuation ? 0.88 : 0.72;
+            return CHAT_VOWEL_PEAK[this.target] * MathUtils.lerp(floor, 1, emphasis);
+        }
+        const floor = this.sameVowelContinuation ? 0.8 : 0.5;
+        return MathUtils.lerp(floor, 1, emphasis);
+    }
+
+    // 再バッファ復帰で期限が延びた場合は残り時間からモーラ内位置を復元し、閉鎖状態から戻せるようにする。
+    private resolveEffectiveElapsed(
+        elapsed: number,
+        nowMs: number,
+        deadlineMs: number | undefined,
+    ): number {
+        if (deadlineMs === undefined || elapsed <= this.durationMs || this.durationMs <= 0) {
+            return elapsed;
+        }
+        return Math.max(0, this.durationMs - Math.max(0, deadlineMs - nowMs));
+    }
+
+    /** 臨界減衰スプリングの厳密解で1プリセットを更新し、フレームレート差や大ステップでも発散させない。 */
+    private stepPresetToward(preset: MouthPreset, desired: number, dtMs: number): void {
+        const current = this.weights.get(preset) ?? 0;
+        const velocity = this.velocities.get(preset) ?? 0;
+        if (dtMs <= 0) {
+            this.writeWeight(preset, current);
+            return;
+        }
+        const smoothTimeMs = desired > current ? OPEN_SMOOTH_TIME_MS : CLOSE_SMOOTH_TIME_MS;
+        const omega = 2 / smoothTimeMs;
+        const decay = Math.exp(-omega * dtMs);
+        const diff = current - desired;
+        const step = (velocity + omega * diff) * dtMs;
+        let nextVelocity = (velocity - omega * step) * decay;
+        let nextWeight = desired + (diff + step) * decay;
+
+        if (nextWeight <= 0) {
+            nextWeight = 0;
+            nextVelocity = Math.max(0, nextVelocity);
+        } else if (nextWeight >= 1) {
+            nextWeight = 1;
+            nextVelocity = Math.min(0, nextVelocity);
+        }
+        if (desired === 0 && nextWeight < STOP_EPSILON && Math.abs(nextVelocity) < STOP_EPSILON) {
+            nextWeight = 0;
+            nextVelocity = 0;
+        }
+
+        this.velocities.set(preset, nextVelocity);
+        this.writeWeight(preset, nextWeight);
+    }
+
+    private resetVelocities(): void {
+        for (const preset of this.velocities.keys()) {
+            this.velocities.set(preset, 0);
         }
     }
 
@@ -109,4 +214,18 @@ export class FaceMorphController {
         this.weights.set(preset, weight);
         this.expressionManager.setValue(preset, weight);
     }
+}
+
+function resolveCameraMouth(
+    snapshot: CharacterBehaviorSnapshot,
+    sincroFace?: SincroFaceRetargetFrame,
+): SincroFaceRetargetFrame["expressions"] | undefined {
+    if (
+        snapshot.aiSpeech.isSpeaking ||
+        !snapshot.motionPolicy.allowFaceRetarget ||
+        !snapshot.faceMotion.trackingEnabled
+    ) {
+        return undefined;
+    }
+    return sincroFace?.expressions;
 }

@@ -1,0 +1,13 @@
+id: task-261207040622-chat-speech-mouth-smooth
+title: 会話モードで発話中の口の動きのカタつきを解消する
+category: character-sincro-motion
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-07
+closed_at: 2026-12-07
+legacy_ids: []

@@ -60,6 +60,8 @@ export type CharacterBehaviorAiSpeechSnapshot = {
     isSpeaking: boolean;
     speechId?: number;
     currentMoraId?: number;
+    /** 現在のモーラが有効な描画時計の期限（ミリ秒）。再バッファ復帰時の継続判定に使う。 */
+    currentMoraDeadlineMs?: number;
     expressionCode?: number;
     currentVowel?: string;
     currentText?: string;

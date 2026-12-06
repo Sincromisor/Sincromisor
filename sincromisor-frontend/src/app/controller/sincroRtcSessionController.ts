@@ -200,20 +200,18 @@ export class SincroRtcSessionController {
         rtcc.textChannelCallback = (chatMsg: ChatMessage) => {
             this.talkManager.addTextChannelMessage(chatMsg, talkMode);
         };
-        // 順不同のテロップが届いても、サンプル再生の表示を旧周回や過去の時刻へ戻さない。
+        // telop_ch は非順序・非再送のため、順不同の遅延パケットで旧発話や過去時刻の口形へ戻さない。
         let speechID = -1;
         let timestamp = -1;
         rtcc.telopChannelCallback = (vcMsg: TelopChannelMessage) => {
-            if (talkMode === "playback") {
-                if (
-                    vcMsg.speech_id < speechID ||
-                    (vcMsg.speech_id === speechID && vcMsg.timestamp < timestamp)
-                ) {
-                    return;
-                }
-                speechID = vcMsg.speech_id;
-                timestamp = vcMsg.timestamp;
+            if (
+                vcMsg.speech_id < speechID ||
+                (vcMsg.speech_id === speechID && vcMsg.timestamp < timestamp)
+            ) {
+                return;
             }
+            speechID = vcMsg.speech_id;
+            timestamp = vcMsg.timestamp;
             this.talkManager.addTelopChannelMessage(vcMsg);
         };
     }

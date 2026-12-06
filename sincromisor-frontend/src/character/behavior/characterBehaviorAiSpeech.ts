@@ -22,6 +22,7 @@ type ApplyTextChannelMessageOptions = {
 
 type ApplyTelopChannelMessageOptions = {
     message: TelopChannelMessage;
+    currentMora?: CurrentMora;
     currentAiSpeech: CharacterBehaviorAiSpeechSnapshot;
     expressionCodeBySpeechId: Map<number, number>;
     nowMs: number;
@@ -66,92 +67,184 @@ export function applyTextChannelMessageToAiSpeech(
     };
 }
 
+/**
+ * `telop_ch` の受信イベントを AI 発話状態へ反映する。
+ *
+ * `new_text: false` の継続通知が現在のモーラと食い違う場合（先頭パケット欠損や順不同受信）は、
+ * 描画フレーム側の `TalkManager.currentMora()` と母音が往復振動しないよう状態を上書きしない。
+ */
 export function applyTelopChannelMessageToAiSpeech(
     options: ApplyTelopChannelMessageOptions,
 ): CharacterBehaviorAiSpeechSnapshot {
-    const speechChanged = options.currentAiSpeech.speechId !== options.message.speech_id;
-    const wasSpeaking = options.currentAiSpeech.isSpeaking && !speechChanged;
-    const beat = nextAiSpeechBeat({
-        message: options.message,
-        currentAiSpeech: options.currentAiSpeech,
-        nowMs: options.nowMs,
-    });
+    if (!options.message.new_text && !matchesActiveMora(options)) {
+        return options.currentAiSpeech;
+    }
+    const { message, currentMora, currentAiSpeech, expressionCodeBySpeechId, nowMs } = options;
+    const speechChanged = currentAiSpeech.speechId !== message.speech_id;
+    const wasSpeaking = currentAiSpeech.isSpeaking && !speechChanged;
+    const beat = nextAiSpeechBeat({ message, currentAiSpeech, nowMs });
     return {
-        ...options.currentAiSpeech,
+        ...currentAiSpeech,
         isSpeaking: true,
-        speechId: options.message.speech_id,
-        currentMoraId: options.message.new_text
-            ? (options.currentAiSpeech.currentMoraId ?? -1) + 1
-            : options.currentAiSpeech.currentMoraId,
+        speechId: message.speech_id,
+        currentMoraId: resolveTelopMoraId(message.new_text, currentMora, currentAiSpeech),
+        currentMoraDeadlineMs: currentMora?.endTime ?? currentAiSpeech.currentMoraDeadlineMs,
         expressionCode: speechChanged
-            ? expressionCodeForSpeech(options.expressionCodeBySpeechId, options.message.speech_id)
-            : options.currentAiSpeech.expressionCode,
-        currentVowel: nonEmptyStringOrUndefined(options.message.vowel),
-        currentText: nonEmptyStringOrUndefined(options.message.text),
-        currentLengthSeconds: nonNegativeNumberOrZero(options.message.length),
-        beatId: beat ? options.currentAiSpeech.beatId + 1 : options.currentAiSpeech.beatId,
-        beatKind: beat?.kind ?? (speechChanged ? undefined : options.currentAiSpeech.beatKind),
-        beatText: beat?.text ?? (speechChanged ? undefined : options.currentAiSpeech.beatText),
-        beatIntensity:
-            beat?.intensity ?? (speechChanged ? 0 : options.currentAiSpeech.beatIntensity),
-        lastBeatAtMs: beat ? options.nowMs : options.currentAiSpeech.lastBeatAtMs,
-        lastTelopMessage: options.message,
-        lastStartedAtMs: wasSpeaking ? options.currentAiSpeech.lastStartedAtMs : options.nowMs,
-        lastUpdatedAtMs: options.nowMs,
+            ? expressionCodeForSpeech(expressionCodeBySpeechId, message.speech_id)
+            : currentAiSpeech.expressionCode,
+        currentVowel: nonEmptyStringOrUndefined(message.vowel),
+        currentText: nonEmptyStringOrUndefined(message.text),
+        currentLengthSeconds: nonNegativeNumberOrZero(message.length),
+        ...resolveBeatFields(beat, speechChanged, currentAiSpeech, nowMs),
+        lastTelopMessage: message,
+        lastStartedAtMs: wasSpeaking ? currentAiSpeech.lastStartedAtMs : nowMs,
+        lastUpdatedAtMs: nowMs,
         lastEndedAtMs: undefined,
     };
 }
 
+/**
+ * 描画フレームごとに `TalkManager.currentMora()` と保持期限から AI 発話状態を更新する。
+ *
+ * 期限内のモーラが存在するときは無音・休止（空文字の母音）でも直前の母音へフォールバックせず、
+ * 現在のモーラ内容をそのまま反映する。
+ */
 export function refreshAiSpeechFromCurrentMora(
     options: RefreshAiSpeechFromCurrentMoraOptions,
 ): CharacterBehaviorAiSpeechSnapshot {
-    const lastUpdatedAtMs = options.currentAiSpeech.lastUpdatedAtMs;
+    const { currentMora, currentAiSpeech, expressionCodeBySpeechId, nowMs } = options;
     const heldByRecentTelop =
-        lastUpdatedAtMs !== undefined &&
-        options.nowMs - lastUpdatedAtMs <= BEHAVIOR_TIMING.aiSpeechHoldMs;
-    const isSpeaking = options.currentMora !== undefined || heldByRecentTelop;
-    if (isSpeaking) {
-        const currentSpeechId =
-            options.currentMora?.mora.speech_id ?? options.currentAiSpeech.speechId;
-        return {
-            ...options.currentAiSpeech,
-            isSpeaking: true,
-            speechId: currentSpeechId,
-            currentMoraId: options.currentMora?.moraID ?? options.currentAiSpeech.currentMoraId,
-            expressionCode:
-                currentSpeechId === undefined
-                    ? options.currentAiSpeech.expressionCode
-                    : expressionCodeForSpeech(options.expressionCodeBySpeechId, currentSpeechId),
-            currentVowel:
-                nonEmptyStringOrUndefined(options.currentMora?.mora.vowel) ??
-                options.currentAiSpeech.currentVowel,
-            currentText:
-                nonEmptyStringOrUndefined(options.currentMora?.mora.text) ??
-                options.currentAiSpeech.currentText,
-            currentLengthSeconds: options.currentMora
-                ? nonNegativeNumberOrZero(options.currentMora.mora.length)
-                : options.currentAiSpeech.currentLengthSeconds,
-            lastUpdatedAtMs: options.currentMora
-                ? options.nowMs
-                : options.currentAiSpeech.lastUpdatedAtMs,
-            lastEndedAtMs: undefined,
-        };
+        currentAiSpeech.lastUpdatedAtMs !== undefined &&
+        nowMs - currentAiSpeech.lastUpdatedAtMs <= BEHAVIOR_TIMING.aiSpeechHoldMs;
+    if (currentMora !== undefined) {
+        return buildSpeakingSnapshotFromMora(
+            currentMora,
+            currentAiSpeech,
+            expressionCodeBySpeechId,
+            nowMs,
+        );
     }
-    if (!options.currentAiSpeech.isSpeaking) {
-        return options.currentAiSpeech;
+    if (heldByRecentTelop) {
+        return buildHeldSpeakingSnapshot(currentAiSpeech, expressionCodeBySpeechId);
+    }
+    if (!currentAiSpeech.isSpeaking) {
+        return currentAiSpeech;
     }
     return {
-        ...options.currentAiSpeech,
+        ...currentAiSpeech,
         isSpeaking: false,
         currentVowel: undefined,
         currentText: undefined,
         currentLengthSeconds: 0,
         currentMoraId: undefined,
+        currentMoraDeadlineMs: undefined,
         beatKind: undefined,
         beatText: undefined,
         beatIntensity: 0,
-        lastEndedAtMs: options.nowMs,
+        lastEndedAtMs: nowMs,
     };
+}
+
+function resolveTelopMoraId(
+    isNewText: boolean,
+    currentMora: CurrentMora | undefined,
+    currentAiSpeech: CharacterBehaviorAiSpeechSnapshot,
+): number | undefined {
+    if (currentMora !== undefined) {
+        return currentMora.moraID;
+    }
+    return isNewText ? (currentAiSpeech.currentMoraId ?? -1) + 1 : currentAiSpeech.currentMoraId;
+}
+
+function resolveBeatFields(
+    beat: AiSpeechBeat | undefined,
+    speechChanged: boolean,
+    currentAiSpeech: CharacterBehaviorAiSpeechSnapshot,
+    nowMs: number,
+): Pick<
+    CharacterBehaviorAiSpeechSnapshot,
+    "beatId" | "beatKind" | "beatText" | "beatIntensity" | "lastBeatAtMs"
+> {
+    if (beat !== undefined) {
+        return {
+            beatId: currentAiSpeech.beatId + 1,
+            beatKind: beat.kind,
+            beatText: beat.text,
+            beatIntensity: beat.intensity,
+            lastBeatAtMs: nowMs,
+        };
+    }
+    if (speechChanged) {
+        return {
+            beatId: currentAiSpeech.beatId,
+            beatKind: undefined,
+            beatText: undefined,
+            beatIntensity: 0,
+            lastBeatAtMs: currentAiSpeech.lastBeatAtMs,
+        };
+    }
+    return {
+        beatId: currentAiSpeech.beatId,
+        beatKind: currentAiSpeech.beatKind,
+        beatText: currentAiSpeech.beatText,
+        beatIntensity: currentAiSpeech.beatIntensity,
+        lastBeatAtMs: currentAiSpeech.lastBeatAtMs,
+    };
+}
+
+function buildSpeakingSnapshotFromMora(
+    currentMora: CurrentMora,
+    currentAiSpeech: CharacterBehaviorAiSpeechSnapshot,
+    expressionCodeBySpeechId: Map<number, number>,
+    nowMs: number,
+): CharacterBehaviorAiSpeechSnapshot {
+    const speechId = currentMora.mora.speech_id;
+    return {
+        ...currentAiSpeech,
+        isSpeaking: true,
+        speechId,
+        currentMoraId: currentMora.moraID,
+        currentMoraDeadlineMs: currentMora.endTime,
+        expressionCode: expressionCodeForSpeech(expressionCodeBySpeechId, speechId),
+        currentVowel: nonEmptyStringOrUndefined(currentMora.mora.vowel),
+        currentText: nonEmptyStringOrUndefined(currentMora.mora.text),
+        currentLengthSeconds: nonNegativeNumberOrZero(currentMora.mora.length),
+        lastUpdatedAtMs: nowMs,
+        lastEndedAtMs: undefined,
+    };
+}
+
+function buildHeldSpeakingSnapshot(
+    currentAiSpeech: CharacterBehaviorAiSpeechSnapshot,
+    expressionCodeBySpeechId: Map<number, number>,
+): CharacterBehaviorAiSpeechSnapshot {
+    const speechId = currentAiSpeech.speechId;
+    return {
+        ...currentAiSpeech,
+        isSpeaking: true,
+        expressionCode:
+            speechId === undefined
+                ? currentAiSpeech.expressionCode
+                : expressionCodeForSpeech(expressionCodeBySpeechId, speechId),
+        lastEndedAtMs: undefined,
+    };
+}
+
+function matchesActiveMora(options: ApplyTelopChannelMessageOptions): boolean {
+    const { message, currentMora, currentAiSpeech } = options;
+    if (currentMora !== undefined) {
+        return (
+            currentMora.mora.speech_id === message.speech_id &&
+            currentMora.mora.text === message.text &&
+            currentMora.mora.vowel === message.vowel
+        );
+    }
+    return (
+        currentAiSpeech.isSpeaking &&
+        currentAiSpeech.speechId === message.speech_id &&
+        currentAiSpeech.currentText === nonEmptyStringOrUndefined(message.text) &&
+        currentAiSpeech.currentVowel === nonEmptyStringOrUndefined(message.vowel)
+    );
 }
 
 function nextAiSpeechBeat(options: {

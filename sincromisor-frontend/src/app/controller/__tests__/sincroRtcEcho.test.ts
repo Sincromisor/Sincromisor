@@ -84,41 +84,44 @@ it.each(["echo", "playback"])(
     },
 );
 
-it("playbackの旧周回・過去時刻を表示へ戻さず再接続時は判定をリセットする", async () => {
-    const addTelopChannelMessage = vi.fn();
-    const beginSession = vi.fn();
-    const controller = new SincroRtcSessionController(
-        { setLocalAudioTrack: vi.fn() },
-        { addTextChannelMessage: vi.fn(), addTelopChannelMessage, beginSession },
-        {
-            getConfig: vi.fn().mockResolvedValue(config),
-        },
-    );
-    const track = new MediaStreamTrack();
-    await controller.start(track, "playback");
-    const message = (speech_id: number, timestamp: number): TelopChannelMessage => ({
-        speech_id,
-        timestamp,
-        message: "確認",
-        text: "か",
-        vowel: "a",
-        length: 0.1,
-        new_text: true,
-    });
-    const callback = clients[clients.length - 1]?.telopChannelCallback;
-    callback?.(message(1, 3));
-    callback?.(message(2, 0));
-    callback?.(message(1, 3.5));
-    callback?.(message(2, 0.5));
-    callback?.(message(2, 0.2));
-    expect(addTelopChannelMessage).toHaveBeenCalledTimes(3);
-    expect(beginSession).toHaveBeenCalledTimes(1);
-    clients[clients.length - 1]?.sessionResetCallback?.();
-    expect(beginSession).toHaveBeenCalledTimes(2);
-    clients[clients.length - 1]?.telopChannelCallback?.(message(1, 0));
-    expect(addTelopChannelMessage).toHaveBeenCalledTimes(4);
-    controller.stop();
-});
+it.each(["playback", "chat"])(
+    "%sで旧発話・過去時刻の順不同テロップを戻さず再接続時は判定をリセットする",
+    async (mode) => {
+        const addTelopChannelMessage = vi.fn();
+        const beginSession = vi.fn();
+        const controller = new SincroRtcSessionController(
+            { setLocalAudioTrack: vi.fn() },
+            { addTextChannelMessage: vi.fn(), addTelopChannelMessage, beginSession },
+            {
+                getConfig: vi.fn().mockResolvedValue(config),
+            },
+        );
+        const track = new MediaStreamTrack();
+        await controller.start(track, mode);
+        const message = (speech_id: number, timestamp: number): TelopChannelMessage => ({
+            speech_id,
+            timestamp,
+            message: "確認",
+            text: "か",
+            vowel: "a",
+            length: 0.1,
+            new_text: true,
+        });
+        const callback = clients[clients.length - 1]?.telopChannelCallback;
+        callback?.(message(1, 3));
+        callback?.(message(2, 0));
+        callback?.(message(1, 3.5));
+        callback?.(message(2, 0.5));
+        callback?.(message(2, 0.2));
+        expect(addTelopChannelMessage).toHaveBeenCalledTimes(3);
+        expect(beginSession).toHaveBeenCalledTimes(1);
+        clients[clients.length - 1]?.sessionResetCallback?.();
+        expect(beginSession).toHaveBeenCalledTimes(2);
+        clients[clients.length - 1]?.telopChannelCallback?.(message(1, 0));
+        expect(addTelopChannelMessage).toHaveBeenCalledTimes(4);
+        controller.stop();
+    },
+);
 
 it("設定取得中の開始を保留し、停止後には遅延接続を作らない", async () => {
     let resolveConfig = (_value: typeof config) => {};
