@@ -4,7 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 3 件）
+## 進行中タスク（open 1 件 / blocked 3 件）
+
+### open（未完） — 1 件
+
+| カテゴリ                        | タスク                                                                                                                    | タイトル                                                       | 依存状況           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------ |
+| [frontend](./frontend/index.md) | [task-261207032307-sincro-character-bubble-display](./frontend/task-261207032307-sincro-character-bubble-display/task.md) | sincroモードの認識途中からキャラクターの吹き出しだけを表示する | 解決済み（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -14,7 +20,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 817 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 819 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -26,7 +32,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 0    | 0      | 93   | 94   |
+| [frontend](./frontend/index.md)                                             | 1    | 0      | 94   | 96   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

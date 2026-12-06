@@ -86,6 +86,26 @@ export class ChatMessageService {
         this.emitMessage(cMessage, isHTML);
     }
 
+    /** 「キャラクターになる」の認識文とせりふを、履歴と新着通知で同じ発話として更新する。 */
+    writeSincroMessage(message: ChatMessage, sessionGeneration: number): void {
+        if (
+            message.speech_id < 0 ||
+            (message.message_type !== "user" && message.message_type !== "system")
+        ) {
+            this.writeMessage(message);
+            return;
+        }
+        // 認識文とせりふで共通の発話番号は接続ごとに再利用されるため、接続世代を表示用IDに含める。
+        const recognition = message.message_type === "user";
+        this.writeMessage({
+            ...message,
+            message_id: `sincro-${sessionGeneration}-${message.speech_id}`,
+            message_type: "system",
+            speaker_id: recognition ? this.systemUserID : message.speaker_id,
+            speaker_name: recognition ? this.systemUserName : message.speaker_name,
+        });
+    }
+
     /** 誰かわからないユーザーのメッセージを出力する。主にデバッグ用。 */
     writeUnknownUserMessage(message: string, isHTML: boolean = false): void {
         const chatMessage: ChatMessage = new ChatMessageBuilder({

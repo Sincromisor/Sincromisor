@@ -50,3 +50,58 @@ it("重要エラーは会話の保持上限で消えず、明示的に閉じた�
     service.writeErrorMessage("保存しておくエラー");
     expect(service.getSnapshot().importantNotice?.message.message).toBe("保存しておくエラー");
 });
+
+it("同じ接続の認識文とせりふは同じ履歴と通知を更新し、別発話と次の接続は区別する", () => {
+    const service = ChatMessageService.getService();
+    const input = {
+        speech_id: 4,
+        message_id: "recognition",
+        message_type: "user",
+        speaker_id: "user",
+        speaker_name: "User",
+        message: "途中",
+        created_at: 1,
+    };
+    const ids: string[] = [];
+    const stop = service.subscribe(({ viewRecord }) => {
+        if (viewRecord) ids.push(viewRecord.message.message_id);
+    });
+    service.writeSincroMessage(input, 1);
+    const first = service.getSnapshot().messages[0].message;
+    expect(first).toMatchObject({
+        message: "途中",
+        message_type: "system",
+        speaker_name: "Glorious AI",
+    });
+    expect(input).toMatchObject({
+        message_id: "recognition",
+        message_type: "user",
+        speaker_name: "User",
+    });
+    service.writeSincroMessage({ ...input, message: "訂正" }, 1);
+    expect(service.getSnapshot().messages[0].message.message).toBe("訂正");
+    const reply = {
+        ...input,
+        message_id: "reply",
+        message_type: "system",
+        speaker_id: "character",
+        speaker_name: "キャラクター名",
+        message: "せりふ",
+    };
+    service.writeSincroMessage(reply, 1);
+    expect(service.getSnapshot().messages[0].message).toEqual({
+        ...reply,
+        message_id: first.message_id,
+    });
+    service.writeSincroMessage({ ...input, speech_id: 5 }, 1);
+    service.writeSincroMessage(input, 2);
+    stop();
+    expect(ids.slice(0, 3)).toEqual(Array(3).fill(first.message_id));
+    expect(new Set(ids).size).toBe(3);
+    expect(
+        service
+            .getSnapshot()
+            .messages.slice(0, 3)
+            .map(({ message }) => message.message_id),
+    ).toEqual([ids[4], ids[3], ids[0]]);
+});
