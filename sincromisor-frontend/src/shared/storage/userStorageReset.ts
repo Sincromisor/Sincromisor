@@ -1,4 +1,4 @@
-// 端末設定と保存VRMの更新・初期化には、同一オリジンで共通のロックを使う。
+// 端末設定・保存VRM・個人背景の更新・初期化には、同一オリジンで共通のロックを使う。
 export const userStorageResetKey = "sincromisor:reset-generation";
 
 export type UserStorageResetGeneration = string | null;
@@ -9,7 +9,7 @@ export function readUserStorageResetGeneration(): UserStorageResetGeneration {
 }
 
 /**
- * Cache Storageへの非同期書込みも、処理が終わるまでロックを保持する。
+ * Cache StorageやIndexedDBへの非同期書込みも、処理が終わるまでロックを保持する。
  * 非対応環境では通常の保存を続け、オリジン全体を変更する初期化は呼び出し元で拒否する。
  */
 export function withUserStorageLock<T>(operation: () => T): T | Promise<Awaited<T>> {

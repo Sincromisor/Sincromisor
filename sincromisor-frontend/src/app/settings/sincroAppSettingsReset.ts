@@ -1,3 +1,7 @@
+import {
+    clearLocalScenePackages,
+    stopLocalSceneSaving,
+} from "../../character/scene/packages/localScenePackages";
 import { DialogVrmFileService } from "../../features/dialog/model/dialogVrmFileService";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { userStorageResetKey, withUserStorageLock } from "../../shared/storage/userStorageReset";
@@ -21,13 +25,14 @@ export function buildResetSettingsUrl(href: string): string {
 export async function resetSincroAppSettings(): Promise<void> {
     if (
         !window.confirm(
-            "全ページの設定・デバッグ調整と、保存したVRM・サムネイルを削除します。元のVRMファイルは削除しません。再読み込みにより会話が終了し、全て初期設定に戻ります。実行しますか？",
+            "全ページの設定・デバッグ調整と、保存したVRM・サムネイル・個人背景を削除します。元のローカルファイルは削除しません。再読み込みにより会話が終了し、全て初期設定に戻ります。実行しますか？",
         )
     )
         return;
     const url = buildResetSettingsUrl(window.location.href);
     SincroAppSettingsPersistence.stopSaving();
     DialogVrmFileService.stopSaving();
+    stopLocalSceneSaving();
     try {
         if (!window.navigator?.locks) throw new Error("Web Locks are unavailable.");
         await withUserStorageLock(async () => {
@@ -37,9 +42,10 @@ export async function resetSincroAppSettings(): Promise<void> {
             // 空き容量を確保してから世代を進め、他タブの保留中の操作を無効にする。
             window.localStorage.setItem(userStorageResetKey, crypto.randomUUID());
             await DialogVrmFileService.clearSavedSelection();
+            await clearLocalScenePackages();
         });
     } catch (error) {
-        frontendLogger.warn("Failed to reset saved settings and VRM.", { error });
+        frontendLogger.warn("Failed to reset saved settings, VRM and local scenes.", { error });
         throw error;
     }
     window.history.replaceState(window.history.state, "", url);
