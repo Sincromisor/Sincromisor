@@ -4,13 +4,7 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 1 件 / blocked 3 件）
-
-### open（未完） — 1 件
-
-| カテゴリ                        | タスク                                                                                                | タイトル                                         | 依存状況           |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------ |
-| [frontend](./frontend/index.md) | [task-261206204040-scene-window-portrait](./frontend/task-261206204040-scene-window-portrait/task.md) | 顔の陰影を抑えた午後の窓辺を会話シーンに追加する | 解決済み（着手可） |
+## 進行中タスク（open 0 件 / blocked 3 件）
 
 ### blocked（停止中） — 3 件
 
@@ -32,7 +26,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 1    | 0      | 71   | 73   |
+| [frontend](./frontend/index.md)                                             | 0    | 0      | 72   | 73   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

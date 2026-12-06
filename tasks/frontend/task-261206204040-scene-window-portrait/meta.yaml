@@ -1,14 +1,14 @@
 id: task-261206204040-scene-window-portrait
 title: 顔の陰影を抑えた午後の窓辺を会話シーンに追加する
 category: frontend
-status: open
+status: done
 depends_on:
   - task-261206204040-scene-selection-settings
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-12-06
-closed_at: null
+closed_at: 2026-12-06
 legacy_ids: []

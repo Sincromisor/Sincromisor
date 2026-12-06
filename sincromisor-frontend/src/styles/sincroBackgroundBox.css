@@ -13,6 +13,11 @@ div#sincroBackgroundBox {
         linear-gradient(150deg, #e7ddcb, #c5c7c4 78%, #bcb9b1);
 }
 
+/* 縦長の画面でも左の窓が残る位置で切り抜く。読み込み中は奥の壁に近い色を表示する。 */
+#sincroBody[data-background="window"] #sincroBackgroundBox {
+    background: #aaa895 url("/images/scenes/afternoon-window.webp") 12% center / cover no-repeat;
+}
+
 #sincroBody[data-background="transparent"] #sincroBackgroundBox {
     background: transparent;
 }

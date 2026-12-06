@@ -21,6 +21,7 @@ const room = {
     lighting: roomLight,
     contactShadow: true,
     upperBodyShadows: false,
+    faceToonyScale: 1,
 } as const;
 const lowAmbient = { ...roomLight, ambientIntensity: 0.65 };
 
@@ -46,12 +47,27 @@ export const conversationScenes = [
         upperBodyShadows: true,
     },
     {
+        ...room,
+        id: "window",
+        label: "窓辺",
+        background: "window",
+        contactShadow: false,
+        faceToonyScale: 0.4,
+        lighting: {
+            keyColor: 0xffdfb5,
+            keyIntensity: 2.05,
+            direction: [-3, 1.9, 2.2],
+            ambientColor: 0xfff1eb,
+            ambientIntensity: 0.74,
+            hemisphere: { sky: 0xe1efff, ground: 0xe2b39a, intensity: 0.54 },
+        },
+    },
+    {
+        ...room,
         id: "obs",
         label: "OBS用・背景透過",
         background: "transparent",
-        lighting: roomLight,
         contactShadow: false,
-        upperBodyShadows: false,
     },
 ] as const;
 

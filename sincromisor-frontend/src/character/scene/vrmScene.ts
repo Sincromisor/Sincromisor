@@ -9,6 +9,7 @@ import type { VRMDiagnostics } from "../vrmCharacter/vrmDiagnostics";
 import { type ConversationSceneId, resolveConversationScene } from "./conversationScenes";
 import { VRMCamera } from "./vrmCamera";
 import { VrmContactShadow } from "./vrmContactShadow";
+import { VrmFaceShading } from "./vrmFaceShading";
 import { VRMLight } from "./vrmLight";
 import { VrmUpperBodyShadows } from "./vrmUpperBodyShadows";
 
@@ -39,6 +40,7 @@ export class VRMScene {
     protected readonly scene: Scene;
     protected readonly renderer: WebGLRenderer;
     private readonly contactShadow?: VrmContactShadow;
+    private readonly faceShading?: VrmFaceShading;
     private readonly upperBodyShadows?: VrmUpperBodyShadows;
     private conversationScene?: ReturnType<typeof resolveConversationScene>;
     private readonly gridHelper: GridHelper;
@@ -62,6 +64,7 @@ export class VRMScene {
         // アルファ付きキャンバスを背景と会話表示に重ねる。
         this.renderer = new WebGLRenderer({ alpha: true, antialias: true });
         if (options.indoorScene) {
+            this.faceShading = new VrmFaceShading();
             this.upperBodyShadows = new VrmUpperBodyShadows(
                 this.vrmLight.light,
                 this.scene,
@@ -86,6 +89,7 @@ export class VRMScene {
                 ? (vrm, bounds) => {
                       this.contactShadow?.fitModel(vrm, bounds);
                       this.upperBodyShadows?.fitModel(vrm, bounds);
+                      this.faceShading?.setModel(vrm);
                   }
                 : undefined,
             enableInitialUpperBodyFraming: options.enableInitialUpperBodyFraming,
@@ -218,6 +222,7 @@ export class VRMScene {
         this.vrmLight.applyLighting(scene.lighting, this.scene);
         this.contactShadow.material.visible = scene.contactShadow;
         this.upperBodyShadows?.setEnabled(scene.upperBodyShadows, scene.lighting.direction);
+        this.faceShading?.setScale(scene.faceToonyScale);
     }
 
     setCharacterMotionTuning(tuning: Partial<CharacterMotionTuning>): void {
