@@ -21,3 +21,12 @@ function subscribe(listener: () => void): () => void {
 export function useChatSnapshot(): ChatMessageSnapshot {
     return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
+
+function getSystemIconUrl(): string {
+    return getSnapshot().systemIconUrl;
+}
+
+/** タイトルバーは共有アイコンのURLだけを購読し、発話ごとの再描画を避ける。 */
+export function useSystemIconUrl(): string {
+    return useSyncExternalStore(subscribe, getSystemIconUrl, getSystemIconUrl);
+}

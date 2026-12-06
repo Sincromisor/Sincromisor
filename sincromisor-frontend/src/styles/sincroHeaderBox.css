@@ -46,7 +46,6 @@ div#sincroHeaderBox {
         object-fit: contain;
         aspect-ratio: 1 / 1;
         display: block;
-        padding: 5px;
     }
 
     & div#sincroHeaderBox__textGroup {

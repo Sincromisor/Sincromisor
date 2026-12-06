@@ -12,7 +12,7 @@ type PortraitServices = {
     chat: Pick<SincroAppController["chat"], "setSystemIcon">;
 };
 
-/** 選択ごとに顔アイコンを復元・保存し、チャットと履歴が参照するURLを所有する。 */
+/** 選択ごとに顔アイコンを復元・保存し、タイトルバー・チャット・履歴が参照するURLを所有する。 */
 export class SincroVrmThumbnailController {
     private generation = 0;
     private released = false;

@@ -3,6 +3,7 @@ import { resolveConversationScene } from "../../character/scene/conversationScen
 import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnouncer";
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
+import { useSystemIconUrl } from "../../features/conversation/chat/react/useChatSnapshot";
 import { SincroTelopView } from "../../features/conversation/telop/react/sincroTelopView";
 import { DebugConsole } from "../../features/debug/react/debugConsole";
 import { RightToolMenu } from "../../features/debug/react/rightToolMenu";
@@ -60,9 +61,10 @@ export function SincroPageAppShell({
     );
 }
 
-// 題名と右上メニューを描画し、その下端をパネル・重要通知の配置へ共有する。
+// チャットと同じ顔アイコン、題名、右上メニューを描画し、下端をパネル・重要通知の配置へ共有する。
 function SincroShellHeader() {
     const { settings } = useSincroAppControllerSettingsState();
+    const iconUrl = useSystemIconUrl();
     const headerRef = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         const node = headerRef.current;
@@ -89,11 +91,7 @@ function SincroShellHeader() {
             <div id="sincroHeaderBox">
                 <div id="sincroHeaderBox__brand">
                     <div className="headerIconBox">
-                        <img
-                            className="headerIconBox__icon"
-                            src="../images/icon-system.webp"
-                            alt=""
-                        />
+                        <img className="headerIconBox__icon" src={iconUrl} alt="" />
                     </div>
                     <div id="sincroHeaderBox__textGroup">
                         <div id="sincroHeaderBox__text">
