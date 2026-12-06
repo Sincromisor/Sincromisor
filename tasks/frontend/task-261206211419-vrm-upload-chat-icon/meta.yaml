@@ -1,0 +1,14 @@
+id: task-261206211419-vrm-upload-chat-icon
+title: アップロードしたVRMの顔アイコンを初回表示時に反映し、次回起動時に復元する
+category: frontend
+status: open
+depends_on:
+  - task-261206211414-vrm-transparent-face-portrait
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []

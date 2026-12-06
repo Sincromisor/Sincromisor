@@ -43,6 +43,23 @@ export function applyInitialUpperBodyFraming(vrm: VRM, vrmCamera: VRMCamera, bbo
     applyBoundingBoxUpperBodyFraming(vrmCamera, bbox);
 }
 
+/** 正方形の顔写真用に、目と首を基準に中心を取り、頭頂と肩口が入る余白を取る。 */
+export function getFacePortraitFrame(vrm: VRM, bounds: Box3) {
+    const { head, neck, chestBase, leftEye, rightEye } = getUpperBodyBonePositions(vrm);
+    const height = bounds.max.y - bounds.min.y;
+    if (height <= 0 || !Number.isFinite(height)) throw new Error("Empty VRM bounds");
+    const center = bounds.getCenter(new Vector3());
+    center.y = bounds.max.y - height * 0.12;
+    if (head && chestBase) {
+        const neckReference = createNeckReference(head, chestBase, neck);
+        center.copy(createFaceAimTarget({ head, neckReference, leftEye, rightEye }));
+        // 目が省略されたモデルでは頭ボーンが顎の近くにあるため、頭頂との中間へ寄せる。
+        if (!leftEye || !rightEye) center.y += Math.max(0, bounds.max.y - head.y) * 0.4;
+    }
+    const halfSize = Math.max(height * 0.12, (bounds.max.y - center.y) * 1.12);
+    return { center, halfSize };
+}
+
 function getUpperBodyBonePositions(vrm: VRM) {
     const head = getHumanoidBoneWorldPosition(vrm, "head");
     const upperChest = getHumanoidBoneWorldPosition(vrm, "upperChest");
