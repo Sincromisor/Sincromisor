@@ -23,7 +23,7 @@ export class SincroRtcSessionController {
     private readonly debugConsoleManager: Pick<DebugConsoleManager, "setLocalAudioTrack">;
     private readonly talkManager: Pick<
         TalkManager,
-        "addTextChannelMessage" | "addTelopChannelMessage" | "beginTelopSession"
+        "addTextChannelMessage" | "addTelopChannelMessage" | "beginSession"
     >;
     private readonly rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">;
     private readonly characterBehaviorState: CharacterBehaviorState;
@@ -40,7 +40,7 @@ export class SincroRtcSessionController {
         debugConsoleManager: Pick<DebugConsoleManager, "setLocalAudioTrack">,
         talkManager: Pick<
             TalkManager,
-            "addTextChannelMessage" | "addTelopChannelMessage" | "beginTelopSession"
+            "addTextChannelMessage" | "addTelopChannelMessage" | "beginSession"
         >,
         rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">,
         private readonly onStartState: (state: SincroRtcStartState) => void = () => {},
@@ -139,9 +139,8 @@ export class SincroRtcSessionController {
         this.characterBehaviorState.clearErrorSource("rtc");
 
         const rtcc = new RTCTalkClient(config, audioTrack, talkMode);
-        this.setTextChannelCallback(rtcc);
-        this.setTelopChannelCallback(rtcc);
-        rtcc.sessionResetCallback = () => this.setTelopChannelCallback(rtcc);
+        this.bindSessionChannels(rtcc, talkMode);
+        rtcc.sessionResetCallback = () => this.bindSessionChannels(rtcc, talkMode);
         rtcc.rtcHealthCallback = (message) => {
             if (message === undefined) {
                 this.characterBehaviorState.clearErrorSource("rtc");
@@ -195,22 +194,17 @@ export class SincroRtcSessionController {
         this.rtcc?.setMute(this.manuallyMuted || this.automaticallyMuted);
     }
 
-    // textチャネル受信メッセージをTalkManagerへ連携する。
-    private setTextChannelCallback(rtcc: RTCTalkClient): void {
+    /** 接続開始とセッション置換のたびに、発話番号とテロップの受信順を新しい世代で扱う。 */
+    private bindSessionChannels(rtcc: RTCTalkClient, talkMode: string): void {
+        this.talkManager.beginSession();
         rtcc.textChannelCallback = (chatMsg: ChatMessage) => {
-            this.talkManager.addTextChannelMessage(chatMsg);
+            this.talkManager.addTextChannelMessage(chatMsg, talkMode);
         };
-    }
-
-    /** 接続世代ごとにテロップの順序判定を作り直し、受理したものだけを会話表示へ渡す。 */
-    private setTelopChannelCallback(rtcc: RTCTalkClient): void {
-        // telop_chは順不同で届く。playbackの周回IDは単調増加するため、遅れて届いた
-        // 旧周回や同一周回の過去時刻を捨てる。判定は接続ごとに作り直す。
-        this.talkManager.beginTelopSession();
+        // 順不同のテロップが届いても、サンプル再生の表示を旧周回や過去の時刻へ戻さない。
         let speechID = -1;
         let timestamp = -1;
         rtcc.telopChannelCallback = (vcMsg: TelopChannelMessage) => {
-            if (this.activeTalkMode === "playback") {
+            if (talkMode === "playback") {
                 if (
                     vcMsg.speech_id < speechID ||
                     (vcMsg.speech_id === speechID && vcMsg.timestamp < timestamp)

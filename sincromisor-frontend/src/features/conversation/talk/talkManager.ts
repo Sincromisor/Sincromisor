@@ -44,8 +44,8 @@ export class TalkManager {
         return this.telopSegmentBuffer.snapshot();
     }
 
-    /** text_chをチャット履歴へ反映し、受信イベントを診断画面へ通知する。 */
-    addTextChannelMessage(msg: ChatMessage): void {
+    /** 接続モードに沿って履歴を更新し、キャラクター動作と診断には元の受信内容を通知する。 */
+    addTextChannelMessage(msg: ChatMessage, talkMode: string): void {
         frontendLogger.debug("Text channel message received.", {
             messageId: msg.message_id,
             messageType: msg.message_type,
@@ -59,12 +59,16 @@ export class TalkManager {
                 `[emotion] recv message_id=${msg.message_id} speech_id=${msg.speech_id} expression_code=${msg.expression_code ?? "none"} text_len=${msg.message.length}\n`,
             );
         }
-        this.chatMessageService.writeMessage(msg);
+        if (talkMode === "sincro") {
+            this.chatMessageService.writeSincroMessage(msg, this.sessionGeneration);
+        } else {
+            this.chatMessageService.writeMessage(msg);
+        }
         this.emitEvent({ type: "text_channel_message", message: msg });
     }
 
-    /** 新規接続・セッション置換で口形を終了する。履歴は世代を分けて保持する。 */
-    beginTelopSession(): void {
+    /** 新規接続・セッション置換で口形を終了し、吹き出しとテロップの発話番号を新しい世代で扱う。 */
+    beginSession(): void {
         this.sessionGeneration += 1;
         this.currentTelopChannelMessage = undefined;
     }

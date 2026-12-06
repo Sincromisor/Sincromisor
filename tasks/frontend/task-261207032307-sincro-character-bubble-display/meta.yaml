@@ -1,14 +1,14 @@
 id: task-261207032307-sincro-character-bubble-display
 title: sincroモードの認識途中からキャラクターの吹き出しだけを表示する
 category: frontend
-status: open
+status: done
 depends_on:
   - task-261207032303-sincro-chat-utterance-merge
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 2
 created_at: 2026-12-07
-closed_at: null
+closed_at: 2026-12-07
 legacy_ids: []

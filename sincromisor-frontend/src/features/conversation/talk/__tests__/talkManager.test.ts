@@ -45,9 +45,9 @@ it("新しい接続の同じ発話IDは別行とし、前の口形の期限も�
         length: 1,
         vowel: "e",
     };
-    manager.beginTelopSession();
+    manager.beginSession();
     manager.addTelopChannelMessage(message);
-    manager.beginTelopSession();
+    manager.beginSession();
     manager.addTelopChannelMessage({ ...message, new_text: false });
     expect(manager.currentMora()).toBeUndefined();
     manager.addTelopChannelMessage({ ...message, text: "次" });
