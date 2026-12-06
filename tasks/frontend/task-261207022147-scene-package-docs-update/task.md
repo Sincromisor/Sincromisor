@@ -6,10 +6,10 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] [documents/design/frontend/scene-packages.md](../../../documents/design/frontend/scene-packages.md) が刷新後の `version: 1` 仕様（`months`・`sunlight`・`rain` / `snow`・区間指定 `timeline`・相対補正・環境計算と画像描画の分離）と一致している。
-- [ ] [documents/guides/scene-packages.md](../../../documents/guides/scene-packages.md) が最小2枚からの窓辺作成、月別景色・日差し・降水・軽量版の段階的追加、区間指定の朝夕表現と相対補正の説明へ更新されている。
-- [ ] [documents/design/frontend/character/overview.md](../../../documents/design/frontend/character/overview.md) など関連文書の参照・記述に矛盾がないことを確認する。
-- [ ] Prettier による Markdown 整形検査と `npm run tasks:fixlinks -- --check` が通る。
+- [x] [documents/design/frontend/scene-packages.md](../../../documents/design/frontend/scene-packages.md) が刷新後の `version: 1` 仕様（`months`・`sunlight`・`rain` / `snow`・区間指定 `timeline`・相対補正・環境計算と画像描画の分離）と一致している。
+- [x] [documents/guides/scene-packages.md](../../../documents/guides/scene-packages.md) が最小2枚からの窓辺作成、月別景色・日差し・降水・軽量版の段階的追加、区間指定の朝夕表現と相対補正の説明へ更新されている。
+- [x] [documents/design/frontend/character/overview.md](../../../documents/design/frontend/character/overview.md) など関連文書の参照・記述に矛盾がないことを確認する。
+- [x] Prettier による Markdown 整形検査と `npm run tasks:fixlinks -- --check` が通る。
 
 ## 設計判断
 
@@ -29,8 +29,9 @@
 
 ## テスト
 
-- リポジトリルートで変更した Markdown ファイルに `node_modules/.bin/prettier --check` を実行する。
-- リポジトリルートで `npm run tasks:fixlinks -- --check` を実行し、リンク切れがないことを確認する。
+- Prettier 検査（`documents/design/frontend/scene-packages.md`, `documents/guides/scene-packages.md`）: PASS
+- Markdown リンク検査（`npm run tasks:fixlinks -- --check`）: PASS（壊れリンク・未解決アンカー 0 件）
+- `documents/` 配下の旧形式参照確認（`rg`）: 残存なし、`overview.md` との矛盾なし
 
 ## ドキュメント同期の要否
 
