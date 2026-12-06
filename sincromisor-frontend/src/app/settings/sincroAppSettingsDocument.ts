@@ -5,6 +5,7 @@ import {
     resolveConversationScene,
     sceneFromTransparency,
 } from "../../character/scene/conversationScenes";
+import { windowWeatherTypes } from "../../character/scene/windowEnvironment";
 import { DEFAULT_FILTER_PROFILE } from "../../features/media/userMedia/userMediaAudioProfiles";
 import {
     type SincroAppNumericSettingKey,
@@ -30,6 +31,15 @@ export const settingsSchema = z.object({
         .unknown()
         .transform((id) => resolveConversationScene(id).id)
         .optional(),
+    windowMonth: z
+        .union([z.literal("live"), z.int().min(1).max(12)])
+        .optional()
+        .catch(undefined),
+    windowHour: z
+        .union([z.literal("live"), z.int().min(0).max(23)])
+        .optional()
+        .catch(undefined),
+    windowWeather: z.enum(windowWeatherTypes).optional().catch(undefined),
     enableCharacter: flag,
     enableCharacterGaze: flag,
     enableSincroPoseTracking: flag,

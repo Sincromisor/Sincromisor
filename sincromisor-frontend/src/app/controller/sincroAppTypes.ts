@@ -1,6 +1,7 @@
 import type { LookingGlassRuntimeConfig } from "../../character/lookingGlass/lookingGlassRuntimeConfig";
 import type { LookingGlassStateEventDetail } from "../../character/lookingGlass/lookingGlassWebXrState";
 import type { ConversationSceneId } from "../../character/scene/conversationScenes";
+import type { WindowSettings } from "../../character/scene/windowEnvironment";
 import type { ChatMessageViewRecord } from "../../features/conversation/chat/model/chatMessageService";
 import type { TelopTextSegment } from "../../features/conversation/talk/talkManager";
 import type { DialogUiState, DialogVrmUiState } from "../../features/dialog/model/dialogManager";
@@ -32,7 +33,7 @@ export type SincroAppStartHooks = {
     afterStart?: () => void;
 };
 
-export type SincroAppSettingsSnapshot = {
+export type SincroAppSettingsSnapshot = WindowSettings & {
     titleText: string;
     talkMode: string;
     audioInputDeviceId: string | undefined;

@@ -45,6 +45,9 @@ it("保存値を項目別に検証し、精度・機器既定・ページ分離�
     const saved = new SincroAppSettingsPersistence("simple-vrm");
     saved.save({
         sceneId: "obs",
+        windowMonth: "live",
+        windowHour: 0,
+        windowWeather: "snow",
         characterMotionScale: 0.72,
         sincroPoseRetargetScale: 0.68,
         audioInputDeviceId: undefined,
@@ -53,6 +56,9 @@ it("保存値を項目別に検証し、精度・機器既定・ページ分離�
     });
     expect(new SincroAppSettingsPersistence("simple-vrm").load()).toEqual({
         sceneId: "obs",
+        windowMonth: "live",
+        windowHour: 0,
+        windowWeather: "snow",
         characterMotionScale: 0.72,
         sincroPoseRetargetScale: 0.68,
         audioInputDeviceId: undefined,
@@ -66,6 +72,9 @@ it("保存値を項目別に検証し、精度・機器既定・ページ分離�
             settings: {
                 titleText: "有効",
                 talkMode: "bad",
+                windowMonth: 0,
+                windowHour: 24,
+                windowWeather: "bad",
                 enableCharacter: "yes",
                 lgNumViews: 10.5,
                 characterMotionScale: 4,

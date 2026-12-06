@@ -13,11 +13,90 @@ div#sincroBackgroundBox {
         linear-gradient(150deg, #e7ddcb, #c5c7c4 78%, #bcb9b1);
 }
 
-/* 縦長の画面でも左の窓が残る位置で切り抜く。読み込み中は奥の壁に近い色を表示する。 */
-#sincroBody[data-background="window"] #sincroBackgroundBox {
-    background: #aaa895 url("/images/scenes/afternoon-window.webp") 12% center / cover no-repeat;
-}
-
 #sincroBody[data-background="transparent"] #sincroBackgroundBox {
     background: transparent;
+}
+
+/* プレビューと本画面の両方で、窓が縦長の切り抜きにも残るよう左寄りに固定する。 */
+.windowSettingsPreview {
+    width: min(100%, 22rem);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 0.5rem;
+}
+.windowBackdrop {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    container-type: size;
+    overflow: hidden;
+    background: #797969;
+    pointer-events: none;
+}
+.windowBackdropArt {
+    position: absolute;
+    width: max(100cqw, 177.69cqh);
+    aspect-ratio: 1672 / 941;
+    top: 50%;
+    left: 12%;
+    transform: translate(-12%, -50%);
+}
+/* 窓外の風景と降水を原画の後ろに置く。サッシやカーテンの輪郭は原画のアルファに従う。 */
+.windowBackdropView {
+    position: absolute;
+    inset: 0 77% 15% 6%;
+    z-index: 0;
+    overflow: hidden;
+}
+.windowBackdropView::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #859198 var(--window-view) center / cover no-repeat;
+    filter: var(--window-outdoor-filter);
+}
+.windowBackdropView::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(255 149 89 / var(--window-dusk));
+    opacity: var(--window-glass-light);
+}
+.windowBackdropArt[data-weather="rain"] .windowBackdropView::after {
+    background:
+        radial-gradient(ellipse 2px 4px at 23% 36%, #d7edffb0 45%, transparent 75%) 0 0 / 31px 47px,
+        radial-gradient(ellipse 1px 5px at 73% 63%, #cce5ffd9 30%, transparent 90%) 0 0 / 47px 39px,
+        #68788742;
+}
+.windowBackdropArt[data-weather="snow"] .windowBackdropView::after {
+    background:
+        radial-gradient(circle at 22% 32%, #fff 1.6px, transparent 2.8px) 0 0 / 39px 49px,
+        radial-gradient(circle at 72% 58%, #fff9 0.9px, transparent 2px) 0 0 / 27px 33px,
+        linear-gradient(0deg, #f2f7ffde, #eff7ff30 37%);
+}
+.windowBackdropArt::before,
+.windowBackdropArt::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+.windowBackdropArt::before {
+    background: url("/images/scenes/window-room.webp") center / 100% 100% no-repeat;
+    filter: brightness(var(--window-room-brightness));
+}
+.windowBackdropArt::before { z-index: 1; }
+.windowBackdropArt::after {
+    z-index: 2;
+    background:
+        radial-gradient(ellipse at 9% 30%, rgb(255 227 164 / var(--window-sun)), transparent 70%),
+        radial-gradient(ellipse at 98% 80%, rgb(255 184 109 / var(--window-lamp)), transparent 74%);
+}
+
+/* 原画の昼光から抽出した木漏れ日を、晴れて窓から光が入る時間だけ壁に重ねる。 */
+.windowSunlight {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: url("/images/scenes/window-sunlight.webp") center / 100% 100% no-repeat;
+    opacity: var(--window-daylight);
 }

@@ -21,6 +21,7 @@ import {
     TitleTextField,
     VideoInputDeviceField,
 } from "../fields/settingsFields";
+import { WindowEnvironmentFields } from "../fields/windowEnvironmentFields";
 import { SettingsButton, SettingsHint, SettingsSelect } from "../primitives/settingsPrimitives";
 import { useSettingsDeviceRefresh } from "../sections/settingsDeviceRefresh";
 import { createCoreSettingsPages } from "./coreSettingsPages";
@@ -120,6 +121,9 @@ function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
                     </option>
                 ))}
             </SettingsSelect>
+            {state.settings.sceneId === "window" && (
+                <WindowEnvironmentFields settings={state.settings} apply={state.applySettings} />
+            )}
         </div>
     );
 }

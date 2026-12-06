@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { VrmContactShadow } from "../vrmContactShadow";
 import { VRMLight } from "../vrmLight";
 import { VRMScene } from "../vrmScene";
+import { resolveWindowEnvironment } from "../windowEnvironment";
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -101,4 +102,28 @@ it("半球光を含む室内照明を往復し、選択中の光だけを使う"
                 .map((light) => light.intensity),
         ).toEqual(hemi ? [hemi] : []);
     }
+});
+
+it("同じ窓辺で時刻と天候を変えると、表示中の人物の照明が更新される", () => {
+    const runtime: VRMScene = Object.create(VRMScene.prototype);
+    const scene = new Scene();
+    const light = new VRMLight();
+    Object.assign(runtime, { scene, vrmLight: light, contactShadow: new VrmContactShadow() });
+    const noon = new Date(2026, 6, 1, 12);
+    const settings = { windowMonth: "live", windowHour: "live", windowWeather: "sunny" } as const;
+    runtime.setConversationScene("window", resolveWindowEnvironment(settings, noon));
+    const sunnyIntensity = light.light.intensity;
+    runtime.setConversationScene(
+        "window",
+        resolveWindowEnvironment({ ...settings, windowWeather: "rain" }, noon),
+    );
+    expect(light.light.intensity).toBeLessThan(sunnyIntensity);
+    const rainyIntensity = light.light.intensity;
+    runtime.setConversationScene(
+        "window",
+        resolveWindowEnvironment({ ...settings, windowHour: 0, windowWeather: "rain" }, noon),
+    );
+    expect(light.light.intensity).toBeLessThan(rainyIntensity);
+    runtime.setConversationScene("room");
+    expect(light.light.intensity).toBe(1.7);
 });

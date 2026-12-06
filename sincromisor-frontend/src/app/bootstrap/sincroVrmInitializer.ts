@@ -1,5 +1,6 @@
-import type { ConversationSceneId } from "../../character/scene/conversationScenes";
 import { VRMScene } from "../../character/scene/vrmScene";
+import { subscribeWindowClock } from "../../character/scene/windowClock";
+import { resolveWindowEnvironment } from "../../character/scene/windowEnvironment";
 import type { PrepareVrmPortrait } from "../../character/vrmCharacter/vrmPortraitImage";
 import { UserMediaManager } from "../../features/media/userMedia/userMediaManager";
 import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
@@ -23,6 +24,7 @@ export class SincroVRMInitializer {
     private selectionWasPending = true;
     private displayedVrmUrl?: string;
     private initialized = false;
+    private stopWindowClock?: () => void;
     protected activeScene?: VRMScene;
     protected readonly settingsPage: SincroSettingsPage = "simple-vrm";
     protected readonly initialSettings: Partial<SincroAppSettingsSnapshot> = {};
@@ -55,7 +57,10 @@ export class SincroVRMInitializer {
         });
         this.appController.setStartHooks({
             prepareStart: (signal) => this.prepareStart(signal),
-            onRelease: () => this.thumbnails.release(),
+            onRelease: () => {
+                this.stopWindowClock?.();
+                this.thumbnails.release();
+            },
             beforeStart: () => {
                 if (!this.initialized) throw new Error("VRM page is not initialized.");
             },
@@ -202,17 +207,26 @@ export class SincroVRMInitializer {
     }
 
     /** シーン生成後の可視性・動作強度を同期する。姿勢調整は専用購読で反映する。 */
-    protected syncSceneRuntimeSettings(settings: {
-        sceneId: ConversationSceneId;
-        enableCharacter: boolean;
-        characterMotionScale: number;
-        sincroPoseRetargetScale: number;
-        characterEyeTrackingScale: number;
-    }): void {
+    protected syncSceneRuntimeSettings(settings: SincroAppSettingsSnapshot): void {
         if (!this.activeScene) {
             return;
         }
-        this.activeScene.setConversationScene(settings.sceneId);
+        const windowScene = this.settingsPage === "simple-vrm" && settings.sceneId === "window";
+        const live =
+            windowScene && (settings.windowMonth === "live" || settings.windowHour === "live");
+        // 正時の変化を照明へ反映する。手動設定・他シーン・アプリ解除時には購読を外す。
+        if (live && !this.stopWindowClock) {
+            this.stopWindowClock = subscribeWindowClock(() =>
+                this.syncSceneRuntimeSettings(this.appController.state.getSettingsSnapshot()),
+            );
+        } else if (!live && this.stopWindowClock) {
+            this.stopWindowClock();
+            this.stopWindowClock = undefined;
+        }
+        this.activeScene.setConversationScene(
+            settings.sceneId,
+            windowScene ? resolveWindowEnvironment(settings, new Date()) : undefined,
+        );
         this.activeScene.setCharacterVisible(settings.enableCharacter);
         this.activeScene.setCharacterMotionTuning({
             motionScale: settings.characterMotionScale,

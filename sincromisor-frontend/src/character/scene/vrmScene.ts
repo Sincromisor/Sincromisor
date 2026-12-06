@@ -14,6 +14,8 @@ import { VrmFaceShading } from "./vrmFaceShading";
 import { VRMLight } from "./vrmLight";
 import { VrmUpperBodyShadows } from "./vrmUpperBodyShadows";
 
+import type { WindowEnvironment } from "./windowEnvironment";
+
 /** ページの配置先とVRM設定。診断通知先はキャラクター管理へそのまま渡す。 */
 export type VRMSceneOptions = {
     diagnostics?: VRMDiagnostics;
@@ -39,6 +41,7 @@ export class VRMScene {
     private readonly faceShading?: VrmFaceShading;
     private readonly upperBodyShadows?: VrmUpperBodyShadows;
     private conversationScene?: ReturnType<typeof resolveConversationScene>;
+    private windowLightKey?: string;
     private readonly gridHelper: GridHelper;
     private readonly vrmCharacterManager: VRMCharacterManager;
     private readonly vrmCamera: VRMCamera;
@@ -210,12 +213,16 @@ export class VRMScene {
     }
 
     /** 通常ページの定義を表示中の光源と床影へ反映する。人物の表示状態は別に保持する。 */
-    setConversationScene(id: ConversationSceneId): void {
+    setConversationScene(id: ConversationSceneId, environment?: WindowEnvironment): void {
         if (!this.contactShadow) return;
         const scene = resolveConversationScene(id);
-        if (scene === this.conversationScene) return;
+        // 同じ部屋でも月・時刻・天候の変更時には照明を反映する。
+        const key =
+            environment && `${environment.month}/${environment.hour}/${environment.weather}`;
+        if (scene === this.conversationScene && key === this.windowLightKey) return;
+        this.windowLightKey = key;
         this.conversationScene = scene;
-        this.vrmLight.applyLighting(scene.lighting, this.scene);
+        this.vrmLight.applyLighting(environment?.lighting ?? scene.lighting, this.scene);
         this.contactShadow.material.visible = scene.contactShadow;
         this.upperBodyShadows?.setEnabled(scene.upperBodyShadows, scene.lighting.direction);
         this.faceShading?.setScale(scene.faceToonyScale);

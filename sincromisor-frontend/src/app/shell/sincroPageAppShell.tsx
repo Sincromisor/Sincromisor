@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { resolveConversationScene } from "../../character/scene/conversationScenes";
+import type { WindowSettings } from "../../character/scene/windowEnvironment";
 import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnouncer";
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
@@ -18,6 +19,7 @@ import {
 import { useSincroAppControllerSettingsState } from "../react/useSincroAppControllerSettingsState";
 import { IndoorSceneContext } from "./indoorSceneContext";
 import { RightToolFrame } from "./react/overlay/rightToolFrame";
+import { WindowBackdrop } from "./windowBackdrop";
 
 type SincroPageAppShellProps = {
     indoorScene: boolean;
@@ -49,7 +51,11 @@ export function SincroPageAppShell({
                 <ChatAnnouncer />
                 <SincroChatRegion hidden={rightToolState.activePanel === "history"} />
                 <SincroCharacterRegion onMounted={onCharacterMounted} />
-                <SincroBackgroundRegion />
+                <SincroBackgroundRegion
+                    windowSettings={
+                        indoorScene && settings.sceneId === "window" ? settings : undefined
+                    }
+                />
                 <SincroFooterRegion />
                 <SincroRightToolFrames
                     activePanel={rightToolState.activePanel}
@@ -154,10 +160,13 @@ function SincroCharacterRegion({ onMounted }: { onMounted: (roots: SincroVRMRoot
     );
 }
 
-function SincroBackgroundRegion() {
+/** 背景用の領域は常設し、窓辺の画像と時計は選択中だけ使う。 */
+function SincroBackgroundRegion({ windowSettings }: { windowSettings?: WindowSettings }) {
     return (
         <div id="sincroBackgroundContainer">
-            <div id="sincroBackgroundBox"></div>
+            <div id="sincroBackgroundBox">
+                {windowSettings && <WindowBackdrop settings={windowSettings} />}
+            </div>
         </div>
     );
 }
