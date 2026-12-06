@@ -2,6 +2,7 @@ import { type PackageSource, packageKey, type ScenePackage } from "./scenePackag
 
 /** ひとつの表示が所有する素材参照。表示の終了時に一括解放する。 */
 export type SceneAssets = { url(path: string): string; release(): void };
+/** 一覧には定義だけを載せ、実際に表示されるときに素材参照を開く。 */
 export type RegisteredPackage = {
     manifest: ScenePackage;
     open(): SceneAssets | Promise<SceneAssets>;
@@ -25,6 +26,7 @@ export function publishPackages(
     for (const listener of listeners) listener();
 }
 
+/** Reactの購読と設定の解決で同じ不変スナップショットを参照する。 */
 export const registeredPackages = () => entries;
 /** 保存IDの登録元を最後まで読めた場合だけ削除済みと判断できる。 */
 export function missingPackage(id: string) {
@@ -32,6 +34,7 @@ export function missingPackage(id: string) {
     const ids = known.get(source as PackageSource);
     return key !== undefined && ids !== undefined && !ids.has(key);
 }
+/** 一覧の入れ替えを背景とVRMに通知する。戻り値で購読を解除できる。 */
 export function subscribePackages(listener: () => void) {
     listeners.add(listener);
     return () => {

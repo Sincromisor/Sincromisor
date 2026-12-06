@@ -18,6 +18,7 @@ import type {
 import { ResetSettingsButton } from "../actions/resetSettingsButton";
 import { AutoMuteField } from "../fields/autoMuteField";
 import { CameraTrackingFields } from "../fields/cameraTrackingFields";
+import { LocalSceneField } from "../fields/localSceneField";
 import {
     AudioInputDeviceField,
     AudioProcessingToggles,
@@ -141,6 +142,7 @@ function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
             {scene.background === "window" && (
                 <WindowEnvironmentFields settings={state.settings} apply={state.applySettings} />
             )}
+            <LocalSceneField sceneId={state.settings.sceneId} label={scene.label} />
         </div>
     );
 }

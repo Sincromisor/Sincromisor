@@ -1,15 +1,15 @@
 id: task-261207002055-scene-package-library
 title: 設定画面から個人の背景を追加・選択・削除できるようにする
 category: frontend
-status: open
+status: done
 depends_on:
   - task-261207002027-scene-package-runtime
   - task-261207002054-scene-package-import
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-12-07
-closed_at: null
+closed_at: 2026-12-07
 legacy_ids: []

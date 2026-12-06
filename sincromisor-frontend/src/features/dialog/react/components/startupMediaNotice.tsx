@@ -20,7 +20,7 @@ export function StartupMediaNotice({ settings }: { settings: SincroAppSettingsSn
                     カメラ映像はブラウザー内で顔・視線・姿勢の追跡に使い、サーバーへ送りません。
                 </li>
                 <li>
-                    選択したVRMと設定はこのブラウザーに保存します。VRMはサーバーへアップロードしません。
+                    選択したVRM、個人背景、設定はこのブラウザーに保存します。VRMや個人背景のファイルはサーバーへ送りません。
                 </li>
             </ul>
         </div>

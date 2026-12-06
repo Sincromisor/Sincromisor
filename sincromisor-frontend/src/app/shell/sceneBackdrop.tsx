@@ -5,10 +5,9 @@ import type { WindowSettings } from "../../character/scene/windowEnvironment";
 import { WindowBackdrop } from "./windowBackdrop";
 
 /** 非同期の読み込みが選択解除後に終わった場合も、その表示の参照だけを解放する。 */
-function useSceneAssets(pkg?: RegisteredPackage) {
+function useSceneAssets(pkg: RegisteredPackage) {
     const [loaded, setLoaded] = useState<{ pkg: RegisteredPackage; assets: SceneAssets }>();
     useEffect(() => {
-        if (!pkg) return;
         let active = true;
         let owned: SceneAssets | undefined;
         void Promise.resolve()
@@ -40,11 +39,17 @@ export function SceneBackdrop({
     scene: ConversationScene;
     settings: WindowSettings;
 }) {
-    const assets = useSceneAssets(scene.package);
-    const art = scene.package?.manifest.art;
-    if (art?.kind === "image" && assets)
+    // 選択ごとに状態を作り直し、戻ったときに解放済みの個人素材を再利用しない。
+    return scene.package ? (
+        <PackageBackdrop key={scene.id} pkg={scene.package} settings={settings} />
+    ) : null;
+}
+
+function PackageBackdrop({ pkg, settings }: { pkg: RegisteredPackage; settings: WindowSettings }) {
+    const assets = useSceneAssets(pkg);
+    const art = pkg.manifest.art;
+    if (!assets) return null;
+    if (art.kind === "image")
         return <img className="sceneBackdropImage" alt="" src={assets.url(art.image)} />;
-    if (art?.kind === "window" && assets)
-        return <WindowBackdrop settings={settings} art={art} assets={assets} />;
-    return null;
+    return <WindowBackdrop settings={settings} art={art} assets={assets} />;
 }

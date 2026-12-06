@@ -7,6 +7,7 @@ import {
     useSyncExternalStore,
 } from "react";
 import { resolveConversationScene } from "../../character/scene/conversationScenes";
+import { refreshLocalLibrary } from "../../character/scene/packages/localLibrary";
 import { loadSceneCatalog } from "../../character/scene/packages/sceneCatalog";
 import {
     missingPackage,
@@ -21,6 +22,7 @@ import { SincroTelopView } from "../../features/conversation/telop/react/sincroT
 import { DebugConsole } from "../../features/debug/react/debugConsole";
 import { RightToolMenu } from "../../features/debug/react/rightToolMenu";
 import { ConfigurationDialog } from "../../features/dialog/react/configurationDialog";
+import { frontendLogger } from "../../shared/logging/appLogger";
 import type { SincroVRMRoots } from "../bootstrap/sincroVrmInitializer";
 import {
     hideRightToolDebugPanel,
@@ -50,6 +52,10 @@ export function SincroPageAppShell({
         if (!indoorScene) return;
         const controller = new AbortController();
         void loadSceneCatalog(controller.signal);
+        // 個人保存が使えない場合も、組み込みと配布背景を選択できる。
+        void refreshLocalLibrary().catch((error) =>
+            frontendLogger.warn("個人背景の一覧を読み込めません。", { error }),
+        );
         return () => controller.abort();
     }, [indoorScene]);
     const entries = useSyncExternalStore(subscribePackages, registeredPackages);

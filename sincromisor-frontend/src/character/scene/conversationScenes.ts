@@ -82,7 +82,9 @@ export const conversationScenes = [
 ] as const;
 
 type BuiltinId = (typeof conversationScenes)[number]["id"];
+/** ページの設定へ保存する、組み込みまたは配布元付きの識別子。 */
 export type ConversationSceneId = BuiltinId | `local:${string}` | `catalog:${string}`;
+/** 表示中の背景・照明・影を同時に切り替えるための解決済み定義。 */
 export type ConversationScene = {
     id: ConversationSceneId;
     label: string;
