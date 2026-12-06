@@ -43,20 +43,24 @@ export function applyInitialUpperBodyFraming(vrm: VRM, vrmCamera: VRMCamera, bbo
     applyBoundingBoxUpperBodyFraming(vrmCamera, bbox);
 }
 
-/** 正方形の顔写真用に、目と首を基準に中心を取り、頭頂と肩口が入る余白を取る。 */
+/** 顔の左右位置を目または頭に合わせ、髪の上端から首の付け根までを正方形に収める。 */
 export function getFacePortraitFrame(vrm: VRM, bounds: Box3) {
     const { head, neck, chestBase, leftEye, rightEye } = getUpperBodyBonePositions(vrm);
     const height = bounds.max.y - bounds.min.y;
     if (height <= 0 || !Number.isFinite(height)) throw new Error("Empty VRM bounds");
     const center = bounds.getCenter(new Vector3());
-    center.y = bounds.max.y - height * 0.12;
+    let neckY = bounds.max.y - height * 0.18;
     if (head && chestBase) {
         const neckReference = createNeckReference(head, chestBase, neck);
         center.copy(createFaceAimTarget({ head, neckReference, leftEye, rightEye }));
-        // 目が省略されたモデルでは頭ボーンが顎の近くにあるため、頭頂との中間へ寄せる。
-        if (!leftEye || !rightEye) center.y += Math.max(0, bounds.max.y - head.y) * 0.4;
+        neckY = neckReference.y;
     }
-    const halfSize = Math.max(height * 0.12, (bounds.max.y - center.y) * 1.12);
+    // 頭身に合わせて余白を取り、全身の高さで顔の表示倍率が決まるのを避ける。
+    const faceHeight = bounds.max.y > neckY ? bounds.max.y - neckY : height * 0.18;
+    const top = bounds.max.y + faceHeight * 0.02;
+    const bottom = bounds.max.y - faceHeight * 1.07;
+    center.y = (top + bottom) / 2;
+    const halfSize = (top - bottom) / 2;
     return { center, halfSize };
 }
 

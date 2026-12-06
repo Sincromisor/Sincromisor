@@ -117,7 +117,7 @@ div#sincroChatBox {
                 height: 100%;
                 object-fit: contain;
                 display: block;
-                padding: 5px;
+                padding: var(--chatBoxIconPadding, 5px);
             }
         }
 
@@ -188,6 +188,11 @@ div#sincroChatBox {
             grid-area: 1 / 3 / 2 / 4;
             border-radius: var(--chatMessageBorderRadius) var(--chatMessageBorderRadius) var(--chatMessageBorderRadius) 6px;
         }
+    }
+
+    /* 顔写真は角丸枠の内側いっぱいに表示する。 */
+    .sincroSystemMessage {
+        --chatBoxIconPadding: 0;
     }
 
     .sincroResetMessage {

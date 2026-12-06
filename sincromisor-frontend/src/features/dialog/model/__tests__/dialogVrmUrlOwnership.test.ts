@@ -283,6 +283,11 @@ it("旧方式の保存モデルを復元して顔を更新し、別タブでの�
     const first = new DialogVrmFileService();
     expect(await (await first.loadVrmFileBlob())?.text()).toBe("old file");
     expect(await first.loadVrmThumbnailBlob()).toBeUndefined();
+    records.set(
+        "sincroVrmThumbnail",
+        new Response("T-pose portrait", { headers: { "X-Sincro-Vrm-Portrait-V1": "legacy" } }),
+    );
+    expect(await first.loadVrmThumbnailBlob()).toBeUndefined();
     await first.saveVrmThumbnailBlob(new Blob(["new portrait"]));
     const next = new DialogVrmFileService();
     await next.loadVrmFileBlob();

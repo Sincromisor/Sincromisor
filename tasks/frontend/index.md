@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 75 件）
+## タスク一覧（自動生成 / 全 76 件）
 
-### done（完了） — 74 件
+### done（完了） — 75 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
@@ -82,6 +82,7 @@
 | [task-261206204040-scene-window-portrait](./task-261206204040-scene-window-portrait/task.md)                           | 顔の陰影を抑えた午後の窓辺を会話シーンに追加する                          | ✅ PASS | `task-261206204040-scene-selection-settings`                                                              |
 | [task-261206211414-vrm-transparent-face-portrait](./task-261206211414-vrm-transparent-face-portrait/task.md)           | VRMの透過サムネイルを活かし、不透明なモデル画像は顔を撮影して生成する     | ✅ PASS | —                                                                                                         |
 | [task-261206211419-vrm-upload-chat-icon](./task-261206211419-vrm-upload-chat-icon/task.md)                             | アップロードしたVRMの顔アイコンを初回表示時に反映し、次回起動時に復元する | ✅ PASS | `task-261206211414-vrm-transparent-face-portrait`                                                         |
+| [task-261206213557-vrm-chat-portrait-framing](./task-261206213557-vrm-chat-portrait-framing/task.md)                   | 撮影する顔アイコンの腕を下ろし、チャットの外枠まで顔を大きく表示する      | ✅ PASS | —                                                                                                         |
 
 ### superseded（廃止） — 1 件
 

@@ -7,6 +7,7 @@ import {
     Scene,
     WebGLRenderer,
 } from "three";
+import { ArmBoneController } from "./armBoneController";
 import { getFacePortraitFrame } from "./vrmInitialUpperBodyFraming";
 
 export const PORTRAIT_SIZE = 128;
@@ -33,9 +34,14 @@ export async function captureVrmFace(vrm: VRM): Promise<Blob> {
     light.position.set(-1, 2, 3);
     scene.add(light, new AmbientLight(0xffffff, 1.1));
     const renderer = new WebGLRenderer({ alpha: true, antialias: true });
+    const normalizedPose = vrm.humanoid.getNormalizedPose();
+    const rawPose = vrm.humanoid.getRawPose();
     try {
         renderer.setSize(PORTRAIT_SIZE, PORTRAIT_SIZE, false);
         scene.add(model);
+        // 初回表示と同じ待機姿勢を固定時刻で適用し、描画用の骨にも転送する。
+        new ArmBoneController(vrm).update(0);
+        vrm.humanoid.update();
         renderer.render(scene, camera);
         // 描画バッファが破棄される前にPNGの書き出しを開始する。
         return await new Promise<Blob>((resolve, reject) => {
@@ -46,6 +52,10 @@ export async function captureVrmFace(vrm: VRM): Promise<Blob> {
         });
     } finally {
         scene.remove(model);
+        // 候補モデルをこの後の通常表示に渡すため、描画失敗時も両方の骨格を復元する。
+        vrm.humanoid.setNormalizedPose(normalizedPose);
+        vrm.humanoid.setRawPose(rawPose);
+        model.updateMatrixWorld(true);
         renderer.dispose();
         renderer.forceContextLoss();
     }
