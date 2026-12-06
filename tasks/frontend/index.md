@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 90 件）
+## タスク一覧（自動生成 / 全 91 件）
 
-### done（完了） — 89 件
+### done（完了） — 90 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -97,6 +97,7 @@
 | [task-261207002054-scene-package-import](./task-261207002054-scene-package-import/task.md)                             | 利用者の背景パッケージを検証してブラウザーに保存する                      | ✅ PASS | `task-261207002027-scene-package-format`                                                                                       |
 | [task-261207002055-scene-package-author-guide](./task-261207002055-scene-package-author-guide/task.md)                 | 同じ作例で背景の作成・個人追加・管理者配布を通して確認する                | ✅ PASS | `task-261207002028-window-scene-package`, `task-261207002054-scene-package-catalog`, `task-261207002055-scene-package-library` |
 | [task-261207002055-scene-package-library](./task-261207002055-scene-package-library/task.md)                           | 設定画面から個人の背景を追加・選択・削除できるようにする                  | ✅ PASS | `task-261207002027-scene-package-runtime`, `task-261207002054-scene-package-import`                                            |
+| [task-261207011335-window-day-cycle](./task-261207011335-window-day-cycle/task.md)                                     | 一日の光を補間し窓辺の朝焼けと夕焼けを描き分ける                          | ✅ PASS | —                                                                                                                              |
 
 ### superseded（廃止） — 1 件
 

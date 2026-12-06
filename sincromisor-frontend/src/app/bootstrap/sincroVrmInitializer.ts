@@ -219,12 +219,14 @@ export class SincroVRMInitializer {
         if (!this.activeScene) {
             return;
         }
-        const windowScene =
-            this.settingsPage === "simple-vrm" &&
-            resolveConversationScene(settings.sceneId).background === "window";
+        const art =
+            this.settingsPage === "simple-vrm"
+                ? resolveConversationScene(settings.sceneId).package?.manifest.art
+                : undefined;
+        const windowScene = art?.kind === "window";
         const live =
             windowScene && (settings.windowMonth === "live" || settings.windowHour === "live");
-        // 正時の変化を照明へ反映する。手動設定・他シーン・アプリ解除時には購読を外す。
+        // 時計の変化を照明へ反映する。手動設定・他シーン・アプリ解除時には購読を外す。
         if (live && !this.stopWindowClock) {
             this.stopWindowClock = subscribeWindowClock(() =>
                 this.syncSceneRuntimeSettings(this.appController.state.getSettingsSnapshot()),
@@ -235,7 +237,7 @@ export class SincroVRMInitializer {
         }
         this.activeScene.setConversationScene(
             settings.sceneId,
-            windowScene ? resolveWindowEnvironment(settings, new Date()) : undefined,
+            windowScene ? resolveWindowEnvironment(settings, new Date(), art.timeline) : undefined,
         );
         this.activeScene.setCharacterVisible(settings.enableCharacter);
         this.activeScene.setCharacterMotionTuning({

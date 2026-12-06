@@ -1,4 +1,7 @@
 import type { ConversationLighting } from "./conversationScenes";
+import type { DayFrame } from "./packages/scenePackage";
+import { windowMinuteOfDay } from "./windowClock";
+import { mixColor, windowDayCycle } from "./windowDayCycle";
 import { windowSun } from "./windowSun";
 
 /** 窓辺の保存値。月と時刻は別々に端末の時計へ追従できる。 */
@@ -27,28 +30,38 @@ const weatherLight = {
 export function resolveWindowEnvironment(
     settings: Omit<WindowSettings, "windowQuality">,
     localTime: Date,
+    frames?: DayFrame[],
 ) {
     const month = settings.windowMonth === "live" ? localTime.getMonth() + 1 : settings.windowMonth;
-    const hour = settings.windowHour === "live" ? localTime.getHours() : settings.windowHour;
+    const minute =
+        settings.windowHour === "live" ? windowMinuteOfDay(localTime) : settings.windowHour * 60;
+    const hour = minute / 60;
     const weather = settings.windowWeather;
     const { sun, saturation, beam } = weatherLight[weather];
-    const { east, south, up, daylight, incidence, twilight, plates } = windowSun(month, hour);
-    const dusk = twilight * sun;
+    const position = windowSun(month, hour);
+    const { east, south, up, daylight, incidence, plates } = position;
+    const cycle = windowDayCycle(minute, position, frames);
     const direct = incidence * beam;
     // 窓の南方向を画面左やや手前に合わせる。夜や曇天では正面寄りの室内光で顔を照らす。
     const fill = 1 - direct;
     const lighting: ConversationLighting = {
-        keyColor: daylight < 0.2 ? 0xffdbaf : dusk > 0.3 ? 0xffc38d : 0xffead1,
-        keyIntensity: 0.95 + daylight * 0.36 + direct * 0.84,
+        keyColor: mixColor(0xe5e5eb, cycle.key, sun),
+        keyIntensity:
+            0.8 + 0.15 * cycle.brightness + daylight * 0.36 + direct * 0.84 + cycle.lamp * 0.18,
         direction: [
             (-0.94 * south - 0.342 * east) * direct - 0.45 * fill,
             up * direct + 0.6 * fill,
             (0.342 * south - 0.94 * east) * direct + 0.85 * fill,
         ],
-        ambientColor: weather === "sunny" ? 0xffeee1 : 0xd4e3f5,
-        ambientIntensity: 0.65 + daylight * (1 - sun * 0.46),
+        ambientColor: mixColor(
+            weather === "sunny" ? 0xffeee1 : 0xd4e3f5,
+            cycle.sky,
+            cycle.tint * sun,
+        ),
+        ambientIntensity:
+            0.48 + cycle.brightness * 0.17 + cycle.lamp * 0.22 + daylight * (1 - sun * 0.46),
     };
-    return { month, hour, weather, sun, saturation, daylight, dusk, direct, plates, lighting };
+    return { month, hour, weather, sun, saturation, daylight, cycle, direct, plates, lighting };
 }
 /** 描画側に渡す確定済みの景色と照明。 */
 export type WindowEnvironment = ReturnType<typeof resolveWindowEnvironment>;

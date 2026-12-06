@@ -28,3 +28,20 @@
 [標準の窓辺の定義と素材](../../sincromisor-frontend/public/images/scenes/)を元にする。定義の `art.months` に1月から12月の窓外画像を並べる。`room`、`low`、`middle`、`high` は、同じ構図で窓を透過させた室内画。差し替えると、月・時刻に応じて日差しが変わる。`rich` に見た目重視の画像、`light` に軽さ重視の画像を指定する。窓の位置が違う絵では `inset` と `anchor` も合わせる。雨・雪の粒には繰り返し可能な透過画像を使う。
 
 ID・画像名・サイズなどの制限は[背景シーンのパッケージ形式](../design/frontend/scene-packages.md)を参照する。
+
+### 朝焼け・夕焼けを描き分ける
+
+[標準の窓辺の定義](../../sincromisor-frontend/public/images/scenes/scene.json)では版2の `art.timeline` を使う。朝と夕方の専用原画は、昼の原画と同じ構図・窓枠の透過位置で作る。空だけの絵を `sky` に指定すると、月別の枝葉を残しながら雲や空の色を変えられる。[朝・昼・夕・夜の表示例](../images/window-day-cycle.webp)
+
+例えば次の配列を `art.timeline` に入れると、日の出から30分後と日没時に空の色を指定できる。昼と夜の時点では標準の色へ戻る。
+
+```json
+[
+    { "at": 0 },
+    { "at": { "event": "sunrise", "offset": 30 }, "skyColor": "#f4c7c0" },
+    { "at": 720 },
+    { "at": { "event": "sunset", "offset": 0 }, "skyColor": "#ef976d" }
+]
+```
+
+1時間ごとに描き分けたい場合は、`at` に0、60、120、…、1380を指定する。色だけを変える時点に画像は不要。同じ原画を参照する場合はZIPにも1枚だけ入れる。

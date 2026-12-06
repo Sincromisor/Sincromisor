@@ -60,11 +60,23 @@ div#sincroBackgroundBox {
     background: #859198 var(--window-view) center / cover no-repeat;
     filter: var(--window-outdoor-filter);
 }
+/* 月別の枝葉は下部に残し、窓の上側で朝夕の雲と空の色を見せる。 */
+.windowBackdropSky, .windowBackdropSky > div {
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-size: cover;
+}
+.windowBackdropSky {
+    background-image: var(--sky, var(--window-sky));
+    mask-image: linear-gradient(black 15%, rgb(0 0 0 / 0.8) 55%, transparent 98%);
+}
+.windowBackdropSky > div { display: var(--sun-layer); }
 .windowBackdropView::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: rgb(255 149 89 / var(--window-dusk));
+    background: var(--window-tint);
     opacity: var(--window-glass-light);
 }
 .windowBackdropArt::before,
@@ -81,7 +93,8 @@ div#sincroBackgroundBox {
 .windowBackdropArt::after {
     z-index: 2;
     background:
-        radial-gradient(ellipse at 98% 80%, rgb(255 184 109 / var(--window-lamp)), transparent 74%);
+        radial-gradient(ellipse at 98% 80%, rgb(255 184 109 / var(--window-lamp)), transparent 74%),
+        linear-gradient(var(--window-room-tint), var(--window-room-tint));
 }
 
 /* 隣接する採光画像を合成してから直射光の強さを掛ける。軽量表示は背景の1枚で完結する。 */

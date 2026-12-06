@@ -1,12 +1,19 @@
-/** 窓辺の背景・人物・設定プレビューが共有する正時の通知。最後の購読解除で時計を止める。 */
+/** 窓辺の背景・人物・設定プレビューが共有する5分境界の通知。最後の購読解除で時計を止める。 */
 const listeners = new Set<() => void>();
+const slotMinutes = 5;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-/** 端末時間の正時を返す。繰り返し読み取っても同じ時間帯は同じ値になる。 */
-export function localHourStart(): number {
-    const now = new Date();
+/** 一日のキーフレームは整数分で照合し、背景と人物を同じ更新枠へ揃える。 */
+export function windowMinuteOfDay(date: Date) {
+    const minute = date.getMinutes();
+    return date.getHours() * 60 + minute - (minute % slotMinutes);
+}
+
+/** 背景と人物の両方で端末時計を同じ5分枠に切り下げる。 */
+export function windowClockStart(now = new Date()): number {
     return (
-        now.getTime() - ((now.getMinutes() * 60 + now.getSeconds()) * 1000 + now.getMilliseconds())
+        now.getTime() -
+        (((now.getMinutes() % slotMinutes) * 60 + now.getSeconds()) * 1000 + now.getMilliseconds())
     );
 }
 
@@ -14,7 +21,10 @@ export function localHourStart(): number {
 function refreshClock(): void {
     clearTimeout(timer);
     if (document.hidden) return;
-    timer = setTimeout(refreshClock, Math.max(1, localHourStart() + 3_600_000 - Date.now()));
+    timer = setTimeout(
+        refreshClock,
+        Math.max(1, windowClockStart() + slotMinutes * 60_000 - Date.now()),
+    );
     for (const listener of listeners) listener();
 }
 

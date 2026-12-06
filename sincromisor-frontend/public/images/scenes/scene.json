@@ -1,5 +1,5 @@
 {
-    "version": 1,
+    "version": 2,
     "id": "window",
     "label": "窓辺",
     "art": {
@@ -38,6 +38,84 @@
         "high": {
             "rich": "window-sun-high.webp",
             "light": "window-sun-high-small.webp"
-        }
+        },
+        "timeline": [
+            {
+                "at": {
+                    "event": "sunrise",
+                    "offset": -75
+                }
+            },
+            {
+                "at": {
+                    "event": "sunrise",
+                    "offset": -15
+                },
+                "room": {
+                    "rich": "window-dawn.webp",
+                    "light": "window-dawn-small.webp"
+                },
+                "sky": "window-dawn-sky.webp",
+                "brightness": 0.79,
+                "lamp": 0.17
+            },
+            {
+                "at": {
+                    "event": "sunrise",
+                    "offset": 45
+                },
+                "room": {
+                    "rich": "window-dawn.webp",
+                    "light": "window-dawn-small.webp"
+                },
+                "sky": "window-dawn-sky.webp",
+                "brightness": 0.98,
+                "lamp": 0.02
+            },
+            {
+                "at": {
+                    "event": "sunrise",
+                    "offset": 120
+                }
+            },
+            {
+                "at": {
+                    "event": "sunset",
+                    "offset": -115
+                }
+            },
+            {
+                "at": {
+                    "event": "sunset",
+                    "offset": -35
+                },
+                "room": {
+                    "rich": "window-sunset.webp",
+                    "light": "window-sunset-small.webp"
+                },
+                "sky": "window-sunset-sky.webp",
+                "brightness": 1,
+                "lamp": 0.06
+            },
+            {
+                "at": {
+                    "event": "sunset",
+                    "offset": 18
+                },
+                "room": {
+                    "rich": "window-sunset.webp",
+                    "light": "window-sunset-small.webp"
+                },
+                "sky": "window-sunset-sky.webp",
+                "brightness": 0.82,
+                "lamp": 0.2
+            },
+            {
+                "at": {
+                    "event": "sunset",
+                    "offset": 75
+                }
+            }
+        ]
     }
 }

@@ -12,6 +12,8 @@ const unit = (value: number) => Math.min(1, Math.max(0, value));
 export function windowSun(month: number, hour: number) {
     const declination =
         23.44 * radians * Math.sin((2 * Math.PI * (middleOfMonth[month - 1] - 81)) / 365);
+    // 地平線を横切る時角から、その月の日の出・日没を同じ太陽時で求める。
+    const halfDayMinutes = (Math.acos(-Math.tan(latitude) * Math.tan(declination)) / radians) * 4;
     const hourAngle = (hour - 12) * 15 * radians;
     const meridian = Math.cos(declination) * Math.cos(hourAngle);
     const east = -Math.cos(declination) * Math.sin(hourAngle);
@@ -21,7 +23,6 @@ export function windowSun(month: number, hour: number) {
     // 窓の背後に太陽が回っても空は明るい。薄明は地平線の下6度から始める。
     const daylight = unit((altitude + 6) / 21);
     const incidence = unit(up / 0.2) * unit(south / 0.16);
-    const twilight = unit(1 - Math.abs(altitude - 3) / 10) * daylight;
     // 絵の壁に沿った横方向への投影。午後は右の棚へ、午前は窓側へ日だまりが寄る。
     const projectedAngle = Math.atan2(up, Math.max(0.01, south - 0.7 * east)) / radians;
     return {
@@ -29,9 +30,10 @@ export function windowSun(month: number, hour: number) {
         south,
         up,
         altitude,
+        sunrise: 720 - halfDayMinutes,
+        sunset: 720 + halfDayMinutes,
         daylight,
         incidence,
-        twilight,
         plates: sunPlates(projectedAngle),
     };
 }

@@ -40,6 +40,6 @@ it("未対応版、スクリプト、不正な画像参照を拒否する", () =
         "a\\b.png",
     ])
         expect(() => parseScenePackage({ ...base, art: { kind: "image", image } })).toThrow();
-    expect(() => parseScenePackage({ ...base, version: 2 })).toThrow();
+    expect(() => parseScenePackage({ ...base, version: 3 })).toThrow();
     expect(() => parseScenePackage({ ...base, script: "x" })).toThrow();
 });

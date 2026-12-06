@@ -1,11 +1,12 @@
 import { type CSSProperties, useSyncExternalStore } from "react";
 import type { WindowArt } from "../../character/scene/packages/scenePackage";
 import type { SceneAssets } from "../../character/scene/packages/sceneRegistry";
-import { localHourStart, subscribeWindowClock } from "../../character/scene/windowClock";
+import { subscribeWindowClock, windowClockStart } from "../../character/scene/windowClock";
 import {
     resolveWindowEnvironment,
     type WindowSettings,
 } from "../../character/scene/windowEnvironment";
+import { windowRoomPaint, windowSkyPaint } from "../../character/scene/windowPaint";
 
 const fixedClock = () => 0;
 const skipClock = () => () => {};
@@ -23,19 +24,23 @@ export function WindowBackdrop({
     const live = settings.windowMonth === "live" || settings.windowHour === "live";
     const time = useSyncExternalStore(
         live ? subscribeWindowClock : skipClock,
-        live ? localHourStart : fixedClock,
+        live ? windowClockStart : fixedClock,
         fixedClock,
     );
-    const env = resolveWindowEnvironment(settings, new Date(time));
-    const { daylight, dusk, sun, direct, plates } = env;
+    const env = resolveWindowEnvironment(settings, new Date(time), art.timeline);
+    const { daylight, sun, cycle } = env;
+    const room = windowRoomPaint(art, env),
+        sky = windowSkyPaint(env);
     const image = (path: string) => `url("${assets.url(path)}")`;
     const style: CSSProperties & Record<`--window-${string}`, string | number> = {
-        "--window-room": direct === 1 ? "none" : image(art.room.rich),
-        "--window-lite-room": image((direct >= 0.45 ? art[plates.nearest] : art.room).light),
-        "--window-sun-base": image(art[plates.base].rich),
-        "--window-sun-overlay": plates.overlay ? image(art[plates.overlay].rich) : "none",
-        "--window-sun-mix": plates.mix,
-        "--window-direct": direct,
+        "--window-room": room.opacity >= 1 ? "none" : image(art.room.rich),
+        "--window-lite-room": image(room.light),
+        "--window-sun-base": image(room.base),
+        "--window-sun-overlay": room.overlay ? image(room.overlay) : "none",
+        "--window-sun-mix": room.mix,
+        "--window-direct": room.opacity,
+        "--window-sky": sky ? image(sky.base) : "none",
+        "--window-sky-lite": sky ? image(sky.near) : "none",
         "--window-view": image(art.months[env.month - 1]),
         "--window-precipitation":
             env.weather === "rain" || env.weather === "snow" ? image(art[env.weather]) : "none",
@@ -43,11 +48,12 @@ export function WindowBackdrop({
         "--window-art-width": `${art.aspect * 100}cqh`,
         "--window-anchor": `${art.anchor * 100}%`,
         "--window-inset": art.inset.map((x) => `${x * 100}%`).join(" "),
-        "--window-outdoor-filter": `saturate(${env.saturation}) brightness(${0.19 + daylight * (0.57 + 0.33 * sun) + dusk * 0.17})`,
-        "--window-room-brightness": 0.55 + 0.45 * daylight,
+        "--window-outdoor-filter": `saturate(${env.saturation}) brightness(${0.19 + daylight * (0.57 + 0.33 * sun) + cycle.tint * sun * 0.25})`,
+        "--window-room-brightness": cycle.brightness,
         "--window-glass-light": 0.28 + 0.72 * daylight,
-        "--window-lamp": (1 - daylight) * 0.35,
-        "--window-dusk": dusk * 0.52,
+        "--window-lamp": cycle.lamp,
+        "--window-tint": `rgb(${cycle.sky >> 16} ${(cycle.sky >> 8) & 255} ${cycle.sky & 255} / ${cycle.tint * sun})`,
+        "--window-room-tint": `rgb(${cycle.sky >> 16} ${(cycle.sky >> 8) & 255} ${cycle.sky & 255} / ${cycle.tint * sun * 0.24})`,
     };
     return (
         <div className="windowBackdrop" style={style} aria-hidden="true">
@@ -57,11 +63,23 @@ export function WindowBackdrop({
                 data-quality={settings.windowQuality}
             >
                 <div className="windowBackdropView">
+                    {sky && (
+                        <div className="windowBackdropSky" style={{ opacity: sky.opacity }}>
+                            {sky.overlay && (
+                                <div
+                                    style={{
+                                        backgroundImage: image(sky.overlay),
+                                        opacity: sky.mix,
+                                    }}
+                                />
+                            )}
+                        </div>
+                    )}
                     {(env.weather === "rain" || env.weather === "snow") && (
                         <div className="windowPrecipitation" />
                     )}
                 </div>
-                {direct > 0 && <div className="windowSunlight" />}
+                {room.opacity > 0 && <div className="windowSunlight" />}
             </div>
         </div>
     );

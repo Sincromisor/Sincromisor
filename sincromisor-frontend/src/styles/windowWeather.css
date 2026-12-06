@@ -3,12 +3,14 @@
     .windowBackdropArt[data-quality="auto"] {
         --room: var(--window-lite-room);
         --sun-layer: none;
+        --sky: var(--window-sky-lite);
         --far-layer: none;
     }
 }
 .windowBackdropArt:is([data-quality="light"], [data-quality="still"]) {
     --room: var(--window-lite-room);
     --sun-layer: none;
+    --sky: var(--window-sky-lite);
     --far-layer: none;
 }
 .windowBackdropArt[data-weather="rain"] {

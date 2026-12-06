@@ -15,8 +15,28 @@ export const assetPath = z
     .regex(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:webp|png)$/);
 const pair = z.strictObject({ rich: assetPath, light: assetPath });
 const unit = z.number().min(0).max(1);
+const color = z.string().regex(/^#[0-9a-f]{6}$/i);
+/** 時刻は現地の0時からの分数、太陽基準は選択月の日の出・日没からの分数。 */
+const dayFrame = z.strictObject({
+    at: z.union([
+        z.int().min(0).max(1439),
+        z.strictObject({
+            event: z.enum(["sunrise", "sunset"]),
+            offset: z.int().min(-720).max(720),
+        }),
+    ]),
+    room: pair.optional(),
+    sky: assetPath.optional(),
+    skyColor: color.optional(),
+    keyColor: color.optional(),
+    brightness: z.number().min(0).max(2).optional(),
+    lamp: unit.optional(),
+});
+/** パッケージの一時点で作者が上書きする照明値と素材。 */
+export type DayFrame = z.infer<typeof dayFrame>;
 const windowArt = z.strictObject({
     kind: z.literal("window"),
+    timeline: z.array(dayFrame).min(1).max(1440).optional(),
     months: z.array(assetPath).length(12),
     room: pair,
     low: pair,
@@ -29,17 +49,21 @@ const windowArt = z.strictObject({
     // 上・右・下・左の順。窓外の描画範囲を原画の相対寸法で指定する。
     inset: z.tuple([unit, unit, unit, unit]).refine(([t, r, b, l]) => t + b < 1 && r + l < 1),
 });
-const manifest = z.strictObject({
-    version: z.literal(1),
-    id: packageId,
-    label: z.string().trim().min(1).max(80),
-    lighting: z.enum(["room", "room-low"]).default("room"),
-    art: z.discriminatedUnion("kind", [
-        z.strictObject({ kind: z.literal("image"), image: assetPath }),
-        windowArt,
-    ]),
-});
-/** 静的配布と個人ZIPに共通する、形式バージョン1の検証済み背景定義。 */
+const manifest = z
+    .strictObject({
+        version: z.union([z.literal(1), z.literal(2)]),
+        id: packageId,
+        label: z.string().trim().min(1).max(80),
+        lighting: z.enum(["room", "room-low"]).default("room"),
+        art: z.discriminatedUnion("kind", [
+            z.strictObject({ kind: z.literal("image"), image: assetPath }),
+            windowArt,
+        ]),
+    })
+    .refine((pkg) => pkg.version === 2 || pkg.art.kind !== "window" || !pkg.art.timeline, {
+        path: ["art", "timeline"],
+    });
+/** 静的配布と個人ZIPに共通する検証済み背景定義。版1は既定の一日を使う。 */
 export type ScenePackage = z.infer<typeof manifest>;
 /**
  * 月・照明・降水に応じて重ねる窓辺の画像定義。
@@ -69,6 +93,10 @@ export function packageAssets({ art }: ScenePackage): string[] {
             ...[art.room, art.low, art.middle, art.high].flatMap((p) => [p.rich, p.light]),
             art.rain,
             art.snow,
+            ...(art.timeline ?? []).flatMap((frame) => [
+                ...(frame.room ? [frame.room.rich, frame.room.light] : []),
+                ...(frame.sky ? [frame.sky] : []),
+            ]),
         ]),
     ];
 }
