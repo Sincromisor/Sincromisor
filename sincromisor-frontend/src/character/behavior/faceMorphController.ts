@@ -12,7 +12,7 @@ const VOWEL_PRESETS = new Map<string, MouthPreset>([
     ["O", "oh"],
 ] as const);
 
-// 開き始めと無音への移行に使う時間。短いモーラでは音の前半に目標へ届かせる。
+// 母音の切り替えと、後続音がないときに口を閉じる時間。
 const BLEND_MS = 48;
 
 /**
@@ -51,7 +51,7 @@ export class FaceMorphController {
         ) {
             const target = VOWEL_PRESETS.get(speech.currentVowel?.toUpperCase() ?? "");
             if (this.moraId !== speech.currentMoraId || target !== this.target) {
-                // 直前に表示した各口形を始点とし、同じ母音では現在の開きを保つ。
+                // 同じ母音が続くときも、境目では直前に表示した開きを引き継ぐ。
                 this.from = new Map(this.weights);
                 this.target = target;
                 this.moraId = speech.currentMoraId;
@@ -74,15 +74,18 @@ export class FaceMorphController {
         }
     }
 
-    /** 各音の終端までは開きを維持し、次の音が届かない場合は短く閉じる。 */
+    /** 母音の中央で最も大きく開き、音の終わりに残した開きを次の口形へつなぐ。 */
     private blendMouth(nowMs: number): void {
         const elapsed = Math.max(0, nowMs - this.startMs);
+        const progress = Math.min(1, elapsed / Math.max(1, this.durationMs));
+        // 両端には半分の開きを残す。長音の境目で閉じず、一音の後半でも口元が動く。
+        const openness = 1 - Math.abs(progress - 0.5);
         const attack = Math.min(1, elapsed / Math.max(1, Math.min(BLEND_MS, this.durationMs / 2)));
         const release = 1 - MathUtils.clamp((elapsed - this.durationMs) / BLEND_MS, 0, 1);
         for (const preset of this.weights.keys()) {
             const weight = MathUtils.lerp(
                 this.from.get(preset) ?? 0,
-                preset === this.target ? 1 : 0,
+                preset === this.target ? openness : 0,
                 attack,
             );
             this.writeWeight(preset, weight * release);

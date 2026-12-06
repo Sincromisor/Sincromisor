@@ -46,6 +46,22 @@ describe("FaceMorphController", () => {
         expect(Object.fromEntries(values)).toEqual({ aa: 1, ih: 0, ou: 0, oh: 0, ee: 0 });
     });
 
+    it("母音の途中で開きが最大になり、後半は次の音に向けて徐々に緩む", () => {
+        const { controller, values } = createController();
+        const speech = {
+            ...createDefaultBehaviorAiSpeechSnapshot(),
+            isSpeaking: true,
+            currentMoraId: 1,
+            currentVowel: "o",
+            currentLengthSeconds: 0.24,
+        };
+        const opening = [0, 60, 120, 180, 240, 264, 288].map((time) => {
+            controller.update(createSnapshot(time, speech));
+            return values.get("oh");
+        });
+        expect(opening).toEqual([0, 0.75, 1, 0.75, 0.5, 0.25, 0]);
+    });
+
     it("長音を保ち、異なる母音と撥音・未知母音・無音へ現在の口形から移る", () => {
         const { controller, values } = createController();
         function mora(id: number, vowel: string, time: number) {
@@ -61,15 +77,18 @@ describe("FaceMorphController", () => {
         }
         mora(1, "o", 0);
         mora(1, "o", 99);
-        expect(values.get("oh")).toBe(1);
+        const firstEnding = values.get("oh");
+        expect(firstEnding).toBeGreaterThan(0);
         mora(2, "O", 100);
+        expect(values.get("oh")).toBe(firstEnding);
         mora(2, "O", 199);
-        expect(values.get("oh")).toBe(1);
+        const secondEnding = values.get("oh") ?? 0;
+        expect(secondEnding).toBeGreaterThan(0);
         mora(3, "u", 200);
-        expect(values.get("oh")).toBe(1);
+        expect(values.get("oh")).toBe(secondEnding);
         mora(3, "u", 224);
-        expect(values.get("oh")).toBeCloseTo(0.5);
-        expect(values.get("ou")).toBeCloseTo(0.5);
+        expect(values.get("oh")).toBeCloseTo(secondEnding / 2);
+        expect(values.get("ou")).toBeGreaterThan(0);
         mora(3, "u", 299);
         mora(4, "N", 300);
         mora(4, "N", 349);
