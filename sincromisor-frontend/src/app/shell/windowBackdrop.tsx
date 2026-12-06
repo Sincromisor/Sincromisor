@@ -21,8 +21,8 @@ export function WindowBackdrop({ settings }: { settings: WindowSettings }) {
     // 晴天の昼は原画を直接描き、朝夕の中間の明るさだけ拡散光の室内と重ねる。
     const sunlight = env.weather === "sunny" ? daylight : 0;
     const style: CSSProperties & Record<`--window-${string}`, string | number> = {
-        "--window-view": `url("/images/scenes/window-${env.season}.webp")`,
-        "--window-outdoor-filter": `hue-rotate(${env.hue}deg) saturate(${env.saturation}) brightness(${0.19 + daylight * (0.57 + 0.33 * sun) + dusk * 0.17})`,
+        "--window-view": `url("/images/scenes/window-month-${String(env.month).padStart(2, "0")}.webp")`,
+        "--window-outdoor-filter": `saturate(${env.saturation}) brightness(${0.19 + daylight * (0.57 + 0.33 * sun) + dusk * 0.17})`,
         "--window-room-brightness": 0.55 + 0.45 * daylight,
         "--window-daylight": daylight,
         "--window-glass-light": 0.28 + 0.72 * daylight,

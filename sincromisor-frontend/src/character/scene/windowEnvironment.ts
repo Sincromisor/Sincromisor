@@ -15,22 +15,6 @@ export const windowQualityModes = ["auto", "rich", "light", "still"] as const;
 export const windowWeatherTypes = ["sunny", "cloudy", "rain", "snow"] as const;
 export type WindowWeather = (typeof windowWeatherTypes)[number];
 
-/** 月別の景色と葉色。同じ季節の画像を再利用しながら開花・紅葉の色を移す。 */
-const months = [
-    { season: "winter", hue: -6 },
-    { season: "winter", hue: 3 },
-    { season: "spring", hue: -7 },
-    { season: "spring", hue: 0 },
-    { season: "summer", hue: -12 },
-    { season: "summer", hue: -5 },
-    { season: "summer", hue: 0 },
-    { season: "summer", hue: -9 },
-    { season: "autumn", hue: 18 },
-    { season: "autumn", hue: 0 },
-    { season: "autumn", hue: -10 },
-    { season: "winter", hue: -12 },
-] as const;
-
 const weatherLight = {
     sunny: { sun: 1, saturation: 1.04 },
     cloudy: { sun: 0.48, saturation: 0.72 },
@@ -45,7 +29,6 @@ export function resolveWindowEnvironment(
 ) {
     const month = settings.windowMonth === "live" ? localTime.getMonth() + 1 : settings.windowMonth;
     const hour = settings.windowHour === "live" ? localTime.getHours() : settings.windowHour;
-    const { season, hue } = months[month - 1];
     const weather = settings.windowWeather;
     const { sun, saturation } = weatherLight[weather];
     // 北半球の四季を想定した演出。夏は朝夕の明るい時間を長くする。
@@ -61,7 +44,7 @@ export function resolveWindowEnvironment(
         ambientColor: weather === "sunny" ? 0xffeee1 : 0xd4e3f5,
         ambientIntensity: 0.65 + daylight * (1 - sun * 0.46),
     };
-    return { month, hour, weather, season, hue, sun, saturation, daylight, dusk, lighting };
+    return { month, hour, weather, sun, saturation, daylight, dusk, lighting };
 }
 /** 描画側に渡す確定済みの景色と照明。 */
 export type WindowEnvironment = ReturnType<typeof resolveWindowEnvironment>;

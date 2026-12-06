@@ -23,11 +23,9 @@
     --far-period: 7.8s;
     --fall: windowSnow;
 }
-/* 動きを止めた場合も、ガラスに残った水滴と窓の下端の積雪で天候を区別できる。 */
+/* 動きを止めた場合も、雨で青みを帯びたガラスと窓の下端の積雪で天候を区別できる。 */
 .windowBackdropArt[data-weather="rain"] .windowBackdropView::after {
-    background:
-        radial-gradient(ellipse 1.5px 3px at 27% 49%, #e1f0f9a8, transparent 90%) 0 0 / 47px 83px,
-        linear-gradient(150deg, #879ab342, #42516842);
+    background: linear-gradient(150deg, #879ab342, #42516842);
 }
 .windowBackdropArt[data-weather="snow"] .windowBackdropView::after {
     background: linear-gradient(0deg, #f6f8ff 0%, #edf3ffb8 4%, #dae7f333 23%, #eef5ff20);
