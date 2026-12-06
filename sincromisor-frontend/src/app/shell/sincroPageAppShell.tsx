@@ -1,4 +1,8 @@
 import { type ReactElement, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+    resolveConversationScene,
+    sceneFromTransparency,
+} from "../../character/scene/conversationScenes";
 import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnouncer";
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
@@ -39,9 +43,9 @@ export function SincroPageAppShell({
                 id="sincroBody"
                 data-background={
                     indoorScene
-                        ? settings.transparentBackground
-                            ? "transparent"
-                            : "room"
+                        ? resolveConversationScene(
+                              sceneFromTransparency(settings.transparentBackground),
+                          ).background
                         : undefined
                 }
                 className="sincroPageShell sincroPageShell--modern"

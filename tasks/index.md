@@ -4,7 +4,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 3 件）
+## 進行中タスク（open 4 件 / blocked 3 件）
+
+### open（未完） — 4 件
+
+| カテゴリ                        | タスク                                                                                                      | タイトル                                             | 依存状況                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------- |
+| [frontend](./frontend/index.md) | [task-261206204040-scene-indoor-lighting](./frontend/task-261206204040-scene-indoor-lighting/task.md)       | 会話画面に環境光を抑えた室内と半球光の室内を追加する | `task-261206204040-scene-selection-settings` (open) |
+| [frontend](./frontend/index.md) | [task-261206204040-scene-selection-settings](./frontend/task-261206204040-scene-selection-settings/task.md) | 会話画面でシーンを選択し既存の透過設定を引き継ぐ     | 解決済み（着手可）                                  |
+| [frontend](./frontend/index.md) | [task-261206204040-scene-upper-body-shadows](./frontend/task-261206204040-scene-upper-body-shadows/task.md) | 顔の表情を保ちながら胸元と袖に落ち影を付ける         | `task-261206204040-scene-indoor-lighting` (open)    |
+| [frontend](./frontend/index.md) | [task-261206204040-scene-window-portrait](./frontend/task-261206204040-scene-window-portrait/task.md)       | 顔の陰影を抑えた午後の窓辺を会話シーンに追加する     | `task-261206204040-scene-selection-settings` (open) |
 
 ### blocked（停止中） — 3 件
 
@@ -14,7 +23,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 790 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 796 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -26,7 +35,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 44   | 44   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 30   | 30   |
-| [frontend](./frontend/index.md)                                             | 0    | 0      | 67   | 67   |
+| [frontend](./frontend/index.md)                                             | 4    | 0      | 68   | 73   |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 69   | 69   |

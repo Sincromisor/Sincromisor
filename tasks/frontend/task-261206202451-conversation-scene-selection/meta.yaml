@@ -1,0 +1,13 @@
+id: task-261206202451-conversation-scene-selection
+title: 会話画面で照明・落ち影・窓辺・OBS透過のシーンを切り替える
+category: frontend
+status: superseded
+depends_on: []
+superseded_by: task-261206204039-scene-definition-runtime
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: 2026-12-06
+legacy_ids: []

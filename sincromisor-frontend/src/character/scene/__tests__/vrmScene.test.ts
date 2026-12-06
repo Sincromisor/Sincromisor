@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { VrmContactShadow } from "../vrmContactShadow";
+import { VRMLight } from "../vrmLight";
 import { VRMScene } from "../vrmScene";
 
 afterEach(() => {
@@ -61,16 +62,20 @@ it("通常・XR・単発描画の順序と予約、時刻の取得位置を維�
 it.each([true, false])("室内表示の有無（%s）に応じて人物と透過の両方に床影が従う", (indoor) => {
     const scene: VRMScene = Object.create(VRMScene.prototype);
     const shadow = indoor ? new VrmContactShadow() : undefined;
-    Object.assign(scene, { contactShadow: shadow, vrmCharacterManager: { setVisible: vi.fn() } });
+    Object.assign(scene, {
+        contactShadow: shadow,
+        vrmLight: new VRMLight(),
+        vrmCharacterManager: { setVisible: vi.fn() },
+    });
     const visible = () => Boolean(shadow?.visible && shadow.material.visible);
     scene.setCharacterVisible(true);
-    scene.setTransparentBackground(false);
+    scene.setConversationScene("room");
     expect(visible()).toBe(indoor);
     scene.setCharacterVisible(false);
     expect(visible()).toBe(false);
-    scene.setTransparentBackground(true);
+    scene.setConversationScene("obs");
     scene.setCharacterVisible(true);
     expect(visible()).toBe(false);
-    scene.setTransparentBackground(false);
+    scene.setConversationScene("room");
     expect(visible()).toBe(indoor);
 });

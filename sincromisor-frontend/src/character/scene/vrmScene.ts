@@ -6,6 +6,7 @@ import type { SincroPoseRetargetConfig } from "../retargeting/sincroPoseRetarget
 import type { CharacterMotionTuning } from "../vrmCharacter/characterMotionConfig";
 import { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import type { VRMDiagnostics } from "../vrmCharacter/vrmDiagnostics";
+import { type ConversationSceneId, resolveConversationScene } from "./conversationScenes";
 import { VRMCamera } from "./vrmCamera";
 import { VrmContactShadow } from "./vrmContactShadow";
 import { VRMLight } from "./vrmLight";
@@ -47,7 +48,7 @@ export class VRMScene {
     constructor(options: VRMSceneOptions) {
         const xrMode = options.xrMode ?? false;
         this.scene = new Scene();
-        this.vrmLight = new VRMLight(options.indoorScene);
+        this.vrmLight = new VRMLight();
         this.scene.add(this.vrmLight.light);
         this.scene.add(this.vrmLight.ambientLight);
 
@@ -58,6 +59,7 @@ export class VRMScene {
         if (options.indoorScene) {
             this.contactShadow = new VrmContactShadow();
             this.scene.add(this.contactShadow);
+            this.setConversationScene("room");
         }
         // OrbitControls を含むカメラ設定は専用クラスへ分離し、ページ差分から独立させる。
         this.vrmCamera = new VRMCamera(options.characterControlLayer);
@@ -194,9 +196,12 @@ export class VRMScene {
         if (this.contactShadow) this.contactShadow.visible = visible;
     }
 
-    /** 配信用の透過時は床影の描画も止める。モデル自体の可視状態とは独立に扱う。 */
-    setTransparentBackground(transparent: boolean): void {
-        if (this.contactShadow) this.contactShadow.material.visible = !transparent;
+    /** 通常ページの定義を表示中の光源と床影へ反映する。人物の表示状態は別に保持する。 */
+    setConversationScene(id: ConversationSceneId): void {
+        if (!this.contactShadow) return;
+        const scene = resolveConversationScene(id);
+        this.vrmLight.applyLighting(scene.lighting);
+        this.contactShadow.material.visible = scene.contactShadow;
     }
 
     setCharacterMotionTuning(tuning: Partial<CharacterMotionTuning>): void {

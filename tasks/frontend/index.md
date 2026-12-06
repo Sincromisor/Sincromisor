@@ -2,9 +2,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 67 件）
+## タスク一覧（自動生成 / 全 73 件）
 
-### done（完了） — 67 件
+### open（未完） — 4 件
+
+| タスク                                                                                             | タイトル                                             | 判定 | 依存                                         |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---- | -------------------------------------------- |
+| [task-261206204040-scene-indoor-lighting](./task-261206204040-scene-indoor-lighting/task.md)       | 会話画面に環境光を抑えた室内と半球光の室内を追加する | —    | `task-261206204040-scene-selection-settings` |
+| [task-261206204040-scene-selection-settings](./task-261206204040-scene-selection-settings/task.md) | 会話画面でシーンを選択し既存の透過設定を引き継ぐ     | —    | `task-261206204039-scene-definition-runtime` |
+| [task-261206204040-scene-upper-body-shadows](./task-261206204040-scene-upper-body-shadows/task.md) | 顔の表情を保ちながら胸元と袖に落ち影を付ける         | —    | `task-261206204040-scene-indoor-lighting`    |
+| [task-261206204040-scene-window-portrait](./task-261206204040-scene-window-portrait/task.md)       | 顔の陰影を抑えた午後の窓辺を会話シーンに追加する     | —    | `task-261206204040-scene-selection-settings` |
+
+### done（完了） — 68 件
 
 | タスク                                                                                                                 | タイトル                                                   | 判定    | 依存                                                                                                      |
 | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- |
@@ -75,5 +84,12 @@
 | [task-261205230143-scope-telop-session](./task-261205230143-scope-telop-session/task.md)                               | 新しいRTCセッションのテロップを別の発話として扱う          | ✅ PASS | —                                                                                                         |
 | [task-261206052819-simple-vrm-contact-shadow](./task-261206052819-simple-vrm-contact-shadow/task.md)                   | 通常表示で引いて見たときの足元に接地影を加える             | ✅ PASS | `task-261206052819-simple-vrm-window-light`                                                               |
 | [task-261206052819-simple-vrm-window-light](./task-261206052819-simple-vrm-window-light/task.md)                       | 通常表示の顔と背景に同じ方向からの窓明かりを表す           | ✅ PASS | —                                                                                                         |
+| [task-261206204039-scene-definition-runtime](./task-261206204039-scene-definition-runtime/task.md)                     | 標準室内とOBS透過を共通のシーン定義から描画する            | ✅ PASS | —                                                                                                         |
+
+### superseded（廃止） — 1 件
+
+| タスク                                                                                                     | タイトル                                                  | 判定 | 依存 |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- | ---- |
+| [task-261206202451-conversation-scene-selection](./task-261206202451-conversation-scene-selection/task.md) | 会話画面で照明・落ち影・窓辺・OBS透過のシーンを切り替える | —    | —    |
 
 <!-- AUTOGEN:tasks END -->

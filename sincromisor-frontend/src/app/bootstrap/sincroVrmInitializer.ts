@@ -1,3 +1,4 @@
+import { sceneFromTransparency } from "../../character/scene/conversationScenes";
 import { VRMScene } from "../../character/scene/vrmScene";
 import { UserMediaManager } from "../../features/media/userMedia/userMediaManager";
 import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
@@ -152,10 +153,10 @@ export class SincroVRMInitializer {
     /** ページ固有のシーンを開始し、保持した現在設定を初回描画へ渡す。 */
     protected initializeSincroScene(signal?: AbortSignal): VRMScene {
         const vrmScene = this.createScene(signal);
-        vrmScene.start();
         this.activeScene = vrmScene;
         vrmScene.setSincroPoseRetargetConfig(this.appController.pose.getConfig());
         this.syncSceneRuntimeSettings(this.appController.state.getSettingsSnapshot());
+        vrmScene.start();
         return vrmScene;
     }
 
@@ -217,7 +218,9 @@ export class SincroVRMInitializer {
         if (!this.activeScene) {
             return;
         }
-        this.activeScene.setTransparentBackground(settings.transparentBackground);
+        this.activeScene.setConversationScene(
+            sceneFromTransparency(settings.transparentBackground),
+        );
         this.activeScene.setCharacterVisible(settings.enableCharacter);
         this.activeScene.setCharacterMotionTuning({
             motionScale: settings.characterMotionScale,

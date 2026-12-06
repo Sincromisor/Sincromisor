@@ -1,0 +1,13 @@
+id: task-261206204039-scene-definition-runtime
+title: 標準室内とOBS透過を共通のシーン定義から描画する
+category: frontend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-06
+closed_at: 2026-12-06
+legacy_ids: []

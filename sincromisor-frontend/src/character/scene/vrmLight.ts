@@ -1,6 +1,8 @@
 import type { Vector3 } from "three";
 import { AmbientLight, DirectionalLight } from "three";
 
+import type { ConversationLighting } from "./conversationScenes";
+
 // VRMシーンの基本照明（指向性ライト + 環境光）。
 // VRM360Scene では SphereVideo 由来の推定ライトへ毎フレームゆるやかに追従させる。
 export class VRMLight {
@@ -11,21 +13,21 @@ export class VRMLight {
     public posZ: number = 0.0;
     public intensity: number = 1.0;
 
-    /** 室内では画面左上からの暖色光に、影側の表情を読める拡散光を足す。 */
-    constructor(indoorScene = false) {
+    /** 派生ページも使う基本光源を作る。通常ページの設定は選択時に適用する。 */
+    constructor() {
         this.light = new DirectionalLight(0xffffff, 1.0);
         this.light.castShadow = true;
-        this.light.shadow.mapSize.width = 2048;
-        this.light.shadow.mapSize.height = 2048;
-        if (indoorScene) {
-            this.light.color.set(0xffedd3);
-            this.light.intensity = 1.7;
-            this.light.position.set(-3, 4, 3).normalize();
-            this.ambientLight.color.set(0xeaf1ff);
-            this.ambientLight.intensity = 1.1;
-        } else {
-            this.light.position.set(0.0, 1.0, 5.0).normalize();
-        }
+        this.light.shadow.mapSize.set(2048, 2048);
+        this.light.position.set(0, 1, 5).normalize();
+    }
+
+    /** 描画中の光源を再利用し、カメラとモデルを保持したまま室内照明を切り替える。 */
+    applyLighting(lighting: ConversationLighting): void {
+        this.light.color.set(lighting.keyColor);
+        this.light.intensity = lighting.keyIntensity;
+        this.light.position.set(...lighting.direction).normalize();
+        this.ambientLight.color.set(lighting.ambientColor);
+        this.ambientLight.intensity = lighting.ambientIntensity;
     }
 
     // 360動画から得たライト位置の急変を抑えるため、移動平均でなめらかに追従する。

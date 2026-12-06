@@ -1,0 +1,14 @@
+id: task-261206204040-scene-upper-body-shadows
+title: 顔の表情を保ちながら胸元と袖に落ち影を付ける
+category: frontend
+status: open
+depends_on:
+  - task-261206204040-scene-indoor-lighting
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []

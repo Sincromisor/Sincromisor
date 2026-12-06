@@ -1,0 +1,14 @@
+id: task-261206204040-scene-indoor-lighting
+title: 会話画面に環境光を抑えた室内と半球光の室内を追加する
+category: frontend
+status: open
+depends_on:
+  - task-261206204040-scene-selection-settings
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-06
+closed_at: null
+legacy_ids: []

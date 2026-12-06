@@ -40,7 +40,7 @@ vi.mock("../../../character/scene/vrmScene", () => ({
         setSincroPoseRetargetConfig(config: unknown) {
             poseSettings(config);
         }
-        setTransparentBackground() {}
+        setConversationScene() {}
         setCharacterVisible(visible: boolean) {
             characterVisible(visible);
         }
