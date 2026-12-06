@@ -1,4 +1,5 @@
 import type { ConversationLighting } from "./conversationScenes";
+import { windowSun } from "./windowSun";
 
 /** 窓辺の保存値。月と時刻は別々に端末の時計へ追従できる。 */
 export type WindowSettings = {
@@ -16,10 +17,10 @@ export const windowWeatherTypes = ["sunny", "cloudy", "rain", "snow"] as const;
 export type WindowWeather = (typeof windowWeatherTypes)[number];
 
 const weatherLight = {
-    sunny: { sun: 1, saturation: 1.04 },
-    cloudy: { sun: 0.48, saturation: 0.72 },
-    rain: { sun: 0.28, saturation: 0.52 },
-    snow: { sun: 0.57, saturation: 0.36 },
+    sunny: { sun: 1, beam: 1, saturation: 1.04 },
+    cloudy: { sun: 0.48, beam: 0.08, saturation: 0.72 },
+    rain: { sun: 0.28, beam: 0, saturation: 0.52 },
+    snow: { sun: 0.57, beam: 0.04, saturation: 0.36 },
 };
 
 /** 月・時刻・天候から背景と人物が共有する光を求める。時計の参照も乱数の生成も行わない。 */
@@ -30,21 +31,24 @@ export function resolveWindowEnvironment(
     const month = settings.windowMonth === "live" ? localTime.getMonth() + 1 : settings.windowMonth;
     const hour = settings.windowHour === "live" ? localTime.getHours() : settings.windowHour;
     const weather = settings.windowWeather;
-    const { sun, saturation } = weatherLight[weather];
-    // 北半球の四季を想定した演出。夏は朝夕の明るい時間を長くする。
-    const halfDay = 6 + 1.3 * Math.cos(((month - 6) * Math.PI) / 6);
-    const elevation = Math.cos(((hour - 12) * Math.PI) / 12) - Math.cos((halfDay * Math.PI) / 12);
-    const daylight = Math.min(1, Math.max(0, elevation + 0.2));
-    const dusk = Math.max(0, 1 - Math.abs(elevation) * 2.4) * sun;
-    // 夜も室内灯が顔を照らす。曇天・降水時は直射光を弱めて環境光を増やす。
+    const { sun, saturation, beam } = weatherLight[weather];
+    const { east, south, up, daylight, incidence, twilight, plates } = windowSun(month, hour);
+    const dusk = twilight * sun;
+    const direct = incidence * beam;
+    // 窓の南方向を画面左やや手前に合わせる。夜や曇天では正面寄りの室内光で顔を照らす。
+    const fill = 1 - direct;
     const lighting: ConversationLighting = {
         keyColor: daylight < 0.2 ? 0xffdbaf : dusk > 0.3 ? 0xffc38d : 0xffead1,
-        keyIntensity: 0.95 + daylight * sun,
-        direction: [-3, 1.5 + daylight * 2, 2.2],
+        keyIntensity: 0.95 + daylight * 0.36 + direct * 0.84,
+        direction: [
+            (-0.94 * south - 0.342 * east) * direct - 0.45 * fill,
+            up * direct + 0.6 * fill,
+            (0.342 * south - 0.94 * east) * direct + 0.85 * fill,
+        ],
         ambientColor: weather === "sunny" ? 0xffeee1 : 0xd4e3f5,
         ambientIntensity: 0.65 + daylight * (1 - sun * 0.46),
     };
-    return { month, hour, weather, sun, saturation, daylight, dusk, lighting };
+    return { month, hour, weather, sun, saturation, daylight, dusk, direct, plates, lighting };
 }
 /** 描画側に渡す確定済みの景色と照明。 */
 export type WindowEnvironment = ReturnType<typeof resolveWindowEnvironment>;

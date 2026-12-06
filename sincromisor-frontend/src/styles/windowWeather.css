@@ -1,14 +1,14 @@
 /* 狭い画面とタッチ主体の端末は小さい室内原画と降水1層を使う。手動の画質指定を優先する。 */
 @media (max-width: 720px), (hover: none) and (pointer: coarse) {
     .windowBackdropArt[data-quality="auto"] {
-        --room: url("/images/scenes/window-room-small.webp");
-        --sunlit-room: url("/images/scenes/window-sunlight-small.webp");
+        --room: var(--window-lite-room);
+        --sun-layer: none;
         --far-layer: none;
     }
 }
 .windowBackdropArt:is([data-quality="light"], [data-quality="still"]) {
-    --room: url("/images/scenes/window-room-small.webp");
-    --sunlit-room: url("/images/scenes/window-sunlight-small.webp");
+    --room: var(--window-lite-room);
+    --sun-layer: none;
     --far-layer: none;
 }
 .windowBackdropArt[data-weather="rain"] {

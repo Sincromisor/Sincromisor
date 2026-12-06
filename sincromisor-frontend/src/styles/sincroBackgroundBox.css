@@ -37,8 +37,8 @@ div#sincroBackgroundBox {
 }
 .windowBackdropArt {
     position: absolute;
-    --room: url("/images/scenes/window-room.webp");
-    --sunlit-room: url("/images/scenes/window-sunlight.webp");
+    --room: var(--window-room);
+    --sun-layer: block;
     --far-layer: block;
     width: max(100cqw, 177.69cqh);
     aspect-ratio: 1672 / 941;
@@ -74,22 +74,30 @@ div#sincroBackgroundBox {
     inset: 0;
 }
 .windowBackdropArt::before {
+    z-index: 1;
     background: var(--room) center / 100% 100% no-repeat;
     filter: brightness(var(--window-room-brightness));
 }
-.windowBackdropArt::before { z-index: 1; }
-.windowBackdropArt[data-sunlit="true"]::before { background-image: var(--sunlit-room); }
 .windowBackdropArt::after {
     z-index: 2;
     background:
         radial-gradient(ellipse at 98% 80%, rgb(255 184 109 / var(--window-lamp)), transparent 74%);
 }
 
-/* 朝夕は原画全体を重ね、窓枠・カーテン・棚に当たる光も壁と一緒に変化させる。 */
+/* 隣接する採光画像を合成してから直射光の強さを掛ける。軽量表示は背景の1枚で完結する。 */
 .windowSunlight {
+    display: var(--sun-layer);
     position: absolute;
     inset: 0;
-    z-index: 2;
-    background: var(--sunlit-room) center / 100% 100% no-repeat;
-    opacity: var(--window-daylight);
+    z-index: 1;
+    background: var(--window-sun-base) center / 100% 100% no-repeat;
+    opacity: var(--window-direct);
+    filter: brightness(var(--window-room-brightness));
+}
+.windowSunlight::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--window-sun-overlay) center / 100% 100% no-repeat;
+    opacity: var(--window-sun-mix);
 }

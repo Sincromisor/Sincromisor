@@ -1,0 +1,13 @@
+id: task-261207000107-window-solar-light
+title: 窓辺の日差しと人物の照明に太陽の位置を反映する
+category: frontend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-07
+closed_at: 2026-12-07
+legacy_ids: []
