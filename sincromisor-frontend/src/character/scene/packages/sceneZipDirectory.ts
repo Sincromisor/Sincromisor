@@ -5,7 +5,11 @@ import { assetPath } from "./scenePackage";
 
 const MiB = 1024 * 1024;
 
-/** 個人ZIPの受入上限。窓辺の全22素材を含めても余裕を確保する。 */
+/**
+ * 個人ZIPの受入上限。entriesはディレクトリーも含む項目数、その他の値はバイト数。
+ * 窓辺の全22素材を格納できる範囲で、入力ファイルと展開後の保持領域を制限する。
+ * 変更する場合は作者向けの受入条件（scene-packages.md）も同期する。
+ */
 export const sceneZipLimits = {
     archive: 32 * MiB,
     entries: 64,
@@ -14,6 +18,12 @@ export const sceneZipLimits = {
     manifest: 64 * 1024,
 } as const;
 
+/**
+ * ZIPの中央ディレクトリーとローカルヘッダーを照合した1項目の情報。
+ * pathはパッケージ直下からの相対パス、methodはZIPの圧縮方式（0: 非圧縮、8: Deflate）、
+ * sizeは展開後のバイト数、compressedは展開前の入力バッファー上の範囲、crcは検査用のCRC-32。
+ * 実際の展開サイズとチェックサムは展開処理で別途照合する。
+ */
 export interface SceneZipEntry {
     path: string;
     method: number;
@@ -31,7 +41,8 @@ function rejectLimit(): never {
 }
 
 function findDirectory(view: DataView) {
-    // ZIP末尾のコメントを含めて中央ディレクトリーの終端を探す。
+    // ZIP末尾の22バイトの終端レコードには最大65535バイトのコメントが続く。
+    // コメント途中にある同じ署名を終端と間違えないよう、宣言された末尾の位置も照合する。
     for (let end = view.byteLength - 22; end >= Math.max(0, view.byteLength - 65557); end--) {
         if (view.getUint32(end, true) !== 0x06054b50) continue;
         if (end + 22 + view.getUint16(end + 20, true) !== view.byteLength) continue;
@@ -71,6 +82,7 @@ function readEntry(view: DataView<ArrayBuffer>, cursor: number, directoryStart: 
         pathLength +
         view.getUint16(cursor + 30, true) +
         view.getUint16(cursor + 32, true);
+    // 非圧縮・Deflateと、それらの圧縮レベル・データ記述子・UTF-8名のフラグだけを許可する。
     if (
         next > view.byteLength ||
         view.getUint16(cursor + 34, true) !== 0 ||
@@ -87,7 +99,8 @@ function readEntry(view: DataView<ArrayBuffer>, cursor: number, directoryStart: 
     const offset = view.getUint32(cursor + 42, true);
     const start = localDataStart(view, { offset, flags, method, pathBytes });
     if (start + compressedSize > directoryStart) rejectZip();
-    // データ記述子を使うZIPでも、圧縮データ自体は中央ディレクトリーで確定した長さだけを読む。
+    // ZIPのデータ記述子を使う方式ではローカルヘッダーにサイズ・CRCが未記入の場合がある。
+    // 記述子を使わない場合だけヘッダーの値と照合し、どちらの方式でも圧縮データの範囲と検査値は中央ディレクトリーの値を使う。
     if (
         !(flags & 8) &&
         (view.getUint32(offset + 14, true) !== crc ||
@@ -104,6 +117,7 @@ function readEntry(view: DataView<ArrayBuffer>, cursor: number, directoryStart: 
     };
 }
 
+/** 中央ディレクトリーとローカルヘッダーのパス・形式を照合し、圧縮データの開始位置を得る。 */
 function localDataStart(
     view: DataView,
     expected: {
@@ -127,7 +141,11 @@ function localDataStart(
     return offset + 30 + pathBytes.length + view.getUint16(offset + 28, true);
 }
 
-/** 全エントリーの範囲、重複パス、個別と合算サイズを展開前に検査する。 */
+/**
+ * ZIP内の項目をパスから引ける一覧として返す。
+ * 全項目の範囲、重複パス、宣言上の個別と合算サイズを展開前に検査する。
+ * この段階でエラーになる入力は展開処理へ渡さない。
+ */
 export function readSceneZipDirectory(buffer: ArrayBuffer): Map<string, SceneZipEntry> {
     if (buffer.byteLength > sceneZipLimits.archive) rejectLimit();
     const view = new DataView(buffer);
@@ -141,6 +159,7 @@ export function readSceneZipDirectory(buffer: ArrayBuffer): Map<string, SceneZip
         const { entry, next, offset, dataEnd } = readEntry(view, cursor, start);
         total += entry.size;
         if (total > sceneZipLimits.total) rejectLimit();
+        // 各項目が独立したローカルヘッダーとデータ範囲を持つことを確かめ、領域が重なる項目は拒否する。
         if (
             entries.has(entry.path) ||
             ranges.some((range) => offset < range.end && dataEnd > range.start)

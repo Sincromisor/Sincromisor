@@ -11,7 +11,12 @@ const userMessages = {
     unsupported: "このブラウザーではZIPを展開できません。",
 } as const;
 
+/**
+ * 個人背景のZIPを検証して取り込めないと判断した理由を表す。
+ * 入力内容を含む元例外や診断用のmessageは画面に直接出さず、UIではcodeまたはuserMessageを使う。
+ */
 export class LocalSceneImportError extends Error {
+    /** 利用者向けに失敗の理由と確認すべき箇所を示す定型文。 */
     readonly userMessage: string;
 
     constructor(

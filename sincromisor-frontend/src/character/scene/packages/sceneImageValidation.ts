@@ -2,6 +2,10 @@
 // 宣言だけでは画像の内容を保証できないため、次にブラウザーで実際にデコードする。
 import { LocalSceneImportError } from "./localSceneImportError";
 
+/**
+ * 登録できる画像1枚の寸法上限。dimensionは各辺の画素数、pixelsは幅と高さの積。
+ * 窓辺の同梱画像を受け入れつつ、デコード時に必要となる画素領域を制限する。
+ */
 export const sceneImageLimits = { dimension: 4096, pixels: 16 * 1024 * 1024 } as const;
 
 function checkSize(width: number, height: number): void {
@@ -19,6 +23,7 @@ function invalidImage(): never {
     throw new LocalSceneImportError("imageInvalid", "Invalid or unsupported scene image.");
 }
 
+/** PNGの署名・IHDR・チャンクの範囲を検査し、静止画としてデコードできる設定に絞る。 */
 function pngSize(view: DataView): void {
     if (
         view.byteLength < 33 ||
@@ -45,6 +50,10 @@ function uint24(view: DataView, offset: number): number {
     return view.getUint16(offset, true) + view.getUint8(offset + 2) * 65536;
 }
 
+/**
+ * WebPの各チャンクからデコードに必要な寸法を検査する。
+ * VP8Xのキャンバスと実際のVP8/VP8Lフレームの両方に制限を適用し、フレームを含むチャンクだけtrueを返す。
+ */
 function checkWebpChunk(view: DataView, offset: number, size: number, type: number): boolean {
     if (type === 0x56503858) {
         // VP8X: 拡張WebPのキャンバス
@@ -73,6 +82,7 @@ function checkWebpChunk(view: DataView, offset: number, size: number, type: numb
     return false;
 }
 
+/** RIFFコンテナー全体の範囲を検査し、静止画1枚に限定する。 */
 function webpSize(view: DataView): void {
     if (
         view.byteLength < 20 ||
@@ -94,7 +104,11 @@ function webpSize(view: DataView): void {
     if (cursor !== view.byteLength || frames !== 1) invalidImage();
 }
 
-/** 入力の拡張子・実データ・デコード結果を照合し、保存用のBlobを返す。 */
+/**
+ * 共通形式で許可された画像パスと展開済みのバイト列を受け取り、保存用のBlobを返す。
+ * デコード前には画像形式と宣言寸法を検査し、デコード後も実寸法を照合する。
+ * 検査用のImageBitmapは成功・失敗にかかわらずこの関数で解放する。
+ */
 export async function validatedSceneImage(
     path: string,
     bytes: Uint8Array<ArrayBuffer>,

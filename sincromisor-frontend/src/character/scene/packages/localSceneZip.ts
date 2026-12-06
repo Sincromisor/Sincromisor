@@ -4,13 +4,20 @@ import { packageAssets, parseScenePackage, type ScenePackage } from "./scenePack
 import { readSceneZipDirectory, sceneZipLimits } from "./sceneZipDirectory";
 import { extractSceneZipEntry } from "./sceneZipExtract";
 
-/** 定義と素材を同時に保存・取得する単位。Blob URLは表示側で管理する。 */
+/**
+ * 個人パッケージの定義と、参照するパッケージ内相対パスをキーにした画像Blobの集合。
+ * 保存・取得する単位であり、表示用のBlob URLの生成・解放は利用する側で行う。
+ */
 export interface LocalScenePackage {
     definition: ScenePackage;
     assets: Readonly<Record<string, Blob>>;
 }
 
-/** 保存領域に触れる前に、ZIP全体と必要な画像を検証する。 */
+/**
+ * 入力ZIPから妥当な定義と必要な画像を抽出し、保存用の個人パッケージを組み立てる。
+ * 入力の項目・サイズ・参照先を先に検査し、画像の実デコードまで完了してから返す。
+ * いずれかの項目が不正な場合は例外を投げ、保存領域の内容は変更しない。
+ */
 export async function readLocalSceneZip(file: Blob): Promise<LocalScenePackage> {
     if (file.size > sceneZipLimits.archive)
         throw new LocalSceneImportError("archiveLimit", "Scene ZIP size exceeded.");

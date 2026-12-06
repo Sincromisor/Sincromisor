@@ -13,6 +13,7 @@ function crc32(bytes: Uint8Array): number {
     return (crc ^ 0xffffffff) >>> 0;
 }
 
+/** 展開結果を検査済みの宣言サイズのバッファーに収め、サイズが一致しない場合は中断する。 */
 async function readBounded(
     reader: ReadableStreamDefaultReader<Uint8Array>,
     size: number,
@@ -32,6 +33,7 @@ async function readBounded(
     return result;
 }
 
+/** Deflateの展開ストリームを所有し、展開終了または失敗時には読み取りを終了する。 */
 async function decompress(entry: SceneZipEntry): Promise<Uint8Array<ArrayBuffer>> {
     if (typeof DecompressionStream === "undefined")
         throw new LocalSceneImportError("unsupported", "ZIP decompression is unavailable.");
@@ -56,7 +58,10 @@ async function decompress(entry: SceneZipEntry): Promise<Uint8Array<ArrayBuffer>
     }
 }
 
-/** 展開中も中央ディレクトリーの検査済みサイズを超えた時点で中断する。 */
+/**
+ * 中央ディレクトリーとヘッダーの検査を通った項目の非圧縮データを返す。
+ * 展開中は検査済みの宣言サイズを超えた時点で中断し、展開結果のチェックサムが一致しない場合も拒否する。
+ */
 export async function extractSceneZipEntry(entry: SceneZipEntry): Promise<Uint8Array<ArrayBuffer>> {
     const result = entry.method === 8 ? await decompress(entry) : entry.compressed;
     if (crc32(result) !== entry.crc)

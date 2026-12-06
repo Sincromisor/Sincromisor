@@ -30,6 +30,7 @@ export async function resetSincroAppSettings(): Promise<void> {
     )
         return;
     const url = buildResetSettingsUrl(window.location.href);
+    // ロックの取得を待つ間や削除失敗後も、実行したタブからの保存を再開しない。
     SincroAppSettingsPersistence.stopSaving();
     DialogVrmFileService.stopSaving();
     stopLocalSceneSaving();
