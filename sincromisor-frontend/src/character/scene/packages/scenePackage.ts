@@ -1,7 +1,14 @@
 import { z } from "zod";
 
-/** サーバー側のパス解釈とZIP内のパス解釈が同じになる文字だけを許す。 */
+/**
+ * パッケージの定義と配信ディレクトリーに使うIDの検証規則。
+ * 配布元を示す接頭辞は設定への保存時に付けるため、定義内のIDには含めない。
+ */
 export const packageId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
+/**
+ * 素材の相対パスの検証規則。
+ * サーバー側のパス解釈とZIP内のパス解釈が同じになる文字だけを許し、PNGとWebPに限定する。
+ */
 export const assetPath = z
     .string()
     .max(240)
@@ -32,11 +39,18 @@ const manifest = z.strictObject({
         windowArt,
     ]),
 });
+/** 静的配布と個人ZIPに共通する、形式バージョン1の検証済み背景定義。 */
 export type ScenePackage = z.infer<typeof manifest>;
+/**
+ * 月・照明・降水に応じて重ねる窓辺の画像定義。
+ * monthsは1月から12月の順。室内の各照明には高画質用と軽量表示用の画像を指定する。
+ * aspectは原画の幅÷高さ、anchorは横方向の切り抜き位置（0〜1）、insetは原画に対する上・右・下・左の順の余白の割合。
+ */
 export type WindowArt = z.infer<typeof windowArt>;
+/** 静的配布をcatalog、利用者が登録したパッケージをlocalとして区別する。 */
 export type PackageSource = "catalog" | "local";
 
-/** 資材を取得せず、両方の配布元に共通の形式検証を行う。 */
+/** 未検証の定義から共通形式の背景を読み取る。形式違反は例外で伝え、画像の取得・内容検査は行わない。 */
 export function parseScenePackage(input: unknown): ScenePackage {
     const result = manifest.safeParse(input);
     if (!result.success) {
@@ -46,7 +60,7 @@ export function parseScenePackage(input: unknown): ScenePackage {
     return result.data;
 }
 
-/** 同じ画像を複数の役割に使った場合も取り込みは一度で済む。 */
+/** パッケージが参照する相対パスの一覧を返す。同じ画像を複数の役割で使う場合は1件にまとめる。 */
 export function packageAssets({ art }: ScenePackage): string[] {
     if (art.kind === "image") return [art.image];
     return [
@@ -59,7 +73,7 @@ export function packageAssets({ art }: ScenePackage): string[] {
     ];
 }
 
-/** 組み込みの短いIDを保持し、各配布元の名前空間を独立させる。 */
+/** 設定の保存と選択に使う背景IDを返す。配布元の接頭辞によって同じIDの背景を区別する。 */
 export function packageKey(source: PackageSource, pkg: ScenePackage) {
     return `${source}:${pkg.id}` as const;
 }

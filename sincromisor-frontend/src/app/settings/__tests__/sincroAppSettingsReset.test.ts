@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
+const clearStoredScenes = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../../../character/scene/packages/localSceneStorage", () => ({ clearStoredScenes }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 it("取消・書込み中・全ページ削除・失敗再実行を通して所有データだけを初期化する", async () => {
@@ -70,6 +73,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
     });
     await resetSincroAppSettings();
     expect(open).not.toHaveBeenCalled();
+    expect(clearStoredScenes).not.toHaveBeenCalled();
     expect(localStorage.removeItem).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
 
@@ -99,6 +103,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
         "https://example.test/simple-vrm/?keep=1#here",
     );
     expect(reload).toHaveBeenCalledOnce();
+    expect(clearStoredScenes).toHaveBeenCalledOnce();
     await files.saveVrmThumbnailBlob(new Blob(["late conversion"]));
     expect(cache.put).toHaveBeenCalledOnce();
 
@@ -108,6 +113,9 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
         throw new Error("storage denied");
     });
     await expect(resetSincroAppSettings()).rejects.toThrow("storage denied");
+    expect(reload).toHaveBeenCalledOnce();
+    clearStoredScenes.mockRejectedValueOnce(new Error("scene storage denied"));
+    await expect(resetSincroAppSettings()).rejects.toThrow("scene storage denied");
     expect(reload).toHaveBeenCalledOnce();
     await resetSincroAppSettings();
     expect(reload).toHaveBeenCalledTimes(2);
