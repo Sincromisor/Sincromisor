@@ -155,3 +155,15 @@ RTC側のHTTPS終端は、画面とAPIを含めて `http://127.0.0.1:8001` へ�
 | 接続後に応答がない             | 下流4サービスとAgentServer・LLMの準備完了を確認し、[ログガイド](logging.md)で会話IDを絞って失敗した処理を調べる。                                                               |
 
 公開先やファイアウォールを無制限に広げて対処しない。Mastra Studio、ログ検索、Consul管理API、Redis・S3・VOICEVOXの公開制限は [Compose設計](../design/infrastructure/compose.md#公開ポートの選択) を維持する。
+
+## 会話用の背景を全利用者に配布する
+
+管理者が、配信中のフロントエンドの `scene-packages/` に展開済みの背景を置く。`sincro-rtc` では `--frontend-dir` 直下、静的ファイルサーバーではドキュメントルート直下を使う。コンテナで継続運用する場合は、このサブディレクトリを管理者の素材ディレクトリから読み取り専用でマウントできる。
+
+例えばIDが `garden` なら、`scene-packages/garden/scene.json` とそこから参照する画像を配置し、最後に `scene-packages/catalog.json` を更新する。
+
+```json
+{ "version": 1, "scenes": ["garden"] }
+```
+
+ディレクトリ名、一覧のID、定義のIDを一致させる。管理者が内容を確認した素材だけを配信する。追加後に通常ページを再読み込みすると、シーン欄に「配布」と表示される。取り下げる場合は一覧からIDを除き、その後で素材を片付ける。反映にアプリの再ビルドは不要。パッケージの中身は[背景の形式](../design/frontend/scene-packages.md)を参照する。

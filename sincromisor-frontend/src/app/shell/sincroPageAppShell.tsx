@@ -7,6 +7,7 @@ import {
     useSyncExternalStore,
 } from "react";
 import { resolveConversationScene } from "../../character/scene/conversationScenes";
+import { loadSceneCatalog } from "../../character/scene/packages/sceneCatalog";
 import {
     missingPackage,
     registeredPackages,
@@ -45,6 +46,12 @@ export function SincroPageAppShell({
     indoorScene,
 }: SincroPageAppShellProps) {
     const { settings, currentController } = useSincroAppControllerSettingsState();
+    useEffect(() => {
+        if (!indoorScene) return;
+        const controller = new AbortController();
+        void loadSceneCatalog(controller.signal);
+        return () => controller.abort();
+    }, [indoorScene]);
     const entries = useSyncExternalStore(subscribePackages, registeredPackages);
     useEffect(() => {
         if (indoorScene && !entries.has(settings.sceneId) && missingPackage(settings.sceneId))
