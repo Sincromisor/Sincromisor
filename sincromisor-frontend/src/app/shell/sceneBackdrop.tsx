@@ -44,6 +44,7 @@ export function SceneBackdrop({
     const art = scene.package?.manifest.art;
     if (art?.kind === "image" && assets)
         return <img className="sceneBackdropImage" alt="" src={assets.url(art.image)} />;
-    if (scene.background === "window") return <WindowBackdrop settings={settings} />;
+    if (art?.kind === "window" && assets)
+        return <WindowBackdrop settings={settings} art={art} assets={assets} />;
     return null;
 }

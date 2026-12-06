@@ -12,13 +12,11 @@
     --far-layer: none;
 }
 .windowBackdropArt[data-weather="rain"] {
-    --precipitation: url("/images/scenes/window-rain.webp");
     --period: 0.62s;
     --far-period: 1.1s;
     --fall: windowRain;
 }
 .windowBackdropArt[data-weather="snow"] {
-    --precipitation: url("/images/scenes/window-snow.webp");
     --period: 4.7s;
     --far-period: 7.8s;
     --fall: windowSnow;
@@ -44,7 +42,7 @@
         content: "";
         position: absolute;
         inset: calc(-1 * var(--tile)) -20% 0;
-        background: var(--precipitation) 0 0 / var(--tile) var(--tile) repeat;
+        background: var(--window-precipitation) 0 0 / var(--tile) var(--tile) repeat;
         animation: var(--fall) var(--period) linear infinite;
     }
     .windowPrecipitation::before {

@@ -135,3 +135,5 @@
 - `documents/design/frontend/character/tracking.md`
 - `documents/design/contracts/frontend-rtc.md`
 - `documents/design/archive/legacy-flat/frontend_character.md`
+
+窓辺の画像の役割、縦横比、切り抜き位置は[同梱パッケージの定義](../../../../sincromisor-frontend/public/images/scenes/scene.json)で指定する。配布・個人追加の窓辺も同じ描画と太陽の計算を使う。

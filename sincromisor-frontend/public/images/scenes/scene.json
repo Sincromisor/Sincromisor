@@ -1,0 +1,48 @@
+{
+    "version": 1,
+    "id": "window",
+    "label": "窓辺",
+    "art": {
+        "kind": "window",
+        "months": [
+            "window-month-01.webp",
+            "window-month-02.webp",
+            "window-month-03.webp",
+            "window-month-04.webp",
+            "window-month-05.webp",
+            "window-month-06.webp",
+            "window-month-07.webp",
+            "window-month-08.webp",
+            "window-month-09.webp",
+            "window-month-10.webp",
+            "window-month-11.webp",
+            "window-month-12.webp"
+        ],
+        "aspect": 1.7768331562167907,
+        "anchor": 0.12,
+        "inset": [
+            0,
+            0.77,
+            0.15,
+            0.06
+        ],
+        "rain": "window-rain.webp",
+        "snow": "window-snow.webp",
+        "room": {
+            "rich": "window-room.webp",
+            "light": "window-room-small.webp"
+        },
+        "low": {
+            "rich": "window-sun-low.webp",
+            "light": "window-sun-low-small.webp"
+        },
+        "middle": {
+            "rich": "window-sunlight.webp",
+            "light": "window-sunlight-small.webp"
+        },
+        "high": {
+            "rich": "window-sun-high.webp",
+            "light": "window-sun-high-small.webp"
+        }
+    }
+}

@@ -40,16 +40,16 @@ div#sincroBackgroundBox {
     --room: var(--window-room);
     --sun-layer: block;
     --far-layer: block;
-    width: max(100cqw, 177.69cqh);
-    aspect-ratio: 1672 / 941;
+    width: max(100cqw, var(--window-art-width));
+    aspect-ratio: var(--window-aspect);
     top: 50%;
-    left: 12%;
-    transform: translate(-12%, -50%);
+    left: var(--window-anchor);
+    transform: translate(calc(-1 * var(--window-anchor)), -50%);
 }
 /* 窓外の風景と降水を原画の後ろに置く。サッシやカーテンの輪郭は原画のアルファに従う。 */
 .windowBackdropView {
     position: absolute;
-    inset: 0 77% 15% 6%;
+    inset: var(--window-inset);
     z-index: 0;
     overflow: hidden;
 }

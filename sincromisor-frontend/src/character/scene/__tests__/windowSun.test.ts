@@ -7,8 +7,8 @@ it("夏と冬の正午は南から照らし、高度に応じて窓台と棚を�
     const winter = windowSun(12, 12);
     expect(summer.altitude).toBeCloseTo(78, 0);
     expect(winter.altitude).toBeCloseTo(32, 0);
-    expect(summer.plates.nearest).toBe("window-sun-high");
-    expect(winter.plates.nearest).toBe("window-sun-low");
+    expect(summer.plates.nearest).toBe("high");
+    expect(winter.plates.nearest).toBe("low");
     expect(summer.incidence).toBe(1);
     expect(winter.incidence).toBe(1);
 });

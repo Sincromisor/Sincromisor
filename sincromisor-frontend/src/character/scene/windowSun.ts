@@ -4,7 +4,7 @@ const latitude = 35 * radians;
 const middleOfMonth = [15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349];
 
 /** 低い日差し、午後の原画、高い日差しに対応する室内素材。 */
-export type WindowSunPlate = "window-sun-low" | "window-sunlight" | "window-sun-high";
+export type WindowSunPlate = "low" | "middle" | "high";
 
 const unit = (value: number) => Math.min(1, Math.max(0, value));
 
@@ -39,8 +39,8 @@ export function windowSun(month: number, hour: number) {
 /** 描かれた光の角度をはさむ2枚と混合比を選ぶ。軽量表示は近い側の1枚を使う。 */
 function sunPlates(angle: number) {
     const middle = 48;
-    const low: WindowSunPlate = angle < middle ? "window-sun-low" : "window-sunlight";
-    const high: WindowSunPlate = angle < middle ? "window-sunlight" : "window-sun-high";
+    const low: WindowSunPlate = angle < middle ? "low" : "middle";
+    const high: WindowSunPlate = angle < middle ? "middle" : "high";
     const mix =
         angle < middle
             ? unit((angle - 32) / (middle - 32))

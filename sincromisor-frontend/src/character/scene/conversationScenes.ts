@@ -1,4 +1,6 @@
-import { type RegisteredPackage, registeredPackages } from "./packages/sceneRegistry";
+import windowManifest from "../../../public/images/scenes/scene.json";
+import { parseScenePackage } from "./packages/scenePackage";
+import { type RegisteredPackage, registeredPackages, staticAssets } from "./packages/sceneRegistry";
 
 /** 通常ページで共有する光源の色、強度、主光源の向き。 */
 export type ConversationLighting = {
@@ -27,6 +29,11 @@ const room = {
 } as const;
 const lowAmbient = { ...roomLight, ambientIntensity: 0.65 };
 
+const builtinWindow: RegisteredPackage = {
+    manifest: parseScenePackage(windowManifest),
+    open: () => staticAssets("/images/scenes/"),
+};
+
 /** 表示名と保存用識別子を背景・照明・床影の組に対応付ける。 */
 export const conversationScenes = [
     { ...room, id: "room", label: "室内・標準" },
@@ -51,7 +58,8 @@ export const conversationScenes = [
     {
         ...room,
         id: "window",
-        label: "窓辺",
+        label: builtinWindow.manifest.label,
+        package: builtinWindow,
         background: "window",
         contactShadow: false,
         faceToonyScale: 0.4,
