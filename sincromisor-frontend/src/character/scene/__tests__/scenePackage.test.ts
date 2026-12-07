@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { packageAssets, packageKey, parseScenePackage } from "../packages/scenePackage";
+import { savedSceneId } from "../conversationScenes";
+import { packageAssets, parseScenePackage } from "../packages/scenePackage";
+import { packageKey, parsePackageKey } from "../packages/scenePackageKey";
 
 const base = {
     version: 1,
@@ -19,7 +21,6 @@ const windowBase = {
 
 it("配布元を分け、最小構成の窓辺と省略記法を正規化して保持する", () => {
     const pkg = parseScenePackage(base);
-    expect(packageKey("local", pkg)).not.toEqual(packageKey("catalog", pkg));
     expect(packageAssets(pkg)).toEqual(["art/garden.webp"]);
 
     const minimal = parseScenePackage({ ...base, art: windowBase });
@@ -108,5 +109,26 @@ it("未対応版、旧形式、不正な画像参照・時刻・重複角度を�
                 art: { ...windowBase, timeline: [{ from: badTime, to: "12:00" }] },
             }),
         ).toThrow();
+    }
+});
+
+it("一覧の取得前も登録元と64文字までのIDを復元し、不正な保存値は室内に戻す", () => {
+    const id = "a".repeat(64);
+    for (const source of ["local", "catalog"] as const) {
+        const key = packageKey(source, id);
+        expect(parsePackageKey(key)).toEqual({ source, id });
+        expect(savedSceneId(key)).toBe(`${source}:${id}`);
+    }
+    expect(savedSceneId("window")).toBe("window");
+    for (const value of [
+        null,
+        "local:",
+        "other:garden",
+        "catalog:a:b",
+        "local:-a",
+        `local:${id}a`,
+    ]) {
+        expect(parsePackageKey(value)).toBeUndefined();
+        expect(savedSceneId(value)).toBe("room");
     }
 });

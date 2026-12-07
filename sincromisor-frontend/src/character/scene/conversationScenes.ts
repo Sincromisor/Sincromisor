@@ -1,5 +1,6 @@
 import windowManifest from "../../../public/images/scenes/scene.json";
 import { parseScenePackage } from "./packages/scenePackage";
+import { type PackageKey, packageKey, parsePackageKey } from "./packages/scenePackageKey";
 import { type RegisteredPackage, registeredPackages, staticAssets } from "./packages/sceneRegistry";
 
 /** 通常ページで共有する光源の色、強度、主光源の向き。 */
@@ -83,7 +84,7 @@ export const conversationScenes = [
 
 type BuiltinId = (typeof conversationScenes)[number]["id"];
 /** ページの設定へ保存する、組み込みまたは配布元付きの識別子。 */
-export type ConversationSceneId = BuiltinId | `local:${string}` | `catalog:${string}`;
+export type ConversationSceneId = BuiltinId | PackageKey;
 /** 表示中の背景・照明・影を同時に切り替えるための解決済み定義。 */
 export type ConversationScene = {
     id: ConversationSceneId;
@@ -98,8 +99,8 @@ export type ConversationScene = {
 
 /** 配布元をまだ読み込んでいない保存IDも復元できるよう、形式と存在確認を分離する。 */
 export function savedSceneId(id: unknown): ConversationSceneId {
-    if (typeof id === "string" && /^(local|catalog):[a-z0-9][a-z0-9-]{0,63}$/.test(id))
-        return id as ConversationSceneId;
+    const key = parsePackageKey(id);
+    if (key) return packageKey(key.source, key.id);
     return conversationScenes.find((scene) => scene.id === id)?.id ?? "room";
 }
 

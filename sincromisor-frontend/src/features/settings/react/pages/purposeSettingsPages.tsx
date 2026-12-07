@@ -7,6 +7,7 @@ import {
     conversationScenes,
     resolveConversationScene,
 } from "../../../../character/scene/conversationScenes";
+import { parsePackageKey } from "../../../../character/scene/packages/scenePackageKey";
 import {
     registeredPackages,
     subscribePackages,
@@ -130,7 +131,8 @@ function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
                 ))}
                 {Array.from(entries, ([id, pkg]) => (
                     <option key={id} value={id}>
-                        {pkg.manifest.label}（{id.startsWith("local:") ? "個人" : "配布"}）
+                        {pkg.manifest.label}（
+                        {parsePackageKey(id)?.source === "local" ? "個人" : "配布"}）
                     </option>
                 ))}
             </SettingsSelect>

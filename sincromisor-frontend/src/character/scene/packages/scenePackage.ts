@@ -1,10 +1,6 @@
 import { z } from "zod";
 
-/**
- * パッケージの定義と配信ディレクトリーに使うIDの検証規則。
- * 配布元を示す接頭辞は設定への保存時に付けるため、定義内のIDには含めない。
- */
-export const packageId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
+import { packageId } from "./scenePackageKey";
 
 /**
  * 素材の相対パスの検証規則。
@@ -173,9 +169,6 @@ export type ScenePackage = z.infer<typeof manifest>;
  */
 export type WindowArt = z.infer<typeof windowArt>;
 
-/** 静的配布をcatalog、利用者が登録したパッケージをlocalとして区別する。 */
-export type PackageSource = "catalog" | "local";
-
 /** 未検証の定義から共通形式の背景を読み取る。形式違反は例外で伝え、画像の取得・内容検査は行わない。 */
 export function parseScenePackage(input: unknown): ScenePackage {
     const result = manifest.safeParse(input);
@@ -203,9 +196,4 @@ export function packageAssets({ art }: ScenePackage): string[] {
             ]),
         ]),
     ];
-}
-
-/** 設定の保存と選択に使う背景IDを返す。配布元の接頭辞によって同じIDの背景を区別する。 */
-export function packageKey(source: PackageSource, pkg: ScenePackage) {
-    return `${source}:${pkg.id}` as const;
 }

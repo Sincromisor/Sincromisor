@@ -1,4 +1,5 @@
-import { type PackageSource, packageKey, type ScenePackage } from "./scenePackage";
+import type { ScenePackage } from "./scenePackage";
+import { type PackageSource, packageKey, parsePackageKey } from "./scenePackageKey";
 
 /** ひとつの表示が所有する素材参照。表示の終了時に一括解放する。 */
 export type SceneAssets = { url(path: string): string; release(): void };
@@ -19,8 +20,8 @@ export function publishPackages(
     ids: ReadonlySet<string> = new Set(packages.map((pkg) => pkg.manifest.id)),
 ) {
     const next = new Map(entries);
-    for (const key of next.keys()) if (key.startsWith(`${source}:`)) next.delete(key);
-    for (const pkg of packages) next.set(packageKey(source, pkg.manifest), pkg);
+    for (const key of next.keys()) if (parsePackageKey(key)?.source === source) next.delete(key);
+    for (const pkg of packages) next.set(packageKey(source, pkg.manifest.id), pkg);
     known.set(source, ids);
     entries = next;
     for (const listener of listeners) listener();
@@ -30,9 +31,8 @@ export function publishPackages(
 export const registeredPackages = () => entries;
 /** 保存IDの登録元を最後まで読めた場合だけ削除済みと判断できる。 */
 export function missingPackage(id: string) {
-    const [source, key] = id.split(":");
-    const ids = known.get(source as PackageSource);
-    return key !== undefined && ids !== undefined && !ids.has(key);
+    const key = parsePackageKey(id);
+    return key !== undefined && known.get(key.source)?.has(key.id) === false;
 }
 /** 一覧の入れ替えを背景とVRMに通知する。戻り値で購読を解除できる。 */
 export function subscribePackages(listener: () => void) {

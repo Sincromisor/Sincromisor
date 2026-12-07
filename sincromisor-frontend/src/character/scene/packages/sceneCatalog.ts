@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { frontendLogger } from "../../../shared/logging/appLogger";
-import { packageId, parseScenePackage } from "./scenePackage";
+import { parseScenePackage } from "./scenePackage";
+import { packageId } from "./scenePackageKey";
 import { publishPackages, staticAssets } from "./sceneRegistry";
 
 const catalogPath = "/scene-packages/";

@@ -6,6 +6,7 @@ import {
     LocalSceneDuplicateError,
     LocalSceneImportError,
 } from "../../../../character/scene/packages/localScenePackages";
+import { parsePackageKey } from "../../../../character/scene/packages/scenePackageKey";
 import { frontendLogger } from "../../../../shared/logging/appLogger";
 import { SettingsButton, SettingsHint } from "../primitives/settingsPrimitives";
 
@@ -24,6 +25,7 @@ export function LocalSceneField({ sceneId, label }: { sceneId: string; label: st
     const [busy, setBusy] = useState(false),
         [message, setMessage] = useState("");
     const id = useId();
+    const key = parsePackageKey(sceneId);
     const add = async (file: File) => {
         setBusy(true);
         setMessage("背景を確認しています。");
@@ -40,13 +42,13 @@ export function LocalSceneField({ sceneId, label }: { sceneId: string; label: st
     };
     const remove = async () => {
         if (
-            !sceneId.startsWith("local:") ||
+            key?.source !== "local" ||
             !window.confirm(`個人背景「${label}」をこのブラウザーから削除しますか？`)
         )
             return;
         setBusy(true);
         try {
-            await deleteLocalScenePackage(sceneId.slice(6));
+            await deleteLocalScenePackage(key.id);
             await refreshLocalLibrary();
             setMessage(`「${label}」を削除しました。`);
         } catch (error) {
@@ -76,7 +78,7 @@ export function LocalSceneField({ sceneId, label }: { sceneId: string; label: st
                     作例ZIPをダウンロード
                 </a>
             </SettingsHint>
-            {sceneId.startsWith("local:") && (
+            {key?.source === "local" && (
                 <SettingsButton
                     type="button"
                     disabled={busy}
