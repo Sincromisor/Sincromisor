@@ -221,7 +221,7 @@ logging.config.dictConfig(SincromisorLoggerConfig.generate(sys.argv[1], probe_se
 logging.config.dictConfig(SincromisorLoggerConfig.generate(sys.argv[1], probe_service=sys.argv[2]))
 async def run():
     path = f"/api/v1/{sys.argv[2]}/statuses"
-    for code, url, clock in [(200,path,0),(200,path,30),(204,path,300),(503,path,305),
+    for code, url, clock in [(200,path,0),(200,path,30),(204,path,300),(200,path,303),(503,path,305),
                              (200,path,310),(500,"/api/secret-client?secret-text",315)]:
         route, _, query = url.partition("?")
         scope = dict(path=route,root_path="",method="GET",query_string=query.encode(),
@@ -229,7 +229,7 @@ async def run():
         cycle = RequestResponseCycle(scope, Mock(), Mock(), Mock(write_paused=False),
             logging.getLogger("uvicorn.error"), logging.getLogger("uvicorn.access"),
             True, [], asyncio.Event(), lambda: None)
-        with patch("sincro_config.probe_logging.time.monotonic", return_value=clock):
+        with patch("sincro_config.success_period.monotonic", return_value=clock):
             await cycle.send({"type":"http.response.start","status":code})
 asyncio.run(run())
 """
@@ -245,6 +245,7 @@ asyncio.run(run())
     rows = [json.loads(line) for line in result.stdout.splitlines()]
     assert [row.get("outcome", row["event"]) for row in rows] == [
         "summary",
+        "summary",
         "failure",
         "recovered",
         "http_request_failed",
@@ -252,5 +253,7 @@ asyncio.run(run())
     assert rows[0]["probe_target"] == worker
     assert rows[0]["success_count"] == 3
     assert rows[0]["period_start"] <= rows[0]["period_end"]
-    assert [row["http_status"] for row in rows[1:]] == [503, 200, 500]
-    assert [row["level"] for row in rows[1:]] == ["error", "info", "error"]
+    assert rows[1]["success_count"] == 1
+    assert rows[1]["period_start"] == rows[1]["period_end"]
+    assert [row["http_status"] for row in rows[2:]] == [503, 200, 500]
+    assert [row["level"] for row in rows[2:]] == ["error", "info", "error"]

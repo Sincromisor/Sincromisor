@@ -1,10 +1,11 @@
 """Uvicornのアクセス記録を出力先へ配る前に分類し、固定の診断項目だけを渡す。"""
 
 import logging
-import time
 from datetime import UTC, datetime
 from threading import Lock
 from typing import Self
+
+from .success_period import SuccessPeriod
 
 _SERVICES = {
     "SpeechExtractor",
@@ -21,15 +22,13 @@ _ACCESS_FORMAT = '%s - "%s %s HTTP/%s" %d'
 class ProbeAccessFilter(logging.Filter):
     """自サービスの成功回数をプロセス内で保持し、失敗・復旧は即時に記録する。"""
 
-    def __init__(self, service: str | None = None):
+    def __init__(self, service: str | None = None) -> None:
         super().__init__()
         self.service = service if service in _SERVICES else None
         self.path = f"/api/v1/{self.service}/statuses" if self.service else None
         self.lock = Lock()
         self.failed = False
-        self.count = 0
-        self.started = 0.0
-        self.first = self.last = ""
+        self._period = SuccessPeriod()
 
     @classmethod
     def configure(cls, service: str | None = None) -> Self:
@@ -82,8 +81,7 @@ class ProbeAccessFilter(logging.Filter):
         log = logging.getLogger("sincro.access")
         fields = {"event": "health_probe", "probe_target": self.service}
         if not success or self.failed:
-            if self.count:
-                self._summary(fields)
+            self._summary(fields)
             log.log(
                 logging.INFO if success else logging.ERROR,
                 {
@@ -94,24 +92,12 @@ class ProbeAccessFilter(logging.Filter):
             )
             self.failed = not success
             return
-        now = time.monotonic()
-        self.last = datetime.fromtimestamp(created, UTC).isoformat()
-        if not self.count:
-            self.first = self.last
-            self.started = now
-        self.count += 1
-        # 正常応答が続く間は5分ごとに出す。プロセス終了時に未出力の期間は失効する。
-        if now - self.started >= 300:
+        if self._period.record(datetime.fromtimestamp(created, UTC)):
             self._summary(fields)
 
-    def _summary(self, fields: dict) -> None:
-        logging.getLogger("sincro.access").info(
-            {
-                **fields,
-                "outcome": "summary",
-                "success_count": self.count,
-                "period_start": self.first,
-                "period_end": self.last,
-            }
-        )
-        self.count = 0
+    def _summary(self, fields: dict[str, str | None]) -> None:
+        summary = self._period.take_summary()
+        if summary is not None:
+            logging.getLogger("sincro.access").info(
+                {**fields, "outcome": "summary", **summary}
+            )

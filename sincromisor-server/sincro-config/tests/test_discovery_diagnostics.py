@@ -109,7 +109,7 @@ def test_stable_registrations_are_counted(caplog):
             f"{name}.socket.gethostbyname",
             side_effect=["127.0.0.1"] * 6 + ["127.0.0.2"],
         ),
-        patch(f"{name}.time.monotonic", side_effect=[0, 30, 300]),
+        patch("sincro_config.success_period.monotonic", side_effect=[0, 30, 300]),
         patch(f"{name}.time.sleep", side_effect=[None] * 6 + [KeyboardInterrupt]),
         patch(f"{name}.atexit.register"),
         pytest.raises(KeyboardInterrupt),

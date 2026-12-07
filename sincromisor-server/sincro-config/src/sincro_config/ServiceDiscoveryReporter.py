@@ -12,6 +12,7 @@ from typing import Any
 from consul import Check, Consul
 
 from .runtime_diagnostics import failure_fields
+from .success_period import SuccessPeriod
 
 
 class ServiceDiscoveryReporter(Thread):
@@ -40,9 +41,7 @@ class ServiceDiscoveryReporter(Thread):
 
         self.__last_id: str | None = None
         self.__failed = False
-        self.__count = 0
-        self.__first = self.__last = ""
-        self.__started = 0.0
+        self.__period = SuccessPeriod()
 
     def run(self) -> None:
         """登録を30秒ごとに試み、障害を記録して次の周期で再試行する。"""
@@ -88,25 +87,13 @@ class ServiceDiscoveryReporter(Thread):
             self.__last_id = service_id
             self.__failed = False
             return
-        now = time.monotonic()
-        self.__last = datetime.now(UTC).isoformat()
-        if not self.__count:
-            self.__started = now
-            self.__first = self.__last
-        self.__count += 1
-        if now - self.__started >= 300:
+        if self.__period.record(datetime.now(UTC)):
             self.__flush()
 
     def __flush(self) -> None:
-        if self.__count:
-            self.__log(
-                "register",
-                "summary",
-                success_count=self.__count,
-                period_start=self.__first,
-                period_end=self.__last,
-            )
-            self.__count = 0
+        summary = self.__period.take_summary()
+        if summary is not None:
+            self.__log("register", "summary", **summary)
 
     def __register(self) -> str:
         """現在IPを登録し、成功した場合だけ終了時の解除を予約する。"""
