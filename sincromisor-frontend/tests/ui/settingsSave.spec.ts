@@ -26,7 +26,7 @@ test("起動前後で未保存の入力を保持し、最新値を再試行し�
     );
     await page.goto("/simple-vrm/");
     await expect(page.getByRole("alert", { name: "重要な通知" })).toBeHidden();
-    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
     await page.getByRole("tab", { name: "画面・保存" }).click();
     const title = page.getByRole("textbox", { name: "タイトル", exact: true });
     await title.fill("未保存の入力");
@@ -49,7 +49,7 @@ test("起動前後で未保存の入力を保持し、最新値を再試行し�
     await page.getByRole("button", { name: "保存を再試行" }).click();
     await expect(page.getByRole("alert")).toBeHidden();
     await page.reload();
-    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
     await page.getByRole("tab", { name: "画面・保存" }).click();
     await expect(title).toHaveValue("最新の入力");
     await expect(page.getByRole("button", { name: "保存を再試行" })).toBeHidden();
@@ -81,7 +81,7 @@ test("保存した会話モードを配置変更後も保持し、自分で選�
 
     // 起動前に配置が変わっても、復元した設定を書き換えず、ダイアログで選び直す。
     modes = ["chat"];
-    await page.getByRole("button", { name: "開始する", exact: true }).click();
+    await page.getByRole("button", { name: "開始", exact: true }).click();
     await expect(sincro).toBeDisabled();
     await expect(sincro).toBeChecked();
     await expect(page.getByRole("button", { name: "開始できません" })).toBeDisabled();
@@ -102,7 +102,7 @@ test("保存した会話モードを配置変更後も保持し、自分で選�
 
     await chat.check();
     await expect.poll(saved).toBe("chat");
-    await expect(page.getByRole("button", { name: "開始する", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "開始", exact: true })).toBeEnabled();
     modes = ["chat", "sincro"];
     await page.getByRole("button", { name: "会話モードを再確認" }).click();
     await expect(sincro).toBeEnabled();

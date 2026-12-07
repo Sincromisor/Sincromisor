@@ -16,7 +16,7 @@ test("機器取得失敗・体験再開始でも架空の会話を作らない",
         const { getActiveSincroAppController } = await import(path);
         getActiveSincroAppController().applySettings({ enableCharacter: false });
     });
-    await page.getByRole("button", { name: "開始する", exact: true }).click();
+    await page.getByRole("button", { name: "開始", exact: true }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     for (let attempt = 0; attempt < 2; attempt++) {
         await expect(page.getByRole("alert", { name: "重要な通知" })).toContainText(

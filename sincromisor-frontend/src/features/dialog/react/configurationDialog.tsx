@@ -15,7 +15,7 @@ import { useConfigurationDialogPlatformState } from "./useConfigurationDialogPla
 const defaultDialogUiState: SincroAppDialogUiState = {
     isOpen: false,
     startButtonDisabled: false,
-    startButtonText: "開始する",
+    startButtonText: "開始",
 };
 
 /** 起動前の設定画面を描画し、有効アプリの状態に合わせてダイアログを開閉する。 */
@@ -45,6 +45,7 @@ export function ConfigurationDialog() {
 
     const { dialogRef } = useConfigurationDialogPlatformState({
         isOpen: dialogUiState.isOpen,
+        startButtonDisabled: dialogUiState.startButtonDisabled,
         onClosed: () => {
             currentController?.dialog.close();
         },

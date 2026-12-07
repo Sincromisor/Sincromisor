@@ -21,17 +21,18 @@ export function ConfigurationDialogSettingsFooter({
     startApp,
 }: ConfigurationDialogSettingsFooterProps) {
     const hintId = useId();
-    const startButtonLabel = dialogUiState.startButtonText ?? "開始する";
+    const startButtonLabel = dialogUiState.startButtonText ?? "開始";
     const startButtonHint = dialogUiState.startButtonHint ?? "";
 
     return (
         <div className="configurationDialogReactSettingsPanel__footer">
             <SettingsButton type="button" onClick={onToggleDetails} data-startup-view-toggle>
-                {showDetails ? "戻る" : "詳しい設定"}
+                {showDetails ? "戻る" : "詳細設定"}
             </SettingsButton>
             <SettingsButton
                 type="button"
                 tone="primary"
+                data-startup-start
                 className="configurationDialogReactSettingsPanel__startButton"
                 onClick={startApp}
                 disabled={!currentController || dialogUiState.startButtonDisabled}

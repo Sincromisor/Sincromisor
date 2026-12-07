@@ -20,7 +20,7 @@ export class DialogStateStore {
     private dialogUiState: DialogUiStateValue = {
         isOpen: false,
         startButtonDisabled: false,
-        startButtonText: "開始する",
+        startButtonText: "開始",
     };
     private dialogVrmUiState: DialogVrmUiStateValue = {
         isDragOver: false,

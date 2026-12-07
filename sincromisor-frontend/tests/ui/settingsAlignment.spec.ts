@@ -39,7 +39,7 @@ for (const route of ["simple-vrm", "vrm360", "looking-glass-vrm"]) {
             await expectSettingsAlignment(startup);
             await expectStartupActions(startup);
             const overviewFooter = await startup.locator(".settingsShell__footer").boundingBox();
-            await startup.getByRole("button", { name: "詳しい設定", exact: true }).click();
+            await startup.getByRole("button", { name: "詳細設定", exact: true }).click();
             const first = await expectSettingsAlignment(startup);
             expect(first.footer.top).toBe(overviewFooter?.y);
             for (const id of categories) {
@@ -74,7 +74,7 @@ for (const width of [1300, 555, 554, 553, 320]) {
         await page.setViewportSize({ width, height: 740 });
         await page.goto("/simple-vrm/");
         const shell = page.locator("#configurationDialog .settingsShell");
-        await expect(shell.getByRole("button", { name: "開始する", exact: true })).toBeEnabled();
+        await expect(shell.getByRole("button", { name: "開始", exact: true })).toBeEnabled();
         await expectStartupActions(shell);
         await setMissingDevices(page, true);
         await expect(
@@ -85,11 +85,11 @@ for (const width of [1300, 555, 554, 553, 320]) {
         ).toContainText("カメラ");
         await expectSettingsAlignment(shell);
         await expectStartupActions(shell);
-        await shell.getByRole("button", { name: "詳しい設定", exact: true }).click();
+        await shell.getByRole("button", { name: "詳細設定", exact: true }).click();
         await expectStartupActions(shell);
         await expectSettingsAlignment(shell);
         await setMissingDevices(page, false);
-        await expect(shell.getByRole("button", { name: "開始する", exact: true })).toBeEnabled();
+        await expect(shell.getByRole("button", { name: "開始", exact: true })).toBeEnabled();
         await expect(shell.locator(".configurationDialogReactSettingsPanel__hintText")).toHaveCount(
             0,
         );
@@ -103,7 +103,7 @@ for (const width of [1300, 555, 554, 553, 320]) {
 test("基本設定の接続状態が長くなっても本文と操作欄の整列を保つ", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 740 });
     await page.goto("/simple-vrm/");
-    await expect(page.getByRole("button", { name: "詳しい設定", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "詳細設定", exact: true })).toBeVisible();
     await openBasicSettings(page);
     await expect(page.locator(".sincroControlPanel")).toBeVisible();
     // 実通信は行わず、配置済みのパネルが購読する通知経路へ表示状態だけを与える。

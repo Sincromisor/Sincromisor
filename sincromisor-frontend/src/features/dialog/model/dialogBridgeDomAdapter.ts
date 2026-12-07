@@ -14,7 +14,7 @@ export class DialogBridgeDomAdapter {
         };
         const handleClick = (event: MouseEvent): void => {
             if (event.target === dialog) {
-                // 背景クリックでは閉じない。操作は「開始する」または「トップへ戻る」に限定する。
+                // 背景クリックでは閉じない。操作は「開始」または「トップへ戻る」に限定する。
                 event.preventDefault();
             }
         };

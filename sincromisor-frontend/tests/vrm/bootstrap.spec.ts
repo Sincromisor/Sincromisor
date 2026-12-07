@@ -278,7 +278,7 @@ test("キャラクター選び直しは既存レンダラーでモデルを交�
     test.slow();
     await replaceDeviceStart(page);
     await page.goto("/simple-vrm/");
-    await page.getByRole("button", { name: "開始する", exact: true }).click();
+    await page.getByRole("button", { name: "開始", exact: true }).click();
     await expect(page.locator("body")).toHaveAttribute("data-start-count", "1");
     await expect(page.locator("#configurationDialog")).not.toBeVisible();
     const renderer = page.locator("#sincroCharacterBox canvas").last();
@@ -307,8 +307,8 @@ test("キャラクター選び直しは既存レンダラーでモデルを交�
         const { getActiveSincroAppController } = await import(path);
         await getActiveSincroAppController().dialog.waitForVrmSelection();
     });
-    await expect(page.getByRole("button", { name: "開始する", exact: true })).toBeEnabled();
-    await page.getByRole("button", { name: "開始する", exact: true }).click();
+    await expect(page.getByRole("button", { name: "開始", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "開始", exact: true }).click();
     await expect(page.locator("body")).toHaveAttribute("data-start-count", "2");
     await expect(page.locator("#configurationDialog")).not.toBeVisible();
     await expect(
@@ -316,7 +316,7 @@ test("キャラクター選び直しは既存レンダラーでモデルを交�
     ).toHaveCount(1);
     await expect(settings).toContainText("選択したモデルを表示中");
     await settings.getByRole("button", { name: "キャラクターを選び直す", exact: true }).click();
-    await page.getByRole("button", { name: "開始する", exact: true }).click();
+    await page.getByRole("button", { name: "開始", exact: true }).click();
     await expect(page.locator("body")).toHaveAttribute("data-start-count", "3");
     await expect(page.locator("#configurationDialog")).not.toBeVisible();
     await expect(

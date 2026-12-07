@@ -73,8 +73,8 @@ export function ConfigurationDialogSettingsPanel() {
             />
             {showDetails ? (
                 <SettingsShell
-                    ariaLabel="起動前の詳しい設定"
-                    title="詳しい設定"
+                    ariaLabel="起動前の詳細設定"
+                    title="詳細設定"
                     titleId="configuration-dialog-title"
                     headerAction={headerActions}
                     className="settingsShell--startupDialog"

@@ -14,12 +14,10 @@ test("起動前と右側パネルをキーボードで切り替えても見え�
         await page.setViewportSize({ width, height: 900 });
         await page.goto("/simple-vrm/");
         const startup = page.getByRole("dialog", { name: "開始前の確認", exact: true });
-        await expect(
-            startup.getByRole("radio", { name: "キャラクターと話す", exact: true }),
-        ).toBeFocused();
-        await startup.getByRole("button", { name: "詳しい設定", exact: true }).focus();
+        await expect(startup.getByRole("button", { name: "開始", exact: true })).toBeFocused();
+        await startup.getByRole("button", { name: "詳細設定", exact: true }).focus();
         await page.keyboard.press("Enter");
-        const details = page.getByRole("dialog", { name: "詳しい設定", exact: true });
+        const details = page.getByRole("dialog", { name: "詳細設定", exact: true });
         await expect(details.getByRole("button", { name: "戻る", exact: true })).toBeFocused();
         await page.keyboard.press("Escape");
         await expect(details).toBeVisible();
@@ -34,21 +32,19 @@ test("起動前と右側パネルをキーボードで切り替えても見え�
                 details.getByRole("tab", { name: "キャラクター", exact: true }),
             ).toBeFocused();
         } else {
-            const category = details.getByRole("combobox", { name: "詳しい設定 カテゴリ" });
+            const category = details.getByRole("combobox", { name: "詳細設定 カテゴリ" });
             await category.selectOption("camera");
             await expect(details.getByRole("tabpanel", { name: "カメラ・動き" })).toBeVisible();
         }
         await details.getByRole("button", { name: "戻る", exact: true }).click();
-        await expect(
-            startup.getByRole("button", { name: "詳しい設定", exact: true }),
-        ).toBeFocused();
+        await expect(startup.getByRole("button", { name: "詳細設定", exact: true })).toBeFocused();
         // メニュー・機器の確認に不要な3D描画は設定で止め、モデル交換はVRM試験で確認する。
         await page.evaluate(async () => {
             const path = "/app/controller/activeSincroAppController.ts";
             const { getActiveSincroAppController } = await import(path);
             getActiveSincroAppController().applySettings({ enableCharacter: false });
         });
-        await startup.getByRole("button", { name: "開始する", exact: true }).click();
+        await startup.getByRole("button", { name: "開始", exact: true }).click();
         const gear = page.locator("#debugMenuButton");
         await expect(gear).toBeFocused();
         await page.keyboard.press("ArrowDown");
@@ -102,7 +98,7 @@ test("標準メニューは画面端を避け、説明と併用してもパネ�
     for (const width of [1440, 320]) {
         await page.setViewportSize({ width, height: 480 });
         await page.goto("/simple-vrm/");
-        await expect(page.getByRole("button", { name: "開始する", exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: "開始", exact: true })).toBeVisible();
         // 機器の開始を経ずにパネルを使い、表示操作そのものを検査する。
         await page.evaluate(async () => {
             const path = "/app/controller/activeSincroAppController.ts";

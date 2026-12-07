@@ -34,7 +34,7 @@ for (const route of ["simple-vrm", "vrm360", "looking-glass-vrm"]) {
                     position,
                 );
                 expect(await dialog.boundingBox()).toEqual(box);
-                await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+                await page.getByRole("button", { name: "詳細設定", exact: true }).click();
                 await page.getByRole("button", { name: "戻る", exact: true }).click();
 
                 await insertCss(

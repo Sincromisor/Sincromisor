@@ -4,7 +4,7 @@ test.use({ channel: "chrome", baseURL: "http://127.0.0.1:5173" });
 
 test("題名の空欄・変換中の文字・選択置換を起動前後と再読込で維持する", async ({ page }) => {
     await page.goto("/simple-vrm/");
-    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
     await page.getByRole("tab", { name: "画面・保存" }).click();
     const title = page.getByRole("textbox", { name: "タイトル", exact: true });
     await title.fill("");
@@ -44,7 +44,7 @@ test("題名の空欄・変換中の文字・選択置換を起動前後と再�
     await expect(title).toHaveValue("置換後");
     await title.fill("");
     await page.reload();
-    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
     await page.getByRole("tab", { name: "画面・保存" }).click();
     await expect(title).toHaveValue("");
 });

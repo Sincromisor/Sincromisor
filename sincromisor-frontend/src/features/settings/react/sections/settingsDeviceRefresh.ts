@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SincroMediaDeviceSnapshot } from "../../../media/devices/sincroMediaDeviceService";
 
+/** 手動更新に失敗した場合だけ、操作した機器欄にエラーを通知する。 */
 export function useSettingsDeviceRefresh(
     onRefreshDevices: () => Promise<SincroMediaDeviceSnapshot>,
 ): {
@@ -13,15 +14,10 @@ export function useSettingsDeviceRefresh(
         handleRefreshDevices: () => {
             setRefreshMessage("");
             void onRefreshDevices().then((nextSnapshot) => {
-                setRefreshMessage(createDeviceRefreshMessage(nextSnapshot));
+                if (nextSnapshot.refreshError) {
+                    setRefreshMessage(`一覧の取得に失敗しました: ${nextSnapshot.refreshError}`);
+                }
             });
         },
     };
-}
-
-export function createDeviceRefreshMessage(snapshot: SincroMediaDeviceSnapshot): string {
-    if (snapshot.refreshError) {
-        return `一覧の取得に失敗しました: ${snapshot.refreshError}`;
-    }
-    return "更新しました。";
 }

@@ -15,9 +15,7 @@ test("データ説明を共通モーダルで開閉し、設定とフォーカ�
         const startup = page.locator("#configurationDialog");
         const trigger = startup.getByRole("button", { name: "データの扱いについて" });
         const notice = page.getByRole("dialog", { name: "データの扱いについて", exact: true });
-        await expect(
-            startup.getByRole("radio", { name: "キャラクターと話す", exact: true }),
-        ).toBeFocused();
+        await expect(startup.getByRole("button", { name: "開始", exact: true })).toBeFocused();
         await expect(startup).not.toContainText("音声を接続先サーバーへ送信します。");
         await trigger.focus();
         await page.keyboard.press("Enter");
@@ -46,7 +44,7 @@ test("データ説明を共通モーダルで開閉し、設定とフォーカ�
         await expect(notice).toBeHidden();
         await expect(trigger).toBeFocused();
 
-        await startup.getByRole("button", { name: "詳しい設定", exact: true }).click();
+        await startup.getByRole("button", { name: "詳細設定", exact: true }).click();
         for (const [id, label] of [
             ["experience", "体験"],
             ["character", "キャラクター"],

@@ -23,7 +23,7 @@ test("診断の補助導線をキーボードで開き、起動前後と保存�
     await expect(startup.getByRole("radio", { name: "キャラクターと話す" })).not.toBeChecked();
     await summary.click();
     await expect(summary).toContainText("入力音声を折り返す");
-    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
     await expect(startup.getByRole("radio", { name: "入力音声を折り返す" })).toBeChecked();
     await page.evaluate(async () => {
         const path = "/app/controller/activeSincroAppController.ts";

@@ -156,8 +156,8 @@ export class SincroVRMInitializer {
             if (!signal.aborted) {
                 this.appController.dialog.setVrmModelStatus(
                     this.displayedVrmUrl
-                        ? "選択したモデルを反映できませんでした。前のモデルを表示しています。「開始する」で再試行できます"
-                        : "キャラクターを表示できませんでした。別のVRMを選ぶか「開始する」で再試行できます",
+                        ? "選択したモデルを反映できませんでした。前のモデルを表示しています。「開始」で再試行できます"
+                        : "キャラクターを表示できませんでした。別のVRMを選ぶか「開始」で再試行できます",
                 );
             }
             throw error;

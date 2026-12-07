@@ -3,6 +3,7 @@ import { DialogBridgeDomAdapter } from "../model/dialogBridgeDomAdapter";
 
 type UseConfigurationDialogPlatformStateParams = {
     isOpen: boolean;
+    startButtonDisabled: boolean;
     onClosed: () => void;
 };
 
@@ -10,7 +11,7 @@ type UseConfigurationDialogPlatformStateParams = {
 export function useConfigurationDialogPlatformState(
     params: UseConfigurationDialogPlatformStateParams,
 ) {
-    const { isOpen, onClosed } = params;
+    const { isOpen, startButtonDisabled, onClosed } = params;
     const dialogRef = useRef<HTMLDialogElement | null>(null);
     const adapterRef = useRef<DialogBridgeDomAdapter | undefined>(undefined);
 
@@ -32,14 +33,18 @@ export function useConfigurationDialogPlatformState(
             return;
         }
         const changed = adapterRef.current?.syncDialogOpenState(dialog, isOpen);
-        if (!changed) return;
-        // 開始前はヘッダーの補助操作より選択中の体験を優先し、開始後は常設メニューへ戻す。
-        const target = isOpen
-            ? (dialog.querySelector<HTMLElement>('input[type="radio"]:checked:not(:disabled)') ??
-              dialog.querySelector<HTMLElement>("select:not(:disabled), button:not(:disabled)"))
-            : document.getElementById("debugMenuButton");
-        target?.focus({ preventScroll: true });
-    }, [isOpen]);
+        if (!isOpen) {
+            if (changed) document.getElementById("debugMenuButton")?.focus({ preventScroll: true });
+            return;
+        }
+        // VRM復元中はダイアログ自体で待つ。利用者が他の項目へ移った後はフォーカスを奪わない。
+        if (changed || document.activeElement === dialog) {
+            const start = startButtonDisabled
+                ? null
+                : dialog.querySelector<HTMLButtonElement>("[data-startup-start]:enabled");
+            (start ?? dialog).focus({ preventScroll: true });
+        }
+    }, [isOpen, startButtonDisabled]);
 
     return {
         dialogRef,

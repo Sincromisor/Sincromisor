@@ -212,7 +212,7 @@ export class SincroAppSettingsPolicy {
 
         return {
             startButtonDisabled: false,
-            startButtonText: "開始する",
+            startButtonText: "開始",
         };
     }
 

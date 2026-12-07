@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function openBasicSettings(page: Page) {
-    await expect(page.getByRole("button", { name: "開始する", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "開始", exact: true })).toBeVisible();
     await page.evaluate(async () => {
         const path = "/app/controller/activeSincroAppController.ts";
         const { getActiveSincroAppController } = await import(path);
@@ -67,7 +67,7 @@ test("数値を打ち替え・取消し・確定でき、プリセットも反�
 
 test("説明は最初のクリック・タッチで開き、ホバーとEscapeでも操作できる", async ({ page }) => {
     await page.goto("/simple-vrm/");
-    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
     await selectSettingsCategory(page.locator("#configurationDialog"), "audio");
     const help = page.getByRole("button", { name: "にぎやかな場所向けに調整の説明を表示" });
     const tooltip = page.getByRole("tooltip");
@@ -77,7 +77,7 @@ test("説明は最初のクリック・タッチで開き、ホバーとEscape�
     await expect(tooltip).toHaveCount(0);
     await help.tap();
     await expect(tooltip).toBeVisible();
-    await page.getByRole("heading", { name: "詳しい設定" }).click();
+    await page.getByRole("heading", { name: "詳細設定" }).click();
     await expect(tooltip).toHaveCount(0);
     await help.hover();
     await expect(tooltip).toBeVisible();
@@ -94,11 +94,11 @@ test("説明は最初のクリック・タッチで開き、ホバーとEscape�
 test("分類の表示切り替えでフォーカスを引き継ぎ、本文入力からは奪わない", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/simple-vrm/");
-    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
     const tab = page.getByRole("tab", { name: "画面・保存", exact: true });
     await tab.click();
     await page.setViewportSize({ width: 320, height: 900 });
-    const category = page.getByRole("combobox", { name: "詳しい設定 カテゴリ" });
+    const category = page.getByRole("combobox", { name: "詳細設定 カテゴリ" });
     await expect(category).toBeFocused();
     await expect(category).toHaveValue("screen");
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -112,7 +112,7 @@ test("分類の表示切り替えでフォーカスを引き継ぎ、本文入�
 
 test("不在の選択機器を表示し、既定選択と一覧更新から回復する", async ({ page }) => {
     await page.goto("/simple-vrm/");
-    await expect(page.getByRole("button", { name: "開始する", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "開始", exact: true })).toBeVisible();
     await page.evaluate(async () => {
         const path = "/app/settings/sincroAppSettingsModel.ts";
         const { SincroAppSettingsModel } = await import(path);
@@ -132,26 +132,32 @@ test("不在の選択機器を表示し、既定選択と一覧更新から回�
         await field.selectOption("");
         await expect(field).toHaveValue("");
     }
-    await expect(page.getByRole("button", { name: "開始する", exact: true })).toBeEnabled();
-    await page.getByRole("button", { name: "マイクの一覧を更新" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "更新しました。" })).toBeVisible();
-    // 実機の再接続に相当する列挙結果を返して、更新操作から選択肢へ反映する。
-    await page.evaluate(() => {
-        navigator.mediaDevices.enumerateDevices = async () => [
-            {
-                deviceId: "fixture-mic",
-                kind: "audioinput",
-                label: "確認用マイク",
-                groupId: "fixture",
-                toJSON: () => ({}),
+    await expect(page.getByRole("button", { name: "開始", exact: true })).toBeEnabled();
+    // 各ボタンで新しい機器が選択可能になるまで待ってから、完了通知がないことを確かめる。
+    for (const [name, kind] of [
+        ["マイク", "audioinput"],
+        ["カメラ", "videoinput"],
+    ] as const) {
+        await page.evaluate(
+            ({ name, kind }) => {
+                navigator.mediaDevices.enumerateDevices = async () => [
+                    {
+                        deviceId: kind,
+                        kind,
+                        label: `確認用${name}`,
+                        groupId: "fixture",
+                        toJSON: () => ({}),
+                    },
+                ];
             },
-        ];
-    });
-    await page.getByRole("button", { name: "マイクの一覧を更新" }).click();
-    await page.getByRole("combobox", { name: "マイク", exact: true }).selectOption("fixture-mic");
-    await expect(page.getByRole("combobox", { name: "マイク", exact: true })).toHaveValue(
-        "fixture-mic",
-    );
+            { name, kind },
+        );
+        await page.getByRole("button", { name: `${name}の一覧を更新` }).click();
+        const field = page.getByRole("combobox", { name, exact: true });
+        await field.selectOption(kind);
+        await expect(field).toHaveValue(kind);
+        await expect(page.getByText("更新しました。", { exact: true })).toHaveCount(0);
+    }
 });
 
 test("空の履歴とスライダーの表示単位を伝え、ファイル選択の入口を重複させない", async ({ page }) => {
@@ -185,7 +191,7 @@ for (const fallback of [false, true]) {
                     await openBasicSettings(page);
                     await selectSettingsCategory(page.locator(".sincroControlPanel"), "audio");
                 } else {
-                    await page.getByRole("button", { name: "詳しい設定", exact: true }).click();
+                    await page.getByRole("button", { name: "詳細設定", exact: true }).click();
                     await selectSettingsCategory(page.locator("#configurationDialog"), "audio");
                 }
                 const help = page.getByRole("button", {

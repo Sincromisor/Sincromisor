@@ -87,7 +87,7 @@ async function startSession(page: Page, origin: URL): Promise<string> {
 	);
 	await Promise.all([
 		offer,
-		page.getByRole("button", { name: "開始する" }).click({ timeout: 20_000 }),
+		page.getByRole("button", { name: "開始", exact: true }).click({ timeout: 20_000 }),
 	]);
 	const response = await offer;
 	z.object({ talk_mode: z.literal("chat") }).parse(

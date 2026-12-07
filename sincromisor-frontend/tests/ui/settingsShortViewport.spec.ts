@@ -39,11 +39,11 @@ for (const route of ["simple-vrm", "vrm360", "looking-glass-vrm"]) {
             await page.goto(`/${route}/`);
             const startup = page.locator("#configurationDialog");
             await expectReachable(startup.getByRole("combobox", { name: "マイク", exact: true }));
-            await expectReachable(startup.getByRole("button", { name: "開始する", exact: true }));
-            await startup.getByRole("button", { name: "詳しい設定", exact: true }).click();
+            await expectReachable(startup.getByRole("button", { name: "開始", exact: true }));
+            await startup.getByRole("button", { name: "詳細設定", exact: true }).click();
             await selectSettingsCategory(startup, "camera");
             await expectReachable(startup.getByRole("combobox", { name: "カメラ", exact: true }));
-            await expectReachable(startup.getByRole("button", { name: "開始する", exact: true }));
+            await expectReachable(startup.getByRole("button", { name: "開始", exact: true }));
             await expectReachable(startup.getByRole("link", { name: "トップへ戻る" }));
             await page.evaluate(async () => {
                 const path = "/app/controller/activeSincroAppController.ts";

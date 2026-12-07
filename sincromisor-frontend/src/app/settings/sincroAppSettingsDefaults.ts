@@ -149,7 +149,7 @@ export const defaultSincroAppStartupSettingsCapabilities: SincroAppStartupSettin
 export const defaultSincroAppDialogUiState: SincroAppDialogUiState = {
     isOpen: false,
     startButtonDisabled: false,
-    startButtonText: "開始する",
+    startButtonText: "開始",
 };
 
 export const defaultSincroAppDialogVrmUiState: SincroAppDialogVrmUiState = {
