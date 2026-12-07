@@ -4,15 +4,16 @@ div#sincroHeaderBox {
         min-height: var(--sincro-header-height, clamp(54px, 7dvh, 74px));
         display: flex;
         align-items: stretch;
-        justify-content: space-between;
+        justify-content: flex-end;
         gap: var(--sincro-main-overlay-gap, 12px);
-        pointer-events: auto;
+        pointer-events: none;
     }
 
     & div#sincroHeaderBox__brand {
         & {
             min-width: 0;
             flex: 1 1 auto;
+            pointer-events: auto;
             display: flex;
             align-items: center;
             gap: clamp(10px, 1vw, 14px);
@@ -68,6 +69,7 @@ div#sincroHeaderBox {
     & div#sincroHeaderBox__toolChrome {
         flex: 0 0 auto;
         min-height: var(--sincro-header-height, clamp(54px, 7dvh, 74px));
+        pointer-events: auto;
         display: flex;
         align-items: center;
         justify-content: center;

@@ -123,16 +123,16 @@ function SincroShellHeader() {
     return (
         <div id="sincroHeaderContainer" ref={headerRef}>
             <div id="sincroHeaderBox">
-                <div id="sincroHeaderBox__brand">
-                    <div className="headerIconBox">
-                        <img className="headerIconBox__icon" src={iconUrl} alt="" />
-                    </div>
-                    <div id="sincroHeaderBox__textGroup">
-                        <div id="sincroHeaderBox__text">
-                            {settings.titleText === "" ? "Sincromisor" : settings.titleText}
+                {settings.titleText.trim() !== "" && (
+                    <div id="sincroHeaderBox__brand">
+                        <div className="headerIconBox">
+                            <img className="headerIconBox__icon" src={iconUrl} alt="" />
+                        </div>
+                        <div id="sincroHeaderBox__textGroup">
+                            <div id="sincroHeaderBox__text">{settings.titleText}</div>
                         </div>
                     </div>
-                </div>
+                )}
                 <div id="sincroHeaderBox__toolChrome">
                     <div id="sincroDebugMenuRoot">
                         <RightToolMenu />

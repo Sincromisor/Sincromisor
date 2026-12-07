@@ -1,6 +1,7 @@
 /** 項目名だけでは分からない調整の目安と制約を、起動前・常設設定の補足で共有する。 */
 export const settingHelp = {
-    titleText: "画面上部に表示する名前です。配信名やキャラクター名などに使えます。",
+    titleText:
+        "画面上部に表示する名前です。空欄にすると、アイコンを含むタイトルバーが非表示になります。",
     enableVenueNoiseMode: "周囲の雑音を拾いにくくします。",
     forceSincroPoseTracking:
         "低性能端末でのデバッグ用です。姿勢推論が遅くても face-only へ自動降格せず、PoseLandmarker の出力を観測し続けます。",

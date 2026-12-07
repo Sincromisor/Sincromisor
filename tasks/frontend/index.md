@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 97 件）
+## タスク一覧（自動生成 / 全 98 件）
 
-### done（完了） — 96 件
+### done（完了） — 97 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -104,6 +104,7 @@
 | [task-261207032303-sincro-chat-utterance-merge](./task-261207032303-sincro-chat-utterance-merge/task.md)               | sincroモードの認識文とキャラクター発話を一つの表示項目にまとめる          | ✅ PASS | —                                                                                                                              |
 | [task-261207032307-sincro-character-bubble-display](./task-261207032307-sincro-character-bubble-display/task.md)       | sincroモードの認識途中からキャラクターの吹き出しだけを表示する            | ✅ PASS | `task-261207032303-sincro-chat-utterance-merge`                                                                                |
 | [task-261208013421-startup-menu-focus-labels](./task-261208013421-startup-menu-focus-labels/task.md)                   | 開始前メニューの初期フォーカスと機器更新の表示を整える                    | ✅ PASS | —                                                                                                                              |
+| [task-261208014306-hide-empty-title-bar](./task-261208014306-hide-empty-title-bar/task.md)                             | タイトルが空欄のときにタイトルバーを非表示にする                          | ✅ PASS | —                                                                                                                              |
 
 ### superseded（廃止） — 1 件
 
