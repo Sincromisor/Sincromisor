@@ -1,0 +1,7 @@
+{
+    "version": 1,
+    "id": "lakeside-room",
+    "label": "湖畔の部屋",
+    "lighting": "room",
+    "art": { "kind": "image", "image": "room.webp" }
+}
