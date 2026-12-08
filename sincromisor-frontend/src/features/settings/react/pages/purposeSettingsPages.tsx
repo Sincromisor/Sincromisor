@@ -131,8 +131,8 @@ function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
                 ))}
                 {Array.from(entries, ([id, pkg]) => (
                     <option key={id} value={id}>
-                        {pkg.manifest.label}（
-                        {parsePackageKey(id)?.source === "local" ? "個人" : "配布"}）
+                        {pkg.manifest.label}
+                        {parsePackageKey(id)?.source === "local" ? "（個人）" : ""}
                     </option>
                 ))}
             </SettingsSelect>
