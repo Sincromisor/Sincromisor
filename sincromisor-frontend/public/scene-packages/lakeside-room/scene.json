@@ -2,6 +2,81 @@
     "version": 1,
     "id": "lakeside-room",
     "label": "湖畔の部屋",
-    "lighting": "room",
-    "art": { "kind": "image", "image": "room.webp" }
+    "art": {
+        "kind": "window",
+        "months": [
+            "lake-01.webp",
+            "lake-02.webp",
+            "lake-03.webp",
+            "lake-04.webp",
+            "lake-05.webp",
+            "lake-06.webp",
+            "lake-07.webp",
+            "lake-08.webp",
+            "lake-09.webp",
+            "lake-10.webp",
+            "lake-11.webp",
+            "lake-12.webp"
+        ],
+        "aspect": 1.7768331562167907,
+        "anchor": 0.5,
+        "inset": [0.1583422, 0.3181818, 0.4325186, 0.111244],
+        "rain": "rain.webp",
+        "snow": "snow.webp",
+        "room": {
+            "rich": "room.webp",
+            "light": "room-small.webp"
+        },
+        "sunlight": [
+            {
+                "angle": 32,
+                "image": {
+                    "rich": "sun-low.webp",
+                    "light": "sun-low-small.webp"
+                }
+            },
+            {
+                "angle": 48,
+                "image": {
+                    "rich": "sun-mid.webp",
+                    "light": "sun-mid-small.webp"
+                }
+            },
+            {
+                "angle": 74,
+                "image": {
+                    "rich": "sun-high.webp",
+                    "light": "sun-high-small.webp"
+                }
+            }
+        ],
+        "timeline": [
+            {
+                "from": "sunrise-15m",
+                "to": "sunrise+45m",
+                "fadeIn": 60,
+                "fadeOut": 75,
+                "room": {
+                    "rich": "dawn.webp",
+                    "light": "dawn-small.webp"
+                },
+                "sky": "sky-dawn.webp",
+                "brightnessOffset": 0.15,
+                "lampOffset": -0.1
+            },
+            {
+                "from": "sunset-35m",
+                "to": "sunset+18m",
+                "fadeIn": 80,
+                "fadeOut": 57,
+                "room": {
+                    "rich": "sunset.webp",
+                    "light": "sunset-small.webp"
+                },
+                "sky": "sky-sunset.webp",
+                "brightnessOffset": 0.15,
+                "lampOffset": -0.08
+            }
+        ]
+    }
 }
