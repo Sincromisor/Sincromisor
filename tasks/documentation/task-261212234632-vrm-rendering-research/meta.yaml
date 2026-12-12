@@ -1,0 +1,13 @@
+id: task-261212234632-vrm-rendering-research
+title: 3D描画基盤の刷新案と同梱VRMの比較結果を調査報告にまとめる
+category: documentation
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-12
+closed_at: 2026-12-12
+legacy_ids: []
