@@ -1,13 +1,18 @@
 import type { VRM } from "@pixiv/three-vrm";
-import {
-    type Box3,
-    type DirectionalLight,
-    type Material,
-    Mesh,
-    type Scene,
-    Vector3,
-    type WebGLRenderer,
-} from "three";
+import { MToonNodeMaterial } from "@pixiv/three-vrm/nodes";
+import { type Box3, type DirectionalLight, type Material, Mesh, type Scene, Vector3 } from "three";
+
+/** 上半身落ち影の有効化に必要な描画器の最小インターフェース。新旧描画器の両方を受け入れる。 */
+export type UpperBodyShadowRenderer = {
+    shadowMap: { enabled: boolean };
+    readonly isWebGPURenderer?: boolean;
+};
+
+/**
+ * `MToonNodeMaterial`（three-vrm #1912）では影が作者の陰色ではなく環境光側へ強く落ちるため、
+ * `WebGPURenderer` 経路ではシャドウ強度を抑えて従来の落ち影の濃さへ近づける。
+ */
+const NODE_MATERIAL_SHADOW_INTENSITY = 0.55;
 
 const clothingNames = new Set([
     "tops",
@@ -45,14 +50,16 @@ export class VrmUpperBodyShadows {
     private readonly center = new Vector3();
     private height = 0;
     private enabled = false;
+    private readonly originalShadowIntensity: number;
     private readonly original = new Map<Mesh, { castShadow: boolean; receiveShadow: boolean }>();
 
     constructor(
         private readonly light: DirectionalLight,
         private readonly scene: Scene,
-        private readonly renderer: WebGLRenderer,
+        private readonly renderer: UpperBodyShadowRenderer,
     ) {
         light.castShadow = false;
+        this.originalShadowIntensity = light.shadow.intensity;
     }
 
     /** 採用したモデルの胸を影の中心にする。交換前のモデルへの参照はここで手放す。 */
@@ -82,6 +89,7 @@ export class VrmUpperBodyShadows {
         } else {
             this.restoreMeshes();
             this.renderer.shadowMap.enabled = false;
+            this.light.shadow.intensity = this.originalShadowIntensity;
             this.light.target.removeFromParent();
             this.light.target.position.set(0, 0, 0);
             this.light.target.updateMatrixWorld();
@@ -127,6 +135,12 @@ export class VrmUpperBodyShadows {
             far: height * 4,
         });
         light.shadow.camera.updateProjectionMatrix();
+        const usesNodeMaterial =
+            this.renderer.isWebGPURenderer === true ||
+            (vrm.materials?.some((material) => material instanceof MToonNodeMaterial) ?? false);
+        light.shadow.intensity = usesNodeMaterial
+            ? NODE_MATERIAL_SHADOW_INTENSITY
+            : this.originalShadowIntensity;
         light.shadow.normalBias = height * 0.001;
         light.shadow.bias = -0.0001;
         this.renderer.shadowMap.enabled = true;
