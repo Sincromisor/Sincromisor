@@ -1,13 +1,13 @@
 id: task-261212131755-blend-overlapping-window-phases
 title: 窓辺の時間帯が重なる場合の画像選択と合成の上限を明記する
 category: frontend
-status: open
+status: done
 depends_on: []
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-12-12
-closed_at: null
+closed_at: 2026-12-12
 legacy_ids: []
