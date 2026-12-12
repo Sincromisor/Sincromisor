@@ -65,6 +65,7 @@ export function createDefaultBehaviorPoseMotionSnapshot(): SincroPoseMotionSnaps
 
 export function createDefaultBehaviorAiSpeechSnapshot(): CharacterBehaviorAiSpeechSnapshot {
     return {
+        sessionGeneration: 0,
         isSpeaking: false,
         currentLengthSeconds: 0,
         beatId: 0,

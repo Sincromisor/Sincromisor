@@ -3,6 +3,15 @@ import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
 
 type EmotionPreset = "neutral" | "relaxed" | "happy" | "sad" | "angry" | "surprised";
 
+// 本文の表情コードに対応するVRM標準表情と強さ。未指定・未知のコードでは表情を解除する。
+const emotions = new Map<number, { preset: EmotionPreset; intensity: number }>([
+    [1, { preset: "relaxed", intensity: 0.28 }],
+    [2, { preset: "sad", intensity: 0.32 }],
+    [3, { preset: "angry", intensity: 0.38 }],
+    [4, { preset: "happy", intensity: 0.34 }],
+    [5, { preset: "surprised", intensity: 0.46 }],
+]);
+
 type EmotionPlaybackOptions = {
     preset: EmotionPreset;
     intensity: number;
@@ -28,6 +37,7 @@ type ExpressionWithMutableBinds = ExpressionWithBinds & {
 //   口表現との干渉を最小化する（完全分離ではなく、汎用性重視の折衷）
 export class FaceEmotionController {
     private readonly expressionManager: VRMExpressionManager;
+    private sessionGeneration = 0;
     private handledMessageId: string | undefined;
     private neutralizedSpeechId: number | undefined;
     private activeEmotion:
@@ -64,6 +74,14 @@ export class FaceEmotionController {
 
     // 感情表情も CharacterBehaviorSnapshot を正本にし、text_ch/telop_ch の順序差を状態層へ閉じ込める。
     update(snapshot: CharacterBehaviorSnapshot): void {
+        if (this.sessionGeneration !== snapshot.aiSpeech.sessionGeneration) {
+            // 本文の再送判定と再生中の表情は同じ接続の中だけで有効。
+            this.sessionGeneration = snapshot.aiSpeech.sessionGeneration;
+            this.handledMessageId = undefined;
+            this.neutralizedSpeechId = undefined;
+            this.activeEmotion = undefined;
+            this.setEmotionPresetValues("neutral", 0);
+        }
         if (!snapshot.motionPolicy.allowAiEmotion) {
             this.activeEmotion = undefined;
             this.setEmotionPresetValues("neutral", 0.0);
@@ -105,8 +123,7 @@ export class FaceEmotionController {
         this.handledMessageId = msg.message_id;
 
         const code = typeof msg.expression_code === "number" ? msg.expression_code : 0;
-        const preset = this.mapExpressionCode(code);
-        const intensity = this.defaultIntensity(code);
+        const { preset, intensity } = emotions.get(code) ?? { preset: "neutral", intensity: 0 };
         const holdMs = code === 5 ? 700 : 2200;
         const transitionMs = code === 5 ? 120 : 180;
         const expression = this.expressionManager.getExpression(preset) ?? undefined;
@@ -118,40 +135,6 @@ export class FaceEmotionController {
         );
         this.playEmotion({ preset, intensity, holdMs, transitionMs, nowMs: snapshot.nowMs });
         this.updateEmotionAnimation(snapshot.nowMs);
-    }
-
-    private mapExpressionCode(code: number): EmotionPreset {
-        switch (code) {
-            case 1:
-                return "relaxed";
-            case 2:
-                return "sad";
-            case 3:
-                return "angry";
-            case 4:
-                return "happy";
-            case 5:
-                return "surprised";
-            default:
-                return "neutral";
-        }
-    }
-
-    private defaultIntensity(code: number): number {
-        switch (code) {
-            case 1:
-                return 0.28;
-            case 2:
-                return 0.32;
-            case 3:
-                return 0.38;
-            case 4:
-                return 0.34;
-            case 5:
-                return 0.46;
-            default:
-                return 0.0;
-        }
     }
 
     private playEmotion({

@@ -71,6 +71,7 @@ export class TalkManager {
     beginSession(): void {
         this.sessionGeneration += 1;
         this.currentTelopChannelMessage = undefined;
+        this.emitEvent({ type: "session_started", generation: this.sessionGeneration });
     }
 
     /** telop_chの受信から口形同期と件数制限付き文字列を更新し、全文保持せず購読者へ通知する。 */

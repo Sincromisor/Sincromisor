@@ -57,6 +57,8 @@ export type CharacterBehaviorGazeSnapshot = {
 };
 
 export type CharacterBehaviorAiSpeechSnapshot = {
+    /** 接続ごとに再利用される発話IDやメッセージIDを描画側で区別する。 */
+    sessionGeneration: number;
     isSpeaking: boolean;
     speechId?: number;
     currentMoraId?: number;

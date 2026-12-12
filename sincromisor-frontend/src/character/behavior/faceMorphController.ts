@@ -43,6 +43,7 @@ export class FaceMorphController {
     private readonly expressionManager: VRMExpressionManager;
     private readonly weights = new Map<MouthPreset, number>();
     private readonly velocities = new Map<MouthPreset, number>();
+    private sessionGeneration = 0;
     private moraId?: number;
     private target?: MouthPreset;
     private sameVowelContinuation = false;
@@ -66,6 +67,11 @@ export class FaceMorphController {
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         const dtMs = this.advanceClock(snapshot.nowMs);
         const speech = snapshot.aiSpeech;
+        if (this.sessionGeneration !== speech.sessionGeneration) {
+            // 同じ描画フレームで次の発話が始まっても長音としてつなげない。重みと速度は維持する。
+            this.sessionGeneration = speech.sessionGeneration;
+            this.clearMoraState();
+        }
         if (
             snapshot.motionPolicy.allowAiLipSync &&
             speech.isSpeaking &&

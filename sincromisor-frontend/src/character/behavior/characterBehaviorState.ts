@@ -286,6 +286,16 @@ export class CharacterBehaviorState {
 
     private applyTalkManagerEvent(event: TalkManagerEvent): void {
         const nowMs = performance.now();
+        if (event.type === "session_started") {
+            // 継続通知や本文より先に来たモーラから、前の接続の母音や表情を復元させない。
+            this.expressionCodeBySpeechId.clear();
+            this.replyWaitStartedAtMs = undefined;
+            this.aiSpeech = {
+                ...createDefaultBehaviorAiSpeechSnapshot(),
+                sessionGeneration: event.generation,
+            };
+            return;
+        }
         if (event.type === "text_channel_message") {
             this.applyTextChannelMessage(event.message, nowMs);
             return;
