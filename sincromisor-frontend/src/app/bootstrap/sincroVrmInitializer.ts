@@ -225,9 +225,7 @@ export class SincroVRMInitializer {
             preparePortrait: this.preparePortrait,
             indoorScene: true,
             enableInitialUpperBodyFraming: true,
-            rendererMode: "webgpu",
             rendererPage: "simple-vrm",
-            materialMode: "node",
             forceWebGL: readVrmRendererForceWebGlOverride(),
         });
         return vrmScene;

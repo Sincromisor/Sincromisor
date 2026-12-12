@@ -1,9 +1,8 @@
-import { type Camera, type Scene, type Vector2, WebGLRenderer } from "three";
+import type { Camera, Scene, Vector2, WebGLRenderer } from "three";
 import { VRButton } from "three/addons/webxr/VRButton.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import type { VRMDiagnostics } from "../vrmCharacter/vrmDiagnostics";
-import type { VrmMaterialMode } from "../vrmCharacter/vrmModelLoader";
 import type { PrepareVrmPortrait } from "../vrmCharacter/vrmPortraitImage";
 import {
     createWebGpuVrmRenderer,
@@ -13,8 +12,8 @@ import {
 } from "./vrmRendererBackend";
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
 
-/** VRMScene が新旧描画器を同じ手順で扱うための共通型。移行完了後に WebGPURenderer へ一本化する。 */
-export type VrmSceneRenderer = WebGLRenderer | WebGPURenderer;
+/** VRMScene が使用する統一描画器型。 */
+export type VrmSceneRenderer = WebGPURenderer;
 
 /** ページの配置先とVRM設定。診断通知先はキャラクター管理へそのまま渡す。 */
 export type VRMSceneOptions = {
@@ -30,11 +29,8 @@ export type VRMSceneOptions = {
     preparePortrait?: PrepareVrmPortrait;
     loadSignal?: AbortSignal;
     enableInitialUpperBodyFraming?: boolean;
-    /** 移行期間中の描画器選択。未指定時は現行の legacy を保つ。 */
-    rendererMode?: "legacy" | "webgpu";
     rendererPage?: VrmRendererPageKind;
     forceWebGL?: boolean;
-    materialMode?: VrmMaterialMode;
     /** 単体試験で非同期描画器初期化を制御するための任意のDI口。 */
     createWebGpuRenderer?: (options: Parameters<typeof createWebGpuVrmRenderer>[0]) => Promise<{
         renderer: RenderableSceneRenderer;
@@ -42,20 +38,6 @@ export type VRMSceneOptions = {
         actualBackend: VrmRendererActualBackend;
     }>;
 };
-
-/** 移行期間中のレガシー WebGLRenderer を現行寸法・ピクセル比で同期生成する。 */
-export function createLegacySceneRenderer(canvasRoot: HTMLDivElement): {
-    renderer: WebGLRenderer;
-    backend: VrmRenderBackendKind;
-} {
-    const renderer = new WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setSize(
-        positiveDimensionOrDefault(canvasRoot.clientWidth, window.innerWidth),
-        positiveDimensionOrDefault(canvasRoot.clientHeight, window.innerHeight),
-    );
-    renderer.setPixelRatio(window.devicePixelRatio);
-    return { renderer, backend: resolveSceneRendererBackend(renderer) };
-}
 
 /** 非同期の WebGPURenderer を生成・初期化し、完了時に描画器と実バックエンドを返す。 */
 export async function initSceneWebGpuRenderer(options: VRMSceneOptions): Promise<{

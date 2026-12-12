@@ -67,9 +67,7 @@ export class MotionDebugSceneRuntime {
             characterControlLayer: params.characterControlLayer,
             vrmUrl: params.vrmUrl,
             xrMode: false,
-            rendererMode: "webgpu",
             rendererPage: "motion-debug",
-            materialMode: "node",
             forceWebGL: params.forceWebGL ?? readVrmRendererForceWebGlOverride(),
             createWebGpuRenderer: params.createWebGpuRenderer,
         });

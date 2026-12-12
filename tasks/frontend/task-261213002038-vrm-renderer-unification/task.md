@@ -14,9 +14,17 @@
 
 ## 完了条件
 
-- [ ] VRMの各ページと顔撮影が`WebGPURenderer`と対応する材質を使う。製品側に移行専用の従来の`WebGLRenderer`生成や旧材質判定を残さない。新描画器のWebGL 2対応とXR互換処理は維持する。
-- [ ] 共通の選択処理を各入口が利用し、通常経路、OBS、XRの選択条件を[キャラクター設計](../../../documents/design/frontend/character/overview.md)と[ページ構成](../../../documents/design/frontend/pages.md)から確認できる。
+- [x] VRMの各ページと顔撮影が`WebGPURenderer`と対応する材質を使う。製品側に移行専用の従来の`WebGLRenderer`生成や旧材質判定を残さない。新描画器のWebGL 2対応とXR互換処理は維持する。
+- [x] 共通の選択処理を各入口が利用し、通常経路、OBS、XRの選択条件を[キャラクター設計](../../../documents/design/frontend/character/overview.md)と[ページ構成](../../../documents/design/frontend/pages.md)から確認できる。
 
 ## 確認方法
 
 フロントエンドの旧描画器・材質の直接参照を検索し、残った参照の用途を確認する。型検査を含む本番ビルドと該当する入口・材質・XRの試験を通す。実機別の評価をここで繰り返さない。
+
+## 実施結果
+
+- `vrmScene.ts`・`vrmSceneRendererLifecycle.ts` から `createLegacySceneRenderer` と `rendererMode` / `materialMode` 分岐を撤去し、`VrmSceneRenderer` を `WebGPURenderer` に一本化した。
+- `vrmModelLoader.ts`・`vrmCharacterManager.ts`・`vrmFaceShading.ts`・`vrmFacePortrait.ts` から旧 `MToonMaterial` 判定と旧 `WebGLRenderer` 生成分岐を撤去し、全ページおよび顔アイコン撮影を `WebGPURenderer` + `MToonNodeMaterial` に統一した。`forceWebGL: true` 選択および `lookingGlassXrBaseLayer.ts` は維持している。
+- `sincroVrmInitializer.ts`・`sincroLookingGlassVrmInitializer.ts`・`sincroVrm360Initializer.ts`・`motionDebugSceneRuntime.ts` の移行時指定を削除し、`documents/design/frontend/pages.md` と `documents/design/frontend/character/overview.md` へ統一後の構成と選択条件を反映した。
+- 検索により製品コードに残る `WebGLRenderer` 参照が `VRButton.createButton` 境界の型注釈のみであること、旧 `MToonMaterial` の直接参照が 0 件であることを確認した。
+- 単体試験 23 ファイル（81/81 PASS、あわせて `vrmDiagnostics.test.ts` の `prepareCandidateScene` 追従と `VRMCharacterManager` の `Object.create` 試験互換を修正）、`tasks:check:frontend-structure`、`npm --prefix sincromisor-frontend run build`（`vendor_three` チャンクも約 193 kB 削減）を通過した。

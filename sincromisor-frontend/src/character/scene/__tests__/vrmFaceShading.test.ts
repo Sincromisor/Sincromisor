@@ -1,9 +1,9 @@
-import { MToonMaterial, type VRM } from "@pixiv/three-vrm";
+import type { VRM } from "@pixiv/three-vrm";
 import { MToonNodeMaterial } from "@pixiv/three-vrm/nodes";
 import { describe, expect, it } from "vitest";
 import { VrmFaceShading } from "../vrmFaceShading";
 
-function makeModel(materials: Array<MToonMaterial | MToonNodeMaterial>): VRM {
+function makeModel(materials: MToonNodeMaterial[]): VRM {
     // reason: 顔陰影の適用対象（materials 配列）だけを検証するための最小ダミーVRM。
     return { materials } as unknown as VRM;
 }
@@ -43,16 +43,5 @@ describe("VrmFaceShading with MToonNodeMaterial", () => {
         shading.setScale(1);
         expect(nextFaceSkin.shadingToonyFactor).toBeCloseTo(0.75, 5);
         expect(faceSkin.shadingToonyFactor).toBeCloseTo(0.9, 5);
-    });
-
-    it("移行期間中は従来の MToonMaterial でも同じ陰影調整を維持する", () => {
-        const legacyFace = new MToonMaterial({ name: "Face_00_SKIN" });
-        legacyFace.shadingToonyFactor = 0.8;
-        const shading = new VrmFaceShading();
-        shading.setModel(makeModel([legacyFace]));
-        shading.setScale(0.4);
-        expect(legacyFace.shadingToonyFactor).toBeCloseTo(0.32, 5);
-        shading.setScale(1);
-        expect(legacyFace.shadingToonyFactor).toBeCloseTo(0.8, 5);
     });
 });

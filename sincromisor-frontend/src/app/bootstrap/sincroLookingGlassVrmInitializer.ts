@@ -23,9 +23,7 @@ export class SincroLookingGlassVRMInitializer extends SincroVRMInitializer {
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: true,
             preparePortrait: this.preparePortrait,
-            rendererMode: "webgpu",
             rendererPage: "looking-glass-vrm",
-            materialMode: "node",
         });
         vrmScene.enableLookingGlassStartButton();
         return vrmScene;

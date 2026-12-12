@@ -1,6 +1,6 @@
-import type { WebGLRenderer } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetLookingGlassPolyfillActivatedForTests } from "../lookingGlassPolyfillLifecycle";
+import type { LookingGlassXrRenderer } from "../lookingGlassVrButtonBridge";
 import type { LookingGlassStateEventDetail } from "../lookingGlassWebXrState";
 import { isLookingGlassXrSession } from "../lookingGlassXrBaseLayer";
 import { LookingGlassXRController } from "../lookingGlassXrController";
@@ -44,7 +44,7 @@ function setup() {
         domElement: { style: { display: "" } },
     };
     // reason: Three.jsの描画器とXRセッション取得境界だけを置き換え、開始・停止の実装はそのまま使う。
-    const controller = new LookingGlassXRController(renderer as unknown as WebGLRenderer);
+    const controller = new LookingGlassXRController(renderer as unknown as LookingGlassXrRenderer);
     return { controller, renderer, states, requestSession, isSessionSupported };
 }
 
@@ -252,7 +252,9 @@ describe("Looking Glassの開始と停止", () => {
             },
             domElement: { style: { display: "" } },
         };
-        const controller = new LookingGlassXRController(renderer as unknown as WebGLRenderer);
+        const controller = new LookingGlassXRController(
+            renderer as unknown as LookingGlassXrRenderer,
+        );
 
         await controller.start();
         expect(requestSession).not.toHaveBeenCalled();

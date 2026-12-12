@@ -210,7 +210,6 @@ describe("VRMScene 非同期初期化と開始・破棄", () => {
                 canvasRoot: root,
                 characterControlLayer: root,
                 vrmUrl: "model.vrm",
-                rendererMode: "webgpu",
                 createWebGpuRenderer: () => rendererDeferred.promise,
             });
 
@@ -277,7 +276,6 @@ describe("VRMScene 非同期初期化と開始・破棄", () => {
             canvasRoot: root1,
             characterControlLayer: root1,
             vrmUrl: "a.vrm",
-            rendererMode: "webgpu",
             createWebGpuRenderer: () => initDeferred.promise,
         });
         scene1.start();
@@ -301,7 +299,6 @@ describe("VRMScene 非同期初期化と開始・破棄", () => {
             canvasRoot: root2,
             characterControlLayer: root2,
             vrmUrl: "b.vrm",
-            rendererMode: "webgpu",
             createWebGpuRenderer: async () => ({
                 renderer: loopFake.renderer,
                 selection: { forceWebGL: false, reason: "auto" },
@@ -329,7 +326,6 @@ describe("VRMScene 非同期初期化と開始・破棄", () => {
             canvasRoot: root,
             characterControlLayer: root,
             vrmUrl: "fail-loop.vrm",
-            rendererMode: "webgpu",
             createWebGpuRenderer: async () => ({
                 renderer: loopFake.renderer,
                 selection: { forceWebGL: false, reason: "auto" },

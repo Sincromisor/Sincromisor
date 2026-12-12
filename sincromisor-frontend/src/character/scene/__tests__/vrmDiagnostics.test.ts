@@ -26,9 +26,15 @@ it("3ページの診断引数と独立ページの診断保存先を接続する
     const start = vi.fn();
     vi.mocked(VRMScene).mockImplementation(function () {
         Object.assign(this, {
+            ready: Promise.resolve(),
+            actualBackend: "webgl2",
             start,
+            dispose: vi.fn(),
             enableLookingGlassStartButton: vi.fn(),
             setSincroPoseRetargetConfig: vi.fn(),
+            setConversationScene: vi.fn(),
+            setCharacterVisible: vi.fn(),
+            setCharacterMotionTuning: vi.fn(),
         });
         return this;
     });
@@ -46,7 +52,7 @@ it("3ページの診断引数と独立ページの診断保存先を接続する
             },
             syncSceneRuntimeSettings: vi.fn(),
         });
-        initializer.initializeSincroScene();
+        initializer.prepareCandidateScene();
         expect(VRMScene).toHaveBeenLastCalledWith(expect.objectContaining({ diagnostics }));
     }
     const debug = DebugConsoleManager.getManager();

@@ -5,7 +5,7 @@
  * 置き換わった後）だけキャプチャ段階でクリックを横取りし、未識別のセッション生成と多重開始を防ぐ。
  */
 
-/** Looking Glass XR 制御が描画器へ要求する最小インタフェース（WebGPURenderer / WebGLRenderer 共通）。 */
+/** Looking Glass XR 制御が描画器へ要求する最小インタフェース（WebGPURenderer 互換）。 */
 export type LookingGlassXrRenderer = {
     domElement: HTMLCanvasElement;
     xr: {

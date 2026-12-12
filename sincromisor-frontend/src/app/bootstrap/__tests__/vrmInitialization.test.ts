@@ -184,8 +184,6 @@ it("実際の3ページ入口で設定確定後に手動・OBS開始し、再開
                 expect.objectContaining({
                     ...roots,
                     xrMode: !page.startsWith("simple"),
-                    rendererMode: "webgpu",
-                    materialMode: "node",
                     rendererPage: page.startsWith("simple")
                         ? "simple-vrm"
                         : page === "360"
@@ -359,9 +357,7 @@ it("通常画面で試験用の vrmForceWebGL 指定を引き継ぎ、キャラ�
     await vi.waitFor(() => expect(coreStart).toHaveBeenCalledOnce());
     expect(sceneOptions).toHaveBeenLastCalledWith(
         expect.objectContaining({
-            rendererMode: "webgpu",
             rendererPage: "simple-vrm",
-            materialMode: "node",
             forceWebGL: true,
         }),
     );

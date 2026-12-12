@@ -1,19 +1,17 @@
-import { MToonMaterial, type VRM } from "@pixiv/three-vrm";
+import type { VRM } from "@pixiv/three-vrm";
 import { MToonNodeMaterial } from "@pixiv/three-vrm/nodes";
 
-type AdjustableMToonMaterial = MToonMaterial | MToonNodeMaterial;
-
-function isAdjustableFaceSkinMaterial(material: unknown): material is AdjustableMToonMaterial {
+function isAdjustableFaceSkinMaterial(material: unknown): material is MToonNodeMaterial {
     return (
-        (material instanceof MToonMaterial || material instanceof MToonNodeMaterial) &&
+        material instanceof MToonNodeMaterial &&
         !material.isOutline &&
         /(?:^|_)face_\d+_skin\b/i.test(material.name)
     );
 }
 
-/** 顔の肌として区別できる MToon / MToonNodeMaterial だけ、作者が指定した明暗の境界を柔らかくする。 */
+/** 顔の肌として区別できる MToonNodeMaterial だけ、作者が指定した明暗の境界を柔らかくする。 */
 export class VrmFaceShading {
-    private readonly originals = new Map<AdjustableMToonMaterial, number>();
+    private readonly originals = new Map<MToonNodeMaterial, number>();
     private scale = 1;
 
     /** 交換前の材質を復元し、次のモデルには現在のシーンの係数を適用する。 */

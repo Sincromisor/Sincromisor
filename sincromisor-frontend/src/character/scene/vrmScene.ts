@@ -17,7 +17,6 @@ import {
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
 import {
     attachRendererBindings,
-    createLegacySceneRenderer,
     initSceneWebGpuRenderer,
     type RenderableSceneRenderer,
     resizeVrmRenderer,
@@ -71,9 +70,6 @@ export class VRMScene {
         if (options.indoorScene) {
             this.indoorEffects = new VrmIndoorSceneEffects(this.scene, this.vrmLight);
         }
-        const rendererMode = options.rendererMode ?? "legacy";
-        const materialMode =
-            options.materialMode ?? (rendererMode === "webgpu" ? "node" : "standard");
         this.vrmCamera = new VRMCamera(options.characterControlLayer);
         this.vrmCharacterManager = new VRMCharacterManager({
             diagnostics: options.diagnostics,
@@ -83,21 +79,13 @@ export class VRMScene {
             retainVrmUrl: options.retainVrmUrl,
             preparePortrait: options.preparePortrait,
             loadSignal: options.loadSignal,
-            materialMode,
             onModelBounds: this.indoorEffects
                 ? (vrm, bounds) => this.indoorEffects?.fitModel(vrm, bounds)
                 : undefined,
             enableInitialUpperBodyFraming: options.enableInitialUpperBodyFraming,
         });
-        if (rendererMode === "webgpu") {
-            this.indoorEffects?.setConversationScene("room");
-            this.rendererReady = this.initializeWebGpuRenderer(options);
-        } else {
-            const legacy = createLegacySceneRenderer(options.canvasRoot);
-            this.finalizeRenderer(legacy.renderer, legacy.backend);
-            this.indoorEffects?.setConversationScene("room");
-            this.rendererReady = Promise.resolve();
-        }
+        this.indoorEffects?.setConversationScene("room");
+        this.rendererReady = this.initializeWebGpuRenderer(options);
         const disposedPromise = new Promise<never>((_resolve, reject) => {
             this.rejectOnDispose = reject;
         });
@@ -195,7 +183,6 @@ export class VRMScene {
 
     private beginRenderLoop(): Promise<void> {
         if (this.disposed || !this.renderer) return Promise.resolve();
-        if (this.loopRegistration) return this.loopRegistration;
         const registration = startRendererAnimationLoop(
             this.renderer,
             () => this.renderFrame(),

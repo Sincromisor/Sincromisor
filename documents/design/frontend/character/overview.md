@@ -48,7 +48,7 @@
     - `createFingerCurlPoseLayer()`は `SincroHandMotionSnapshot`と `MotionIntentState`、完成版 `AvatarMotionProfile`から指の曲げ用の `semantic`姿勢レイヤーを作る補助処理である。入力は低次元手特徴量とプロファイル対応能力に限定し、MediaPipe未加工のランドマーク、VRM Object3D、元のボーンノードは読まない。
 - `VRMScene`
     - 描画処理、カメラ、照明、サイズ変更、描画ループ、破棄処理を所有する。継続描画は通常・XRとも描画器の `setAnimationLoop` へ予約を委ねる。非同期初期化を行う描画器では、初期化完了まで描画・XR開始・`render: ready` 診断を行わず、破棄後に後着した初期化やループ登録の結果も回収して実行しない。通常起動のみ初期化完了後に即時初回描画し、環境→キャラクター→描画の順序と単発再生の明示時刻を維持する。XR終了後の通常予約もレンダラーが復帰させる。
-    - `simple-vrm`の描画器選択は `vrmRendererBackend.ts` へ集約し、通常はWebGPU優先、OBS（`window.obsstudio` あり）は `forceWebGL: true` のWebGL 2固定とする。実採用バックエンド（`webgpu` / `webgl2`）は `VRMScene.actualBackend`、初期化ログ、および開発・試験用の `window.__SINCRO_VRM_RENDER_METRICS__.getSnapshot().backend` から確認できる。
+    - 全VRMページと顔アイコン撮影は `WebGPURenderer` と `MToonNodeMaterial` へ一本化しており、旧 `WebGLRenderer` / `MToonMaterial` の移行分岐は持たない。描画器選択は `vrmRendererBackend.ts` へ集約し、通常ブラウザーの `simple-vrm` / `motion-debug` はWebGPU優先、OBS（`window.obsstudio` あり）・`looking-glass-vrm`・`vrm360`・顔アイコン撮影（`portrait`）は `forceWebGL: true` のWebGL 2固定とする。実採用バックエンド（`webgpu` / `webgl2`）は `VRMScene.actualBackend`、初期化ログ、および開発・試験用の `window.__SINCRO_VRM_RENDER_METRICS__.getSnapshot().backend` から確認できる。
     - `motion-debug`も `WebGPURenderer`（自動選択、比較用に生成時またはURL/windowフラグで `forceWebGL` 指定可）と `MToonNodeMaterial` を用いる。再生の開始・コマ送りが描画器と初回VRMの準備完了前に呼ばれた場合は、準備完了まで先頭フレームを欠落させず待機し、準備完了後に保存済み `mediaTimeMs` をそのまま渡して描画する。待機中の停止・入力切替時は古い再生を取り消し、初期化失敗は画面状態 `error` へ通知して未処理拒否を残さない。
 - `VRMCharacterManager`
     - VRM読み込み、制御処理初期化、毎フレーム更新を持つ。表情ログは任意の `onEmotionLog`を表情制御へ渡し、アプリとmotion-debugの入口が既存テキストログへ接続する。

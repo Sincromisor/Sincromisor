@@ -24,9 +24,7 @@ export class SincroVRM360Initializer extends SincroVRMInitializer {
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: true,
             preparePortrait: this.preparePortrait,
-            rendererMode: "webgpu",
             rendererPage: "vrm360",
-            materialMode: "node",
         });
         // VRM1.0系から Looking Glass を起動する入口。Babylon legacy を経由しない。
         vrmScene.enableLookingGlassStartButton();

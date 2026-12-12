@@ -4,18 +4,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 7 件 / blocked 3 件）
+## 進行中タスク（open 6 件 / blocked 3 件）
 
-### open（未完） — 7 件
+### open（未完） — 6 件
 
 | カテゴリ                        | タスク                                                                                                                  | タイトル                                                   | 依存状況                                                  |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------- |
 | [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-device](./frontend/task-261213002027-vrm-webgpu-device/task.md)                           | 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する    | 解決済み（着手可）                                        |
 | [frontend](./frontend/index.md) | [task-261213002028-vrm-webgpu-lkg-device](./frontend/task-261213002028-vrm-webgpu-lkg-device/task.md)                   | Looking Glass実機で専用画面と360度動画の立体表示を確認する | 解決済み（着手可）                                        |
 | [frontend](./frontend/index.md) | [task-261213002028-vrm-webgpu-obs](./frontend/task-261213002028-vrm-webgpu-obs/task.md)                                 | OBSのブラウザーソースで透過描画と再開を確認する            | 解決済み（着手可）                                        |
-| [frontend](./frontend/index.md) | [task-261213002038-vrm-renderer-unification](./frontend/task-261213002038-vrm-renderer-unification/task.md)             | 全VRM画面の移行後に旧描画器の分岐を撤去する                | 解決済み（着手可）                                        |
-| [frontend](./frontend/index.md) | [task-261213002053-vrm-renderer-loss-recovery](./frontend/task-261213002053-vrm-renderer-loss-recovery/task.md)         | 描画デバイス喪失後のVRM表示の復旧と再試行を整える          | `task-261213002038-vrm-renderer-unification` (open)       |
-| [frontend](./frontend/index.md) | [task-261213004354-vrm-render-resolution-and-idle](./frontend/task-261213004354-vrm-render-resolution-and-idle/task.md) | 3D描画の内部解像度上限と非表示時の更新停止を導入する       | `task-261213002038-vrm-renderer-unification` (open)       |
+| [frontend](./frontend/index.md) | [task-261213002053-vrm-renderer-loss-recovery](./frontend/task-261213002053-vrm-renderer-loss-recovery/task.md)         | 描画デバイス喪失後のVRM表示の復旧と再試行を整える          | 解決済み（着手可）                                        |
+| [frontend](./frontend/index.md) | [task-261213004354-vrm-render-resolution-and-idle](./frontend/task-261213004354-vrm-render-resolution-and-idle/task.md) | 3D描画の内部解像度上限と非表示時の更新停止を導入する       | 解決済み（着手可）                                        |
 | [frontend](./frontend/index.md) | [task-261213004402-vrm-adaptive-quality-control](./frontend/task-261213004402-vrm-adaptive-quality-control/task.md)     | 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する | `task-261213004354-vrm-render-resolution-and-idle` (open) |
 
 ### blocked（停止中） — 3 件
@@ -38,7 +37,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 47   | 47   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 7    | 0      | 117  | 125  |
+| [frontend](./frontend/index.md)                                             | 6    | 0      | 118  | 125  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 70   | 70   |

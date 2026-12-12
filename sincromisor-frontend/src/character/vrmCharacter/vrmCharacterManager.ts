@@ -40,7 +40,7 @@ import {
 } from "./normalizedPoseWriter";
 import type { VRMDiagnostics } from "./vrmDiagnostics";
 import { applyInitialUpperBodyFraming } from "./vrmInitialUpperBodyFraming";
-import { loadVrmModel, type VrmMaterialMode } from "./vrmModelLoader";
+import { loadVrmModel } from "./vrmModelLoader";
 import { createVrmModelRuntime } from "./vrmModelRuntime";
 import { getVrmPortrait, type PrepareVrmPortrait } from "./vrmPortraitImage";
 
@@ -54,7 +54,6 @@ export type VRMCharacterManagerOptions = {
     retainVrmUrl?: (url: string) => () => void;
     preparePortrait?: PrepareVrmPortrait;
     loadSignal?: AbortSignal;
-    materialMode?: VrmMaterialMode;
     enableInitialUpperBodyFraming?: boolean;
     /** 採用するモデルとワールド座標の境界を床影の配置へ通知する。 */
     onModelBounds?: (vrm: VRM, bounds: Box3) => void;
@@ -82,7 +81,7 @@ export class VRMCharacterManager {
     public characterPosition: Vector3 = new Vector3(0, 0, 0);
     private defaultPosition: Vector3 = new Vector3(0, 0, 0);
     /** 毎フレームの腰位置計算で一時 Vector3 を割り当てないための再利用領域。 */
-    private readonly hipsBasePosition = new Vector3(0, 0, 0);
+    private hipsBasePosition: Vector3 = new Vector3(0, 0, 0);
     private rootBone?: Object3D;
     private readonly behaviorState: CharacterBehaviorState;
     private readonly sincroFaceRetargeter = new SincroFaceRetargeter();
@@ -103,7 +102,6 @@ export class VRMCharacterManager {
     private readonly enableInitialUpperBodyFraming: boolean;
     private visible: boolean = true;
     private readonly retainVrmUrl?: (url: string) => () => void;
-    private readonly materialMode: VrmMaterialMode;
     private disposed = false;
     private loadGeneration = 0;
     private activeUrl?: string;
@@ -116,7 +114,6 @@ export class VRMCharacterManager {
         this.vrmCamera = options.vrmCamera;
         this.preparePortrait = options.preparePortrait;
         this.retainVrmUrl = options.retainVrmUrl;
-        this.materialMode = options.materialMode ?? "standard";
         this.enableInitialUpperBodyFraming = options.enableInitialUpperBodyFraming ?? false;
         this.onModelBounds = options.onModelBounds;
         this.behaviorState = CharacterBehaviorState.getManager();
@@ -139,7 +136,7 @@ export class VRMCharacterManager {
         let gltf: GLTF | undefined;
         let adopted = false;
         try {
-            gltf = await loadVrmModel(url, { materialMode: this.materialMode });
+            gltf = await loadVrmModel(url);
             if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
             const candidate: unknown = gltf.userData.vrm;
             if (!isLoadedVrm(candidate))
@@ -307,6 +304,7 @@ export class VRMCharacterManager {
         this.legBoneController?.update(this.motionElapsedSeconds);
         this.vrm?.update(deltaSeconds);
         if (this.rootBone) {
+            if (!this.hipsBasePosition) this.hipsBasePosition = new Vector3();
             this.hipsBasePosition.copy(this.defaultPosition).add(this.characterPosition);
             this.rootBone.position.copy(this.hipsBasePosition);
             this.rootStabilizer?.update(this.hipsBasePosition);
