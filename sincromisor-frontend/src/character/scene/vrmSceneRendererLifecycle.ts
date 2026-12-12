@@ -166,6 +166,10 @@ export function mountStandardVrButton(
     renderer.xr.enabled = true;
     void checkWebXrSupport(xrSessionMode);
     return () => {
+        const activeSession = renderer.xr.getSession?.();
+        if (activeSession) {
+            void activeSession.end().catch(() => undefined);
+        }
         renderer.xr.enabled = false;
         button.remove();
     };
@@ -195,7 +199,12 @@ export function startRendererAnimationLoop(
 /** `VrmSceneRenderer` の最小テスト互換用インタフェース判定（`render` と `setAnimationLoop`）。 */
 export type RenderableSceneRenderer = {
     domElement: HTMLCanvasElement;
-    xr: { enabled: boolean; isPresenting?: boolean };
+    xr: {
+        enabled: boolean;
+        isPresenting?: boolean;
+        getSession?: () => XRSession | null;
+        setSession?: (session: XRSession) => Promise<void>;
+    };
     shadowMap: { enabled: boolean };
     outputColorSpace: string;
     info?: { render?: { calls?: number; drawCalls?: number; triangles?: number } };

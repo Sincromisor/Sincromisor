@@ -1,5 +1,4 @@
 import { LookingGlassConfig } from "@lookingglass/webxr";
-import type { WebGLRenderer } from "three";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import {
     disableExternalCanvasPointerEvents,
@@ -8,33 +7,42 @@ import {
 import {
     applyDefaultLookingGlassViewAngles,
     initializeLookingGlassPolyfill,
+    isLookingGlassPolyfillActivated,
+    requestLookingGlassXrSession,
+    warmupLookingGlassPolyfillSession,
 } from "./lookingGlassPolyfillLifecycle";
 import { bindLookingGlassInput } from "./lookingGlassSessionInput";
-import type { LookingGlassStateEventDetail } from "./lookingGlassWebXrState";
-
-/** 開始要求からセッション終了まで、同じ描画器で並行して別のセッションを作らない。 */
-type SessionAttempt = {
-    starting: boolean;
-    stopRequested: boolean;
-    ended: boolean;
-    closing: boolean;
-    session?: XRSession;
-    sessionEnd?: Promise<void>;
-    button?: HTMLButtonElement;
-};
+import {
+    bindLookingGlassVrButtonIntercept,
+    createLookingGlassSessionAttempt,
+    isStandardXrSessionActive,
+    type LookingGlassSessionAttempt,
+    type LookingGlassXrRenderer,
+} from "./lookingGlassVrButtonBridge";
+import {
+    buildLookingGlassStartErrorDetail,
+    dispatchLookingGlassStateEvent,
+    type LookingGlassStateEventDetail,
+} from "./lookingGlassWebXrState";
+import { recoverRendererAfterEndedXrSession } from "./lookingGlassXrBaseLayer";
 
 /** Looking GlassのXRセッション、通常表示との切り替え、視点操作を管理する。 */
 export class LookingGlassXRController {
-    private readonly renderer: WebGLRenderer;
+    private readonly renderer: LookingGlassXrRenderer;
     private readonly startButtonSelector: string;
     private releaseInput?: () => void;
+    private readonly releaseVrButtonIntercept: () => void;
     private polyfillInitialized = false;
     private polyfillSessionWarmupDone = false;
     private pendingPolyfillReinitAfterSessionEnd = false;
-    private attempt?: SessionAttempt;
+    private disposed = false;
+    private attempt?: LookingGlassSessionAttempt;
     private lastState: LookingGlassStateEventDetail["state"] = "idle";
     private readonly windowBindings: ReadonlyArray<[string, EventListener]>;
-    constructor(renderer: WebGLRenderer, startButtonSelector: string = "button#startLookingGlass") {
+    constructor(
+        renderer: LookingGlassXrRenderer,
+        startButtonSelector: string = "button#startLookingGlass",
+    ) {
         this.renderer = renderer;
         this.startButtonSelector = startButtonSelector;
         this.windowBindings = [
@@ -44,13 +52,19 @@ export class LookingGlassXRController {
         ];
         for (const [event, listener] of this.windowBindings)
             window.addEventListener(event, listener);
+        // ポリフィル初期化後は navigator.xr が置き換わるため、シーン再生成後も VRButton を同一制御へ集約する。
+        this.releaseVrButtonIntercept = bindLookingGlassVrButtonIntercept({
+            shouldIntercept: () => isLookingGlassPolyfillActivated(),
+            onToggle: () => void (this.attempt ? this.stop() : this.start()),
+        });
     }
 
-    /** シーン破棄時にウィンドウ購読を解除し、進行中セッションがあれば終了する。 */
+    /** シーン破棄時にウィンドウ購読とVRButton橋渡しを解除し、進行中セッションがあれば終了する。 */
     dispose(): void {
-        for (const [event, listener] of this.windowBindings) {
+        this.disposed = true;
+        this.releaseVrButtonIntercept();
+        for (const [event, listener] of this.windowBindings)
             window.removeEventListener(event, listener);
-        }
         void this.stop();
     }
 
@@ -75,40 +89,16 @@ export class LookingGlassXRController {
         if (!attempt.starting) await this.closeAttempt(attempt);
     }
 
-    /** 前の開始・終了処理が完了するまで重複開始を受け付けない。 */
+    /** 前の開始・終了処理や標準VRセッションが完了するまで重複開始を受け付けない。 */
     async start(startButton?: HTMLButtonElement): Promise<void> {
-        if (this.attempt) return;
-        const attempt: SessionAttempt = {
-            starting: true,
-            stopRequested: false,
-            ended: false,
-            closing: false,
-            button: startButton,
-        };
+        if (this.disposed || this.attempt) return;
+        if (this.rejectIfStandardVrActive()) return;
+        const attempt = createLookingGlassSessionAttempt(startButton);
         this.attempt = attempt;
         if (startButton) startButton.disabled = true;
         let failure: { error: unknown } | undefined;
         try {
-            await this.prepareSessionStart();
-            if (attempt.stopRequested) return;
-            const session = await this.requestLookingGlassSession();
-            attempt.session = session;
-            attempt.sessionEnd = new Promise<void>((resolve) => {
-                session.addEventListener(
-                    "end",
-                    () => {
-                        this.handleSessionEnd(attempt);
-                        resolve();
-                    },
-                    { once: true },
-                );
-            });
-            if (attempt.stopRequested) return;
-            this.renderer.xr.enabled = true;
-            // Three.jsはsetSessionの途中でも描画器を変更するため、停止時は登録処理の完了を待ってから終了する。
-            await this.renderer.xr.setSession(session);
-            if (attempt.stopRequested || attempt.ended) return;
-            this.activateLookingGlassSession();
+            await this.runStartAttempt(attempt);
         } catch (error) {
             if (!attempt.stopRequested && !attempt.ended) failure = { error };
         } finally {
@@ -117,6 +107,51 @@ export class LookingGlassXRController {
                 await this.closeAttempt(attempt, failure);
             }
         }
+    }
+
+    private rejectIfStandardVrActive(): boolean {
+        if (!isStandardXrSessionActive(this.renderer)) return false;
+        this.emitState({
+            state: "error",
+            code: "session_start_failed",
+            message: "Standard WebXR session is active; end it before starting Looking Glass.",
+        });
+        return true;
+    }
+
+    private async runStartAttempt(attempt: LookingGlassSessionAttempt): Promise<void> {
+        await this.prepareSessionStart();
+        if (attempt.stopRequested) return;
+        const session = await requestLookingGlassXrSession();
+        this.attachSessionLifecycle(attempt, session);
+        if (attempt.stopRequested || attempt.ended) return;
+        await this.registerSessionOnRenderer(session);
+        if (attempt.ended) recoverRendererAfterEndedXrSession(this.renderer);
+        if (attempt.stopRequested || attempt.ended) return;
+        this.activateLookingGlassSession();
+    }
+
+    private attachSessionLifecycle(attempt: LookingGlassSessionAttempt, session: XRSession): void {
+        attempt.session = session;
+        attempt.sessionEnd = new Promise<void>((resolve) => {
+            session.addEventListener(
+                "end",
+                () => {
+                    this.handleSessionEnd(attempt);
+                    resolve();
+                },
+                { once: true },
+            );
+        });
+    }
+
+    private async registerSessionOnRenderer(session: XRSession): Promise<void> {
+        if (!this.renderer.xr.setSession) {
+            throw new Error("Renderer XR manager does not support setSession.");
+        }
+        this.renderer.xr.enabled = true;
+        // Three.jsはsetSessionの途中でも描画器を変更するため、停止時は登録処理の完了を待ってから終了する。
+        await this.renderer.xr.setSession(session);
     }
 
     private async prepareSessionStart(): Promise<void> {
@@ -137,16 +172,8 @@ export class LookingGlassXRController {
         await this.ensurePolyfillSessionWarmup();
     }
 
-    private async requestLookingGlassSession(): Promise<XRSession> {
-        const xrSession = await navigator.xr?.requestSession("immersive-vr", {
-            optionalFeatures: ["local-floor"],
-        });
-        if (!xrSession) throw new Error("WebXR API is not available in this browser.");
-        return xrSession;
-    }
-
     /** 旧セッションの終了通知は無視し、開始待ちの終了は開始処理側で回収する。 */
-    private handleSessionEnd(attempt: SessionAttempt): void {
+    private handleSessionEnd(attempt: LookingGlassSessionAttempt): void {
         if (this.attempt !== attempt) return;
         attempt.ended = true;
         if (attempt.starting) {
@@ -158,7 +185,7 @@ export class LookingGlassXRController {
 
     /** 終了完了まで所有権を保持し、終了に失敗した場合は再度の停止を可能にする。 */
     private async closeAttempt(
-        attempt: SessionAttempt,
+        attempt: LookingGlassSessionAttempt,
         failure?: { error: unknown },
     ): Promise<void> {
         attempt.closing = true;
@@ -184,7 +211,7 @@ export class LookingGlassXRController {
     }
 
     /** 通常のプレビューへ復帰し、次の開始で最新設定を適用できる状態へ戻す。 */
-    private finishAttempt(attempt: SessionAttempt, failure?: { error: unknown }): void {
+    private finishAttempt(attempt: LookingGlassSessionAttempt, failure?: { error: unknown }): void {
         this.releaseInput?.();
         this.releaseInput = undefined;
         this.renderer.xr.enabled = false;
@@ -221,17 +248,11 @@ export class LookingGlassXRController {
 
     private handleSessionStartError(error: unknown): void {
         frontendLogger.error("Failed to start Looking Glass WebXR session.", { error });
-        const message = error instanceof Error ? error.message : String(error);
-        const code = message.includes("WebXR API is not available")
-            ? "webxr_unavailable"
-            : "session_start_failed";
-        this.emitState({ state: "error", code, message });
+        this.emitState(buildLookingGlassStartErrorDetail(error));
     }
 
     private ensurePolyfill(): void {
-        if (this.polyfillInitialized) {
-            return;
-        }
+        if (this.polyfillInitialized) return;
         try {
             initializeLookingGlassPolyfill();
         } catch (error) {
@@ -243,57 +264,28 @@ export class LookingGlassXRController {
     }
 
     private async ensurePolyfillSessionWarmup(): Promise<void> {
-        if (this.polyfillSessionWarmupDone) {
-            return;
-        }
-        if (!navigator.xr) {
-            return;
-        }
-        // @lookingglass/webxr polyfill は初回 immersive session の前に
-        // isSessionSupported(...) か inline session 要求を一度通す必要がある。
-        // native 実装では不要だが、polyfill 環境で「1回目だけ失敗」を避けるために実施する。
-        try {
-            await navigator.xr.isSessionSupported("immersive-vr");
-            this.polyfillSessionWarmupDone = true;
-        } catch {
-            // isSessionSupported が失敗しても requestSession 側で最終エラーを出す。
-            // ここでは polyfill 制約回避のベストエフォートとして扱う。
-        }
+        if (this.polyfillSessionWarmupDone) return;
+        if (await warmupLookingGlassPolyfillSession()) this.polyfillSessionWarmupDone = true;
     }
 
     private emitState(detail: LookingGlassStateEventDetail): void {
-        // AppController 側で tracker 更新と UI 用 event へ再構成するため、window custom event で橋渡しする。
         this.lastState = detail.state;
-        window.dispatchEvent(
-            new CustomEvent<LookingGlassStateEventDetail>("sincro:looking-glass-state", { detail }),
-        );
+        dispatchLookingGlassStateEvent(detail);
     }
 
     private readonly handleConfigUpdated = (): void => {
-        // セッション実行中は現在の polyfill を維持し、終了後の再起動で適用する。
         if (this.attempt) {
             this.pendingPolyfillReinitAfterSessionEnd = true;
             return;
         }
-        // 次回 start() で runtime config を再読込して polyfill を再初期化できるようにする。
         this.markPolyfillReinitReady();
     };
-
     private markPolyfillReinitReady(): void {
-        if (!this.polyfillInitialized && !this.polyfillSessionWarmupDone) {
-            return;
-        }
+        if (!this.polyfillInitialized && !this.polyfillSessionWarmupDone) return;
         this.polyfillInitialized = false;
         this.polyfillSessionWarmupDone = false;
-        // AppController 側で config status を「次回セッション反映可能」に再評価するトリガ。
         window.dispatchEvent(new CustomEvent("sincro:looking-glass-polyfill-reinit-ready"));
     }
-
-    private readonly handleExternalStartRequest = (): void => {
-        void this.start();
-    };
-
-    private readonly handleExternalStopRequest = (): void => {
-        void this.stop();
-    };
+    private readonly handleExternalStartRequest = (): void => void this.start();
+    private readonly handleExternalStopRequest = (): void => void this.stop();
 }

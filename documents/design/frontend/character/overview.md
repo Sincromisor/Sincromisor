@@ -33,7 +33,7 @@
 - `src/character/vrmPose`
     - VRM正規化済みローカル姿勢、`VrmPoseComposer`、所有するボーン / 値の制限 / 警告の姿勢合成処理契約を置く。
 - `src/character/lookingGlass` / `src/character/vrm360`
-    - Looking Glass / VRM360固有シーン実行時を置く。Looking Glassの視点操作はXRセッション開始時に表示先キャンバスへ接続し、終了時に解除する。アプリ開始・設定接続は `src/app/bootstrap`の共通手順で行う。
+    - Looking Glass / VRM360固有シーン実行時を置く。両ページは起動時から `WebGPURenderer`（`forceWebGL: true`）と `MToonNodeMaterial` を用い、XR開始時に描画器やキャンバスを交換しない。`LookingGlassXRController` がセッション取得・終了・入力を所有し、`lookingGlassXrBaseLayer.ts` により Looking Glass 登録セッション中だけ `XRWebGLLayer` を選択する。ポリフィル初期化前は標準の `VRButton` 動作を保ち、初期化後は `VRButton` の開始・停止も同一の `LookingGlassXRController` へ集約する（標準XRへ戻す場合はページを再読み込みする）。標準VRセッションが進行中の間は Looking Glass の開始を受け付けない。Looking Glass の視点操作はXRセッション開始時に表示先キャンバスへ接続し、終了時に解除する。アプリ開始・設定接続は `src/app/bootstrap`の共通手順で行う。
 - `src/character/vrmCharacter`
     - VRMキャラクター管理処理と動作制御処理のうち、振る舞い / 動作の変換 / IKに属さないVRM適用処理を置く。
 - `src/character/motionEvaluation`

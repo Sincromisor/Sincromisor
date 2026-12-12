@@ -9,12 +9,15 @@ import {
     Vector3,
 } from "three";
 import { VRMScene, type VRMSceneOptions } from "../scene/vrmScene";
+import { installLookingGlassBaseLayerSelector } from "./lookingGlassXrBaseLayer";
 import { LookingGlassXRController } from "./lookingGlassXrController";
 
 // Looking Glass 用の VRM シーン。
 // 360 背景動画は使わず、通常 VRMScene に Looking Glass 起動導線だけを追加する。
 export class LookingGlassVRMScene extends VRMScene {
     private lookingGlassXRController?: LookingGlassXRController;
+    private lookingGlassStartButtonRequested = false;
+    private releaseStateRecovery?: () => void;
     private static readonly CAMERA_PITCH_COMPENSATION_DEG = -25;
     // 縦長 LKG 表示向けに、通常 preview も少し引いて下寄りの構図にする。
     private static readonly PREVIEW_CAMERA_TARGET = new Vector3(0, 0.95, 0);
@@ -31,7 +34,7 @@ export class LookingGlassVRMScene extends VRMScene {
         // 展示向けの床テクスチャを見せるため、開発用グリッドは LG ページでは非表示にする。
         this.setGridHelperVisible(false);
         this.createTexturedFloor();
-        this.bindLookingGlassStateRecovery();
+        this.releaseStateRecovery = this.bindLookingGlassStateRecovery();
     }
 
     protected override onRendererReady(
@@ -40,18 +43,31 @@ export class LookingGlassVRMScene extends VRMScene {
         // LG の WebXR 描画経路は vrm360 で使っていた renderer 設定に依存するケースがあるため互換設定を維持する。
         renderer.shadowMap.enabled = true;
         renderer.outputColorSpace = SRGBColorSpace;
+        if (renderer.isWebGPURenderer) {
+            installLookingGlassBaseLayerSelector(renderer.xr);
+        }
+        if (this.lookingGlassStartButtonRequested) {
+            this.attachLookingGlassController(renderer);
+        }
     }
 
     enableLookingGlassStartButton(): void {
-        if (this.lookingGlassXRController || !this.renderer) {
-            return;
-        }
-        const legacyCompatRenderer = this.renderer as unknown as import("three").WebGLRenderer; // reason: 移行完了前は共通描画器型から LookingGlassXRController へ渡す。
-        this.lookingGlassXRController = new LookingGlassXRController(legacyCompatRenderer);
+        this.lookingGlassStartButtonRequested = true;
+        if (!this.renderer) return;
+        this.attachLookingGlassController(this.renderer);
+    }
+
+    private attachLookingGlassController(
+        renderer: NonNullable<LookingGlassVRMScene["renderer"]>,
+    ): void {
+        if (this.lookingGlassXRController) return;
+        this.lookingGlassXRController = new LookingGlassXRController(renderer);
         this.lookingGlassXRController.attachToStartButton();
     }
 
     protected override onDispose(): void {
+        this.releaseStateRecovery?.();
+        this.releaseStateRecovery = undefined;
         this.lookingGlassXRController?.dispose();
         this.lookingGlassXRController = undefined;
     }
@@ -81,34 +97,34 @@ export class LookingGlassVRMScene extends VRMScene {
         this.scene.add(floor);
     }
 
-    private bindLookingGlassStateRecovery(): void {
+    private bindLookingGlassStateRecovery(): () => void {
         // LG セッション終了/再開後に OrbitControls の pointer 配線が不安定になるケースへの回復処理。
-        window.addEventListener(
-            "sincro:looking-glass-state",
-            (event) => {
-                const detail = event.detail;
-                if (!detail) {
-                    return;
-                }
-                if (
-                    detail.state === "idle" ||
-                    detail.state === "starting" ||
-                    detail.state === "recovering" ||
-                    detail.state === "active"
-                ) {
-                    this.refreshCameraInteractionBindings();
-                }
-                if (detail.state === "recovering" || detail.state === "idle") {
-                    // XR 終了直後は renderer/canvas のサイズが崩れることがあるため、次フレームで復元する。
-                    requestAnimationFrame(() => {
-                        this.refreshRendererLayout();
-                    });
-                    requestAnimationFrame(() => {
-                        this.refreshRendererLayout();
-                    });
-                }
-            },
-            { passive: true },
-        );
+        const listener = (event: WindowEventMap["sincro:looking-glass-state"]) => {
+            const detail = event.detail;
+            if (!detail) {
+                return;
+            }
+            if (
+                detail.state === "idle" ||
+                detail.state === "starting" ||
+                detail.state === "recovering" ||
+                detail.state === "active"
+            ) {
+                this.refreshCameraInteractionBindings();
+            }
+            if (detail.state === "recovering" || detail.state === "idle") {
+                // XR 終了直後は renderer/canvas のサイズが崩れることがあるため、次フレームで復元する。
+                requestAnimationFrame(() => {
+                    this.refreshRendererLayout();
+                });
+                requestAnimationFrame(() => {
+                    this.refreshRendererLayout();
+                });
+            }
+        };
+        window.addEventListener("sincro:looking-glass-state", listener, { passive: true });
+        return () => {
+            window.removeEventListener("sincro:looking-glass-state", listener);
+        };
     }
 }

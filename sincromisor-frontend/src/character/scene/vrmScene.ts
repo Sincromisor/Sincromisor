@@ -143,12 +143,13 @@ export class VRMScene {
         this.rejectOnDispose?.(new DOMException("VRM scene disposed", "AbortError"));
         this.rejectOnDispose = undefined;
         for (const cleanup of this.cleanups.splice(0)) cleanup();
+        // XR セッション終了やシーン固有の後始末を描画器破棄より先に実行する。
+        this.onDispose();
         if (this.renderer) {
             void this.renderer.setAnimationLoop(null);
             this.renderer.dispose?.();
             this.renderer = undefined;
         }
-        this.onDispose();
         this.vrmCamera.dispose?.();
         this.vrmCharacterManager.dispose();
     }

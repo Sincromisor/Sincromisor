@@ -12,7 +12,7 @@ export class SincroLookingGlassVRMInitializer extends SincroVRMInitializer {
         enableAutoMute: false,
     };
 
-    /** XRとLooking Glassの開始導線を備えたシーンを生成し、共通開始へ返す。 */
+    /** XRとLooking Glassの開始導線を備えた WebGPURenderer (WebGL 2 固定) シーンを生成する。 */
     protected override createScene(signal?: AbortSignal): LookingGlassVRMScene {
         const vrmScene: LookingGlassVRMScene = new LookingGlassVRMScene({
             diagnostics: this.appController.debug.vrmDiagnostics,
@@ -23,6 +23,9 @@ export class SincroLookingGlassVRMInitializer extends SincroVRMInitializer {
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: true,
             preparePortrait: this.preparePortrait,
+            rendererMode: "webgpu",
+            rendererPage: "looking-glass-vrm",
+            materialMode: "node",
         });
         vrmScene.enableLookingGlassStartButton();
         return vrmScene;

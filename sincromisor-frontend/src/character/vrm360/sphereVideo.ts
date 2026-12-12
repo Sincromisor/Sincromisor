@@ -1,4 +1,4 @@
-import { LinearFilter, MathUtils, RGBFormat, SRGBColorSpace, Vector3, VideoTexture } from "three";
+import { LinearFilter, MathUtils, SRGBColorSpace, Vector3, VideoTexture } from "three";
 import { frontendLogger } from "../../shared/logging/appLogger";
 
 /* フレーム毎の光源の情報 */
@@ -43,6 +43,9 @@ export class SphereVideo {
     private cachedLightingFrameNo?: number;
     private hasLoadedLighting = false;
     private initialDefaultEmitted = false;
+    private hlsInstance?: { destroy: () => void };
+    private retryTimer?: ReturnType<typeof setTimeout>;
+    private disposed = false;
 
     /*
         videoID: file/VIDEONAME, live/VIDEONAMEのいずれか。VIDEONAMEは動画のID。
@@ -56,6 +59,23 @@ export class SphereVideo {
         if (this.videoType === "file") {
             this.getVideoInfo(videoID);
         }
+    }
+
+    /** シーン破棄時に動画再生・HLS・再試行タイマー・テクスチャを解放する。 */
+    dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        if (this.retryTimer !== undefined) {
+            clearTimeout(this.retryTimer);
+            this.retryTimer = undefined;
+        }
+        this.hlsInstance?.destroy();
+        this.hlsInstance = undefined;
+        this.videoElement.onplay = null;
+        this.videoElement.pause();
+        this.videoElement.removeAttribute("src");
+        this.videoElement.srcObject = null;
+        this.videoTexture.dispose();
     }
 
     /* videoIDから、fileかliveかを判定する */
@@ -106,12 +126,12 @@ export class SphereVideo {
     }
 
     // 背景球の色味がくすまないよう SRGB とフィルタ設定を明示する。
+    // WebGPURenderer (WebGL 2 バックエンド含む) との互換性のため既定の RGBAFormat を維持する。
     private createVideoTexture(videoElement: HTMLVideoElement): VideoTexture {
         const texture: VideoTexture = new VideoTexture(videoElement);
         /* colorSpaceをSRGBにし、動画の色がくすむのを防ぐ */
         texture.colorSpace = SRGBColorSpace;
         texture.minFilter = LinearFilter;
-        texture.format = RGBFormat;
         return texture;
     }
 
@@ -201,15 +221,19 @@ export class SphereVideo {
     // hls.js は VRM360 動画再生時のみ必要なため、初期バンドル肥大化を避けるために遅延ロードする。
     // live/file 両対応だが、ライト推定の利用は file 動画のみ。
     private async loadHls(video: HTMLVideoElement, m3u8Path: string): Promise<void> {
+        if (this.disposed) return;
         const retryPause: number = 5000;
         frontendLogger.info("Loading HLS stream.", { path: m3u8Path });
         const { default: Hls } = await import("hls.js");
+        if (this.disposed) return;
         if (Hls.isSupported() && !this.isIOS()) {
             const hls = new Hls({
                 maxLiveSyncPlaybackRate: 1.5,
             });
+            this.hlsInstance = hls;
 
             hls.on(Hls.Events.ERROR, (_evt, data) => {
+                if (this.disposed) return;
                 frontendLogger.error("HLS error occurred.", {
                     type: data.type,
                     details: data.details,
@@ -217,6 +241,7 @@ export class SphereVideo {
                 });
                 if (data.fatal) {
                     hls.destroy();
+                    if (this.hlsInstance === hls) this.hlsInstance = undefined;
 
                     if (data.details === "manifestIncompatibleCodecsError") {
                         frontendLogger.error("HLS stream uses incompatible codecs.");
@@ -226,8 +251,9 @@ export class SphereVideo {
                         frontendLogger.error("HLS fatal error; retrying.", { error: data.error });
                     }
 
-                    setTimeout(() => {
-                        void this.loadHls(video, m3u8Path);
+                    this.retryTimer = setTimeout(() => {
+                        this.retryTimer = undefined;
+                        if (!this.disposed) void this.loadHls(video, m3u8Path);
                     }, retryPause);
                 }
             });

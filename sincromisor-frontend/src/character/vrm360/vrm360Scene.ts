@@ -9,6 +9,7 @@ import {
     SphereGeometry,
     SRGBColorSpace,
 } from "three";
+import { installLookingGlassBaseLayerSelector } from "../lookingGlass/lookingGlassXrBaseLayer";
 import { LookingGlassXRController } from "../lookingGlass/lookingGlassXrController";
 import { VRMScene, type VRMSceneOptions } from "../scene/vrmScene";
 import { SphereVideo } from "./sphereVideo";
@@ -17,6 +18,8 @@ export class VRM360Scene extends VRMScene {
     private readonly sphereVideo: SphereVideo;
     private readonly lightSphere: Mesh;
     private lookingGlassXRController?: LookingGlassXRController;
+    private lookingGlassStartButtonRequested = false;
+    private releaseStateRecovery?: () => void;
     /* 動画球の高さをだいたい身長 + カメラの高さ(1.9m)ぐらいに合わせる */
     private readonly videoPositionY: number = 1.9;
 
@@ -27,27 +30,57 @@ export class VRM360Scene extends VRMScene {
         this.createWorldSphere(this.sphereVideo.videoTexture);
         this.createFlatFloor();
         this.lightSphere = this.createLightSphere();
+        this.releaseStateRecovery = this.bindLookingGlassStateRecovery();
     }
 
     protected override onRendererReady(renderer: NonNullable<VRM360Scene["renderer"]>): void {
         renderer.shadowMap.enabled = true;
         renderer.outputColorSpace = SRGBColorSpace;
+        if (renderer.isWebGPURenderer) {
+            installLookingGlassBaseLayerSelector(renderer.xr);
+        }
+        if (this.lookingGlassStartButtonRequested) {
+            this.attachLookingGlassController(renderer);
+        }
     }
 
     // Looking Glass WebXR の start/stop を受けるコントローラを初期化する。
     enableLookingGlassStartButton(): void {
-        if (this.lookingGlassXRController || !this.renderer) {
-            return;
-        }
+        this.lookingGlassStartButtonRequested = true;
+        if (!this.renderer) return;
+        this.attachLookingGlassController(this.renderer);
+    }
+
+    private attachLookingGlassController(renderer: NonNullable<VRM360Scene["renderer"]>): void {
+        if (this.lookingGlassXRController) return;
         // Control Panel / (互換) Debug Console の start/stop 導線で使う LG controller を 1 回だけ生成する。
-        const legacyCompatRenderer = this.renderer as unknown as import("three").WebGLRenderer; // reason: 移行完了前は共通描画器型から LookingGlassXRController へ渡す。
-        this.lookingGlassXRController = new LookingGlassXRController(legacyCompatRenderer);
+        this.lookingGlassXRController = new LookingGlassXRController(renderer);
         this.lookingGlassXRController.attachToStartButton();
     }
 
     protected override onDispose(): void {
+        this.releaseStateRecovery?.();
+        this.releaseStateRecovery = undefined;
         this.lookingGlassXRController?.dispose();
         this.lookingGlassXRController = undefined;
+        this.sphereVideo.dispose();
+    }
+
+    private bindLookingGlassStateRecovery(): () => void {
+        const listener = (event: WindowEventMap["sincro:looking-glass-state"]) => {
+            const detail = event.detail;
+            if (!detail) return;
+            if (detail.state === "recovering" || detail.state === "idle") {
+                this.refreshCameraInteractionBindings();
+                requestAnimationFrame(() => {
+                    this.refreshRendererLayout();
+                });
+            }
+        };
+        window.addEventListener("sincro:looking-glass-state", listener, { passive: true });
+        return () => {
+            window.removeEventListener("sincro:looking-glass-state", listener);
+        };
     }
 
     /*  URLのvideo_idパラメーターから、閲覧する動画のIDを得る。

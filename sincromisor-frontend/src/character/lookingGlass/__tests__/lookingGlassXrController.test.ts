@@ -1,6 +1,8 @@
 import type { WebGLRenderer } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetLookingGlassPolyfillActivatedForTests } from "../lookingGlassPolyfillLifecycle";
 import type { LookingGlassStateEventDetail } from "../lookingGlassWebXrState";
+import { isLookingGlassXrSession } from "../lookingGlassXrBaseLayer";
 import { LookingGlassXRController } from "../lookingGlassXrController";
 
 const { bindInput, releaseInput } = vi.hoisted(() => {
@@ -49,6 +51,7 @@ function setup() {
 describe("Looking Glassの開始と停止", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        resetLookingGlassPolyfillActivatedForTests();
         vi.stubGlobal("window", new EventTarget());
         vi.stubGlobal("document", { querySelectorAll: () => [] });
     });
@@ -136,12 +139,35 @@ describe("Looking Glassの開始と停止", () => {
         expect(bindInput).not.toHaveBeenCalled();
     });
 
-    it("描画器への登録中に自然終了した場合は表示を開始しない", async () => {
+    it("描画器への登録中に自然終了した場合は表示を開始せず、終了済みセッションのアニメーション予約も通常へ戻す", async () => {
         const registering = deferred<void>();
         const { controller, renderer, states, requestSession } = setup();
+        const animStop = vi.fn();
+        const animSetLoop = vi.fn();
+        const animSetContext = vi.fn();
+        const animStart = vi.fn();
+        const previewLoop = () => {};
+        Object.assign(renderer, {
+            _animation: {
+                stop: animStop,
+                setAnimationLoop: animSetLoop,
+                setContext: animSetContext,
+                start: animStart,
+            },
+        });
+        Object.assign(renderer.xr, {
+            isPresenting: false,
+            _session: null,
+            _currentAnimationLoop: previewLoop,
+            _currentAnimationContext: window,
+        });
         const session = new Session();
         requestSession.mockResolvedValueOnce(session);
-        renderer.xr.setSession.mockReturnValueOnce(registering.promise);
+        renderer.xr.setSession.mockImplementationOnce(async () => {
+            await registering.promise;
+            // Three.js の setSession が自然終了後に isPresenting=true へ戻してしまうレースを模擬する。
+            Object.assign(renderer.xr, { isPresenting: true, _session: null });
+        });
         const start = controller.start();
         await vi.waitFor(() => expect(renderer.xr.setSession).toHaveBeenCalledTimes(1));
         session.dispatchEvent(new Event("end"));
@@ -152,6 +178,10 @@ describe("Looking Glassの開始と停止", () => {
         expect(renderer.domElement.style.display).toBe("");
         expect(bindInput).not.toHaveBeenCalled();
         expect(session.end).not.toHaveBeenCalled();
+        expect((renderer.xr as unknown as { isPresenting: boolean }).isPresenting).toBe(false);
+        expect(animSetLoop).toHaveBeenCalledWith(previewLoop);
+        expect(animSetContext).toHaveBeenCalledWith(window);
+        expect(animStart).toHaveBeenCalledOnce();
     });
 
     it("登録に失敗するとセッションを解放して開始失敗を通知する", async () => {
@@ -202,5 +232,93 @@ describe("Looking Glassの開始と停止", () => {
         await controller.stop();
         expect(session.end).toHaveBeenCalledTimes(2);
         expect(states[states.length - 1]?.state).toBe("idle");
+    });
+
+    it("標準VRセッション進行中はLooking Glassを開始せず、終了後にのみ開始できる", async () => {
+        const standardSession = new Session();
+        let activeStandardSession: Session | null = standardSession;
+        const requestSession = vi.fn<() => Promise<Session>>();
+        const isSessionSupported = vi.fn(async () => true);
+        vi.stubGlobal("navigator", { xr: { isSessionSupported, requestSession } });
+        const states: LookingGlassStateEventDetail[] = [];
+        window.addEventListener("sincro:looking-glass-state", (event) => states.push(event.detail));
+
+        const renderer = {
+            xr: {
+                enabled: true,
+                isPresenting: true,
+                getSession: () => activeStandardSession as unknown as XRSession | null, // reason: 標準セッション有無の判定境界だけを模擬する。
+                setSession: vi.fn(async (_session: Session) => {}),
+            },
+            domElement: { style: { display: "" } },
+        };
+        const controller = new LookingGlassXRController(renderer as unknown as WebGLRenderer);
+
+        await controller.start();
+        expect(requestSession).not.toHaveBeenCalled();
+        expect(states[states.length - 1]).toMatchObject({
+            state: "error",
+            code: "session_start_failed",
+        });
+        expect(isLookingGlassXrSession(standardSession as unknown as XRSession)).toBe(false);
+
+        // 標準 VR 終了後は Looking Glass を開始でき、セッションが識別登録される。
+        activeStandardSession = null;
+        renderer.xr.isPresenting = false;
+        const lgSession = new Session();
+        requestSession.mockResolvedValueOnce(lgSession);
+        await controller.start();
+        expect(states[states.length - 1]?.state).toBe("active");
+        expect(isLookingGlassXrSession(lgSession as unknown as XRSession)).toBe(true);
+        controller.dispose();
+    });
+
+    it("ポリフィル初期化前はVRButtonに介入せず、初期化後はVRButtonも同一の開始・停止制御へ集約する", async () => {
+        const docTarget = new EventTarget();
+        vi.stubGlobal("document", {
+            querySelectorAll: () => [],
+            addEventListener: docTarget.addEventListener.bind(docTarget),
+            removeEventListener: docTarget.removeEventListener.bind(docTarget),
+        });
+        const { controller, states, requestSession } = setup();
+        const vrButtonClick = vi.fn();
+        const dispatchVrClick = () => {
+            const event = new Event("click", { cancelable: true });
+            Object.defineProperty(event, "target", { value: { id: "VRButton" } });
+            const stopSpy = vi.spyOn(event, "stopImmediatePropagation");
+            docTarget.dispatchEvent(event);
+            if (!event.defaultPrevented) vrButtonClick();
+            return { event, stopSpy };
+        };
+
+        // ポリフィル初期化前: 標準 VRButton クリックは横取りされない。
+        const before = dispatchVrClick();
+        expect(before.event.defaultPrevented).toBe(false);
+        expect(before.stopSpy).not.toHaveBeenCalled();
+        expect(vrButtonClick).toHaveBeenCalledOnce();
+
+        // 一度 Looking Glass を開始してポリフィルを初期化し、停止する。
+        const firstSession = new Session();
+        requestSession.mockResolvedValueOnce(firstSession);
+        await controller.start();
+        await controller.stop();
+        expect(states[states.length - 1]?.state).toBe("idle");
+
+        // ポリフィル初期化後: VRButton クリックが LookingGlassXRController.start() へ集約される。
+        const secondSession = new Session();
+        requestSession.mockResolvedValueOnce(secondSession);
+        const afterStart = dispatchVrClick();
+        expect(afterStart.event.defaultPrevented).toBe(true);
+        expect(afterStart.stopSpy).toHaveBeenCalledOnce();
+        expect(vrButtonClick).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(states[states.length - 1]?.state).toBe("active"));
+        expect(isLookingGlassXrSession(secondSession as unknown as XRSession)).toBe(true);
+
+        // 実行中の VRButton クリックは同一制御の stop() へ集約される。
+        const afterStop = dispatchVrClick();
+        expect(afterStop.event.defaultPrevented).toBe(true);
+        await vi.waitFor(() => expect(states[states.length - 1]?.state).toBe("idle"));
+        expect(secondSession.end).toHaveBeenCalledOnce();
+        controller.dispose();
     });
 });

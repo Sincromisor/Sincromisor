@@ -184,13 +184,17 @@ it("実際の3ページ入口で設定確定後に手動・OBS開始し、再開
                 expect.objectContaining({
                     ...roots,
                     xrMode: !page.startsWith("simple"),
+                    rendererMode: "webgpu",
+                    materialMode: "node",
+                    rendererPage: page.startsWith("simple")
+                        ? "simple-vrm"
+                        : page === "360"
+                          ? "vrm360"
+                          : "looking-glass-vrm",
                     ...(page.startsWith("simple")
                         ? {
                               enableInitialUpperBodyFraming: true,
                               indoorScene: true,
-                              rendererMode: "webgpu",
-                              rendererPage: "simple-vrm",
-                              materialMode: "node",
                           }
                         : {}),
                 }),

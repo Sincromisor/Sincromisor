@@ -12,7 +12,7 @@ export class SincroVRM360Initializer extends SincroVRMInitializer {
         enableAutoMute: false,
     };
 
-    /** XRとLooking Glassの開始導線を備えたシーンを生成し、共通開始へ返す。 */
+    /** XRとLooking Glassの開始導線を備えた WebGPURenderer (WebGL 2 固定) シーンを生成する。 */
     protected override createScene(signal?: AbortSignal): VRM360Scene {
         // 360 ページも VRM サムネイル生成/保存フローは base と同じ callback を使う。
         const vrmScene: VRM360Scene = new VRM360Scene({
@@ -24,6 +24,9 @@ export class SincroVRM360Initializer extends SincroVRMInitializer {
             retainVrmUrl: (url) => this.appController.dialog.retainVrmUrl(url),
             xrMode: true,
             preparePortrait: this.preparePortrait,
+            rendererMode: "webgpu",
+            rendererPage: "vrm360",
+            materialMode: "node",
         });
         // VRM1.0系から Looking Glass を起動する入口。Babylon legacy を経由しない。
         vrmScene.enableLookingGlassStartButton();

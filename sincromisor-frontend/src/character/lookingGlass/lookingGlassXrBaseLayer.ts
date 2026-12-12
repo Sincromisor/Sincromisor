@@ -104,3 +104,44 @@ export function installLookingGlassBaseLayerSelector(xrManager: unknown): void {
     });
     installedManagers.add(xrManager);
 }
+
+type ThreeAnimationRecoveryRenderer = {
+    _animation?: {
+        stop?: () => void;
+        setAnimationLoop?: (loop: unknown) => void;
+        setContext?: (context: unknown) => void;
+        start?: () => void;
+    };
+    xr?: {
+        isPresenting?: boolean;
+        _session?: XRSession | null;
+        _currentAnimationLoop?: unknown;
+        _currentAnimationContext?: unknown;
+        _onSessionEnd?: () => void;
+    };
+};
+
+/**
+ * `setSession()` の待機中にセッションが自然終了し、Three.js 側が終了済みセッションへ
+ * アニメーションコンテキストを再予約してしまった場合に通常プレビュー描画ループを復元する。
+ */
+export function recoverRendererAfterEndedXrSession(renderer: unknown): void {
+    if (!renderer || typeof renderer !== "object") return;
+    const target = renderer as ThreeAnimationRecoveryRenderer; // reason: Three.js r187 XRManager の自然終了レースからの回復のみ参照する。
+    const xr = target.xr;
+    if (xr?.isPresenting !== true) return;
+    if (xr._session != null && typeof xr._onSessionEnd === "function") {
+        xr._onSessionEnd();
+        return;
+    }
+    xr.isPresenting = false;
+    const anim = target._animation;
+    if (anim && typeof anim.stop === "function" && typeof anim.setContext === "function") {
+        anim.stop();
+        if (typeof anim.setAnimationLoop === "function" && xr._currentAnimationLoop !== undefined) {
+            anim.setAnimationLoop(xr._currentAnimationLoop);
+        }
+        anim.setContext(xr._currentAnimationContext ?? window);
+        if (typeof anim.start === "function") anim.start();
+    }
+}
