@@ -4,7 +4,7 @@ import { AmbientLight, DirectionalLight, HemisphereLight } from "three";
 import type { ConversationLighting } from "./conversationScenes";
 
 // VRMシーンの基本照明（指向性ライト + 環境光）。
-// VRM360Scene では SphereVideo 由来の推定ライトへ毎フレームゆるやかに追従させる。
+// VRM360Scene では SphereVideo 由来の推定ライトへ動画フレーム変化時にゆるやかに追従させる。
 export class VRMLight {
     public readonly light: DirectionalLight;
     public readonly ambientLight: AmbientLight = new AmbientLight(0xffffff, 1.5);

@@ -6,6 +6,7 @@ import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { toMinimalAvatarMotionProfile } from "../avatarProfile/avatarMotionProfileClone";
 import type { AvatarMotionProfile } from "../avatarProfile/avatarMotionProfileTypes";
+import type { MinimalAvatarMotionProfile } from "../avatarProfile/minimalAvatarMotionProfile";
 import {
     type CharacterBehaviorSnapshot,
     CharacterBehaviorState,
@@ -79,10 +80,16 @@ export class VRMCharacterManager {
     public eyeBehaviorController?: EyeBehaviorController;
     public characterPosition: Vector3 = new Vector3(0, 0, 0);
     private defaultPosition: Vector3 = new Vector3(0, 0, 0);
+    /** 毎フレームの腰位置計算で一時 Vector3 を割り当てないための再利用領域。 */
+    private readonly hipsBasePosition = new Vector3(0, 0, 0);
     private rootBone?: Object3D;
     private readonly behaviorState: CharacterBehaviorState;
     private readonly sincroFaceRetargeter = new SincroFaceRetargeter();
     private sincroPoseRetargeter = new SincroPoseRetargeter();
+    private cachedAvatarMotionProfile?: AvatarMotionProfile;
+    private cachedMinimalAvatarMotionProfile?: MinimalAvatarMotionProfile;
+    private lastDisabledPoseKey?: string;
+    private lastDisabledPoseFallback?: CharacterBehaviorSnapshot["poseMotion"];
     private poseConfig: Partial<SincroPoseRetargetConfig> = {};
     private motionTuning: Partial<CharacterMotionTuning> = {};
     private poseComposer = new SincroVrmPoseComposerService();
@@ -181,9 +188,8 @@ export class VRMCharacterManager {
             object.castShadow = true;
         });
         const profile = next.sincroPoseRetargeter.getAvatarMotionProfile();
-        this.diagnostics?.onAvatarMotionProfile?.(
-            profile ? toMinimalAvatarMotionProfile(profile) : undefined,
-        );
+        const minimalProfile = profile ? toMinimalAvatarMotionProfile(profile) : undefined;
+        this.diagnostics?.onAvatarMotionProfile?.(minimalProfile);
         if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
         if (this.enableInitialUpperBodyFraming || this.onModelBounds) {
             candidate.scene.updateMatrixWorld(true);
@@ -195,6 +201,11 @@ export class VRMCharacterManager {
         const previous = this.vrm;
         this.scene.add(candidate.scene);
         Object.assign(this, next);
+        // モデル固有のプロファイル変換結果はモデル交換まで不変のため、採用時に一度だけキャッシュする。
+        this.cachedAvatarMotionProfile = profile;
+        this.cachedMinimalAvatarMotionProfile = minimalProfile;
+        this.lastDisabledPoseKey = undefined;
+        this.lastDisabledPoseFallback = undefined;
         this.motionSeries = undefined;
         this.lastMotionTimeMs = undefined;
         // 交換が成功するまで旧シーンと制御を保持し、その後だけ旧GPU資源を解放する。
@@ -228,19 +239,11 @@ export class VRMCharacterManager {
             this.latestBehaviorSnapshot.faceMotion,
             this.latestBehaviorSnapshot.nowMs,
         );
-        const poseMotionForRetarget = this.latestBehaviorSnapshot.motionPolicy.allowPoseRetarget
-            ? this.latestBehaviorSnapshot.poseMotion
-            : {
-                  ...this.latestBehaviorSnapshot.poseMotion,
-                  detected: false,
-                  confidence: 0,
-                  degradedToFaceOnly: true,
-                  fallbackReason: "pose_retarget_disabled",
-              };
-        const avatarMotionProfile = this.sincroPoseRetargeter.getAvatarMotionProfile();
-        const minimalAvatarMotionProfile = avatarMotionProfile
-            ? toMinimalAvatarMotionProfile(avatarMotionProfile)
-            : undefined;
+        const poseMotionForRetarget = this.resolvePoseMotionForRetarget(
+            this.latestBehaviorSnapshot,
+        );
+        const avatarMotionProfile = this.cachedAvatarMotionProfile;
+        const minimalAvatarMotionProfile = this.cachedMinimalAvatarMotionProfile;
         const sincroPose = this.sincroPoseRetargeter.retarget(poseMotionForRetarget, motionTimeMs, {
             mediaTimeMs: clock.poseTimeMs,
             temporal:
@@ -287,20 +290,45 @@ export class VRMCharacterManager {
         this.mouthMorphController?.update(this.latestBehaviorSnapshot, sincroFace);
         this.emotionMorphController?.update(this.latestBehaviorSnapshot);
         const fullApplication = applyFullNormalizedPoseApplication(this.vrm, composerResult);
-        const observedComposerResult = annotateFullNormalizedPoseApplication(
-            appendComposerApplicationWarnings(composerResult, fullApplication.warnings),
-            fullApplication,
-        );
-        // 要約は配列と適用情報を独立生成するため、診断用に顔・姿勢・合成結果を再複製しない。
-        this.diagnostics?.onComposerSummary?.(summarizeComposerDryRun(observedComposerResult));
-        this.diagnostics?.onComposerResult?.(observedComposerResult);
+        // 診断購読が無い通常運転では、注釈付きコピーや要約の生成を省く。
+        if (this.diagnostics?.onComposerSummary || this.diagnostics?.onComposerResult) {
+            const observedComposerResult = annotateFullNormalizedPoseApplication(
+                appendComposerApplicationWarnings(composerResult, fullApplication.warnings),
+                fullApplication,
+            );
+            this.diagnostics.onComposerSummary?.(summarizeComposerDryRun(observedComposerResult));
+            this.diagnostics.onComposerResult?.(observedComposerResult);
+        }
         this.legBoneController?.update(this.motionElapsedSeconds);
         this.vrm?.update(deltaSeconds);
         if (this.rootBone) {
-            const hipsBasePosition = this.defaultPosition.clone().add(this.characterPosition);
-            this.rootBone.position.copy(hipsBasePosition);
-            this.rootStabilizer?.update(hipsBasePosition);
+            this.hipsBasePosition.copy(this.defaultPosition).add(this.characterPosition);
+            this.rootBone.position.copy(this.hipsBasePosition);
+            this.rootStabilizer?.update(this.hipsBasePosition);
         }
+    }
+
+    /** 姿勢同期が無効な間、同一観測に対するフォールバック生成を繰り返さない。 */
+    private resolvePoseMotionForRetarget(
+        snapshot: CharacterBehaviorSnapshot,
+    ): CharacterBehaviorSnapshot["poseMotion"] {
+        if (snapshot.motionPolicy.allowPoseRetarget) {
+            return snapshot.poseMotion;
+        }
+        // CharacterBehaviorSnapshot は毎フレーム複製されるため、参照ではなく観測メタ情報で同一性を判定する。
+        const pose = snapshot.poseMotion;
+        const key = `${pose.trackingEnabled}:${pose.lastUpdatedAtMs ?? ""}`;
+        if (this.lastDisabledPoseKey !== key || !this.lastDisabledPoseFallback) {
+            this.lastDisabledPoseKey = key;
+            this.lastDisabledPoseFallback = {
+                ...pose,
+                detected: false,
+                confidence: 0,
+                degradedToFaceOnly: true,
+                fallbackReason: "pose_retarget_disabled",
+            };
+        }
+        return this.lastDisabledPoseFallback;
     }
 
     // 後続の motion controller / デバッグ UI が毎フレームの集約済み入力を読むための口。

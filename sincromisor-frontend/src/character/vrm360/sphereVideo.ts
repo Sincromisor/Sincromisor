@@ -18,6 +18,13 @@ type VideoInfo = {
     frameInfo: Array<FrameInfo>;
 };
 
+/** 動画フレーム変化時の簡易照明サンプル。未変化フレームでは前回値を再利用する。 */
+export type SphereVideoLightingUpdate = {
+    position: Vector3;
+    intensity: number;
+    changed: boolean;
+};
+
 // 360背景動画の読み込みと、動画解析結果（光源位置/照度）の参照を担当するクラス。
 // VRM360Scene はこのクラスから「背景テクスチャ」と「簡易ライト推定値」を受け取る。
 export class SphereVideo {
@@ -26,6 +33,16 @@ export class SphereVideo {
     private readonly videoPath: string = "/media/hls";
     private videoInfo?: VideoInfo;
     private videoType: "file" | "live";
+    /** 同一動画フレームでの不要な三角関数計算とオブジェクト生成を避けるキャッシュ。 */
+    private readonly cachedLightPosition = new Vector3(0, 0, 0);
+    private readonly cachedLightingUpdate: SphereVideoLightingUpdate = {
+        position: this.cachedLightPosition,
+        intensity: 1.0,
+        changed: false,
+    };
+    private cachedLightingFrameNo?: number;
+    private hasLoadedLighting = false;
+    private initialDefaultEmitted = false;
 
     /*
         videoID: file/VIDEONAME, live/VIDEONAMEのいずれか。VIDEONAMEは動画のID。
@@ -113,44 +130,72 @@ export class SphereVideo {
         return 0;
     }
 
+    /**
+     * 現在の動画フレームに対応する光源位置・照度を返す。
+     * 同じ動画フレームの連続描画では `changed: false` として前回キャッシュを返し、
+     * リフレッシュレート差による過剰平滑化と一時オブジェクト生成を防ぐ。
+     */
+    getLightingUpdate(): SphereVideoLightingUpdate {
+        if (!this.videoInfo) {
+            if (!this.initialDefaultEmitted) {
+                this.initialDefaultEmitted = true;
+                this.cachedLightPosition.set(0, 0, 0);
+                this.cachedLightingUpdate.intensity = 1.0;
+                this.cachedLightingUpdate.changed = true;
+                return this.cachedLightingUpdate;
+            }
+            this.cachedLightingUpdate.changed = false;
+            return this.cachedLightingUpdate;
+        }
+        const frameNo = this.getCurrentFrameNo();
+        if (this.hasLoadedLighting && frameNo === this.cachedLightingFrameNo) {
+            this.cachedLightingUpdate.changed = false;
+            return this.cachedLightingUpdate;
+        }
+        this.cachedLightingFrameNo = frameNo;
+        this.hasLoadedLighting = true;
+        const frameInfo: FrameInfo | undefined = this.videoInfo.frameInfo[frameNo];
+        if (!frameInfo) {
+            frontendLogger.error("VRM360 frame info is missing.", { frameNo });
+            this.cachedLightPosition.set(0, 0, 0);
+            this.cachedLightingUpdate.intensity = 0;
+        } else {
+            this.sphericalToCartesianInto(
+                frameInfo.lat,
+                frameInfo.lon - 180,
+                8,
+                this.cachedLightPosition,
+            );
+            this.cachedLightingUpdate.intensity = frameInfo.brightness / 255;
+        }
+        this.cachedLightingUpdate.changed = true;
+        return this.cachedLightingUpdate;
+    }
+
     /* 動画から現在の光源位置を得る */
     // 360背景に合わせた簡易照明として使うため、座標はシーン向けに変換して返す。
     getLightPosition(): Vector3 {
-        if (!this.videoInfo) {
-            return new Vector3(0, 0, 0);
-        }
-        const frameNo = this.getCurrentFrameNo();
-        const frameInfo: FrameInfo = this.videoInfo.frameInfo[frameNo];
-        if (!frameInfo) {
-            frontendLogger.error("VRM360 frame info is missing.", { frameNo });
-            return new Vector3(0, 0, 0);
-        }
-        //return this.sphericalToCartesian(frameInfo['lat'], frameInfo['lon'] - 110, 95);
-        return this.sphericalToCartesian(frameInfo.lat, frameInfo.lon - 180, 8);
+        return this.getLightingUpdate().position;
     }
 
     /* 動画から現在の照度を得る(0.0～1.0)。デフォルトは1.0 */
     getLightIntensity(): number {
-        if (!this.videoInfo) {
-            return 1.0;
-        }
-        const frameNo = this.getCurrentFrameNo();
-        const frameInfo: FrameInfo = this.videoInfo.frameInfo[frameNo];
-        if (!frameInfo) {
-            frontendLogger.error("VRM360 frame info is missing.", { frameNo });
-            return 0;
-        }
-        return frameInfo.brightness / 255;
+        return this.getLightingUpdate().intensity;
     }
 
-    /* 緯度・経度・半径から、直交座標を得る。 */
-    private sphericalToCartesian(lat: number, lon: number, radius: number) {
+    /* 緯度・経度・半径から、直交座標を既存 Vector3 へ書き込む。 */
+    private sphericalToCartesianInto(
+        lat: number,
+        lon: number,
+        radius: number,
+        target: Vector3,
+    ): Vector3 {
         const latRad = MathUtils.degToRad(lat);
         const lonRad = MathUtils.degToRad(lon);
         const x = radius * Math.cos(latRad) * Math.cos(lonRad);
         const y = radius * Math.sin(latRad);
         const z = radius * Math.cos(latRad) * Math.sin(lonRad);
-        return new Vector3(x, y, z);
+        return target.set(x, y, z);
     }
 
     // hls.js は VRM360 動画再生時のみ必要なため、初期バンドル肥大化を避けるために遅延ロードする。

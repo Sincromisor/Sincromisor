@@ -1,4 +1,4 @@
-import type { Vector3, VideoTexture } from "three";
+import type { VideoTexture } from "three";
 import {
     CanvasTexture,
     CircleGeometry,
@@ -132,12 +132,11 @@ export class VRM360Scene extends VRMScene {
     }
 
     protected override updateScene(): void {
-        // 360映像から抽出した簡易ライト情報を VRM 照明へ反映して、映像環境に馴染ませる。
-        const lightPosition: Vector3 = this.sphereVideo.getLightPosition();
-        const lightIntensity: number = this.sphereVideo.getLightIntensity();
-        this.vrmLight.setPotision(lightPosition);
-        this.vrmLight.setIntensity(lightIntensity);
-
+        // 360映像の動画フレームが変化したときだけ簡易ライトを更新し、描画頻度による過剰平滑化を防ぐ。
+        const lighting = this.sphereVideo.getLightingUpdate();
+        if (!lighting.changed) return;
+        this.vrmLight.setPotision(lighting.position);
+        this.vrmLight.setIntensity(lighting.intensity);
         this.lightSphere.position.set(this.vrmLight.posX, this.vrmLight.posY, this.vrmLight.posZ);
     }
 }
