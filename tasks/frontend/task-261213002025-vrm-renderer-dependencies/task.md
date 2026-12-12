@@ -31,9 +31,20 @@ Three.js r187とthree-vrm 3.5.5では`@pixiv/three-vrm/nodes`が`transformedNorm
 
 ## 完了条件
 
-- [ ] ルートの`npm ci`で再現でき、実際に解決されたThree.jsと型の版が対応する。採用版と、最新版を採れない場合は互換性上の理由を記録する。
-- [ ] `three/webgpu`と`@pixiv/three-vrm/nodes`の読み込みと型検査に成功し、標準材質を使う現行経路も動作する。
+- [x] ルートの`npm ci`で再現でき、実際に解決されたThree.jsと型の版が対応する。採用版と、最新版を採れない場合は互換性上の理由を記録する。
+- [x] `three/webgpu`と`@pixiv/three-vrm/nodes`の読み込みと型検査に成功し、標準材質を使う現行経路も動作する。
 
 ## 確認方法
 
 ルートで依存導入後、両モジュールの実読み込み、フロントエンドの本番ビルドと既存の[モデル交換試験](../../../sincromisor-frontend/src/character/vrmCharacter/__tests__/vrmCharacterReplacement.test.ts)を確認する。ネイティブGPUやLooking Glass実機は不要。
+
+## 確認結果
+
+- 採用版（すべて2026年12月13日時点の最新安定版で互換性制約なし）
+    - `three`: `0.187.0`
+    - `@types/three`: `0.187.0`（Three.js本体と一致）
+    - `@pixiv/three-vrm`: `3.6.1`（`^3.5.5` から `^3.6.1` へ更新）
+    - `@lookingglass/webxr`: `0.6.0`（間接依存 `@lookingglass/webxr-polyfill`: `0.1.1`）
+- Node.js 26.12.1 / npm 11.21.1 でルートの `npm install`・`npm ci` を実行し再現を確認した。
+- ESMでの実読み込み（`three/webgpu` の `WebGPURenderer`、`@pixiv/three-vrm/nodes` の `MToonNodeMaterial`）および `tsconfig.modern.json` 継承での型検査を通過した。
+- `npm run build`（型検査・Vite本番ビルド）および `vrmCharacterReplacement.test.ts`（8件）を通過した。
