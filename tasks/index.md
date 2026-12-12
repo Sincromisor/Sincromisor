@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
 | カテゴリ                                                      | タスク                                                                                                                             | タイトル                                                      | 依存状況       |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------- |
 | [character-sincro-motion](./character-sincro-motion/index.md) | [task-261212133344-verify-chat-mouth-continuity](./character-sincro-motion/task-261212133344-verify-chat-mouth-continuity/task.md) | 会話中の口の動きをテロップ受信から描画まで通して検証する      | なし（着手可） |
 | [failure-diagnostics](./failure-diagnostics/index.md)         | [task-261212132058-avoid-stale-delivery-errors](./failure-diagnostics/task-261212132058-avoid-stale-delivery-errors/task.md)       | ログ配送の復旧後に過去のエラーで再試行中と誤判定しない        | なし（着手可） |
 | [frontend](./frontend/index.md)                               | [task-261212132057-refresh-rtc-replacement-config](./frontend/task-261212132057-refresh-rtc-replacement-config/task.md)            | RTCセッションを置き換える前に接続設定と会話モードを再確認する | なし（着手可） |
-| [multimodal-asr](./multimodal-asr/index.md)                   | [task-261212131756-document-asr-score-by-model](./multimodal-asr/task-261212131756-document-asr-score-by-model/task.md)            | 音声認識スコアの欠測条件をモデル別に通信契約へ反映する        | なし（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -43,7 +42,7 @@
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
 | [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 58   | 58   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
-| [multimodal-asr](./multimodal-asr/index.md)                                 | 1    | 0      | 25   | 34   |
+| [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
