@@ -57,6 +57,7 @@ import type {
     ReliabilityMapParseResult,
 } from "../../character/reliability/reliabilityMap";
 import type { SincroPoseRetargetConfig } from "../../character/retargeting/sincroPoseRetargeter";
+import type { VrmRenderBackendKind } from "../../character/scene/vrmRenderMetricsStats";
 import type {
     TemporalUpperBodyState,
     TemporalUpperBodyStateParseResult,
@@ -87,6 +88,7 @@ export type MotionDebugCameraState = {
 export type MotionDebugRenderMetrics = {
     renderFps: number;
     lastFrameCapturedAtMs?: number;
+    backend?: VrmRenderBackendKind;
 };
 
 export type CanonicalLayerParseError = {
@@ -253,7 +255,15 @@ export type MotionDebugRecordingDownloadResult =
           state: MotionDebugRecorderState;
       };
 
-export type MotionDebugReplayFrameResult = MotionReplayFrameResult<MotionDebugSnapshot>;
+export type MotionDebugReplayFrameResult =
+    | MotionReplayFrameResult<MotionDebugSnapshot>
+    | {
+          ok: false;
+          mode: MotionReplayMode;
+          frameIndex?: number;
+          code: "renderer_not_ready" | "renderer_init_failed";
+          message: string;
+      };
 export type MotionDebugReplayLoadResult = MotionReplayLoadResult<MotionDebugSnapshot>;
 export type MotionDebugReplayState = MotionReplayState<MotionDebugSnapshot>;
 export type MotionDebugReplayMetricsResult =

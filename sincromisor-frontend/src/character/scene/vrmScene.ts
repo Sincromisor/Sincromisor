@@ -194,6 +194,7 @@ export class VRMScene {
 
     private beginRenderLoop(): Promise<void> {
         if (this.disposed || !this.renderer) return Promise.resolve();
+        if (this.loopRegistration) return this.loopRegistration;
         const registration = startRendererAnimationLoop(
             this.renderer,
             () => this.renderFrame(),

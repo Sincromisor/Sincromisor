@@ -115,6 +115,7 @@ export class MotionDebugApp implements MotionDebugApi {
                 this.handleError(error);
             },
         });
+        vrmStage.dataset.renderState = "pending";
         this.scene = new MotionDebugSceneRuntime({
             characterRoot,
             characterControlLayer,
@@ -125,6 +126,15 @@ export class MotionDebugApp implements MotionDebugApi {
             getLatestPoseSnapshot: () => this.tracker.snapshotState().pose,
             renderSnapshot: () => {
                 this.renderSnapshot();
+            },
+            onSceneReady: (backend) => {
+                vrmStage.dataset.renderState = "ready";
+                vrmStage.dataset.renderBackend = backend;
+                this.renderSnapshot();
+            },
+            onSceneError: (error) => {
+                vrmStage.dataset.renderState = "error";
+                this.handleError(error);
             },
         });
         this.replayRuntime = new MotionDebugReplayRuntime({
@@ -157,6 +167,7 @@ export class MotionDebugApp implements MotionDebugApi {
         this.controls.renderRecordingState(this.recording.getState());
         window.addEventListener("beforeunload", () => {
             this.stopActiveRuntime("motion_debug_page_unload");
+            this.scene.dispose();
         });
     }
 

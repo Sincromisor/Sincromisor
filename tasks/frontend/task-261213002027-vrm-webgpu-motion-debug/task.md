@@ -12,10 +12,17 @@
 
 ## 完了条件
 
-- [ ] 描画器とモデルの準備が整ってから再生を進め、最初の有効なフレームを欠落させない。単発描画の`mediaTimeMs`を現在時刻で置き換えない。
-- [ ] 準備中に停止・入力切り替えを行った後に古い再生を開始しない。初期化失敗を画面で識別でき、未処理の拒否を残さない。
-- [ ] ライブ表示、診断通知、オーバーレイの更新を維持し、VRMの継続描画予約を重複させない。
+- [x] 描画器とモデルの準備が整ってから再生を進め、最初の有効なフレームを欠落させない。単発描画の`mediaTimeMs`を現在時刻で置き換えない。
+- [x] 準備中に停止・入力切り替えを行った後に古い再生を開始しない。初期化失敗を画面で識別でき、未処理の拒否を残さない。
+- [x] ライブ表示、診断通知、オーバーレイの更新を維持し、VRMの継続描画予約を重複させない。
 
 ## 確認方法
 
 自動選択とWebGL 2指定が共通の描画器生成処理に渡ることを確かめる。初期化を遅らせた試験で明示時刻、停止、切り替えを確認し、既存の再生試験を通す。動作検証画面で合成した姿勢入力または既存の試験用入力を再生してVRMの表示と診断を確認する。
+
+## 実施結果
+
+- `MotionDebugSceneRuntime` を `rendererMode: "webgpu"`・`rendererPage: "motion-debug"`・`materialMode: "node"` に移行し、生成時の `forceWebGL`（未指定時は `readVrmRendererForceWebGlOverride()` / 自動選択）と `getActualBackend()`・`renderMetrics().backend`・`ready` / `isReady()` / `getSceneError()`・`dispose()`・オーバーレイ RAF 重複防止を追加した。
+- `MotionDebugReplayRuntime` で `scene.isReady()` が未完了の間の `startReplay` / `stepReplay` を `scene.ready` 完了後まで先頭フレームを欠落させずに待機させ、保存済み `mediaTimeMs` をそのまま `renderOnce(mediaTimeMs)` へ渡すようにした。待機中の `stopReplay` / `clearTimer` / 入力切替で待機トークンを無効化し、古い再生の開始を抑止した。
+- `MotionDebugApp` で `onSceneReady` / `onSceneError` を接続し、`motionDebugVrmStage` の `data-render-state` / `data-render-backend` と画面エラー表示へ反映した。`VRMScene.beginRenderLoop()` に継続描画ループ重複登録ガードを追加し、`documents/design/frontend/character/overview.md` を同期した。
+- `motionDebugSceneWebGpu.test.ts` を含む全 13 試験ファイル（70/70 PASS）、`typecheck`、`tasks:check:frontend-structure` を通過した。Chrome 159 の `/motion-debug/` で `WebGPURenderer`（`data-engine="three.js r187 webgpu"`、`backend: "webgl2"`）の初期化完了、合成姿勢ログの読込・再生・コマ送り（`mediaTimeMs: 1000 -> 1250`）、および Phase 7 / poseRetarget 診断更新をエラー 0 件で確認した。

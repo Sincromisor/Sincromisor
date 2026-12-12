@@ -78,6 +78,7 @@ type MotionDebugReplayRuntimeParams = {
 export class MotionDebugReplayRuntime {
     // reason: structure-threshold-exception 保存値の採用順と再生時の初期化境界を同じ所有者に維持する。計算本体は共通実装へ委譲する。
     private recompute = false;
+    private pendingReplayToken = 0;
     readonly player: MotionReplayPlayer<MotionDebugSnapshot>;
     private readonly computation = new SincroMotionComputation();
     private readonly timer: MotionDebugReplayTimer;
@@ -143,8 +144,9 @@ export class MotionDebugReplayRuntime {
     /**
      * 読み込み済み recording を指定 mode で開始する。
      *
-     * mode の解釈と unsupported mode error は `MotionReplayPlayer` に委譲する。autoplay 時は
-     * `MotionDebugReplayTimer` が次 frame scheduling を所有し、この method は camera resource を再取得しない。
+     * mode の解釈と unsupported mode error は `MotionReplayPlayer` に委譲する。描画器と初回モデルの
+     * 準備が完了していない間は最初のフレームを欠落させずに待機し、準備中の停止・入力切替があれば
+     * 古い再生を開始しない。autoplay 時は `MotionDebugReplayTimer` が次 frame scheduling を所有する。
      */
     startReplay(options: {
         mode: NonNullable<MotionDebugReplayState["mode"]>;
@@ -153,12 +155,51 @@ export class MotionDebugReplayRuntime {
         recompute?: boolean;
     }): MotionDebugReplayFrameResult {
         this.clearTimer();
+        if (this.player.frameCount?.() === 0) {
+            return this.executeStartReplay(options, true);
+        }
+        const pendingResult = this.deferUntilSceneReady(options.mode, undefined, () => {
+            this.executeStartReplay(options, false);
+        });
+        if (pendingResult) return pendingResult;
+        return this.executeStartReplay(options, true);
+    }
+
+    /**
+     * 指定 frame を適用し、隣接 forward step だけ temporal / intent hysteresis を継続する。
+     *
+     * 同一 frame の再適用、frame skip、後方 seek は時間連続性を保証できないため、適用前に derived state を
+     * reset する。描画器の準備中は完了後に同じ frameIndex と保存時刻で適用する。
+     */
+    stepReplay(frameIndex: number): MotionDebugReplayFrameResult {
+        this.clearTimer();
+        if (this.player.frameCount?.() === 0) {
+            return this.executeStepReplay(frameIndex);
+        }
+        const mode = this.player.getReplayState().mode ?? "pose-snapshot";
+        const pendingResult = this.deferUntilSceneReady(mode, frameIndex, () => {
+            this.executeStepReplay(frameIndex);
+        });
+        if (pendingResult) return pendingResult;
+        return this.executeStepReplay(frameIndex);
+    }
+
+    private executeStartReplay(
+        options: {
+            mode: NonNullable<MotionDebugReplayState["mode"]>;
+            autoplay?: boolean;
+            recompute?: boolean;
+        },
+        stopActive: boolean,
+    ): MotionDebugReplayFrameResult {
         this.recompute = options.recompute === true;
         this.resetReplayHistory();
         if (this.player.getReplayState().currentFrameIndex !== undefined) {
             this.resetTemporalState();
         }
-        this.params.stopActiveRuntime("motion_debug_replay_started");
+        if (stopActive) {
+            this.params.stopActiveRuntime("motion_debug_replay_started");
+        }
         this.params.behaviorState.setTalkMode("sincro");
         const result = this.player.startReplay({
             mode: options.mode,
@@ -176,14 +217,7 @@ export class MotionDebugReplayRuntime {
         return result;
     }
 
-    /**
-     * 指定 frame を適用し、隣接 forward step だけ temporal / intent hysteresis を継続する。
-     *
-     * 同一 frame の再適用、frame skip、後方 seek は時間連続性を保証できないため、適用前に derived state を
-     * reset する。autoplay は timer が常に次 index を player へ渡すため連続 state を維持する。
-     */
-    stepReplay(frameIndex: number): MotionDebugReplayFrameResult {
-        this.clearTimer();
+    private executeStepReplay(frameIndex: number): MotionDebugReplayFrameResult {
         const currentFrameIndex = this.player.getReplayState().currentFrameIndex;
         if (currentFrameIndex !== undefined && frameIndex !== currentFrameIndex + 1) {
             this.resetReplayHistory();
@@ -192,6 +226,52 @@ export class MotionDebugReplayRuntime {
         this.timer.updateReplayStatus(result, false);
         this.params.renderSnapshot();
         return result;
+    }
+
+    /** 描画器と初回モデルの準備が未完了なら完了後に再生を遅延実行し、準備中の取消し・失敗を安全に扱う。 */
+    private deferUntilSceneReady(
+        mode: NonNullable<MotionDebugReplayState["mode"]>,
+        frameIndex: number | undefined,
+        onReady: () => void,
+    ): MotionDebugReplayFrameResult | undefined {
+        if (this.params.scene?.isReady?.() !== false) return undefined;
+        const sceneError = this.params.scene.getSceneError?.();
+        if (sceneError !== undefined) {
+            const message = formatReplaySceneError(sceneError);
+            this.params.setStatus("error", message);
+            this.params.renderSnapshot();
+            return {
+                ok: false,
+                mode,
+                frameIndex,
+                code: "renderer_init_failed",
+                message,
+            };
+        }
+        // 既存のライブ入力・待機タイマーを止めたあとで待機トークンを採番する。
+        this.params.stopActiveRuntime("motion_debug_replay_waiting_scene");
+        const token = ++this.pendingReplayToken;
+        const waitingMessage = "VRM 描画の準備完了を待機しています";
+        this.params.setStatus("loading", waitingMessage);
+        this.params.renderSnapshot();
+        void this.params.scene.ready?.then(
+            () => {
+                if (token !== this.pendingReplayToken) return;
+                onReady();
+            },
+            (error: unknown) => {
+                if (token !== this.pendingReplayToken) return;
+                this.params.setStatus("error", formatReplaySceneError(error));
+                this.params.renderSnapshot();
+            },
+        );
+        return {
+            ok: false,
+            mode,
+            frameIndex,
+            code: "renderer_not_ready",
+            message: waitingMessage,
+        };
     }
 
     /**
@@ -297,6 +377,7 @@ export class MotionDebugReplayRuntime {
     }
 
     clearTimer(): void {
+        this.pendingReplayToken += 1;
         this.timer.clear();
     }
 
@@ -562,6 +643,13 @@ export class MotionDebugReplayRuntime {
         }
         this.latestPostProcessing = undefined;
     }
+}
+
+function formatReplaySceneError(error: unknown): string {
+    if (error instanceof Error && error.message.trim().length > 0) {
+        return `VRM 描画の初期化に失敗しました: ${error.message}`;
+    }
+    return "VRM 描画の初期化に失敗しました";
 }
 
 function replayPoseWrist(
