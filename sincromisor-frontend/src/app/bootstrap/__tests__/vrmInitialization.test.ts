@@ -1,14 +1,24 @@
 import { afterEach, expect, it, vi } from "vitest";
 
-const { coreStart, sceneStart, sceneOptions, poseSettings, motionTuning, characterVisible } =
-    vi.hoisted(() => ({
-        coreStart: vi.fn(),
-        sceneStart: vi.fn(),
-        sceneOptions: vi.fn(),
-        poseSettings: vi.fn(),
-        motionTuning: vi.fn(),
-        characterVisible: vi.fn(),
-    }));
+const {
+    coreStart,
+    sceneStart,
+    sceneDispose,
+    sceneOptions,
+    sceneReadyQueue,
+    poseSettings,
+    motionTuning,
+    characterVisible,
+} = vi.hoisted(() => ({
+    coreStart: vi.fn(),
+    sceneStart: vi.fn(),
+    sceneDispose: vi.fn(),
+    sceneOptions: vi.fn(),
+    sceneReadyQueue: [] as Array<Promise<void>>,
+    poseSettings: vi.fn(),
+    motionTuning: vi.fn(),
+    characterVisible: vi.fn(),
+}));
 // DOM通知は起動順序の確認対象外とし、復元失敗時の通常画面通知も置き換える。
 vi.mock("../../../features/dialog/model/dialogNotificationService", () => ({
     DialogNotificationService: class {
@@ -28,13 +38,17 @@ vi.mock("../../controller/sincroController", () => ({
 }));
 vi.mock("../../../character/scene/vrmScene", () => ({
     VRMScene: class {
-        readonly ready = Promise.resolve();
+        readonly ready: Promise<void>;
         async replaceVrm() {}
         constructor(options: unknown) {
             sceneOptions(options);
+            this.ready = sceneReadyQueue.shift() ?? Promise.resolve();
         }
         start() {
             sceneStart();
+        }
+        dispose() {
+            sceneDispose();
         }
         enableLookingGlassStartButton() {}
         setSincroPoseRetargetConfig(config: unknown) {
@@ -230,4 +244,66 @@ it("初期化失敗を入口へ報告し、OBSも手動も部分的に開始し�
     expect(coreStart).not.toHaveBeenCalled();
     expect(sceneStart).not.toHaveBeenCalled();
     getActiveSincroAppController()?.releaseEventSubscriptions();
+});
+
+it("初回準備の失敗や取消しで候補シーンを破棄し、次の明示開始で重複せず再試行できる", async () => {
+    vi.resetModules();
+    coreStart.mockClear();
+    sceneStart.mockClear();
+    sceneDispose.mockClear();
+    sceneReadyQueue.length = 0;
+
+    vi.stubGlobal(
+        "window",
+        Object.assign(new EventTarget(), {
+            localStorage: { getItem: () => null, setItem: vi.fn() },
+            location: { search: "?talkMode=chat" },
+        }),
+    );
+    vi.stubGlobal("document", { querySelector: () => ({}) });
+    vi.stubGlobal("navigator", {
+        mediaDevices: {
+            getUserMedia: vi.fn(),
+            enumerateDevices: async () => [],
+            addEventListener() {},
+        },
+    });
+    const { frontendLogger } = await import("../../../shared/logging/appLogger");
+    vi.spyOn(frontendLogger, "debug").mockImplementation(() => {});
+    vi.spyOn(frontendLogger, "warn").mockImplementation(() => {});
+    vi.spyOn(frontendLogger, "error").mockImplementation(() => {});
+
+    let rejectFirst!: (reason?: unknown) => void;
+    const firstReady = new Promise<void>((_res, rej) => {
+        rejectFirst = rej;
+    });
+    void firstReady.catch(() => undefined);
+    sceneReadyQueue.push(firstReady, Promise.resolve());
+
+    const { getActiveSincroAppController } = await import(
+        "../../controller/activeSincroAppController"
+    );
+    const { initializeSimpleVrmPage } = await import("../../../pages/simpleVrm/mainVrm");
+    initializeSimpleVrmPage({
+        canvasRoot: Object.create(null),
+        characterControlLayer: Object.create(null),
+    });
+    await vi.waitFor(() => expect(getActiveSincroAppController()).toBeDefined());
+    const app = getActiveSincroAppController();
+
+    // 1回目は準備失敗 → 候補シーンが破棄され、機器は開始されない。
+    app?.start();
+    await vi.waitFor(() => expect(sceneStart).toHaveBeenCalledTimes(1));
+    rejectFirst(new Error("renderer init failed"));
+    await vi.waitFor(() => expect(sceneDispose).toHaveBeenCalledTimes(1));
+    expect(coreStart).not.toHaveBeenCalled();
+
+    // 2回目は新しい候補シーンから再試行して成功する。
+    app?.start();
+    await vi.waitFor(() => expect(coreStart).toHaveBeenCalledOnce());
+    expect(sceneStart).toHaveBeenCalledTimes(2);
+
+    // アプリ解除時に採用済みシーンも破棄される。
+    app?.releaseEventSubscriptions();
+    expect(sceneDispose).toHaveBeenCalledTimes(2);
 });

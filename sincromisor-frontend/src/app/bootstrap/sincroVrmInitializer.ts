@@ -67,6 +67,8 @@ export class SincroVRMInitializer {
                 this.stopWindowClock?.();
                 this.uninstallRenderMetricsApi?.();
                 this.uninstallRenderMetricsApi = undefined;
+                this.activeScene?.dispose?.();
+                this.activeScene = undefined;
                 this.thumbnails.release();
             },
             beforeStart: () => {
@@ -146,10 +148,21 @@ export class SincroVRMInitializer {
         const url = this.appController.dialog.getSelectedVrmUrl();
         this.appController.dialog.setVrmModelStatus("選択したモデルを読み込んでいます");
         if (signal.aborted) return;
+        let candidateScene: VRMScene | undefined;
+        const disposeCandidateOnAbort = () => {
+            candidateScene?.dispose?.();
+        };
+        signal.addEventListener("abort", disposeCandidateOnAbort, { once: true });
         try {
             if (!this.activeScene) {
-                const scene = this.initializeSincroScene(signal);
-                await scene.ready;
+                candidateScene = this.prepareCandidateScene(signal);
+                await candidateScene.ready;
+                if (signal.aborted) {
+                    candidateScene.dispose?.();
+                    return;
+                }
+                this.adoptActiveScene(candidateScene);
+                candidateScene = undefined;
             } else {
                 await this.activeScene.replaceVrm(url, signal);
             }
@@ -157,6 +170,7 @@ export class SincroVRMInitializer {
             this.displayedVrmUrl = url;
             this.appController.dialog.setVrmModelStatus("選択したモデルを表示中");
         } catch (error) {
+            candidateScene?.dispose?.();
             if (!signal.aborted) {
                 this.appController.dialog.setVrmModelStatus(
                     this.displayedVrmUrl
@@ -165,22 +179,35 @@ export class SincroVRMInitializer {
                 );
             }
             throw error;
+        } finally {
+            signal.removeEventListener("abort", disposeCandidateOnAbort);
         }
     }
 
-    /** ページ固有のシーンを開始し、保持した現在設定を初回描画へ渡す。 */
-    protected initializeSincroScene(signal?: AbortSignal): VRMScene {
+    /** 初回候補シーンを生成・設定して開始要求だけを行い、成功するまで activeScene へ採用しない。 */
+    protected prepareCandidateScene(signal?: AbortSignal): VRMScene {
         const vrmScene = this.createScene(signal);
+        try {
+            vrmScene.setSincroPoseRetargetConfig(this.appController.pose.getConfig());
+            this.applySceneRuntimeSettings(
+                vrmScene,
+                this.appController.state.getSettingsSnapshot(),
+            );
+            vrmScene.start();
+            return vrmScene;
+        } catch (error) {
+            vrmScene.dispose?.();
+            throw error;
+        }
+    }
+
+    private adoptActiveScene(vrmScene: VRMScene): void {
         this.activeScene = vrmScene;
-        vrmScene.setSincroPoseRetargetConfig(this.appController.pose.getConfig());
-        this.syncSceneRuntimeSettings(this.appController.state.getSettingsSnapshot());
-        vrmScene.start();
         this.uninstallRenderMetricsApi?.();
         const metrics = vrmScene.renderMetricsController;
         if (metrics) {
             this.uninstallRenderMetricsApi = installVrmRenderMetricsWindowApi(metrics);
         }
-        return vrmScene;
     }
 
     /** 通常ページはXRを無効にし、初期表示を上半身構図にする。開始と設定接続は基底が担う。 */
@@ -228,6 +255,10 @@ export class SincroVRMInitializer {
         if (!this.activeScene) {
             return;
         }
+        this.applySceneRuntimeSettings(this.activeScene, settings);
+    }
+
+    private applySceneRuntimeSettings(scene: VRMScene, settings: SincroAppSettingsSnapshot): void {
         const art =
             this.settingsPage === "simple-vrm"
                 ? resolveConversationScene(settings.sceneId).package?.manifest.art
@@ -244,12 +275,12 @@ export class SincroVRMInitializer {
             this.stopWindowClock();
             this.stopWindowClock = undefined;
         }
-        this.activeScene.setConversationScene(
+        scene.setConversationScene(
             settings.sceneId,
             windowScene ? resolveWindowEnvironment(settings, new Date(), art.timeline) : undefined,
         );
-        this.activeScene.setCharacterVisible(settings.enableCharacter);
-        this.activeScene.setCharacterMotionTuning({
+        scene.setCharacterVisible(settings.enableCharacter);
+        scene.setCharacterMotionTuning({
             motionScale: settings.characterMotionScale,
             eyeTrackingScale: settings.characterEyeTrackingScale,
         });

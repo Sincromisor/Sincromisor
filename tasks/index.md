@@ -4,18 +4,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 12 件 / blocked 3 件）
+## 進行中タスク（open 11 件 / blocked 3 件）
 
-### open（未完） — 12 件
+### open（未完） — 11 件
 
 | カテゴリ                        | タスク                                                                                                                  | タイトル                                                        | 依存状況                                                                                                                                 |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [frontend](./frontend/index.md) | [task-261213002026-vrm-scene-async-start](./frontend/task-261213002026-vrm-scene-async-start/task.md)                   | 描画器の非同期初期化とVRMの開始・再試行を整合させる             | 解決済み（着手可）                                                                                                                       |
 | [frontend](./frontend/index.md) | [task-261213002026-vrm-xr-base-layer](./frontend/task-261213002026-vrm-xr-base-layer/task.md)                           | Looking GlassのセッションだけでXRWebGLLayerを選ぶ処理を検証する | 解決済み（着手可）                                                                                                                       |
 | [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-device](./frontend/task-261213002027-vrm-webgpu-device/task.md)                           | 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する         | `task-261213002027-vrm-webgpu-main` (open)                                                                                               |
-| [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-main](./frontend/task-261213002027-vrm-webgpu-main/task.md)                               | 通常画面とOBSをWebGPURendererへ移行する                         | `task-261213002026-vrm-scene-async-start` (open)                                                                                         |
-| [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-motion-debug](./frontend/task-261213002027-vrm-webgpu-motion-debug/task.md)               | 動作検証画面を新しい描画器に移し再生時刻を維持する              | `task-261213002026-vrm-scene-async-start` (open)                                                                                         |
-| [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-xr](./frontend/task-261213002027-vrm-webgpu-xr/task.md)                                   | Looking Glassと360度動画をWebGL 2固定の新しい描画器に移行する   | `task-261213002026-vrm-xr-base-layer` (open), `task-261213002026-vrm-scene-async-start` (open)                                           |
+| [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-main](./frontend/task-261213002027-vrm-webgpu-main/task.md)                               | 通常画面とOBSをWebGPURendererへ移行する                         | 解決済み（着手可）                                                                                                                       |
+| [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-motion-debug](./frontend/task-261213002027-vrm-webgpu-motion-debug/task.md)               | 動作検証画面を新しい描画器に移し再生時刻を維持する              | 解決済み（着手可）                                                                                                                       |
+| [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-xr](./frontend/task-261213002027-vrm-webgpu-xr/task.md)                                   | Looking Glassと360度動画をWebGL 2固定の新しい描画器に移行する   | `task-261213002026-vrm-xr-base-layer` (open)                                                                                             |
 | [frontend](./frontend/index.md) | [task-261213002028-vrm-webgpu-lkg-device](./frontend/task-261213002028-vrm-webgpu-lkg-device/task.md)                   | Looking Glass実機で専用画面と360度動画の立体表示を確認する      | `task-261213002027-vrm-webgpu-xr` (open)                                                                                                 |
 | [frontend](./frontend/index.md) | [task-261213002028-vrm-webgpu-obs](./frontend/task-261213002028-vrm-webgpu-obs/task.md)                                 | OBSのブラウザーソースで透過描画と再開を確認する                 | `task-261213002027-vrm-webgpu-main` (open)                                                                                               |
 | [frontend](./frontend/index.md) | [task-261213002038-vrm-renderer-unification](./frontend/task-261213002038-vrm-renderer-unification/task.md)             | 全VRM画面の移行後に旧描画器の分岐を撤去する                     | `task-261213002027-vrm-webgpu-main` (open), `task-261213002027-vrm-webgpu-motion-debug` (open), `task-261213002027-vrm-webgpu-xr` (open) |
@@ -43,7 +42,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 47   | 47   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 12   | 0      | 112  | 125  |
+| [frontend](./frontend/index.md)                                             | 11   | 0      | 113  | 125  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 70   | 70   |

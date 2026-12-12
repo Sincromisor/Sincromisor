@@ -71,6 +71,11 @@ export class VRMCamera {
         this.controls.update();
     }
 
+    /** シーン破棄時に OrbitControls の DOM イベント購読を解放する。 */
+    dispose(): void {
+        this.controls.dispose();
+    }
+
     // ページ固有の初期構図（展示用プリセット等）を、OrbitControls の target と camera 位置へ直接反映する。
     setViewPose(target: Vector3, cameraPosition: Vector3): void {
         this.controls.target.copy(target);

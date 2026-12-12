@@ -27,18 +27,27 @@ export class VRM360Scene extends VRMScene {
         this.createWorldSphere(this.sphereVideo.videoTexture);
         this.createFlatFloor();
         this.lightSphere = this.createLightSphere();
-        this.renderer.shadowMap.enabled = true;
-        this.renderer.outputColorSpace = SRGBColorSpace;
+    }
+
+    protected override onRendererReady(renderer: NonNullable<VRM360Scene["renderer"]>): void {
+        renderer.shadowMap.enabled = true;
+        renderer.outputColorSpace = SRGBColorSpace;
     }
 
     // Looking Glass WebXR の start/stop を受けるコントローラを初期化する。
     enableLookingGlassStartButton(): void {
-        if (this.lookingGlassXRController) {
+        if (this.lookingGlassXRController || !this.renderer) {
             return;
         }
         // Control Panel / (互換) Debug Console の start/stop 導線で使う LG controller を 1 回だけ生成する。
-        this.lookingGlassXRController = new LookingGlassXRController(this.renderer);
+        const legacyCompatRenderer = this.renderer as unknown as import("three").WebGLRenderer; // reason: 移行完了前は共通描画器型から LookingGlassXRController へ渡す。
+        this.lookingGlassXRController = new LookingGlassXRController(legacyCompatRenderer);
         this.lookingGlassXRController.attachToStartButton();
+    }
+
+    protected override onDispose(): void {
+        this.lookingGlassXRController?.dispose();
+        this.lookingGlassXRController = undefined;
     }
 
     /*  URLのvideo_idパラメーターから、閲覧する動画のIDを得る。

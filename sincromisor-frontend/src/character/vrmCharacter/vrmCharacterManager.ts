@@ -40,7 +40,7 @@ import {
 } from "./normalizedPoseWriter";
 import type { VRMDiagnostics } from "./vrmDiagnostics";
 import { applyInitialUpperBodyFraming } from "./vrmInitialUpperBodyFraming";
-import { loadVrmModel } from "./vrmModelLoader";
+import { loadVrmModel, type VrmMaterialMode } from "./vrmModelLoader";
 import { createVrmModelRuntime } from "./vrmModelRuntime";
 import { getVrmPortrait, type PrepareVrmPortrait } from "./vrmPortraitImage";
 
@@ -54,6 +54,7 @@ export type VRMCharacterManagerOptions = {
     retainVrmUrl?: (url: string) => () => void;
     preparePortrait?: PrepareVrmPortrait;
     loadSignal?: AbortSignal;
+    materialMode?: VrmMaterialMode;
     enableInitialUpperBodyFraming?: boolean;
     /** 採用するモデルとワールド座標の境界を床影の配置へ通知する。 */
     onModelBounds?: (vrm: VRM, bounds: Box3) => void;
@@ -102,6 +103,8 @@ export class VRMCharacterManager {
     private readonly enableInitialUpperBodyFraming: boolean;
     private visible: boolean = true;
     private readonly retainVrmUrl?: (url: string) => () => void;
+    private readonly materialMode: VrmMaterialMode;
+    private disposed = false;
     private loadGeneration = 0;
     private activeUrl?: string;
     /** 初回読込の結果。再試行と交換はreplaceVrmへ渡す。 */
@@ -113,6 +116,7 @@ export class VRMCharacterManager {
         this.vrmCamera = options.vrmCamera;
         this.preparePortrait = options.preparePortrait;
         this.retainVrmUrl = options.retainVrmUrl;
+        this.materialMode = options.materialMode ?? "standard";
         this.enableInitialUpperBodyFraming = options.enableInitialUpperBodyFraming ?? false;
         this.onModelBounds = options.onModelBounds;
         this.behaviorState = CharacterBehaviorState.getManager();
@@ -127,14 +131,15 @@ export class VRMCharacterManager {
      */
     async replaceVrm(url: string, signal?: AbortSignal): Promise<void> {
         const generation = ++this.loadGeneration;
-        const isCurrent = () => generation === this.loadGeneration && !signal?.aborted;
+        const isCurrent = () =>
+            !this.disposed && generation === this.loadGeneration && !signal?.aborted;
         if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
         if (url === this.activeUrl) return;
         const releaseUrl = this.retainVrmUrl?.(url);
         let gltf: GLTF | undefined;
         let adopted = false;
         try {
-            gltf = await loadVrmModel(url);
+            gltf = await loadVrmModel(url, { materialMode: this.materialMode });
             if (!isCurrent()) throw new DOMException("Model loading cancelled", "AbortError");
             const candidate: unknown = gltf.userData.vrm;
             if (!isLoadedVrm(candidate))
@@ -369,6 +374,20 @@ export class VRMCharacterManager {
     /** 描画計測用に、現在反映対象となる最新ライブ入力の受領時刻を返す。 */
     getLatestLiveInputTiming(): LiveInputTiming | undefined {
         return this.behaviorState.latestLiveInputTiming();
+    }
+
+    /** シーン破棄時に進行中の読込世代を無効化し、採用済みの VRM 資源を解放する。 */
+    dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.loadGeneration += 1;
+        this.activeUrl = undefined;
+        const current = this.vrm;
+        this.vrm = undefined;
+        if (current) {
+            this.scene.remove(current.scene);
+            VRMUtils.deepDispose(current.scene);
+        }
     }
 }
 

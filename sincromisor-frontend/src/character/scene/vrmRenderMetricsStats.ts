@@ -27,7 +27,7 @@ export type VrmMeasurableRenderer = {
     getDrawingBufferSize?: (target: Vector2) => Vector2;
     domElement?: { width?: number; height?: number };
     getContext?: () => unknown;
-    backend?: { isWebGPUBackend?: boolean; isWebGLBackend?: boolean };
+    backend?: unknown;
 };
 
 /**
@@ -105,8 +105,11 @@ export function readRendererFrameStats(
 }
 
 function detectRendererBackend(renderer: VrmMeasurableRenderer): VrmRenderBackendKind {
-    if (renderer.backend?.isWebGPUBackend) return "webgpu";
-    if (renderer.backend?.isWebGLBackend) return "webgl2";
+    const backend = renderer.backend;
+    if (backend && typeof backend === "object") {
+        if ("isWebGPUBackend" in backend && backend.isWebGPUBackend === true) return "webgpu";
+        if ("isWebGLBackend" in backend && backend.isWebGLBackend === true) return "webgl2";
+    }
     const context = renderer.getContext?.();
     if (
         typeof WebGL2RenderingContext !== "undefined" &&

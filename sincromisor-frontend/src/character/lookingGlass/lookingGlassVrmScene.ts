@@ -22,10 +22,6 @@ export class LookingGlassVRMScene extends VRMScene {
 
     constructor(options: VRMSceneOptions) {
         super(options);
-        // LG の WebXR 描画経路は vrm360 で使っていた renderer 設定に依存するケースがあるため互換設定を維持する。
-        // 背景360動画は使わないが、色空間/影設定は LG ページでも合わせておく。
-        this.renderer.shadowMap.enabled = true;
-        this.renderer.outputColorSpace = SRGBColorSpace;
         // 筐体の前傾（約25度）ぶんを視点側で補正し、キャラクターが後ろへ倒れて見える印象を抑える。
         this.setCameraPitchCompensationDeg(LookingGlassVRMScene.CAMERA_PITCH_COMPENSATION_DEG);
         this.setCameraViewPose(
@@ -38,12 +34,26 @@ export class LookingGlassVRMScene extends VRMScene {
         this.bindLookingGlassStateRecovery();
     }
 
+    protected override onRendererReady(
+        renderer: NonNullable<LookingGlassVRMScene["renderer"]>,
+    ): void {
+        // LG の WebXR 描画経路は vrm360 で使っていた renderer 設定に依存するケースがあるため互換設定を維持する。
+        renderer.shadowMap.enabled = true;
+        renderer.outputColorSpace = SRGBColorSpace;
+    }
+
     enableLookingGlassStartButton(): void {
-        if (this.lookingGlassXRController) {
+        if (this.lookingGlassXRController || !this.renderer) {
             return;
         }
-        this.lookingGlassXRController = new LookingGlassXRController(this.renderer);
+        const legacyCompatRenderer = this.renderer as unknown as import("three").WebGLRenderer; // reason: 移行完了前は共通描画器型から LookingGlassXRController へ渡す。
+        this.lookingGlassXRController = new LookingGlassXRController(legacyCompatRenderer);
         this.lookingGlassXRController.attachToStartButton();
+    }
+
+    protected override onDispose(): void {
+        this.lookingGlassXRController?.dispose();
+        this.lookingGlassXRController = undefined;
     }
 
     private createTexturedFloor(): void {

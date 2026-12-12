@@ -33,13 +33,25 @@ export class LookingGlassXRController {
     private pendingPolyfillReinitAfterSessionEnd = false;
     private attempt?: SessionAttempt;
     private lastState: LookingGlassStateEventDetail["state"] = "idle";
+    private readonly windowBindings: ReadonlyArray<[string, EventListener]>;
     constructor(renderer: WebGLRenderer, startButtonSelector: string = "button#startLookingGlass") {
         this.renderer = renderer;
         this.startButtonSelector = startButtonSelector;
-        // React UI からのLG設定更新を、次回 start() の polyfill 初期化へ反映する。
-        window.addEventListener("sincro:looking-glass-config-updated", this.handleConfigUpdated);
-        // Debug Console 以外（React 設定パネル等）からも起動/停止できるようにする。
-        this.bindCommandEvents();
+        this.windowBindings = [
+            ["sincro:looking-glass-config-updated", this.handleConfigUpdated],
+            ["sincro:looking-glass-start-request", this.handleExternalStartRequest],
+            ["sincro:looking-glass-stop-request", this.handleExternalStopRequest],
+        ];
+        for (const [event, listener] of this.windowBindings)
+            window.addEventListener(event, listener);
+    }
+
+    /** シーン破棄時にウィンドウ購読を解除し、進行中セッションがあれば終了する。 */
+    dispose(): void {
+        for (const [event, listener] of this.windowBindings) {
+            window.removeEventListener(event, listener);
+        }
+        void this.stop();
     }
 
     attachToStartButton(): void {
@@ -275,18 +287,6 @@ export class LookingGlassXRController {
         this.polyfillSessionWarmupDone = false;
         // AppController 側で config status を「次回セッション反映可能」に再評価するトリガ。
         window.dispatchEvent(new CustomEvent("sincro:looking-glass-polyfill-reinit-ready"));
-    }
-
-    private bindCommandEvents(): void {
-        // looking-glass-vrm の Control Panel から start/stop を操作する導線。
-        window.addEventListener(
-            "sincro:looking-glass-start-request",
-            this.handleExternalStartRequest,
-        );
-        window.addEventListener(
-            "sincro:looking-glass-stop-request",
-            this.handleExternalStopRequest,
-        );
     }
 
     private readonly handleExternalStartRequest = (): void => {
