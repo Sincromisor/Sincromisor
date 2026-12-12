@@ -61,6 +61,28 @@ describe("checkTasks の非公開・大容量成果物検査", () => {
         assert.equal(res.status, 0, res.stderr);
     });
 
+    test("タスク直下と確認用ディレクトリでも違反のパスと理由を示す", () => {
+        const checks = join(taskDir, "acceptance");
+        mkdirSync(checks);
+        const image = join(taskDir, "sample.png");
+        const raw = join(checks, "sample.jsonl");
+        const compressed = join(checks, "frames.NDJSON.zst");
+        const summary = join(checks, "summary.csv");
+        writeFileSync(summary, "");
+        truncateSync(summary, MAX_PUBLIC_TASK_ARTIFACT_BYTES);
+        writeFileSync(join(root, "fixture.png"), "outside");
+        assert.equal(runCheck().status, 0);
+
+        for (const path of [image, raw, compressed]) writeFileSync(path, "sample");
+        truncateSync(summary, MAX_PUBLIC_TASK_ARTIFACT_BYTES + 1);
+        const res = runCheck();
+        assert.equal(res.status, 1);
+        for (const [path, extension] of [[image, ".png"], [raw, ".jsonl"], [compressed, ".ndjson"]]) {
+            assert.ok(res.stderr.includes(`${path} (private/raw artifact extension: ${extension})`));
+        }
+        assert.ok(res.stderr.includes(`${summary} (public artifact exceeds ${MAX_PUBLIC_TASK_ARTIFACT_BYTES} bytes)`));
+    });
+
     test("動画・画像・未加工再生記録（圧縮含む）を検出し非ゼロ終了する", () => {
         const mp4Path = join(taskDir, "artifacts", "capture.mp4");
         const pngPath = join(taskDir, "artifacts", "screen.png");

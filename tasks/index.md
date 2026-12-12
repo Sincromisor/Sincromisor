@@ -4,18 +4,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 6 件 / blocked 3 件）
+## 進行中タスク（open 5 件 / blocked 3 件）
 
-### open（未完） — 6 件
+### open（未完） — 5 件
 
-| カテゴリ                                                      | タスク                                                                                                                             | タイトル                                                       | 依存状況       |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------- |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261212133344-verify-chat-mouth-continuity](./character-sincro-motion/task-261212133344-verify-chat-mouth-continuity/task.md) | 会話中の口の動きをテロップ受信から描画まで通して検証する       | なし（着手可） |
-| [failure-diagnostics](./failure-diagnostics/index.md)         | [task-261212132058-avoid-stale-delivery-errors](./failure-diagnostics/task-261212132058-avoid-stale-delivery-errors/task.md)       | ログ配送の復旧後に過去のエラーで再試行中と誤判定しない         | なし（着手可） |
-| [frontend](./frontend/index.md)                               | [task-261212131755-reset-character-speech-session](./frontend/task-261212131755-reset-character-speech-session/task.md)            | RTCセッションの切替時にキャラクターの口形と表情を解除する      | なし（着手可） |
-| [frontend](./frontend/index.md)                               | [task-261212132057-refresh-rtc-replacement-config](./frontend/task-261212132057-refresh-rtc-replacement-config/task.md)            | RTCセッションを置き換える前に接続設定と会話モードを再確認する  | なし（着手可） |
-| [multimodal-asr](./multimodal-asr/index.md)                   | [task-261212131756-document-asr-score-by-model](./multimodal-asr/task-261212131756-document-asr-score-by-model/task.md)            | 音声認識スコアの欠測条件をモデル別に通信契約へ反映する         | なし（着手可） |
-| [task-management](./task-management/index.md)                 | [task-261212131755-check-artifacts-task-wide](./task-management/task-261212131755-check-artifacts-task-wide/task.md)               | タスク直下や確認用ディレクトリでも公開対象外の成果物を検出する | なし（着手可） |
+| カテゴリ                                                      | タスク                                                                                                                             | タイトル                                                      | 依存状況       |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------- |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261212133344-verify-chat-mouth-continuity](./character-sincro-motion/task-261212133344-verify-chat-mouth-continuity/task.md) | 会話中の口の動きをテロップ受信から描画まで通して検証する      | なし（着手可） |
+| [failure-diagnostics](./failure-diagnostics/index.md)         | [task-261212132058-avoid-stale-delivery-errors](./failure-diagnostics/task-261212132058-avoid-stale-delivery-errors/task.md)       | ログ配送の復旧後に過去のエラーで再試行中と誤判定しない        | なし（着手可） |
+| [frontend](./frontend/index.md)                               | [task-261212131755-reset-character-speech-session](./frontend/task-261212131755-reset-character-speech-session/task.md)            | RTCセッションの切替時にキャラクターの口形と表情を解除する     | なし（着手可） |
+| [frontend](./frontend/index.md)                               | [task-261212132057-refresh-rtc-replacement-config](./frontend/task-261212132057-refresh-rtc-replacement-config/task.md)            | RTCセッションを置き換える前に接続設定と会話モードを再確認する | なし（着手可） |
+| [multimodal-asr](./multimodal-asr/index.md)                   | [task-261212131756-document-asr-score-by-model](./multimodal-asr/task-261212131756-document-asr-score-by-model/task.md)            | 音声認識スコアの欠測条件をモデル別に通信契約へ反映する        | なし（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -53,6 +52,6 @@
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
 | [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 70   | 76   |
-| [task-management](./task-management/index.md)                               | 1    | 0      | 43   | 44   |
+| [task-management](./task-management/index.md)                               | 0    | 0      | 44   | 44   |
 
 <!-- AUTOGEN:tasks END -->
