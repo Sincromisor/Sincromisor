@@ -96,7 +96,7 @@ describe("FaceMorphController", () => {
         const previousDeltas = new Map<VRMExpressionPresetName, number>(
             MOUTH_PRESETS.map((preset) => [preset, 0]),
         );
-        let maxJerk = 0;
+        let maxAbsoluteSecondDifference = 0;
 
         for (let index = 0; index < moras.length; index++) {
             const [vowel, preset, peak] = moras[index];
@@ -115,8 +115,13 @@ describe("FaceMorphController", () => {
                 for (const key of MOUTH_PRESETS) {
                     const current = values.get(key) ?? 0;
                     const delta = current - (previousWeights.get(key) ?? 0);
-                    const jerk = Math.abs(delta - (previousDeltas.get(key) ?? 0));
-                    maxJerk = Math.max(maxJerk, jerk);
+                    const absoluteSecondDifference = Math.abs(
+                        delta - (previousDeltas.get(key) ?? 0),
+                    );
+                    maxAbsoluteSecondDifference = Math.max(
+                        maxAbsoluteSecondDifference,
+                        absoluteSecondDifference,
+                    );
                     previousDeltas.set(key, delta);
                     previousWeights.set(key, current);
                 }
@@ -132,8 +137,8 @@ describe("FaceMorphController", () => {
             expect(totalAtBoundary).toBeGreaterThan(peak * 0.65);
         }
 
-        // 急開・急ブレーキによる極端な加速度ジャンプを抑えている。
-        expect(maxJerk).toBeLessThan(0.15);
+        // 毎秒60フレームで、母音ごとの重みの二階差分の絶対値を調べる。時間で割らず、初期の重みと差分は0とする。
+        expect(maxAbsoluteSecondDifference).toBeLessThan(0.15);
 
         // 発話終了後はスナップせず滑らかに閉じ切る。
         controller.update(createSnapshot(nowMs, createDefaultBehaviorAiSpeechSnapshot(), "chat"));

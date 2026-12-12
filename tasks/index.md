@@ -4,13 +4,7 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 1 件 / blocked 3 件）
-
-### open（未完） — 1 件
-
-| カテゴリ                                                      | タスク                                                                                                                             | タイトル                                                 | 依存状況       |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------- |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261212133344-verify-chat-mouth-continuity](./character-sincro-motion/task-261212133344-verify-chat-mouth-continuity/task.md) | 会話中の口の動きをテロップ受信から描画まで通して検証する | なし（着手可） |
+## 進行中タスク（open 0 件 / blocked 3 件）
 
 ### blocked（停止中） — 3 件
 
@@ -26,7 +20,7 @@
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
 | [backend](./backend/index.md)                                               | 0    | 0      | 41   | 41   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 6    | 6    |
-| [character-sincro-motion](./character-sincro-motion/index.md)               | 1    | 1      | 139  | 142  |
+| [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |
 | [design-documents](./design-documents/index.md)                             | 0    | 0      | 10   | 10   |
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
