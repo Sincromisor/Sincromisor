@@ -1,0 +1,13 @@
+id: task-261212235827-looking-glass-rendering-compatibility
+title: Looking GlassとWebGPUの併用条件とXRの迂回策を調査報告に追記する
+category: documentation
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-12
+closed_at: 2026-12-12
+legacy_ids: []

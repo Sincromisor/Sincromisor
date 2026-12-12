@@ -4,9 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 46 件）
+## タスク一覧（自動生成 / 全 47 件）
 
-### done（完了） — 46 件
+### done（完了） — 47 件
 
 | タスク                                                                                                                         | タイトル                                                            | 判定    | 依存                                     |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------- | ---------------------------------------- |
@@ -56,5 +56,6 @@
 | [task-261122183846-python-package-entry-guides](./task-261122183846-python-package-entry-guides/task.md)                       | Pythonサービスと共通設定のREADMEに開発入口を追加する                | ✅ PASS | —                                        |
 | [task-261209011749-scene-art-workflow](./task-261209011749-scene-art-workflow/task.md)                                         | 背景の構図選びと採光素材の作り方を補足する                          | ✅ PASS | —                                        |
 | [task-261212234632-vrm-rendering-research](./task-261212234632-vrm-rendering-research/task.md)                                 | 3D描画基盤の刷新案と同梱VRMの比較結果を調査報告にまとめる           | ✅ PASS | —                                        |
+| [task-261212235827-looking-glass-rendering-compatibility](./task-261212235827-looking-glass-rendering-compatibility/task.md)   | Looking GlassとWebGPUの併用条件とXRの迂回策を調査報告に追記する     | ✅ PASS | —                                        |
 
 <!-- AUTOGEN:tasks END -->

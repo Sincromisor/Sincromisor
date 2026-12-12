@@ -12,6 +12,8 @@
 **Three.jsとthree-vrmを継続し、動作計算、VRMへの適用、描画、品質制御を分離する。** 通常画面でWebGPUとThree.js Shading Language（TSL）を試し、実機で利点を確認できた表示先から採用する。
 現行のWebGL 2でも試せる解像度制御と重複計算の削減を先行させる。
 
+**Looking Glassを起動できる2ページは、プレビューからWebGL 2に固定する。** ただし、Chromeの標準XR機能とLooking Glassのセッションが衝突する場合がある。[併用条件と迂回策](#looking-glassとwebgpuの併用条件)を先に確認する。
+
 判断の根拠は次の3点にある。
 
 - 同梱の2モデルでは、輪郭線の描画が現行の描画三角形数の約半分を占めた。輪郭の見え方を保ちながら負荷を調整できる余地がある。
@@ -138,6 +140,55 @@ flowchart LR
 | OBS                                                                                                      | [対象ブラウザー](../../design/frontend/pages.md#対象ブラウザーとcss)で透過、色、輪郭、長時間の安定性を確認する。出力品質を固定できるようにする                |
 | [360度動画](../../../sincromisor-frontend/src/character/vrm360/vrm360Scene.ts)                           | 動画の更新に合わせて照明情報を再計算し、カメラとキャラクターは独立して更新する                                                                                |
 | WebXR・[Looking Glass](../../../sincromisor-frontend/src/character/lookingGlass/lookingGlassVrmScene.ts) | [利用中のライブラリ](https://github.com/Looking-Glass/looking-glass-webxr)が検証しているWebGL経路を維持し、実機で視点、開始・終了、通常画面への復帰を確認する |
+
+## Looking GlassとWebGPUの併用条件
+
+過去の履歴では、VRM 1.0対応時の`2a9edd9a5`でWebGPU用の`MToonNodeMaterial`がコメントとして追加され、`34ecd0aac`で削除されていた。Looking Glassを理由にWebGPUを見送ったと明記した記録は確認できなかった。
+
+### 出力先をページの起動時に選ぶ
+
+| ページ                                                                                                   | 推奨する描画経路                               | 理由                                                       |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------- |
+| [通常画面](../../../sincromisor-frontend/src/app/bootstrap/sincroVrmInitializer.ts)                      | ブラウザーではWebGPUを試行、OBSでは当面WebGL 2 | Looking Glassの開始処理がない。OBSは透過出力を別途検証する |
+| [Looking Glass専用](../../../sincromisor-frontend/src/app/bootstrap/sincroLookingGlassVrmInitializer.ts) | 従来の`WebGLRenderer`と標準のMToon             | 同じ描画器でプレビュー、立体表示、停止後の復帰を扱う       |
+| [360度動画](../../../sincromisor-frontend/src/app/bootstrap/sincroVrm360Initializer.ts)                  | 専用ページと同じ経路                           | このページにもLooking Glassの開始操作がある                |
+
+描画器とVRMの材質を組にして、モデルの読み込み前に選ぶ。動作計算、姿勢、会話状態は共有し、通常画面にLooking Glassのポリフィルを読み込まない。
+[キャンバスの仕様](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext)上、WebGPU用に初期化した同じキャンバスからWebGL 2のコンテキストは取得できない。表示中の切り替えが必要になれば、別のキャンバスと描画資源を用意し、モデル、カメラ、入力、動画、時刻を引き継ぐ必要がある。
+
+### 2種類の互換性問題
+
+1. **WebGPUでのXR開始。** [Three.js r187のXR管理](https://github.com/mrdoob/three.js/blob/r187/src/renderers/common/XRManager.js)はWebGPU利用時にセッションの`webgpu`機能と`XRGPUBinding`を必要とする。[Looking Glassの対応機能](https://github.com/Looking-Glass/looking-glass-webxr/blob/main/src/LookingGlassXRDevice.ts)に`webgpu`はなく、[出力レイヤー](https://github.com/Looking-Glass/looking-glass-webxr/blob/main/src/LookingGlassXRWebGLLayer.ts)はWebGL 2のテクスチャとフレームバッファを使う。ブラウザーがWebGPUに対応しても、現行の組み合わせでは直接接続できない。
+2. **WebGL 2でのXR開始。** [Looking Glassのポリフィル](https://github.com/Looking-Glass/looking-glass-webxr/blob/main/src/LookingGlassWebXRPolyfill.ts)はブラウザーの`navigator.xr`と`XRWebGLLayer`などを置き換える。一方、[Three.js r187のWebGL向けXR管理](https://github.com/mrdoob/three.js/blob/r187/src/renderers/webxr/WebXRManager.js)はブラウザーに`XRWebGLBinding.prototype.createProjectionLayer`があると標準の投影レイヤーを選ぶ。このときブラウザー標準の`XRWebGLBinding`がポリフィルのセッションを受け付けない。
+
+### 模擬試験で確認した範囲
+
+Chrome 159、Three.js r187、`@lookingglass/webxr` 0.6.0、`@lookingglass/webxr-polyfill` 0.1.1を使用した。独立したページでBridgeとの通信を止め、機器の校正情報と画面検出を模擬した。描画対象は立方体である。
+[既存の開始処理](../../../sincromisor-frontend/src/character/lookingGlass/lookingGlassXrController.ts)に合わせ、対応確認を経て`immersive-vr`を要求し、`local-floor`を任意機能とした。
+
+| 条件                                                      | 結果                                                                                                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webgpu`を必須にした場合                                  | ポリフィルが`NotSupportedError`を返した                                                                                                     |
+| 従来の`WebGLRenderer`と、新レンダラーの`forceWebGL: true` | どちらも`setSession`で`XRWebGLBinding`のセッション型エラーが発生した                                                                        |
+| 試験用に両レンダラーで`XRWebGLLayer`を選択                | 4視点でXR描画、終了、通常描画への復帰を各2回確認した                                                                                        |
+| Looking Glassのセッションだけを識別して同じ迂回を適用     | 8列×6行、全体256×192画素で、両レンダラーとも48台のカメラと48個の異なる描画領域を確認した。開始から終了、通常描画への復帰までを各2回確認した |
+
+この試験では`unload`の権限制限、レイヤーの重複設定、WebGLの`uniform1fv`への配列指定に関する警告・エラーも出た。各視点の画素の正しさ、実機の立体感、実解像度での性能、VRMや動画との組み合わせは未確認である。
+
+### 迂回策と保守上の判断
+
+前提となるブラウザー機能がある場合は、**Looking Glassの開始処理が取得したセッションだけ**を`WeakSet`に登録し、Three.jsのレイヤー選択で登録済みのセッションに`XRWebGLLayer`を使う。試作では一時的なビルドにこの分岐を加えた。新レンダラー側では開始時と毎フレームの視点取得時の両方に適用した。
+
+r187ではこの分岐を選ぶ公開設定を確認できなかった。製品に反映するなら、まず上流にセッションごとの選択方法を提案し、必要な間だけ対象版を固定した小さな修正を管理する。ブラウザー全体の`XRWebGLBinding`やそのプロトタイプの書き換えは、通常のWebXRにも作用するため避ける。
+ポリフィル自体がページ内のXR機能を置き換えるため、通常のヘッドセットとLooking Glassを同じページで切り替える場合は、出力先ごとにページを開き直す方法を優先する。
+
+実機では両ページで起動、視点操作、停止、再開、表示ウィンドウを閉じた後の復帰を確かめる。360度動画の継続と、ポリフィルを初期化していない通常のWebXRへの影響も確認する。
+[現在の設定処理](../../../sincromisor-frontend/src/character/lookingGlass/lookingGlassPolyfillLifecycle.ts)は`numViews`と`tileHeight`を渡すが、[ライブラリの設定実装](https://github.com/Looking-Glass/looking-glass-webxr/blob/main/src/LookingGlassConfig.ts)は視点数を列数×行数、タイル高を全体の高さと行数から算出する。Portrait相当の模擬条件では45視点・高さ512の指定に対して48視点・高さ560になった。負荷比較では実際の視点数と描画寸法を記録する。
+
+### Looking Glass自体をWebGPU化する場合
+
+上流ライブラリがWebGPUに対応するまで待つか、機器の校正情報から各視点の投影を計算し、複数視点の画像を格子状に並べたキルトを生成し、機器ごとの表示変換と出力を引き受ける必要がある。WebXRを維持する場合はセッションの機能交渉とWebGPU用のレイヤーも実装対象になる。
+[Bridge SDKの公式例](https://github.com/Looking-Glass/bridge-sdk-samples)は別の出力アプリを作る際の参考になるが、C++とOpenGLを使う例であり、ブラウザーからの画像転送と同期の費用が残る。実機でWebGL 2側の限界を特定するまでは独自出力を見送る。
 
 ## 実施順と採用判断
 
