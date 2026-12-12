@@ -19,6 +19,7 @@ import {
     type SincroPoseRetargetConfig,
     SincroPoseRetargeter,
 } from "../retargeting/sincroPoseRetargeter";
+import type { LiveInputTiming } from "../runtime/sincroMotionClock";
 import { summarizeComposerDryRun } from "../runtime/sincroMotionObserveOnlyPipelineTypes";
 import {
     type SincroVrmPoseComposerResult,
@@ -335,6 +336,11 @@ export class VRMCharacterManager {
 
     getAvatarMotionProfile(): AvatarMotionProfile | undefined {
         return this.sincroPoseRetargeter.getAvatarMotionProfile();
+    }
+
+    /** 描画計測用に、現在反映対象となる最新ライブ入力の受領時刻を返す。 */
+    getLatestLiveInputTiming(): LiveInputTiming | undefined {
+        return this.behaviorState.latestLiveInputTiming();
     }
 }
 

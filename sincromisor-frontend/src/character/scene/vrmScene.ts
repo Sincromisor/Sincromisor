@@ -1,4 +1,4 @@
-import { GridHelper, Scene, Vector3, WebGLRenderer } from "three";
+import { GridHelper, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { VRButton } from "three/addons/webxr/VRButton.js";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import type { AvatarMotionProfile } from "../avatarProfile/avatarMotionProfileTypes";
@@ -12,6 +12,11 @@ import { VRMCamera } from "./vrmCamera";
 import { VrmContactShadow } from "./vrmContactShadow";
 import { VrmFaceShading } from "./vrmFaceShading";
 import { VRMLight } from "./vrmLight";
+import {
+    runMeasuredRenderFrame,
+    VrmRenderMetricsCollector,
+    type VrmRenderMetricsController,
+} from "./vrmRenderMetrics";
 import { VrmUpperBodyShadows } from "./vrmUpperBodyShadows";
 
 import type { WindowEnvironment } from "./windowEnvironment";
@@ -48,6 +53,8 @@ export class VRMScene {
     protected readonly vrmLight: VRMLight;
     private readonly xrSessionMode: XRSessionMode = "immersive-vr";
     private readonly xrMode: boolean;
+    private readonly renderMetrics = new VrmRenderMetricsCollector();
+    private readonly metricsBufferSize = new Vector2();
 
     constructor(options: VRMSceneOptions) {
         const xrMode = options.xrMode ?? false;
@@ -143,11 +150,29 @@ export class VRMScene {
         }
     }
 
+    /** 開発・試験用の描画性能計測窓口を返す。未有効時は通常描画への負荷を抑える。 */
+    get renderMetricsController(): VrmRenderMetricsController {
+        return this.renderMetrics;
+    }
+
     /** 環境→キャラクター→描画の順序を全入口で共有する。未指定時刻はキャラクター側で取得する。 */
     private renderFrame(nowMs?: number): void {
-        this.updateScene();
-        this.vrmCharacterManager.update(nowMs);
-        this.renderer.render(this.scene, this.vrmCamera.camera);
+        // 計測未有効時はオブジェクトやクロージャを生成せず直接実行し、通常描画への負荷を抑える。
+        if (!this.renderMetrics?.isEnabled()) {
+            this.updateScene();
+            this.vrmCharacterManager.update(nowMs);
+            this.renderer.render(this.scene, this.vrmCamera.camera);
+            return;
+        }
+        runMeasuredRenderFrame({
+            collector: this.renderMetrics,
+            renderer: this.renderer,
+            bufferSizeTarget: this.metricsBufferSize,
+            updateScene: () => this.updateScene(),
+            updateCharacter: () => this.vrmCharacterManager.update(nowMs),
+            render: () => this.renderer.render(this.scene, this.vrmCamera.camera),
+            readLiveInput: () => this.vrmCharacterManager.getLatestLiveInputTiming?.(),
+        });
     }
 
     private setupResizeHandler(): void {

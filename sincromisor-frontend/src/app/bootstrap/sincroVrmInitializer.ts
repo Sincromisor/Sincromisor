@@ -1,5 +1,6 @@
 import { resolveConversationScene } from "../../character/scene/conversationScenes";
 import { subscribePackages } from "../../character/scene/packages/sceneRegistry";
+import { installVrmRenderMetricsWindowApi } from "../../character/scene/vrmRenderMetricsWindowApi";
 import { VRMScene } from "../../character/scene/vrmScene";
 import { subscribeWindowClock } from "../../character/scene/windowClock";
 import { resolveWindowEnvironment } from "../../character/scene/windowEnvironment";
@@ -30,6 +31,7 @@ export class SincroVRMInitializer {
     protected activeScene?: VRMScene;
     protected readonly settingsPage: SincroSettingsPage = "simple-vrm";
     private stopPackages?: () => void;
+    private uninstallRenderMetricsApi?: () => void;
     protected readonly initialSettings: Partial<SincroAppSettingsSnapshot> = {};
 
     /** 配置済みの領域とページ設定を受け取り、初期化成功時だけOBS自動開始へ進む。 */
@@ -63,6 +65,8 @@ export class SincroVRMInitializer {
             onRelease: () => {
                 this.stopPackages?.();
                 this.stopWindowClock?.();
+                this.uninstallRenderMetricsApi?.();
+                this.uninstallRenderMetricsApi = undefined;
                 this.thumbnails.release();
             },
             beforeStart: () => {
@@ -171,6 +175,11 @@ export class SincroVRMInitializer {
         vrmScene.setSincroPoseRetargetConfig(this.appController.pose.getConfig());
         this.syncSceneRuntimeSettings(this.appController.state.getSettingsSnapshot());
         vrmScene.start();
+        this.uninstallRenderMetricsApi?.();
+        const metrics = vrmScene.renderMetricsController;
+        if (metrics) {
+            this.uninstallRenderMetricsApi = installVrmRenderMetricsWindowApi(metrics);
+        }
         return vrmScene;
     }
 

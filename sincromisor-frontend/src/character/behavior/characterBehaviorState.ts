@@ -11,6 +11,7 @@ import type { SincroPoseMotionSnapshot } from "../../features/gaze/poseTracking/
 import type { VadStateReport } from "../../features/media/userMedia/userMediaManager";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import {
+    type LiveInputTiming,
     SincroMotionClock,
     type SincroMotionObservationTiming,
 } from "../runtime/sincroMotionClock";
@@ -87,6 +88,9 @@ export class CharacterBehaviorState {
     private poseMotion: SincroPoseMotionSnapshot = createDefaultBehaviorPoseMotionSnapshot();
     private sincroMotionPipeline: SincroMotionPipelineState | undefined;
     private aiSpeech: CharacterBehaviorAiSpeechSnapshot = createDefaultBehaviorAiSpeechSnapshot();
+    private liveInputSeq = 0;
+    private lastLiveInputSource?: string;
+    private lastLiveInputAtMs?: number;
 
     static getManager(): CharacterBehaviorState {
         if (!CharacterBehaviorState.instance) {
@@ -120,6 +124,7 @@ export class CharacterBehaviorState {
         }
         this.vad = update.vad;
         this.pendingRawSpeechStartedAtMs = update.pendingRawSpeechStartedAtMs;
+        this.recordLiveInput("vad", nowMs);
     }
 
     applyGazeState(
@@ -133,14 +138,22 @@ export class CharacterBehaviorState {
             currentGaze: this.gaze,
             nowMs,
         });
+        this.recordLiveInput("gaze", nowMs);
     }
 
     setGazeTrackingEnabled(enabled: boolean, nowMs: number = performance.now()): void {
         this.gaze = setCharacterBehaviorGazeTrackingEnabled(this.gaze, enabled, nowMs);
     }
 
-    applyFaceMotion(snapshot: SincroFaceMotionSnapshot, nowMs: number = performance.now()): void {
+    applyFaceMotion(
+        snapshot: SincroFaceMotionSnapshot,
+        nowMs: number = performance.now(),
+        receivedAtPerformanceMs?: number,
+    ): void {
         this.faceMotion = cloneFaceMotionSnapshot(snapshot, nowMs);
+        if (receivedAtPerformanceMs !== undefined) {
+            this.recordLiveInput("face", receivedAtPerformanceMs);
+        }
     }
 
     applyPoseMotion(
@@ -148,8 +161,11 @@ export class CharacterBehaviorState {
         nowMs: number = performance.now(),
         timing?: SincroMotionObservationTiming | "replay",
     ): void {
-        if (timing === "replay") this.motionClock.setReplayTime(nowMs);
-        else
+        if (timing === "replay") {
+            this.motionClock.setReplayTime(nowMs);
+            this.lastLiveInputSource = undefined;
+            this.lastLiveInputAtMs = undefined;
+        } else
             this.motionClock.receive(
                 "pose",
                 timing ?? {
@@ -180,6 +196,8 @@ export class CharacterBehaviorState {
         }
 
         this.motionClock.reset();
+        this.lastLiveInputSource = undefined;
+        this.lastLiveInputAtMs = undefined;
         this.talkMode = nextMode;
         this.talkModeChangedAtMs = nowMs;
         this.replyWaitStartedAtMs = undefined;
@@ -284,12 +302,39 @@ export class CharacterBehaviorState {
         });
     }
 
+    /** ライブ入力の最新受領時刻（performance.now 基準）を返す。再生モード時は undefined。 */
+    latestLiveInputTiming(): LiveInputTiming | undefined {
+        if (this.motionClock.isReplay()) return undefined;
+        const clockInput = this.motionClock.latestLiveInput();
+        const directInput =
+            this.lastLiveInputSource !== undefined && this.lastLiveInputAtMs !== undefined
+                ? {
+                      key: `behavior:${this.lastLiveInputSource}:${this.liveInputSeq}`,
+                      receivedAtPerformanceMs: this.lastLiveInputAtMs,
+                  }
+                : undefined;
+        if (!clockInput) return directInput;
+        if (!directInput) return clockInput;
+        return clockInput.receivedAtPerformanceMs > directInput.receivedAtPerformanceMs
+            ? clockInput
+            : directInput;
+    }
+
+    private recordLiveInput(source: string, receivedAtPerformanceMs: number): void {
+        if (this.motionClock.isReplay() || !Number.isFinite(receivedAtPerformanceMs)) return;
+        this.liveInputSeq += 1;
+        this.lastLiveInputSource = source;
+        this.lastLiveInputAtMs = receivedAtPerformanceMs;
+    }
+
     private applyTalkManagerEvent(event: TalkManagerEvent): void {
         const nowMs = performance.now();
         if (event.type === "session_started") {
             // 継続通知や本文より先に来たモーラから、前の接続の母音や表情を復元させない。
             this.expressionCodeBySpeechId.clear();
             this.replyWaitStartedAtMs = undefined;
+            this.lastLiveInputSource = undefined;
+            this.lastLiveInputAtMs = undefined;
             this.aiSpeech = {
                 ...createDefaultBehaviorAiSpeechSnapshot(),
                 sessionGeneration: event.generation,
@@ -298,9 +343,11 @@ export class CharacterBehaviorState {
         }
         if (event.type === "text_channel_message") {
             this.applyTextChannelMessage(event.message, nowMs);
+            this.recordLiveInput("text", nowMs);
             return;
         }
         this.applyTelopChannelMessage(event.message, nowMs);
+        this.recordLiveInput("telop", nowMs);
     }
 
     private applyTextChannelMessage(message: ChatMessage, nowMs: number): void {

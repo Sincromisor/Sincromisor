@@ -75,7 +75,11 @@ export class SincroCharacterMotionEventSink {
             this.createObserveOnlyInput(timing),
         );
         this.characterBehaviorState.applySincroMotionPipelineState(observeOnly.state);
-        this.characterBehaviorState.applyFaceMotion(snapshot);
+        this.characterBehaviorState.applyFaceMotion(
+            snapshot,
+            undefined,
+            timing?.receivedAtPerformanceMs ?? performance.now(),
+        );
         this.debugConsoleManager.updateCharacterEyeStatus(snapshot.detected);
         this.debugConsoleManager.updateFaceXLog(snapshot.headPose.yawDeg);
         this.debugConsoleManager.updateFaceYLog(snapshot.headPose.pitchDeg);
