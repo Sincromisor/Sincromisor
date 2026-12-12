@@ -1,0 +1,14 @@
+id: task-261213002025-vrm-node-material
+title: VRMの読み込みと顔の陰影をMToonNodeMaterialに対応させる
+category: frontend
+status: open
+depends_on:
+  - task-261213002025-vrm-renderer-dependencies
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-13
+closed_at: null
+legacy_ids: []

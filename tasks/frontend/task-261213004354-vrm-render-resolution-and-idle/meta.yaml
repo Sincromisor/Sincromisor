@@ -1,0 +1,15 @@
+id: task-261213004354-vrm-render-resolution-and-idle
+title: 3D描画の内部解像度上限と非表示時の更新停止を導入する
+category: frontend
+status: open
+depends_on:
+  - task-261213002038-vrm-renderer-unification
+  - task-261213004347-vrm-render-metrics-baseline
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-13
+closed_at: null
+legacy_ids: []

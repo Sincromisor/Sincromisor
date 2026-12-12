@@ -1,0 +1,14 @@
+id: task-261213002053-vrm-renderer-loss-recovery
+title: 描画デバイス喪失後のVRM表示の復旧と再試行を整える
+category: frontend
+status: open
+depends_on:
+  - task-261213002038-vrm-renderer-unification
+superseded_by: null
+review: APPROVED
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-13
+closed_at: null
+legacy_ids: []

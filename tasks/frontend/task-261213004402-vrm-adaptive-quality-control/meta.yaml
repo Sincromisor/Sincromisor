@@ -1,0 +1,15 @@
+id: task-261213004402-vrm-adaptive-quality-control
+title: 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する
+category: frontend
+status: open
+depends_on:
+  - task-261213004347-vrm-render-metrics-baseline
+  - task-261213004354-vrm-render-resolution-and-idle
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-13
+closed_at: null
+legacy_ids: []

@@ -1,0 +1,14 @@
+id: task-261213002028-vrm-webgpu-obs
+title: OBSのブラウザーソースで透過描画と再開を確認する
+category: frontend
+status: open
+depends_on:
+  - task-261213002027-vrm-webgpu-main
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-13
+closed_at: null
+legacy_ids: []

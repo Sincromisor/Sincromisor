@@ -1,0 +1,13 @@
+id: task-261213004347-vrm-render-metrics-baseline
+title: VRM描画の性能計測と移行前基準値を整える
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-13
+closed_at: null
+legacy_ids: []

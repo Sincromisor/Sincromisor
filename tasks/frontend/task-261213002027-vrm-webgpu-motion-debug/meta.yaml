@@ -1,0 +1,15 @@
+id: task-261213002027-vrm-webgpu-motion-debug
+title: 動作検証画面を新しい描画器に移し再生時刻を維持する
+category: frontend
+status: open
+depends_on:
+  - task-261213002025-vrm-node-material
+  - task-261213002026-vrm-scene-async-start
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-13
+closed_at: null
+legacy_ids: []
