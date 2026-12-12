@@ -70,6 +70,18 @@ export class MotionDebugSceneRuntime {
             rendererPage: "motion-debug",
             forceWebGL: params.forceWebGL ?? readVrmRendererForceWebGlOverride(),
             createWebGpuRenderer: params.createWebGpuRenderer,
+            onRendererLossStateChange: (state) => {
+                if (this.disposed) return;
+                if (state.status === "failed") {
+                    this.sceneState = "error";
+                    this.sceneError = new Error(state.message ?? "Renderer device lost");
+                    this.params.onSceneError?.(this.sceneError);
+                } else if (state.status === "restored") {
+                    this.sceneState = "ready";
+                    this.sceneError = undefined;
+                    this.params.onSceneReady?.(state.backend);
+                }
+            },
         });
         this.scene.start();
         this.readyPromise = this.scene.ready.then(
@@ -117,6 +129,11 @@ export class MotionDebugSceneRuntime {
     /** 実際に採用された描画バックエンド種別を返す。 */
     getActualBackend(): VrmRenderBackendKind {
         return this.scene.actualBackend;
+    }
+
+    /** 描画デバイス喪失後に描画器だけの復旧を再試行する。 */
+    retryRendererRecovery(): Promise<boolean> {
+        return this.scene.retryRendererRecovery();
     }
 
     /** 通常ページと同じ規則で正規化し、描画・診断・フォームへ同じ現在値を渡す。 */

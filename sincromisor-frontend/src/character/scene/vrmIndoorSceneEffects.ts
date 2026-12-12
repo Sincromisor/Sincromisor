@@ -28,6 +28,11 @@ export class VrmIndoorSceneEffects {
 
     /** 描画器が確定した時点で上半身の落ち影制御を生成し、保留済みのモデル・シーン設定を適用する。 */
     attachRenderer(renderer: UpperBodyShadowRenderer): void {
+        // 描画器再構築時は旧制御の投影・受影フラグと影強度を元値へ戻してから新制御へ初期値を記録させる。
+        this.upperBodyShadows?.setEnabled(
+            false,
+            this.conversationScene?.lighting.direction ?? [0, 1, 0],
+        );
         this.upperBodyShadows = new VrmUpperBodyShadows(this.vrmLight.light, this.scene, renderer);
         if (this.latestModelBounds) {
             this.upperBodyShadows.fitModel(

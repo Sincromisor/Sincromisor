@@ -28,6 +28,8 @@ export type SincroAppMediaState = {
 export type SincroAppStartHooks = {
     /** 停止・終了・選択変更・解除で取り消される開始準備。共有保存処理の取消しには使わない。 */
     prepareStart?: (signal: AbortSignal) => Promise<void> | undefined;
+    /** 体験が稼働中のまま描画デバイス喪失から描画だけを再試行する。受理した場合 true。 */
+    retryRender?: () => boolean;
     onRelease?: () => void;
     beforeStart?: () => void;
     afterStart?: () => void;

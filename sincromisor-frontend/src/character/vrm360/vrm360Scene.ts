@@ -58,6 +58,14 @@ export class VRM360Scene extends VRMScene {
         this.lookingGlassXRController.attachToStartButton();
     }
 
+    protected override async onBeforeRendererTeardown(): Promise<void> {
+        const controller = this.lookingGlassXRController;
+        if (!controller) return;
+        await controller.stopAndVerifyEnded();
+        this.lookingGlassXRController = undefined;
+        controller.dispose();
+    }
+
     protected override onDispose(): void {
         this.releaseStateRecovery?.();
         this.releaseStateRecovery = undefined;

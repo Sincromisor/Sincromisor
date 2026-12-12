@@ -25,6 +25,7 @@ export class SincroVRM360Initializer extends SincroVRMInitializer {
             xrMode: true,
             preparePortrait: this.preparePortrait,
             rendererPage: "vrm360",
+            onRendererLossStateChange: this.handleRendererLossStateChange,
         });
         // VRM1.0系から Looking Glass を起動する入口。Babylon legacy を経由しない。
         vrmScene.enableLookingGlassStartButton();

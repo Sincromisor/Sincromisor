@@ -24,6 +24,7 @@ export class SincroLookingGlassVRMInitializer extends SincroVRMInitializer {
             xrMode: true,
             preparePortrait: this.preparePortrait,
             rendererPage: "looking-glass-vrm",
+            onRendererLossStateChange: this.handleRendererLossStateChange,
         });
         vrmScene.enableLookingGlassStartButton();
         return vrmScene;

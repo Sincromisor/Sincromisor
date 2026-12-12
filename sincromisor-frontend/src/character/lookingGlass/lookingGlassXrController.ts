@@ -80,6 +80,13 @@ export class LookingGlassXRController {
         this.emitState({ state: "idle" });
     }
 
+    /** 進行中の開始・終了処理を含めてセッション終了完了まで待ち、解放失敗時は例外を送出する。 */
+    async stopAndVerifyEnded(): Promise<void> {
+        await this.stop();
+        if (this.attempt?.sessionEnd) await this.attempt.sessionEnd;
+        if (this.attempt) throw new Error("Looking Glass WebXR session did not finish closing.");
+    }
+
     /** 開始を取り消す。取得や描画器への登録が待機中なら、その完了後にセッションを終了する。 */
     async stop(): Promise<void> {
         const attempt = this.attempt;

@@ -65,6 +65,15 @@ export class LookingGlassVRMScene extends VRMScene {
         this.lookingGlassXRController.attachToStartButton();
     }
 
+    protected override async onBeforeRendererTeardown(): Promise<void> {
+        // デバイス喪失時は既存のXR制御へ終了を委譲し、終了確認後にのみ新プレビューへ移行する。
+        const controller = this.lookingGlassXRController;
+        if (!controller) return;
+        await controller.stopAndVerifyEnded();
+        this.lookingGlassXRController = undefined;
+        controller.dispose();
+    }
+
     protected override onDispose(): void {
         this.releaseStateRecovery?.();
         this.releaseStateRecovery = undefined;

@@ -56,25 +56,8 @@ export class SincroAppLifecycleController {
 
     /** 設定復元後の明示開始だけを受理し、重複操作と終了済みアプリの開始を抑止する。 */
     start(): void {
-        // 接続停止後の開始は従来の再開始とし、稼働中は失敗した処理だけを個別再試行へ渡す。
-        if (
-            this.state === "running" &&
-            this.audioInputState.status === "failed" &&
-            this.mediaState.experienceActive
-        ) {
-            this.retryAudioInput();
-            return;
-        }
         if (this.deps.isReleased()) return;
-        if (
-            this.state === "running" &&
-            this.rtcStartState.status === "failed" &&
-            this.audioInputState.status === "ready" &&
-            this.mediaState.experienceActive
-        ) {
-            this.deps.core.retryRTC();
-            return;
-        }
+        if (this.state === "running" && this.tryRetryRunningFailure()) return;
         if (this.state === "starting" || this.state === "running") return;
         const generation = ++this.startGeneration;
         const preparationAbort = new AbortController();
@@ -112,6 +95,24 @@ export class SincroAppLifecycleController {
                 this.notify("stopped");
                 frontendLogger.error("Failed to start prepared VRM page.", { error });
             });
+    }
+
+    /** 稼働中に失敗している描画・音声・RTCのいずれかだけを個別に再試行する。 */
+    private tryRetryRunningFailure(): boolean {
+        if (this.hooks.retryRender?.()) return true;
+        if (this.audioInputState.status === "failed" && this.mediaState.experienceActive) {
+            this.retryAudioInput();
+            return true;
+        }
+        if (
+            this.rtcStartState.status === "failed" &&
+            this.audioInputState.status === "ready" &&
+            this.mediaState.experienceActive
+        ) {
+            this.deps.core.retryRTC();
+            return true;
+        }
+        return false;
     }
 
     /** 準備中に変わった設定もここで確定し、較正・機器・シーンを一度だけ開始する。 */

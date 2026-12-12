@@ -10,6 +10,7 @@ import {
     type VrmRendererBackendSelection,
     type VrmRendererPageKind,
 } from "./vrmRendererBackend";
+import type { RendererDeviceLossInfo, VrmRendererLossState } from "./vrmRendererLossRecovery";
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
 
 /** VRMScene が使用する統一描画器型。 */
@@ -31,6 +32,8 @@ export type VRMSceneOptions = {
     enableInitialUpperBodyFraming?: boolean;
     rendererPage?: VrmRendererPageKind;
     forceWebGL?: boolean;
+    /** 描画デバイス喪失・復旧・再試行失敗の状態変化通知。 */
+    onRendererLossStateChange?: (state: VrmRendererLossState) => void;
     /** 単体試験で非同期描画器初期化を制御するための任意のDI口。 */
     createWebGpuRenderer?: (options: Parameters<typeof createWebGpuVrmRenderer>[0]) => Promise<{
         renderer: RenderableSceneRenderer;
@@ -55,10 +58,9 @@ export async function initSceneWebGpuRenderer(options: VRMSceneOptions): Promise
     return { renderer: initialized.renderer, backend: initialized.actualBackend };
 }
 
-/** キャンバス配置・WebGL診断・XRボタンの登録をまとめ、破棄用解除関数一覧へ追加する。 */
+/** キャンバス配置・XRボタンの登録をまとめ、破棄用解除関数一覧へ追加する。 */
 export function attachRendererBindings(params: {
     renderer: RenderableSceneRenderer;
-    backend: VrmRenderBackendKind;
     canvasRoot: HTMLDivElement;
     xrMode: boolean;
     xrSessionMode: XRSessionMode;
@@ -67,9 +69,6 @@ export function attachRendererBindings(params: {
     const cleanups: Array<() => void> = [
         mountRendererCanvas(params.renderer, params.canvasRoot, params.onResize),
     ];
-    if (params.backend !== "webgpu") {
-        cleanups.push(bindWebGlContextDiagnostics(params.renderer.domElement));
-    }
     if (params.xrMode) {
         const concreteRenderer = params.renderer as VrmSceneRenderer; // reason: XRモードのVRButton生成は初期化成功後の具象描画器に対してのみ実行する。
         cleanups.push(mountStandardVrButton(concreteRenderer, params.xrSessionMode));
@@ -123,18 +122,6 @@ export function mountRendererCanvas(
     };
 }
 
-/** WebGL コンテキスト喪失・復旧の診断リスナーを登録し、破棄用解除関数を返す。 */
-export function bindWebGlContextDiagnostics(domElement: HTMLCanvasElement): () => void {
-    const onLost = () => frontendLogger.diagnostic("webgl", "lost");
-    const onRestored = () => frontendLogger.diagnostic("webgl", "restored");
-    domElement.addEventListener("webglcontextlost", onLost);
-    domElement.addEventListener("webglcontextrestored", onRestored);
-    return () => {
-        domElement.removeEventListener("webglcontextlost", onLost);
-        domElement.removeEventListener("webglcontextrestored", onRestored);
-    };
-}
-
 /** 従来 XR ページ用の VRButton を配置し、破棄時に DOM から取り除ける解除関数を返す。 */
 export function mountStandardVrButton(
     renderer: VrmSceneRenderer,
@@ -155,6 +142,41 @@ export function mountStandardVrButton(
         renderer.xr.enabled = false;
         button.remove();
     };
+}
+
+/** 描画器に紐づく DOM / 購読 / ループ / GPU資源を一括で解放する。 */
+export function releaseSceneRenderer(
+    renderer: RenderableSceneRenderer | undefined,
+    cleanups: Array<() => void>,
+): void {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    if (!renderer) return;
+    void renderer.setAnimationLoop(null);
+    renderer.dispose?.();
+}
+
+/** 描画器初期化・初回モデル読込・ループ登録の完了と破棄による即時中断を1つの Promise へ束ねる。 */
+export function createSceneReadyPromise(params: {
+    rendererReady: Promise<void>;
+    modelReady: Promise<void>;
+    getLoopRegistration: () => Promise<void> | undefined;
+    isDisposed: () => boolean;
+}): { ready: Promise<void>; rejectOnDispose: (error: unknown) => void } {
+    let rejectOnDispose: (error: unknown) => void = () => {};
+    const disposedPromise = new Promise<never>((_resolve, reject) => {
+        rejectOnDispose = reject;
+    });
+    void disposedPromise.catch(() => undefined);
+    const ready = Promise.race([
+        Promise.all([params.rendererReady, params.modelReady]).then(async () => {
+            const loop = params.getLoopRegistration();
+            if (loop) await loop;
+            if (params.isDisposed()) throw new DOMException("VRM scene disposed", "AbortError");
+        }),
+        disposedPromise,
+    ]);
+    void ready.catch(() => undefined);
+    return { ready, rejectOnDispose };
 }
 
 /** 描画器のアニメーションループを登録する。非同期登録の完了前に破棄された場合は即解除する。 */
@@ -197,6 +219,7 @@ export type RenderableSceneRenderer = {
     setAnimationLoop: (callback: ((time: number) => void) | null) => unknown;
     render: (scene: Scene, camera: Camera) => void;
     dispose?: () => void;
+    onDeviceLost?: (info: RendererDeviceLossInfo) => void;
     getContext?: () => unknown;
     backend?: unknown;
     readonly isWebGPURenderer?: boolean;

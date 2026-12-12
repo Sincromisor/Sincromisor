@@ -1,16 +1,18 @@
-import { resolveConversationScene } from "../../character/scene/conversationScenes";
 import { subscribePackages } from "../../character/scene/packages/sceneRegistry";
 import { readVrmRendererForceWebGlOverride } from "../../character/scene/vrmRendererBackend";
+import {
+    formatVrmRendererLossStatus,
+    type VrmRendererLossState,
+} from "../../character/scene/vrmRendererLossRecovery";
 import { installVrmRenderMetricsWindowApi } from "../../character/scene/vrmRenderMetricsWindowApi";
 import { VRMScene } from "../../character/scene/vrmScene";
-import { subscribeWindowClock } from "../../character/scene/windowClock";
-import { resolveWindowEnvironment } from "../../character/scene/windowEnvironment";
 import type { PrepareVrmPortrait } from "../../character/vrmCharacter/vrmPortraitImage";
 import { UserMediaManager } from "../../features/media/userMedia/userMediaManager";
 import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
 import { rtcConfigManager } from "../../features/rtc/sincroRtcConfigManager";
 import { SincroAppController, type SincroAppSettingsSnapshot } from "../controller";
 import type { SincroSettingsPage } from "../settings/sincroAppSettingsPersistence";
+import { applySincroSceneRuntimeSettings } from "./sincroVrmSceneSettingsSync";
 import { SincroVrmThumbnailController } from "./sincroVrmThumbnailController";
 
 /** Reactが配置済みの描画領域と操作領域。初期化処理はDOM探索を行わない。 */
@@ -63,6 +65,7 @@ export class SincroVRMInitializer {
         });
         this.appController.setStartHooks({
             prepareStart: (signal) => this.prepareStart(signal),
+            retryRender: () => this.retryActiveSceneRenderer(),
             onRelease: () => {
                 this.stopPackages?.();
                 this.stopWindowClock?.();
@@ -227,9 +230,24 @@ export class SincroVRMInitializer {
             enableInitialUpperBodyFraming: true,
             rendererPage: "simple-vrm",
             forceWebGL: readVrmRendererForceWebGlOverride(),
+            onRendererLossStateChange: this.handleRendererLossStateChange,
         });
         return vrmScene;
     }
+
+    /** 稼働中の体験や機器を維持したまま、喪失した描画器だけの復旧を再試行する。 */
+    private retryActiveSceneRenderer(): boolean {
+        if (this.activeScene?.isRendererRecovering?.()) return true;
+        if (!this.activeScene?.needsRendererRecovery?.()) return false;
+        this.appController.dialog.setVrmModelStatus("キャラクター描画を再準備しています");
+        void this.activeScene.retryRendererRecovery();
+        return true;
+    }
+
+    /** 描画デバイス喪失・復旧の状態を画面へ示し、失敗時は稼働中のまま再試行導線を案内する。 */
+    protected readonly handleRendererLossStateChange = (state: VrmRendererLossState): void => {
+        this.appController.dialog.setVrmModelStatus(formatVrmRendererLossStatus(state));
+    };
 
     /** 描画側の候補と画面の選択が一致する間だけ、アイコンを準備・反映する。 */
     protected readonly preparePortrait: PrepareVrmPortrait = (readPortrait, isCurrent, modelUrl) =>
@@ -262,30 +280,13 @@ export class SincroVRMInitializer {
     }
 
     private applySceneRuntimeSettings(scene: VRMScene, settings: SincroAppSettingsSnapshot): void {
-        const art =
-            this.settingsPage === "simple-vrm"
-                ? resolveConversationScene(settings.sceneId).package?.manifest.art
-                : undefined;
-        const windowScene = art?.kind === "window";
-        const live =
-            windowScene && (settings.windowMonth === "live" || settings.windowHour === "live");
-        // 時計の変化を照明へ反映する。手動設定・他シーン・アプリ解除時には購読を外す。
-        if (live && !this.stopWindowClock) {
-            this.stopWindowClock = subscribeWindowClock(() =>
+        this.stopWindowClock = applySincroSceneRuntimeSettings({
+            scene,
+            settings,
+            settingsPage: this.settingsPage,
+            stopWindowClock: this.stopWindowClock,
+            onWindowClockTick: () =>
                 this.syncSceneRuntimeSettings(this.appController.state.getSettingsSnapshot()),
-            );
-        } else if (!live && this.stopWindowClock) {
-            this.stopWindowClock();
-            this.stopWindowClock = undefined;
-        }
-        scene.setConversationScene(
-            settings.sceneId,
-            windowScene ? resolveWindowEnvironment(settings, new Date(), art.timeline) : undefined,
-        );
-        scene.setCharacterVisible(settings.enableCharacter);
-        scene.setCharacterMotionTuning({
-            motionScale: settings.characterMotionScale,
-            eyeTrackingScale: settings.characterEyeTrackingScale,
         });
     }
 }
