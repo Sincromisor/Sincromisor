@@ -1,5 +1,6 @@
 import { resolveConversationScene } from "../../character/scene/conversationScenes";
 import { subscribePackages } from "../../character/scene/packages/sceneRegistry";
+import { readVrmRendererForceWebGlOverride } from "../../character/scene/vrmRendererBackend";
 import { installVrmRenderMetricsWindowApi } from "../../character/scene/vrmRenderMetricsWindowApi";
 import { VRMScene } from "../../character/scene/vrmScene";
 import { subscribeWindowClock } from "../../character/scene/windowClock";
@@ -210,7 +211,7 @@ export class SincroVRMInitializer {
         }
     }
 
-    /** 通常ページはXRを無効にし、初期表示を上半身構図にする。開始と設定接続は基底が担う。 */
+    /** 通常ページはXRを無効にし、WebGPURenderer と MToonNodeMaterial で上半身構図を構成する。 */
     protected createScene(signal?: AbortSignal): VRMScene {
         // scene 初期値（VRM URL）は dialog bridge 経由で取得し、DialogManager 実装に直接依存しない。
         const vrmScene: VRMScene = new VRMScene({
@@ -224,6 +225,10 @@ export class SincroVRMInitializer {
             preparePortrait: this.preparePortrait,
             indoorScene: true,
             enableInitialUpperBodyFraming: true,
+            rendererMode: "webgpu",
+            rendererPage: "simple-vrm",
+            materialMode: "node",
+            forceWebGL: readVrmRendererForceWebGlOverride(),
         });
         return vrmScene;
     }

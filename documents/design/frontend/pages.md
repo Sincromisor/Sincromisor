@@ -115,6 +115,7 @@ Use case: precise-object-edit. Edit the supplied full-body dark-brown-haired too
     - 3つのVRMページのHTMLは `mainReact.tsx`だけを読み込む。各 `mainVrm*.ts`は配置済みDOM参照からページ固有の初期化を行う関数を公開し、独立したloadイベントは登録しない。
 - 初期化処理
     - `app/bootstrap`の基底・派生初期化処理がページ既定値とシーンを選び、共通の開始・設定接続を行う。配置済みDOM参照の契約もアプリ層が持つ。
+    - `simple-vrm`は`WebGPURenderer`と`MToonNodeMaterial`を使う。通常ブラウザーではWebGPUを優先し、非対応環境ではWebGL 2へ自動移行する。OBS Studioのブラウザーソース（`window.obsstudio`を検出した環境）では透過配信の安定性のため初回から`forceWebGL: true`のWebGL 2経路を選ぶ。実機比較や検証用途に限り、`?vrmForceWebGL=1`または`window.__SINCRO_VRM_FORCE_WEBGL__`で描画方式を固定でき、一般向け設定UIには露出しない。通常画面ではLooking Glassポリフィルを初期化しない。
 - Reactによるアプリの共通枠組み
     - 共通UIを描画し、ページ差分はプロパティ / 制御処理選択肢へ閉じ込める。
 - 開発者向けページ

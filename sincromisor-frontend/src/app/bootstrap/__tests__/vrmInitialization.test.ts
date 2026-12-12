@@ -185,7 +185,13 @@ it("実際の3ページ入口で設定確定後に手動・OBS開始し、再開
                     ...roots,
                     xrMode: !page.startsWith("simple"),
                     ...(page.startsWith("simple")
-                        ? { enableInitialUpperBodyFraming: true, indoorScene: true }
+                        ? {
+                              enableInitialUpperBodyFraming: true,
+                              indoorScene: true,
+                              rendererMode: "webgpu",
+                              rendererPage: "simple-vrm",
+                              materialMode: "node",
+                          }
                         : {}),
                 }),
             );
@@ -306,4 +312,101 @@ it("初回準備の失敗や取消しで候補シーンを破棄し、次の明�
     // アプリ解除時に採用済みシーンも破棄される。
     app?.releaseEventSubscriptions();
     expect(sceneDispose).toHaveBeenCalledTimes(2);
+});
+
+it("通常画面で試験用の vrmForceWebGL 指定を引き継ぎ、キャラクター無効時はシーンを生成しない", async () => {
+    vi.resetModules();
+    coreStart.mockClear();
+    sceneStart.mockClear();
+    sceneOptions.mockClear();
+    sceneReadyQueue.length = 0;
+
+    vi.stubGlobal(
+        "window",
+        Object.assign(new EventTarget(), {
+            localStorage: { getItem: () => null, setItem: vi.fn() },
+            location: { search: "?talkMode=chat&vrmForceWebGL=1" },
+        }),
+    );
+    vi.stubGlobal("document", { querySelector: () => ({}) });
+    vi.stubGlobal("navigator", {
+        mediaDevices: {
+            getUserMedia: vi.fn(),
+            enumerateDevices: async () => [],
+            addEventListener() {},
+        },
+    });
+    const { frontendLogger } = await import("../../../shared/logging/appLogger");
+    vi.spyOn(frontendLogger, "debug").mockImplementation(() => {});
+    vi.spyOn(frontendLogger, "warn").mockImplementation(() => {});
+    vi.spyOn(frontendLogger, "error").mockImplementation(() => {});
+
+    const { getActiveSincroAppController } = await import(
+        "../../controller/activeSincroAppController"
+    );
+    const { initializeSimpleVrmPage } = await import("../../../pages/simpleVrm/mainVrm");
+    initializeSimpleVrmPage({
+        canvasRoot: Object.create(null),
+        characterControlLayer: Object.create(null),
+    });
+    await vi.waitFor(() => expect(getActiveSincroAppController()).toBeDefined());
+    const app = getActiveSincroAppController();
+    app?.start();
+    await vi.waitFor(() => expect(coreStart).toHaveBeenCalledOnce());
+    expect(sceneOptions).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+            rendererMode: "webgpu",
+            rendererPage: "simple-vrm",
+            materialMode: "node",
+            forceWebGL: true,
+        }),
+    );
+    app?.releaseEventSubscriptions();
+
+    // キャラクター無効設定では VRMScene を生成せずアプリのみ開始する。
+    vi.resetModules();
+    coreStart.mockClear();
+    sceneStart.mockClear();
+    sceneOptions.mockClear();
+    vi.stubGlobal(
+        "window",
+        Object.assign(new EventTarget(), {
+            localStorage: {
+                getItem: () =>
+                    JSON.stringify({
+                        version: 1,
+                        settings: { enableCharacter: false, talkMode: "chat" },
+                    }),
+                setItem: vi.fn(),
+            },
+            location: { search: "?talkMode=chat" },
+        }),
+    );
+    vi.stubGlobal("document", { querySelector: () => ({}) });
+    vi.stubGlobal("navigator", {
+        mediaDevices: {
+            getUserMedia: vi.fn(),
+            enumerateDevices: async () => [],
+            addEventListener() {},
+        },
+    });
+    const { frontendLogger: logger2 } = await import("../../../shared/logging/appLogger");
+    vi.spyOn(logger2, "debug").mockImplementation(() => {});
+    vi.spyOn(logger2, "warn").mockImplementation(() => {});
+    vi.spyOn(logger2, "error").mockImplementation(() => {});
+    const { getActiveSincroAppController: getApp2 } = await import(
+        "../../controller/activeSincroAppController"
+    );
+    const { initializeSimpleVrmPage: initPage2 } = await import("../../../pages/simpleVrm/mainVrm");
+    initPage2({
+        canvasRoot: Object.create(null),
+        characterControlLayer: Object.create(null),
+    });
+    await vi.waitFor(() => expect(getApp2()).toBeDefined());
+    const app2 = getApp2();
+    app2?.start();
+    await vi.waitFor(() => expect(coreStart).toHaveBeenCalledOnce());
+    expect(sceneOptions).not.toHaveBeenCalled();
+    expect(sceneStart).not.toHaveBeenCalled();
+    app2?.releaseEventSubscriptions();
 });

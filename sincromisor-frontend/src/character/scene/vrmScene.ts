@@ -176,6 +176,7 @@ export class VRMScene {
     ): void {
         this.renderer = renderer;
         this.detectedBackend = backend;
+        this.renderMetrics.setBackend(backend);
         this.indoorEffects?.attachRenderer(renderer);
         this.cleanups.push(
             ...attachRendererBindings({

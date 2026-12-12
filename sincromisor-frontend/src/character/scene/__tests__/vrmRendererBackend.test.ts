@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { frontendLogger } from "../../../shared/logging/appLogger";
 import {
     createInitializedVrmRenderer,
+    readVrmRendererForceWebGlOverride,
     resolveVrmRendererBackendSelection,
     type VrmWebGpuRendererLike,
 } from "../vrmRendererBackend";
@@ -56,6 +57,18 @@ describe("vrmRendererBackend", () => {
             forceWebGL: false,
             reason: "override",
         });
+
+        vi.stubGlobal("window", { location: { search: "?vrmForceWebGL=1" } });
+        expect(readVrmRendererForceWebGlOverride()).toBe(true);
+        vi.stubGlobal("window", { location: { search: "?vrmForceWebGL=0" } });
+        expect(readVrmRendererForceWebGlOverride()).toBe(false);
+        vi.stubGlobal("window", {
+            __SINCRO_VRM_FORCE_WEBGL__: true,
+            location: { search: "?vrmForceWebGL=0" },
+        });
+        expect(readVrmRendererForceWebGlOverride()).toBe(true);
+        vi.stubGlobal("window", { location: { search: "" } });
+        expect(readVrmRendererForceWebGlOverride()).toBeUndefined();
     });
 
     it("透過・AA・色空間・寸法・ピクセル比を維持し、自動選択から WebGL 2 へ自動移行した実方式を識別する", async () => {

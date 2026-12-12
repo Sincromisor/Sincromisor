@@ -94,6 +94,11 @@ export class VrmRenderMetricsCollector implements VrmRenderMetricsController {
         return this.enabled;
     }
 
+    /** 描画器の初期化完了時に判明したバックエンド種別を計測スナップショットへ反映する。 */
+    setBackend(backend: VrmRenderBackendKind): void {
+        this.backend = backend;
+    }
+
     /** 計測を有効化し、それ以前の初期化・待機サンプルを消去して定常区間を開始する。 */
     start(): void {
         this.reset();

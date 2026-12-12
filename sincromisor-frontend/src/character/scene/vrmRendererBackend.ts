@@ -57,9 +57,30 @@ export type VrmWebGpuRendererLike = {
     backend?: unknown;
 };
 
+declare global {
+    interface Window {
+        /** 試験・実機比較用の描画方式固定口。一般向けの設定 UI からは操作しない。 */
+        __SINCRO_VRM_FORCE_WEBGL__?: boolean;
+    }
+}
+
 /** OBS Studio のブラウザーソース環境かを既存の `obsstudio` 判定で調べる。 */
 export function isObsStudioBrowser(): boolean {
     return typeof window !== "undefined" && "obsstudio" in window;
+}
+
+/** 試験・実機比較向けの `forceWebGL` 上書き指定を window フラグまたは URL クエリから読む。 */
+export function readVrmRendererForceWebGlOverride(): boolean | undefined {
+    if (typeof window === "undefined") return undefined;
+    if (typeof window.__SINCRO_VRM_FORCE_WEBGL__ === "boolean") {
+        return window.__SINCRO_VRM_FORCE_WEBGL__;
+    }
+    const query = window.location?.search;
+    if (!query) return undefined;
+    const raw = new URLSearchParams(query).get("vrmForceWebGL");
+    if (raw === "1" || raw === "true") return true;
+    if (raw === "0" || raw === "false") return false;
+    return undefined;
 }
 
 /**
@@ -130,6 +151,13 @@ export async function createInitializedVrmRenderer(
         if (!selection.forceWebGL && actualBackend === "webgl2") {
             frontendLogger.info("WebGPURenderer fell back to WebGL 2 backend.", {
                 page: options.page,
+            });
+        } else {
+            frontendLogger.info("WebGPURenderer initialized.", {
+                page: options.page,
+                backend: actualBackend,
+                forceWebGL: selection.forceWebGL,
+                reason: selection.reason,
             });
         }
         return { renderer, selection, actualBackend };
