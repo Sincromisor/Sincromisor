@@ -120,6 +120,72 @@ func TestDeliveryStateTransitions(t *testing.T) {
 	if err := o.delivery(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("復旧後のバッファ待ち", func(t *testing.T) {
+		checkDeliveryRecovery(t, o.vector, o.vectorStarted, func(next string) { metrics = next })
+	})
+}
+
+// 同じ起動IDのまま配送先ごとの累計を進め、判定と実際に出力された状態変化を照合する。
+func checkDeliveryRecovery(t *testing.T, client *http.Client, start string, setMetrics func(string)) {
+	var reasons []string
+	o := observer{vector: client, vectorStarted: start, previous: map[string]string{}, emit: func(row map[string]any) {
+		if row["event"] == "logging_delivery" {
+			reasons = append(reasons, row["reason"].(string))
+		}
+	}}
+	type counters struct{ sent, failures, queued, discarded int }
+	metrics := func(id string, c counters) string {
+		return fmt.Sprintf(`vector_component_sent_events_total{component_id="%[1]s"} %[2]d
+vector_component_errors_total{component_id="%[1]s"} %[3]d
+vector_buffer_size_events{component_id="%[1]s"} %[4]d
+vector_component_discarded_events_total{component_id="%[1]s"} %[5]d
+`, id, c.sent, c.failures, c.queued, c.discarded)
+	}
+	normal, probe := counters{sent: 1}, counters{sent: 1}
+	check := func(want string) {
+		t.Helper()
+		setMetrics("vector_buffer_max_size_bytes{component_id=\"central\"} 10\n" + metrics("central", normal) + metrics("probe_central", probe))
+		got := "available"
+		if err := o.delivery(context.Background()); err != nil {
+			got = err.Error()
+		}
+		if got != want {
+			t.Fatalf("normal=%v probe=%v got=%s want=%s", normal, probe, got, want)
+		}
+	}
+	check("available")
+	probe.failures++
+	check("delivery_retrying")
+	probe.sent++
+	check("available")
+	probe.queued++
+	check("available")
+	probe.sent++
+	probe.queued = 0
+	check("available")
+	normal.failures++
+	normal.queued++
+	check("delivery_retrying")
+	probe.sent++
+	check("delivery_retrying")
+	normal.sent++
+	normal.queued = 0
+	check("available")
+	normal.queued++
+	check("available")
+	normal.queued = 0
+	normal.sent++
+	check("available")
+	probe.failures++
+	check("delivery_retrying")
+	normal.sent++
+	check("delivery_retrying")
+	probe.discarded++
+	check("delivery_discarded")
+	check("available")
+	if strings.Join(reasons, ",") != "available,delivery_retrying,available,delivery_retrying,available,delivery_retrying,delivery_discarded,available" {
+		t.Fatal(reasons)
+	}
 }
 
 func containsEvent(rows []map[string]any, event string) bool {

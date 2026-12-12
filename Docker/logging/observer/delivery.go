@@ -17,12 +17,12 @@ import (
 	"time"
 )
 
-// deliveryStateは監視再作成をまたぐ観測時刻と累計だけを保存し、ログ本文を持たない。
+// deliveryStateは監視再作成をまたぐ観測時刻、累計と送信先別の再試行状態を保存し、ログ本文を持たない。
 type deliveryState struct {
 	LastObserved, LastSuccess, VectorStarted string
 	Sent, Discarded, Errors                  float64
 	ProbeSent, ProbeDiscarded, ProbeErrors   float64
-	ProbeRetrying                            bool
+	Retrying, ProbeRetrying                  bool
 }
 
 // deliveryMetricsは固定版Vectorの通常・死活確認用の送信先だけを読む。任意labelや指標名は出力しない。
@@ -108,7 +108,7 @@ func (o *observer) delivery(ctx context.Context) error {
 		prior.Discarded = 0
 		prior.Errors = 0
 		prior.ProbeSent, prior.ProbeDiscarded, prior.ProbeErrors = 0, 0, 0
-		prior.ProbeRetrying = false
+		prior.Retrying, prior.ProbeRetrying = false, false
 		o.reportSince = time.Time{}
 	}
 	if values["sent_events"] > prior.Sent || values["probe_sent_events"] > prior.ProbeSent {
@@ -123,11 +123,16 @@ func (o *observer) delivery(ctx context.Context) error {
 	if discarded > 0 {
 		o.emit(map[string]any{"event": "logging_discarded", "level": "error", "count": discarded, "from": prior.LastObserved, "to": now})
 	}
-	// HTTP要求が送信中はメモリバッファが空になる。再試行待ちの間は次の受理・破棄まで異常を保持する。
+	// 送信先ごとに、エラー増加から次の受理・破棄までを追う。復旧済みの累計は新しい滞留の根拠にしない。
+	retrying := (prior.Retrying || values["errors"] > prior.Errors) &&
+		values["sent_events"] <= prior.Sent && values["discarded_events"] <= prior.Discarded
 	probeRetrying := (prior.ProbeRetrying || values["probe_errors"] > prior.ProbeErrors) &&
 		values["probe_sent_events"] <= prior.ProbeSent && values["probe_discarded_events"] <= prior.ProbeDiscarded
-	o.deliveryState = deliveryState{ProbeRetrying: probeRetrying, LastObserved: now, LastSuccess: o.deliveryState.LastSuccess, VectorStarted: o.vectorStarted, Sent: values["sent_events"], Discarded: values["discarded_events"], Errors: values["errors"],
-		ProbeSent: values["probe_sent_events"], ProbeDiscarded: values["probe_discarded_events"], ProbeErrors: values["probe_errors"]}
+	o.deliveryState = deliveryState{
+		LastObserved: now, LastSuccess: o.deliveryState.LastSuccess, VectorStarted: o.vectorStarted,
+		Sent: values["sent_events"], Discarded: values["discarded_events"], Errors: values["errors"], Retrying: retrying,
+		ProbeSent: values["probe_sent_events"], ProbeDiscarded: values["probe_discarded_events"], ProbeErrors: values["probe_errors"], ProbeRetrying: probeRetrying,
+	}
 	if err := o.saveDelivery(); err != nil {
 		return err
 	}
@@ -136,9 +141,8 @@ func (o *observer) delivery(ctx context.Context) error {
 		switch {
 		case discarded > 0:
 			err = errors.New("delivery_discarded")
-		case values["errors"] > 0 && values["buffer_events"] > 0 && values["sent_events"] <= prior.Sent,
-			probeRetrying,
-			values["probe_errors"] > 0 && values["probe_buffer_events"] > 0 && values["probe_sent_events"] <= prior.ProbeSent:
+			// 死活確認はHTTP要求の送信中にメモリバッファが空になる。通常ログだけ滞留も条件にする。
+		case retrying && values["buffer_events"] > 0, probeRetrying:
 			err = errors.New("delivery_retrying")
 		}
 	}
