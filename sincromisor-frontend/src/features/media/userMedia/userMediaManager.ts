@@ -183,8 +183,11 @@ export class UserMediaManager {
     }
 
     /** 実行中のマイクを切り替え、終了後の後着結果は所有者側で破棄する。 */
-    reacquireAudioTrack(): Promise<MediaStreamTrack> {
-        return this.acquisition.reacquire(this.config);
+    reacquireAudioTrack(
+        isCurrent: () => boolean,
+        onReplace: (track: MediaStreamTrack) => void,
+    ): Promise<void> {
+        return this.acquisition.reacquire(this.config, isCurrent, onReplace);
     }
 
     // 設定ダイアログのAGC設定を getUserMedia 制約へ反映する。

@@ -226,21 +226,17 @@ export class SincroAudioInputController {
                 // 直前の切替失敗でチェーン全体が止まらないようにする。
             })
             .then(async () => {
-                if (!this.hasStarted || refreshToken !== this.pendingAudioInputRefreshToken) {
-                    return;
-                }
+                const isCurrent = () =>
+                    this.hasStarted && refreshToken === this.pendingAudioInputRefreshToken;
+                if (!isCurrent()) return;
                 const selectedDeviceId = this.userMediaManager.getAudioInputDeviceId();
                 try {
-                    const nextAudioTrack = await this.userMediaManager.reacquireAudioTrack();
-                    if (!this.hasStarted || refreshToken !== this.pendingAudioInputRefreshToken) {
-                        nextAudioTrack.stop();
-                        return;
-                    }
-                    this.characterBehaviorState.clearErrorSource("media");
-                    this.onAudioTrackReplaced(nextAudioTrack);
+                    await this.userMediaManager.reacquireAudioTrack(isCurrent, (track) => {
+                        this.characterBehaviorState.clearErrorSource("media");
+                        this.onAudioTrackReplaced(track);
+                    });
                 } catch (err) {
-                    if (!this.hasStarted || refreshToken !== this.pendingAudioInputRefreshToken)
-                        return;
+                    if (!isCurrent()) return;
                     const detail = err instanceof Error ? err.message : String(err);
                     this.characterBehaviorState.setErrorSource(
                         "media",

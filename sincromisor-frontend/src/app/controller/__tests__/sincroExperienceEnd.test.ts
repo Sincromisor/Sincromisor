@@ -10,10 +10,18 @@ import { SincroAppController } from "../sincroAppController";
 import type { SincroAppEvent } from "../sincroAppTypes";
 import { SincroRtcSessionController } from "../sincroRtcSessionController";
 
-const rtc = vi.hoisted((): { starts: number; stops: number; startError?: Error } => ({
-    starts: 0,
-    stops: 0,
-}));
+const rtc = vi.hoisted(
+    (): {
+        starts: number;
+        stops: number;
+        startError?: Error;
+        replace: ReturnType<typeof vi.fn>;
+    } => ({
+        replace: vi.fn(),
+        starts: 0,
+        stops: 0,
+    }),
+);
 vi.mock("../../../features/rtc/rtcTalkClient", () => ({
     RTCTalkClient: class {
         start() {
@@ -24,7 +32,7 @@ vi.mock("../../../features/rtc/rtcTalkClient", () => ({
             ++rtc.stops;
         }
         setMute() {}
-        replaceAudioTrack() {}
+        replaceAudioTrack = rtc.replace;
     },
 }));
 class Track extends EventTarget {
@@ -63,6 +71,7 @@ async function settle() {
 beforeEach(() => {
     raw.length = processed.length = pending.length = 0;
     rtc.starts = rtc.stops = 0;
+    rtc.replace.mockClear();
     rtc.startError = undefined;
     defer = false;
     audioFailure = undefined;
@@ -691,4 +700,79 @@ it("旧マイクの切替が権限待ちでも再試行後の切替を進め、�
     await settle();
     expect(value.chat.getSnapshot().importantNotice).toBe(notice);
     expect(processed[2].readyState).toBe("live");
+});
+
+it.each([true, false])(
+    "Bの取得待ちにCを選ぶとBを加工せず、Cの成功=%sに応じて送信を切り替える",
+    async (success) => {
+        const value = app();
+        const events: SincroAppEvent[] = [];
+        value.subscribe((event) => events.push(event));
+        value.start();
+        await settle();
+        const a = raw.find((track) => track.kind === "audio");
+        const b = new Track("audio");
+        const c = new Track("audio");
+        defer = true;
+        value.applySettings({ audioInputDeviceId: "B" });
+        await settle();
+        value.applySettings({ audioInputDeviceId: "C" });
+        pending[0].resolve(stream(b));
+        await settle();
+        expect(b.readyState).toBe("ended");
+        expect(processed).toHaveLength(1);
+        if (success) pending[1].resolve(stream(c));
+        else pending[1].reject(new DOMException("missing", "NotFoundError"));
+        await settle();
+        expect(rtc.replace).toHaveBeenCalledTimes(success ? 1 : 0);
+        expect(a?.readyState).toBe(success ? "ended" : "live");
+        expect(processed[0].readyState).toBe(a?.readyState);
+        if (success) {
+            expect(rtc.replace).toHaveBeenCalledWith(processed[1]);
+            expect(c.readyState).toBe("live");
+            expect(processed[1].readyState).toBe("live");
+        }
+        expect(events.filter((event) => event.type === "audio_input_state").pop()).toMatchObject({
+            state: { status: "ready" },
+        });
+        expect(rtc.stops).toBe(0);
+    },
+);
+
+it("Bの加工待ちにCを選び取得に失敗すると、全音声を解放して明示再試行を待つ", async () => {
+    const value = app();
+    const events: SincroAppEvent[] = [];
+    value.subscribe((event) => events.push(event));
+    value.start();
+    await settle();
+    const b = new Track("audio");
+    let complete = (_track: MediaStreamTrack) => {};
+    const build = new Promise<MediaStreamTrack>((resolve) => {
+        complete = resolve;
+    });
+    vi.mocked(UserMediaAudioProcessor.prototype.buildProcessedAudioTrack).mockReturnValueOnce(
+        build,
+    );
+    value.applySettings({ audioInputDeviceId: "B" });
+    await settle();
+    audioFailure = "NotFoundError";
+    value.applySettings({ audioInputDeviceId: "C" });
+    complete(b as unknown as MediaStreamTrack); // reason: 加工結果を機器境界の模擬トラックで表す。
+    await settle();
+    expect(
+        [...raw.filter((track) => track.kind === "audio"), ...processed, b].every(
+            (track) => track.readyState === "ended",
+        ),
+    ).toBe(true);
+    expect(rtc.replace).not.toHaveBeenCalled();
+    expect(events.filter((event) => event.type === "audio_input_state").pop()).toMatchObject({
+        state: { status: "failed", reason: "not-found" },
+    });
+    expect(rtc.stops).toBe(1);
+    audioFailure = undefined;
+    value.retryAudioInput();
+    await settle();
+    expect(rtc.starts).toBe(2);
+    expect(rtc.stops).toBe(1);
+    expect(TrackerRuntime.prototype.startFaceTracking).toHaveBeenCalledTimes(1);
 });

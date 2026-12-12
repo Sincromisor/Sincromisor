@@ -98,13 +98,29 @@ export class UserMediaAcquisition {
             });
     }
 
-    /** 切り替え成功までは旧トラックを保持し、終了・次世代開始後の結果は受理しない。 */
-    async reacquire(config: MediaStreamConstraints): Promise<MediaStreamTrack> {
+    /** 直列化された切替要求を受け、選択の確認から送信用トラックの引き渡しまでを同期して行う。 */
+    async reacquire(
+        config: MediaStreamConstraints,
+        isCurrent: () => boolean,
+        onReplace: (track: MediaStreamTrack) => void,
+    ): Promise<void> {
         const generation = this.generation;
-        const raw = await acquireRawAudioTrack(config);
-        if (generation !== this.generation) {
+        const raw = await acquireRawAudioTrack(config).catch((error: unknown) => {
+            // 前の加工中に選択が変わると旧入力は既に停止している。最新の取得も失敗したら明示再試行へ戻す。
+            if (
+                generation === this.generation &&
+                isCurrent() &&
+                (this.audioTrack?.readyState !== "live" ||
+                    this.rawAudioTrack?.readyState !== "live")
+            ) {
+                this.failInput(error);
+            }
+            throw error;
+        });
+        // 加工を始めると現用のAudioContextが閉じるため、取得待ちに失効した入力はここで捨てる。
+        if (generation !== this.generation || !isCurrent()) {
             raw.stop();
-            throw new DOMException("Media acquisition cancelled", "AbortError");
+            return;
         }
         const previousRaw = this.rawAudioTrack;
         const previousProcessed = this.audioTrack;
@@ -124,7 +140,14 @@ export class UserMediaAcquisition {
             stopPreviousAudioTracks(previousRaw, previousProcessed);
             if (previousRaw) this.ownedTracks.delete(previousRaw);
             if (previousProcessed) this.ownedTracks.delete(previousProcessed);
-            return processed;
+            if (!isCurrent()) {
+                // 加工中に次の要求が来た場合は送信せず、停止済みの状態を次の取得判定まで残す。
+                stopPreviousAudioTracks(raw, processed);
+                this.processor.dispose();
+                this.onUsage("idle");
+                return;
+            }
+            onReplace(processed);
         } catch (error) {
             raw.stop();
             stopPreviousAudioTracks(previousRaw, previousProcessed);
