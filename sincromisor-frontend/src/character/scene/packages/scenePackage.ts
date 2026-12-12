@@ -149,15 +149,35 @@ const windowArt = z.strictObject({
     inset: z.tuple([unit, unit, unit, unit]).refine(([t, r, b, l]) => t + b < 1 && r + l < 1),
 });
 
+const imageArt = z.strictObject({ kind: z.literal("image"), image: assetPath });
+
 const manifest = z.strictObject({
     version: z.literal(1),
     id: packageId,
     label: z.string().trim().min(1).max(80),
     lighting: z.enum(["room", "room-low"]).default("room"),
-    art: z.discriminatedUnion("kind", [
-        z.strictObject({ kind: z.literal("image"), image: assetPath }),
-        windowArt,
-    ]),
+    art: z.discriminatedUnion("kind", [imageArt, windowArt]),
+});
+
+// IndexedDBには時刻の解析結果と、省略した日差しを表す空配列が格納される。
+// ZIPや配布定義の入力規則にはこの表現を加えず、保存済みの値だけを同じ範囲で検証する。
+const storedTime = z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("clock"), minute: z.int().min(0).max(1439) }),
+    z.strictObject({
+        kind: z.literal("sun"),
+        event: z.enum(["sunrise", "sunset"]),
+        offset: z.int().min(-MAX_SUN_OFFSET_MINUTES).max(MAX_SUN_OFFSET_MINUTES),
+    }),
+]);
+const storedPhase = dayPhase.extend({ from: storedTime, to: storedTime });
+const storedWindow = windowArt.extend({
+    sunlight: z.union([z.tuple([]), sunlightField]),
+    timeline: z.array(storedPhase).min(1).max(64).optional(),
+});
+
+/** 個人背景の一覧と個別取得で共有する保存形式。未対応の定義は一覧でのみ読み飛ばす。 */
+export const storedScenePackage = manifest.extend({
+    art: z.discriminatedUnion("kind", [imageArt, storedWindow]),
 });
 
 /** 静的配布と個人ZIPに共通する検証・正規化済みの背景定義。 */

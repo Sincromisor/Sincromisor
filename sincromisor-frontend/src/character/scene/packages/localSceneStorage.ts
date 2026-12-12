@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { LocalScenePackage } from "./localSceneZip";
-import { packageAssets, parseScenePackage, type ScenePackage } from "./scenePackage";
+import { packageAssets, type ScenePackage, storedScenePackage } from "./scenePackage";
 
 // 個人パッケージの保存領域。定義をIDで引けるストアと、画像のBlobを同じIDで引くストアを使う。
 // localScenePackagesが世代照合と共通ロックを担当し、このモジュールはIndexedDB内の原子性を担う。
@@ -51,13 +51,19 @@ function openDatabase(): Promise<IDBDatabase> {
     });
 }
 
-/** 保存済みの定義をすべて返す。一覧表示用のため画像は取得せず、定義だけを共通形式で再検証する。 */
+/** 保存済みの定義を個別に検証し、利用できる背景だけを返す。未対応の登録やその画像も削除しない。 */
 export async function listStoredScenes(): Promise<ScenePackage[]> {
     const values = await transaction([definitionsStore], "readonly", (tx) => {
         const request = tx.objectStore(definitionsStore).getAll();
         return () => request.result;
     });
-    return z.array(z.unknown()).parse(values).map(parseScenePackage);
+    return z
+        .array(z.unknown())
+        .parse(values)
+        .flatMap((input) => {
+            const result = storedScenePackage.safeParse(input);
+            return result.success ? [result.data] : [];
+        });
 }
 
 /**
@@ -72,7 +78,7 @@ export async function readStoredScene(id: string): Promise<LocalScenePackage | u
     });
     const [input, storedAssets] = z.tuple([z.unknown(), z.unknown()]).parse(result);
     if (input === undefined && storedAssets === undefined) return undefined;
-    const definition = parseScenePackage(input);
+    const definition = storedScenePackage.parse(input);
     const assets = z.record(z.string(), z.instanceof(Blob)).parse(storedAssets);
     if (packageAssets(definition).some((path) => !(assets[path] instanceof Blob))) {
         throw new Error("Saved scene package is incomplete.");

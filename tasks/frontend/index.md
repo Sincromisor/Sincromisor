@@ -4,16 +4,15 @@
 
 ## タスク一覧（自動生成 / 全 106 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
 | タスク                                                                                                           | タイトル                                                      | 判定 | 依存 |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---- | ---- |
-| [task-261212131754-restore-window-scene-storage](./task-261212131754-restore-window-scene-storage/task.md)       | 個人用の窓辺背景を保存後も一覧表示し復元できるようにする      | —    | —    |
 | [task-261212131755-blend-overlapping-window-phases](./task-261212131755-blend-overlapping-window-phases/task.md) | 窓辺の時間帯が重なる場合の画像選択と合成の上限を明記する      | —    | —    |
 | [task-261212131755-reset-character-speech-session](./task-261212131755-reset-character-speech-session/task.md)   | RTCセッションの切替時にキャラクターの口形と表情を解除する     | —    | —    |
 | [task-261212132057-refresh-rtc-replacement-config](./task-261212132057-refresh-rtc-replacement-config/task.md)   | RTCセッションを置き換える前に接続設定と会話モードを再確認する | —    | —    |
 
-### done（完了） — 101 件
+### done（完了） — 102 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -118,6 +117,7 @@
 | [task-261209001151-lakeside-room-environment](./task-261209001151-lakeside-room-environment/task.md)                   | 湖畔の部屋の季節と時刻に合わせて景色と採光を変える                        | ✅ PASS | —                                                                                                                              |
 | [task-261209012233-scene-catalog-label](./task-261209012233-scene-catalog-label/task.md)                               | シーン一覧で配布背景を名前だけで表示する                                  | ✅ PASS | —                                                                                                                              |
 | [task-261212131754-recover-rapid-mic-switch](./task-261212131754-recover-rapid-mic-switch/task.md)                     | マイクの連続切替で送信音声を失ったときに復旧できるようにする              | ✅ PASS | —                                                                                                                              |
+| [task-261212131754-restore-window-scene-storage](./task-261212131754-restore-window-scene-storage/task.md)             | 個人用の窓辺背景を保存後も一覧表示し復元できるようにする                  | ✅ PASS | —                                                                                                                              |
 
 ### superseded（廃止） — 1 件
 

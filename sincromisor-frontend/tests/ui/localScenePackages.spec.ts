@@ -5,6 +5,7 @@ import {
     makeSceneZip,
     pixelPng,
 } from "../../src/character/scene/packages/__tests__/fixtures/sceneZipFixture";
+import { packageAssets, parseScenePackage } from "../../src/character/scene/packages/scenePackage";
 
 test.use({ baseURL: process.env.SINCRO_SETTINGS_TEST_BASE_URL ?? "http://127.0.0.1:5173" });
 
@@ -144,43 +145,106 @@ test("別タブで初期化前に始めた登録は失効し、初期化後の�
     expect(await list(other)).toEqual(["new"]);
 });
 
-test("同梱の窓辺全素材を個人ZIPとして登録できる", async ({ page }) => {
+test("同梱の窓辺全素材を登録し、再読込後も時刻と全画像を復元する", async ({ page }) => {
     await openFixture(page);
-    const months = Array.from(
-        { length: 12 },
-        (_, month) => `window-month-${String(month + 1).padStart(2, "0")}.webp`,
+    await add(page, zipFor("garden"));
+    const directory = new URL("../../public/images/scenes/", import.meta.url);
+    const manifest = readFileSync(new URL("scene.json", directory), "utf8");
+    const definition = parseScenePackage(JSON.parse(manifest));
+    const files = packageAssets(definition).map(
+        (name) => [name, readFileSync(new URL(name, directory))] as const,
     );
-    const pair = (name: string) => ({ rich: `${name}.webp`, light: `${name}-small.webp` });
-    const art = {
-        kind: "window",
-        months,
-        room: pair("window-room"),
-        low: pair("window-sun-low"),
-        middle: pair("window-sunlight"),
-        high: pair("window-sun-high"),
-        rain: "window-rain.webp",
-        snow: "window-snow.webp",
-        aspect: 1.5,
-        anchor: 0.5,
-        inset: [0, 0, 0, 0],
+    await add(page, makeSceneZip([["scene.json", manifest], ...files]).toString("base64"));
+    expect(await list(page)).toEqual(["garden", "window"]);
+    await page.reload();
+    expect(await list(page)).toEqual(["garden", "window"]);
+    const stored = await page.evaluate(async (path) => {
+        const { readLocalScenePackage } = await import(path);
+        const { definition, assets } = await readLocalScenePackage("window");
+        return {
+            definition,
+            sizes: Object.fromEntries(
+                Object.entries<Blob>(assets).map(([name, blob]) => [name, blob.size]),
+            ),
+        };
+    }, modulePath);
+    expect(stored.definition).toEqual(definition);
+    expect(stored.sizes).toEqual(
+        Object.fromEntries(files.map(([name, file]) => [name, file.length])),
+    );
+});
+
+test("日差し省略時の既存登録と新規登録を、未対応の定義があっても個別に扱える", async ({ page }) => {
+    await openFixture(page);
+    await add(page, zipFor("garden"));
+    const manifest = {
+        version: 1,
+        id: "new",
+        label: "窓辺",
+        art: {
+            kind: "window",
+            months: "img.png",
+            room: "img.png",
+            aspect: 1,
+            anchor: 0.5,
+            inset: [0, 0, 0, 0],
+            timeline: [{ from: "06:30", to: "sunset-15m" }],
+        },
     };
-    const names = [
-        ...months,
-        ...[art.room, art.low, art.middle, art.high].flatMap((p) => [p.rich, p.light]),
-        art.rain,
-        art.snow,
-    ];
-    const files = names.map(
-        (name) =>
-            [
-                name,
-                readFileSync(new URL(`../../public/images/scenes/${name}`, import.meta.url)),
-            ] as const,
+    const saved = { ...parseScenePackage(manifest), id: "saved" };
+    expect(() => parseScenePackage(saved)).toThrow();
+    expect(() =>
+        parseScenePackage({ ...manifest, art: { ...manifest.art, sunlight: [] } }),
+    ).toThrow();
+    await page.evaluate(
+        async ({ saved, bytes }) => {
+            const request = indexedDB.open("sincromisor-local-scenes");
+            await new Promise<void>((resolve, reject) => {
+                request.onsuccess = () => {
+                    const db = request.result;
+                    const tx = db.transaction(["definitions", "assets"], "readwrite");
+                    tx.objectStore("definitions").add(saved);
+                    tx.objectStore("definitions").add({ id: "unsupported", version: 2 });
+                    tx.objectStore("assets").add(
+                        { "img.png": new Blob([new Uint8Array(bytes)]) },
+                        saved.id,
+                    );
+                    tx.oncomplete = () => {
+                        db.close();
+                        resolve();
+                    };
+                    tx.onabort = () => reject(tx.error);
+                };
+                request.onerror = () => reject(request.error);
+            });
+        },
+        { saved, bytes: Array.from(pixelPng) },
     );
-    const archive = makeSceneZip([
-        ["scene.json", JSON.stringify({ version: 1, id: "window", label: "窓辺", art })],
-        ...files,
-    ]).toString("base64");
-    await add(page, archive);
-    expect(await list(page)).toEqual(["window"]);
+    await add(
+        page,
+        makeSceneZip([
+            ["scene.json", JSON.stringify(manifest)],
+            ["img.png", pixelPng],
+        ]).toString("base64"),
+    );
+    expect(await list(page)).toEqual(["garden", "new", "saved"]);
+    await page.reload();
+    expect(await list(page)).toEqual(["garden", "new", "saved"]);
+    const restored = await page.evaluate(async (path) => {
+        const { readLocalScenePackage, deleteLocalScenePackage } = await import(path);
+        const fresh = await readLocalScenePackage("new");
+        await deleteLocalScenePackage("new");
+        const old = await readLocalScenePackage("saved");
+        return {
+            fresh: fresh.definition,
+            old: old.definition,
+            bytes: Array.from(new Uint8Array(await old.assets["img.png"].arrayBuffer())),
+        };
+    }, modulePath);
+    expect(restored).toEqual({
+        fresh: parseScenePackage(manifest),
+        old: saved,
+        bytes: Array.from(pixelPng),
+    });
+    expect(await list(page)).toEqual(["garden", "saved"]);
 });
