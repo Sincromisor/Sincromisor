@@ -3,6 +3,7 @@ import { diagnosticReason } from "../../shared/logging/browserDiagnostics";
 import { ChatMessageService } from "../conversation/chat/model/chatMessageService";
 import { DebugConsoleManager } from "../debug/model/debugConsoleManager";
 import { replaceRtcAudioTrack, setRtcAudioMute } from "./rtcAudioTrackSender";
+import { unavailableTalkModeReason } from "./rtcBoundarySchema";
 import { RtcBundleDiagnostics } from "./rtcBundleDiagnostics";
 import { handleRtcConnectionState, handleRtcIceConnectionState } from "./rtcConnectionStateHandler";
 import { RtcDisconnectedGraceTimer } from "./rtcDisconnectedGraceTimer";
@@ -16,7 +17,11 @@ import {
 } from "./rtcPeerConnectionFactory";
 import { closeRtcPeerConnection } from "./rtcPeerConnectionShutdown";
 import { RtcSignalingHttpError } from "./rtcSignalingHttp";
-import type { SincroRTCConfig } from "./sincroRtcConfigManager";
+import {
+    rtcConfigManager,
+    type SincroRTCConfig,
+    type SincroRTCConfigManager,
+} from "./sincroRtcConfigManager";
 
 // reason: structure-threshold-exception bundle generationとsignaling flightを別ownerへ分けると、session/revision/candidateのatomicなfailure境界が複数classへ分散するため。
 /**
@@ -44,7 +49,7 @@ export class RTCTalkClient {
     private restarting = false;
     private negotiationState = new RtcNegotiationStateMachine();
     private pendingIdentity?: RtcOfferIdentity;
-    private readonly sincroConfig: SincroRTCConfig;
+    private sincroConfig: SincroRTCConfig;
     private readonly talkMode: string;
 
     /** telop_ch受信を上位conversation/character層へ通知する差し替え可能callback。 */
@@ -53,13 +58,23 @@ export class RTCTalkClient {
     textChannelCallback: (msg: ChatMessage) => void = () => {};
     /** 新しい接続世代の受信開始前に、上位の発話順序などセッション固有状態を破棄する。 */
     sessionResetCallback: () => void = () => {};
+    /** 置換を開始できないときは最新の送信トラックを開始制御に返し、利用者の再試行を待つ。 */
+    replacementFailedCallback: (reason: string, track: MediaStreamTrack) => void = () => {};
     /** 接続復帰時は引数なし、terminal/degraded時は表示message付きでhealth UIへ通知する。 */
     rtcHealthCallback: (message?: string) => void = () => {};
 
     /**
      * 初期audio trackとsignaling設定からbundleを作る。network I/Oはstartまで行わない。
      */
-    constructor(sincroConfig: SincroRTCConfig, audioTrack: MediaStreamTrack, talkMode: string) {
+    constructor(
+        sincroConfig: SincroRTCConfig,
+        audioTrack: MediaStreamTrack,
+        talkMode: string,
+        private readonly configManager: Pick<
+            SincroRTCConfigManager,
+            "getConfig"
+        > = rtcConfigManager,
+    ) {
         this.audioTrack = audioTrack;
         this.sincroConfig = sincroConfig;
         this.talkMode = talkMode;
@@ -128,6 +143,11 @@ export class RTCTalkClient {
      */
     async replaceAudioTrack(audioTrack: MediaStreamTrack): Promise<void> {
         this.audioTrack = audioTrack;
+        // 設定取得中は旧接続がすでに閉じている。次の接続に渡すトラックだけ更新する。
+        if (this.generationAbortController.signal.aborted) {
+            audioTrack.enabled = !this.isMuted;
+            return;
+        }
         await replaceRtcAudioTrack({
             audioTrack,
             isMuted: this.isMuted,
@@ -406,7 +426,9 @@ export class RTCTalkClient {
         }
         this.negotiationState.markReplacing();
         this.generationAbortController.abort();
-        this.generationAbortController = new AbortController();
+        this.disconnectedGrace.cancel();
+        this.diagnostics.stop();
+        this.pendingIdentity = undefined;
         // 旧generationのrejected candidate chainを新bundleへ継承しない。
         this.candidateSendFlight = Promise.resolve();
         this.pendingCandidateCount = 0;
@@ -415,9 +437,46 @@ export class RTCTalkClient {
             ...this.bundle,
             stopSenderTracks: false,
         });
+        // 旧方式の再接続も新規セッションになる。設定画面と取得を共有し、停止後の結果は両経路で捨てる。
+        const generation = this.bundleGeneration;
+        let config: SincroRTCConfig;
+        try {
+            config = await this.configManager.getConfig();
+        } catch {
+            // 設定取得側が詳細を記録する。利用者には再試行できる理由だけを伝える。
+            if (this.isCurrentGeneration(generation))
+                this.failReplacement(
+                    "RTCの接続設定を取得できませんでした。接続を開始し直してください。",
+                );
+            return;
+        }
+        if (!this.isCurrentGeneration(generation)) return;
+        const reason = unavailableTalkModeReason(config.conversationModes, this.talkMode);
+        if (reason) {
+            this.failReplacement(reason);
+            return;
+        }
+        this.sincroConfig = config;
+        this.generationAbortController = new AbortController();
+        try {
+            this.bundle = this.createBundle();
+        } catch (error) {
+            frontendLogger.error("Failed to create replacement RTC connection.", { error });
+            this.failReplacement("RTC接続の準備に失敗しました。接続を開始し直してください。");
+            return;
+        }
         this.sessionResetCallback();
-        this.bundle = this.createBundle();
+        this.diagnostics.start();
         await this.runInitialNegotiation(previousSessionId);
+    }
+
+    /** 旧接続は解放済み。送信用トラックを停止せず、次の明示開始へ引き渡す。 */
+    private failReplacement(reason: string): void {
+        this.generationAbortController.abort();
+        this.negotiationState.close();
+        frontendLogger.diagnostics.setSession();
+        this.logger.resetRealtimeStats();
+        this.replacementFailedCallback(reason, this.audioTrack);
     }
 
     /** 再試行できない世代を終了し、猶予・診断タイマーとイベント購読を止めて失敗を通知する。 */

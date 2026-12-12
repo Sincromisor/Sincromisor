@@ -15,6 +15,7 @@ const rtc = vi.hoisted(
         starts: number;
         stops: number;
         startError?: Error;
+        failReplacement?: (reason: string) => void;
         replace: ReturnType<typeof vi.fn>;
     } => ({
         replace: vi.fn(),
@@ -24,6 +25,10 @@ const rtc = vi.hoisted(
 );
 vi.mock("../../../features/rtc/rtcTalkClient", () => ({
     RTCTalkClient: class {
+        replacementFailedCallback?: (reason: string, track: MediaStreamTrack) => void;
+        constructor(_config: unknown, track: MediaStreamTrack) {
+            rtc.failReplacement = (reason) => this.replacementFailedCallback?.(reason, track);
+        }
         start() {
             if (rtc.startError) throw rtc.startError;
             ++rtc.starts;
@@ -776,3 +781,36 @@ it("Bの加工待ちにCを選び取得に失敗すると、全音声を解放�
     expect(rtc.stops).toBe(1);
     expect(TrackerRuntime.prototype.startFaceTracking).toHaveBeenCalledTimes(1);
 });
+
+it.each(["未提供", "取得失敗"])(
+    "置換時の%sを設定欄へ通知し、取得済み音声で明示再試行する",
+    async (failure) => {
+        const value = app();
+        const events: SincroAppEvent[] = [];
+        value.subscribe((event) => events.push(event));
+        value.start();
+        await settle();
+        const reason =
+            failure === "未提供"
+                ? "この配置では「キャラクターになる」を利用できません。「キャラクターと話す」を選んでください。"
+                : "RTCの接続設定を取得できませんでした。接続を開始し直してください。";
+        rtc.failReplacement?.(reason);
+        expect(events.filter((event) => event.type === "connection_state").pop()).toMatchObject({
+            value: "rtc_start_failed",
+            detail: reason,
+        });
+        expect(value.getSettingsSnapshot().talkMode).toBe("sincro");
+        if (failure === "未提供") value.applySettings({ talkMode: "chat" });
+        // モードを離れる操作自体は較正を解除するため、再試行の前後で比較する。
+        const before = value.calibration.getState();
+        expect(rtc.starts).toBe(1);
+        value.start();
+        await settle();
+        expect(rtc.starts).toBe(2);
+        expect(rtc.stops).toBe(0);
+        expect(processed).toHaveLength(1);
+        expect(processed[0].readyState).toBe("live");
+        expect(value.calibration.getState()).toEqual(before);
+        expect(TrackerRuntime.prototype.startFaceTracking).toHaveBeenCalledTimes(1);
+    },
+);

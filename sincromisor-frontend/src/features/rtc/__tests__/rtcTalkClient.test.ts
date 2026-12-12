@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { OfferResponse } from "../rtcBoundarySchema";
+import { rtcConfigManager, type SincroRTCConfig } from "../sincroRtcConfigManager";
 
 type OwnerCallbacks = {
     audioTrack: MediaStreamTrack;
@@ -146,7 +146,14 @@ function createClient(track = createAudioTrack(), mode = "chat"): RTCTalkClient 
     return client;
 }
 
+const refreshed: SincroRTCConfig = {
+    offerURL: "/next-offer",
+    candidateURL: "/next-candidate",
+    iceServers: [{ urls: "stun:example.test" }],
+    conversationModes: ["chat"],
+};
 beforeEach(() => {
+    vi.spyOn(rtcConfigManager, "getConfig").mockResolvedValue(refreshed);
     mocks.bundles.length = 0;
     mocks.callbacks.length = 0;
     mocks.healthMessages.length = 0;
@@ -165,6 +172,7 @@ beforeEach(() => {
 afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 describe("RTCTalkClient owner state machine", () => {
@@ -185,6 +193,7 @@ describe("RTCTalkClient owner state machine", () => {
         mocks.callbacks[0]?.onIceConnectionStateChange("failed");
         await vi.waitFor(() => expect(mocks.negotiation).toHaveBeenCalledTimes(2));
         restart.resolve(answer("session-1", 2));
+        expect(rtcConfigManager.getConfig).not.toHaveBeenCalled();
         await settle();
         expect(mocks.negotiation.mock.calls[1]?.[0].forceIceRestart).toBe(true);
         expect(mocks.negotiation.mock.calls[1]?.[0].identity).toMatchObject({
@@ -291,6 +300,10 @@ describe("RTCTalkClient owner state machine", () => {
                 mocks.callbacks[0]?.onIceConnectionStateChange("failed");
             }
             await vi.waitFor(() => expect(mocks.createBundle).toHaveBeenCalledTimes(2));
+            expect(rtcConfigManager.getConfig).toHaveBeenCalledOnce();
+            expect(mocks.createBundle.mock.calls[1]?.[0]).toMatchObject({
+                sincroConfig: refreshed,
+            });
             const replacementCallIndex = operation === "candidate" ? 1 : 2;
             await vi.waitFor(() =>
                 expect(mocks.negotiation).toHaveBeenCalledTimes(replacementCallIndex + 1),
@@ -309,6 +322,7 @@ describe("RTCTalkClient owner state machine", () => {
                     requestId: "00000000-0000-4000-8000-000000000002",
                     revision: 1,
                 },
+                sincroConfig: refreshed,
                 previousSessionId: "session-1",
             });
             if (operation === "candidate") {
@@ -339,6 +353,7 @@ describe("RTCTalkClient owner state machine", () => {
                 requestId: "00000000-0000-4000-8000-000000000002",
                 revision: 1,
             },
+            sincroConfig: refreshed,
             previousSessionId: "legacy-session",
         });
     });
@@ -685,4 +700,91 @@ it("世代置換後に旧接続の成功・失敗を受理しない", async () =
     connection("connected", 1);
     expect(mocks.healthMessages).toEqual([undefined]);
     client.stop();
+});
+
+async function pendingReplacement(mode = "sincro") {
+    const request = deferred<SincroRTCConfig>();
+    vi.mocked(rtcConfigManager.getConfig).mockReturnValueOnce(request.promise);
+    const track = createAudioTrack();
+    const client = createClient(track, mode);
+    const failed = vi.fn();
+    client.replacementFailedCallback = failed;
+    mocks.negotiation.mockResolvedValueOnce(answer("old", 1));
+    await client.start();
+    mocks.candidateSend.mockRejectedValueOnce(
+        new RtcSignalingHttpError("gone", { operation: "candidate", status: 410 }),
+    );
+    mocks.callbacks[0].sendIceCandidate(null);
+    await vi.waitFor(() => expect(rtcConfigManager.getConfig).toHaveBeenCalledOnce());
+    return { request, track, client, failed };
+}
+
+it.each(["未提供", "取得失敗"])("置換時の%sで初回Offerを抑止し音声を返す", async (reason) => {
+    const { request, track, failed } = await pendingReplacement();
+    if (reason === "未提供") request.resolve(refreshed);
+    else request.reject(new Error("offline"));
+    await settle();
+    expect(failed).toHaveBeenCalledWith(
+        expect.stringContaining(reason === "未提供" ? "キャラクターと話す" : "接続設定"),
+        track,
+    );
+    expect(track.stop).not.toHaveBeenCalled();
+    expect(mocks.createBundle).toHaveBeenCalledOnce();
+    expect(mocks.negotiation).toHaveBeenCalledOnce();
+});
+it.each([true, false])(
+    "置換待ちに停止した後は設定取得の成功=%sにかかわらず接続も通知もしない",
+    async (success) => {
+        const { request, client, failed } = await pendingReplacement("chat");
+        client.stop();
+        if (success) request.resolve(refreshed);
+        else request.reject(new Error("offline"));
+        await settle();
+        expect(failed).not.toHaveBeenCalled();
+        expect(mocks.createBundle).toHaveBeenCalledOnce();
+        expect(mocks.negotiation).toHaveBeenCalledOnce();
+        expect(mocks.healthMessages).toEqual([]);
+    },
+);
+it.each(["chat", "echo", "playback"])(
+    "置換待ちに切り替えたマイクを%sの新接続に渡す",
+    async (mode) => {
+        const { request, client } = await pendingReplacement(mode);
+        const next = createAudioTrack("latest");
+        client.setMute(true);
+        await client.replaceAudioTrack(next);
+        expect(mocks.replaceAudioTrack).not.toHaveBeenCalled();
+        mocks.negotiation.mockResolvedValueOnce(answer("next", 1));
+        request.resolve(refreshed);
+        await vi.waitFor(() => expect(mocks.createBundle).toHaveBeenCalledTimes(2));
+        expect(mocks.callbacks[1].audioTrack).toBe(next);
+        expect(next.enabled).toBe(false);
+        expect(mocks.negotiation.mock.calls[1][0]).toMatchObject({
+            talkMode: mode,
+            sincroConfig: refreshed,
+        });
+    },
+);
+
+it("更新Offerが410なら共有設定を再取得し、利用可能な候補だけを設定画面に返す", async () => {
+    vi.mocked(rtcConfigManager.getConfig).mockRestore();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(refreshed))));
+    const client = createClient(createAudioTrack(), "sincro");
+    const failed = vi.fn();
+    client.replacementFailedCallback = failed;
+    mocks.negotiation
+        .mockResolvedValueOnce(answer("old", 1))
+        .mockRejectedValueOnce(
+            new RtcSignalingHttpError("gone", { operation: "update-offer", status: 410 }),
+        );
+    await client.start();
+    mocks.callbacks[0].onIceConnectionStateChange("failed");
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(fetch).toHaveBeenCalledWith(
+        "/api/v1/RTCSignalingServer/config.json",
+        expect.objectContaining({ cache: "no-store" }),
+    );
+    expect(rtcConfigManager.getModes()).toEqual(["chat"]);
+    expect(mocks.negotiation).toHaveBeenCalledTimes(2);
+    expect(mocks.createBundle).toHaveBeenCalledOnce();
 });

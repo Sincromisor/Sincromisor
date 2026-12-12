@@ -138,7 +138,14 @@ export class SincroRtcSessionController {
         );
         this.characterBehaviorState.clearErrorSource("rtc");
 
-        const rtcc = new RTCTalkClient(config, audioTrack, talkMode);
+        const rtcc = new RTCTalkClient(config, audioTrack, talkMode, this.rtcConfigManager);
+        rtcc.replacementFailedCallback = (reason, track) => {
+            if (this.rtcc !== rtcc) return;
+            // 旧接続の解放後も音声入力は有効なので、初回の設定取得失敗と同じ再試行へ戻す。
+            this.rtcc = undefined;
+            this.pendingAudioTrack = track;
+            this.failStart(reason);
+        };
         this.bindSessionChannels(rtcc, talkMode);
         rtcc.sessionResetCallback = () => this.bindSessionChannels(rtcc, talkMode);
         rtcc.rtcHealthCallback = (message) => {

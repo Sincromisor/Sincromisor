@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 3 件）
+## 進行中タスク（open 2 件 / blocked 3 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
-| カテゴリ                                                      | タスク                                                                                                                             | タイトル                                                      | 依存状況       |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------- |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261212133344-verify-chat-mouth-continuity](./character-sincro-motion/task-261212133344-verify-chat-mouth-continuity/task.md) | 会話中の口の動きをテロップ受信から描画まで通して検証する      | なし（着手可） |
-| [failure-diagnostics](./failure-diagnostics/index.md)         | [task-261212132058-avoid-stale-delivery-errors](./failure-diagnostics/task-261212132058-avoid-stale-delivery-errors/task.md)       | ログ配送の復旧後に過去のエラーで再試行中と誤判定しない        | なし（着手可） |
-| [frontend](./frontend/index.md)                               | [task-261212132057-refresh-rtc-replacement-config](./frontend/task-261212132057-refresh-rtc-replacement-config/task.md)            | RTCセッションを置き換える前に接続設定と会話モードを再確認する | なし（着手可） |
+| カテゴリ                                                      | タスク                                                                                                                             | タイトル                                                 | 依存状況       |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------- |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-261212133344-verify-chat-mouth-continuity](./character-sincro-motion/task-261212133344-verify-chat-mouth-continuity/task.md) | 会話中の口の動きをテロップ受信から描画まで通して検証する | なし（着手可） |
+| [failure-diagnostics](./failure-diagnostics/index.md)         | [task-261212132058-avoid-stale-delivery-errors](./failure-diagnostics/task-261212132058-avoid-stale-delivery-errors/task.md)       | ログ配送の復旧後に過去のエラーで再試行中と誤判定しない   | なし（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -34,7 +33,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 45   | 45   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 1    | 0      | 31   | 32   |
-| [frontend](./frontend/index.md)                                             | 1    | 0      | 104  | 106  |
+| [frontend](./frontend/index.md)                                             | 0    | 0      | 105  | 106  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 70   | 70   |
