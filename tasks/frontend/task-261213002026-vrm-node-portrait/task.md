@@ -14,9 +14,18 @@
 
 ## 完了条件
 
-- [ ] 保存済み画像と透過の内蔵画像の優先順を維持する。撮影時は待機姿勢・構図を保った128×128の透過PNGを生成し、失敗時は内蔵画像、既定画像へ戻す。
-- [ ] 成功・失敗時に元の姿勢とモデルの所属を復元し、撮影用資源だけを解放する。モデル採用前や選択取消し後に古い画像を表示・保存しない。
+- [x] 保存済み画像と透過の内蔵画像の優先順を維持する。撮影時は待機姿勢・構図を保った128×128の透過PNGを生成し、失敗時は内蔵画像、既定画像へ戻す。
+- [x] 成功・失敗時に元の姿勢とモデルの所属を復元し、撮影用資源だけを解放する。モデル採用前や選択取消し後に古い画像を表示・保存しない。
 
 ## 確認方法
 
 同梱VRMを使って撮影経路を明示的に通し、背景の透過と顔の画素、撮影後の本体描画をChromeで確認する。[既存のアイコン試験](../../../sincromisor-frontend/src/app/bootstrap/__tests__/vrmThumbnailGeneration.test.ts)と失敗時の復元を確認する。
+
+## 確認結果
+
+- 単体試験: `vrmFacePortrait.test.ts`（2件: `MToonNodeMaterial` モデルでの `page: "portrait"` 共通 `WebGPURenderer` 利用・成功/失敗時の姿勢と所属復元・`dispose()` 回収）および `vrmThumbnailGeneration.test.ts`（6件: 保存済み/透過内蔵画像優先順・失敗時フォールバック・取消し後の破棄）の全8件を通過。
+- 静的検査・型・構造検査: Biome、`npm run typecheck`、`npm run tasks:check:frontend-structure` を通過。
+- Chrome 実撮影確認（`MToonNodeMaterial` で読み込んだ同梱2モデル）:
+    - `default.vrm`: 128×128 透過 PNG（四隅 alpha=0、顔不透明画素 11,287 px）、撮影後の未所属復元、本体 `WebGPURenderer` での後続描画（不透明画素 36,613 px）を確認。
+    - `aoi-1.0.7.vrm`: 128×128 透過 PNG（四隅 alpha=0、顔不透明画素 8,349 px）、撮影後の未所属復元、本体 `WebGPURenderer` での後続描画（不透明画素 31,867 px）を確認。
+- コメント点検: PASS

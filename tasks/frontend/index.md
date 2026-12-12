@@ -4,11 +4,10 @@
 
 ## タスク一覧（自動生成 / 全 125 件）
 
-### open（未完） — 14 件
+### open（未完） — 13 件
 
 | タスク                                                                                                         | タイトル                                                        | 判定 | 依存                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [task-261213002026-vrm-node-portrait](./task-261213002026-vrm-node-portrait/task.md)                           | 新しいVRM材質で透過の顔アイコンを撮影する                       | —    | `task-261213002025-vrm-renderer-backend`, `task-261213002025-vrm-node-material`                                                                                         |
 | [task-261213002026-vrm-node-shadows](./task-261213002026-vrm-node-shadows/task.md)                             | 新しい描画器で上半身の落ち影と室内照明を維持する                | —    | `task-261213002025-vrm-renderer-backend`, `task-261213002025-vrm-node-material`                                                                                         |
 | [task-261213002026-vrm-scene-async-start](./task-261213002026-vrm-scene-async-start/task.md)                   | 描画器の非同期初期化とVRMの開始・再試行を整合させる             | —    | `task-261213002025-vrm-renderer-backend`                                                                                                                                |
 | [task-261213002026-vrm-xr-base-layer](./task-261213002026-vrm-xr-base-layer/task.md)                           | Looking GlassのセッションだけでXRWebGLLayerを選ぶ処理を検証する | —    | `task-261213002025-vrm-renderer-backend`                                                                                                                                |
@@ -23,7 +22,7 @@
 | [task-261213004354-vrm-render-resolution-and-idle](./task-261213004354-vrm-render-resolution-and-idle/task.md) | 3D描画の内部解像度上限と非表示時の更新停止を導入する            | —    | `task-261213002038-vrm-renderer-unification`, `task-261213004347-vrm-render-metrics-baseline`                                                                           |
 | [task-261213004402-vrm-adaptive-quality-control](./task-261213004402-vrm-adaptive-quality-control/task.md)     | 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する      | —    | `task-261213004347-vrm-render-metrics-baseline`, `task-261213004354-vrm-render-resolution-and-idle`                                                                     |
 
-### done（完了） — 110 件
+### done（完了） — 111 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -135,6 +134,7 @@
 | [task-261213002025-vrm-node-material](./task-261213002025-vrm-node-material/task.md)                                   | VRMの読み込みと顔の陰影をMToonNodeMaterialに対応させる                    | ✅ PASS | `task-261213002025-vrm-renderer-dependencies`                                                                                  |
 | [task-261213002025-vrm-renderer-backend](./task-261213002025-vrm-renderer-backend/task.md)                             | WebGPURendererの初期化と描画方式の選択を共通化する                        | ✅ PASS | `task-261213002025-vrm-renderer-dependencies`                                                                                  |
 | [task-261213002025-vrm-renderer-dependencies](./task-261213002025-vrm-renderer-dependencies/task.md)                   | VRM描画の依存関係を更新して新材質の読み込みを確認する                     | ✅ PASS | —                                                                                                                              |
+| [task-261213002026-vrm-node-portrait](./task-261213002026-vrm-node-portrait/task.md)                                   | 新しいVRM材質で透過の顔アイコンを撮影する                                 | ✅ PASS | `task-261213002025-vrm-renderer-backend`, `task-261213002025-vrm-node-material`                                                |
 | [task-261213004347-vrm-render-metrics-baseline](./task-261213004347-vrm-render-metrics-baseline/task.md)               | VRM描画の性能計測と移行前基準値を整える                                   | ✅ PASS | —                                                                                                                              |
 | [task-261213004353-vrm-motion-update-dedup](./task-261213004353-vrm-motion-update-dedup/task.md)                       | 動作計算と360度照明の重複処理を削減する                                   | ✅ PASS | `task-261213004347-vrm-render-metrics-baseline`                                                                                |
 
