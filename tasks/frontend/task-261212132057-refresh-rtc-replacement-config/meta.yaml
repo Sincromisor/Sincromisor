@@ -1,0 +1,13 @@
+id: task-261212132057-refresh-rtc-replacement-config
+title: RTCセッションを置き換える前に接続設定と会話モードを再確認する
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: APPROVED
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-12
+closed_at: null
+legacy_ids: []

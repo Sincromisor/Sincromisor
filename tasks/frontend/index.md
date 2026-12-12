@@ -2,7 +2,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 101 件）
+## タスク一覧（自動生成 / 全 106 件）
+
+### open（未完） — 5 件
+
+| タスク                                                                                                           | タイトル                                                      | 判定 | 依存 |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---- | ---- |
+| [task-261212131754-recover-rapid-mic-switch](./task-261212131754-recover-rapid-mic-switch/task.md)               | マイクの連続切替で送信音声を失ったときに復旧できるようにする  | —    | —    |
+| [task-261212131754-restore-window-scene-storage](./task-261212131754-restore-window-scene-storage/task.md)       | 個人用の窓辺背景を保存後も一覧表示し復元できるようにする      | —    | —    |
+| [task-261212131755-blend-overlapping-window-phases](./task-261212131755-blend-overlapping-window-phases/task.md) | 窓辺の時間帯が重なる場合の画像選択と合成の上限を明記する      | —    | —    |
+| [task-261212131755-reset-character-speech-session](./task-261212131755-reset-character-speech-session/task.md)   | RTCセッションの切替時にキャラクターの口形と表情を解除する     | —    | —    |
+| [task-261212132057-refresh-rtc-replacement-config](./task-261212132057-refresh-rtc-replacement-config/task.md)   | RTCセッションを置き換える前に接続設定と会話モードを再確認する | —    | —    |
 
 ### done（完了） — 100 件
 

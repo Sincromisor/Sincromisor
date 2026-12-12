@@ -1,0 +1,13 @@
+id: task-261212133344-verify-chat-mouth-continuity
+title: 会話中の口の動きをテロップ受信から描画まで通して検証する
+category: character-sincro-motion
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-12
+closed_at: null
+legacy_ids: []

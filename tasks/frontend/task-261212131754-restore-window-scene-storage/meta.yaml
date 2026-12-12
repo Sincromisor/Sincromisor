@@ -1,0 +1,13 @@
+id: task-261212131754-restore-window-scene-storage
+title: 個人用の窓辺背景を保存後も一覧表示し復元できるようにする
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: APPROVED
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-12
+closed_at: null
+legacy_ids: []
