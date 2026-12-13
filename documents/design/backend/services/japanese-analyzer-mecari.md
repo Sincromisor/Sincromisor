@@ -35,7 +35,8 @@
 ## Python 3.14からの呼出し方式と並列実行方針
 
 - **採用方式: 専用C++20常駐ワーカー（`mecari_worker`）**
-    - [mecari_worker_main.cc](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_worker_main.cc) は起動時に `EnsureIcuDataInitialized()` で組込みICUデータを初期化し、8バイト整列バッファ上で `flatbuffers::Verifier`・必須テーブル・`PronType::kProns` を検証してから `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` を1回だけ構築する。
+    - ワーカーは責務ごとに4モジュールへ分割している: モデル読込み・FlatBuffer検証と整列バッファ所有（[model_loader.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/model_loader.h)）、UTF-8検証・発音分類・Mecari解析（[mecari_analyzer.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_analyzer.h)）、行単位フレーム解析とJSON直列化（[worker_protocol.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/worker_protocol.h)）、およびCLI引数解析・組込みICU初期化・入出力ループ（[mecari_worker_main.cc](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_worker_main.cc)）。
+    - 起動時に `EnsureIcuDataInitialized()` で組込みICUデータを初期化し、8バイト整列バッファ上で `flatbuffers::Verifier`・必須テーブルを検証してから `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` を1回だけ構築し、`status()` と `PronType::kProns` を確認する。
     - 要求は `<request_id>\t<base64_utf8_text>\n` で送り、応答は1行のJSON（`stdout` 即時flush）で受け取る。
     - `pybind11` / `ctypes` による同一プロセス実行ではなく常駐ワーカーを選んだ理由は、Mecariが `-fno-exceptions` かつ一部経路に `QCHECK` / `DCHECK` と `uint16_t` 発音長制約を持つためである。別プロセスへ分離することで、想定外の異常終了でもPythonプロセス全体を落とさず回収・再起動でき、Python 3.14のC-API依存や他サービスへの依存混入も防げる。
 - **並列実行方針**

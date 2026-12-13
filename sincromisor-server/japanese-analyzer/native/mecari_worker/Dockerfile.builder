@@ -52,8 +52,8 @@ RUN git init . && \
     git checkout --detach FETCH_HEAD && \
     test "$(git rev-parse HEAD)" = "${MECARI_COMMIT}"
 
-# Sincromisor専用の常駐ワーカーソースとBUILD定義をMecariツリーへ配置する。
-COPY BUILD.bazel mecari_worker_main.cc /src/mecari/sincromisor_worker/
+# Sincromisor専用の常駐ワーカーソース群とBUILD定義をMecariツリーへ配置する。
+COPY BUILD.bazel *.h *.cc /src/mecari/sincromisor_worker/
 
 # libc++/libc++abiを静的リンクし、実行環境にClangランタイム追加導入を不要にする。
 RUN --mount=type=cache,id=sincro-mecari-bazel,target=/root/.cache/bazel \
