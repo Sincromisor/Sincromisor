@@ -13,7 +13,7 @@ from typing import Literal
 from .reading_dictionary import ReadingDictionary
 
 # 数値・記号調整規則の版識別子。規則を追加・変更したときはこの値を更新する。
-NORMALIZATION_RULES_VERSION = "r1"
+NORMALIZATION_RULES_VERSION = "r2"
 
 type AdjustmentSource = Literal["dictionary", "normalization"]
 
@@ -155,8 +155,18 @@ def _apply_slash_rules_on_span(
         before_context = full_text[max(0, abs_start - 8) : abs_start]
         after_context = full_text[abs_end : min(len(full_text), abs_end + 8)]
 
+        # 「に」だけでは日付と割合の変化を区別できない。残量と変化の両方が
+        # 明示された真分数だけを優先し、「会議は3/4になった」は日付のままにする。
+        remaining_fraction = (
+            0 < left_num < right_num
+            and before_context.endswith(("残りは", "残りが", "残量は", "残量が"))
+            and after_context.startswith(
+                ("になる", "になっ", "になり", "になれ", "になろ")
+            )
+        )
         if (
-            1 <= left_num <= 12
+            not remaining_fraction
+            and 1 <= left_num <= 12
             and 1 <= right_num <= 31
             and _DATE_SUFFIX_PATTERN.match(after_context)
         ):
@@ -171,7 +181,8 @@ def _apply_slash_rules_on_span(
                 )
             )
         elif right_num >= 2 and (
-            _FRACTION_PREFIX_PATTERN.search(before_context)
+            remaining_fraction
+            or _FRACTION_PREFIX_PATTERN.search(before_context)
             or _FRACTION_SUFFIX_PATTERN.match(after_context)
         ):
             adjustments.append(

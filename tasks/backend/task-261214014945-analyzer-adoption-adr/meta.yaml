@@ -1,0 +1,14 @@
+id: task-261214014945-analyzer-adoption-adr
+title: 日本語解析サービスとMecariの利用条件を設計判断案に残す
+category: backend
+status: open
+depends_on:
+  - task-261213154441-japanese-analyzer-mecari
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-14
+closed_at: null
+legacy_ids: []

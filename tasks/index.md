@@ -4,7 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 3 件）
+## 進行中タスク（open 1 件 / blocked 3 件）
+
+### open（未完） — 1 件
+
+| カテゴリ                      | タスク                                                                                               | タイトル                                               | 依存状況           |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------ |
+| [backend](./backend/index.md) | [task-261214014945-analyzer-adoption-adr](./backend/task-261214014945-analyzer-adoption-adr/task.md) | 日本語解析サービスとMecariの利用条件を設計判断案に残す | 解決済み（着手可） |
 
 ### blocked（停止中） — 3 件
 
@@ -14,11 +20,11 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 871 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 873 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 0    | 0      | 50   | 50   |
+| [backend](./backend/index.md)                                               | 1    | 0      | 51   | 52   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |

@@ -171,3 +171,28 @@ def test_dictionary_takes_precedence_over_normalization_rules(tmp_path: Path):
     assert result.reading_text == "外はレイカサンドです"
     assert result.dictionary_applied_count == 1
     assert result.normalization_applied_count == 0
+
+
+def test_remaining_fraction_before_change_of_state():
+    """日付にも見える真分数は残量の変化が明示された場合だけ日付より優先する。"""
+    original = "残りは3/4になった。"
+    result = prepare_reading_text(original)
+    assert result.original_text == original
+    assert result.reading_text == "残りは4分の3になった。"
+    assert [item.rule_id for item in result.adjustments] == ["fraction_slash"]
+    assert (
+        prepare_reading_text("残量が１／２になります").reading_text
+        == "残量が2分の1になります"
+    )
+    assert (
+        prepare_reading_text("会議は3/4になった。").reading_text
+        == "会議は3月4日になった。"
+    )
+    assert prepare_reading_text("残りは3/4に届く").reading_text == "残りは3月4日に届く"
+    assert (
+        prepare_reading_text("残りは3/1になった").reading_text == "残りは3月1日になった"
+    )
+    assert (
+        prepare_reading_text(original, enable_normalization_rules=False).reading_text
+        == original
+    )

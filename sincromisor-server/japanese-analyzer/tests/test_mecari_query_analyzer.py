@@ -240,11 +240,11 @@ def test_version_identifier_reflects_mode_model_dictionary_and_rules(tmp_path: P
         rules_enabled=False,
         dictionary_fingerprint="none",
     )
-    rules_v2 = build_mecari_analyzer_version(
+    previous_rules = build_mecari_analyzer_version(
         model_version="models-20261212",
         model_digest="6ca3ca6343233bf4b853f37ec88de5b331ce6fd71e36b84e30372cb6b6e88281",
         rules_enabled=True,
-        rules_version="r2",
+        rules_version="r1",
         dictionary_fingerprint="none",
     )
 
@@ -274,7 +274,7 @@ def test_version_identifier_reflects_mode_model_dictionary_and_rules(tmp_path: P
         diff_model_ver,
         diff_model_digest,
         rules_off,
-        rules_v2,
+        previous_rules,
         with_dict_1,
         with_dict_2,
     }
@@ -622,6 +622,12 @@ def test_real_mecari_model_rules_dictionary_and_ablation():
         assert "ヨンブンノ" in cake_rules.kana_plan.kana
         assert cake_raw.preparation.adjustments == ()
         assert "サ'ンガツ" in cake_raw.kana_plan.kana
+
+        # 規則r1で日付に変わっていた残量を、旧版とは別のキーで合成する。
+        remaining = with_rules_and_dict.plan("残りは3/4になった。")
+        assert "-r_r2-" in with_rules_and_dict.analyzer_version
+        assert "-r_off-" in mecari_only.analyzer_version
+        assert "ヨンブンノ" in remaining.kana_plan.kana.replace("'", "")
 
         # 4. -3℃ / 気温は-3℃です。（規則ONではマイナス3度、文中では規則OFFでマイナス欠落）
         temp_standalone = with_rules_and_dict.plan("-3℃")

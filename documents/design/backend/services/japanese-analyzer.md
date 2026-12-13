@@ -40,7 +40,7 @@
     "worker_type": "JapaneseAnalyzer",
     "ready": true,
     "analyzer_mode": "mecari",
-    "analyzer_version": "mecari-q1-m_models-20261212_6ca3ca634323-r_r1-d_none"
+    "analyzer_version": "mecari-q1-m_models-20261212_6ca3ca634323-r_r2-d_none"
 }
 ```
 
@@ -88,7 +88,7 @@
 - VOICEVOX自身の `/version` は `latest` を返すためキャッシュ識別に使わず、解析サービス側で明示的な版識別子を管理する。
     - 標準解析（`voicevox`）: `voicevox-v1`
     - Mecari解析（`mecari`）: `mecari-<変換版>-m_<モデル版>_<モデルSHA256先頭12桁>-r_<規則版またはoff>-d_<辞書フィンガープリント>`
-        - 方式、変換ロジック版（`q1`）、モデル版・モデル内容、調整規則の有効/無効および版（`r1` / `off`）、辞書の有無とCSV内容（未設定は `none`、設定時は `csv_<SHA256先頭12桁>`）のいずれが変わっても版識別子が変化する。
+        - 方式、変換ロジック版（`q1`）、モデル版・モデル内容、調整規則の有効/無効および版（`r2` / `off`）、辞書の有無とCSV内容（未設定は `none`、設定時は `csv_<SHA256先頭12桁>`）のいずれが変わっても版識別子が変化する。
 - 利用側は `GET /api/v1/JapaneseAnalyzer/statuses` の `analyzer_mode` / `analyzer_version` でキャッシュ参照条件を組み立て、`POST` 応答のヘッダーと照合する。
 - `X-Analyzer-Fallback: true` の応答、参照時と応答時の版不一致、ヘッダー欠落時は通常キャッシュキーへの保存対象から外す。
 
@@ -109,6 +109,7 @@
     - `temperature_unit`: `°C` / `゜C` を `℃` へ揃える（Mecariが `-3°C` を「さんどしー」と読むのを防ぐ）。
     - `negative_number`: 英数字直後以外の `[-−－]` + 数字（例: `気温は-3℃です。`）を `マイナス` へ置換する（Mecariが文中負号を空発音 `∅` に落とすのを防ぐ。`2026-12-13` や `UTF-8` は触らない）。
     - `date_slash` / `fraction_slash`: 2要素の整数スラッシュ `m/n` に対し、明確な日付後続文脈（`に`、`から`、`まで`、曜日括弧等）かつ月日範囲内なら `{m}月{n}日`、明確な分数前後文脈（`を`、`約`、`カップ`、`食べ` 等）なら `{n}分の{m}` へ置換する（例: `ケーキを3/4食べた` → `ケーキを4分の3食べた`、`3/4に会議がある` → `3月4日に会議がある`）。
+    - 「残り」「残量」に「は」「が」が続き、真分数の直後に「になる」「になった」「になります」などの変化表現がある場合は分数を優先する。「残りは3/4になった」は「残りは4分の3になった」、「会議は3/4になった」「残りは3/4に届く」は日付として扱う。
 - **Mecari単独予測との切り分け**:
     - 起動設定 `--normalization-rules false` と辞書未指定により、調整なしのMecari単独出力をそのままHTTP経由で比較できる。
     - Python APIの `MecariQueryAnalyzer.plan(text)` は `preparation.adjustments`（辞書・調整規則ごとの原文範囲と置換内容）を返すため、品質比較で規則・辞書の寄与とMecari単独予測を機械的に分離できる。
