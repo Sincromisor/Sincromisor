@@ -4,13 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 50 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                             | タイトル                                             | 判定 | 依存                                                                       |
-| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ---- | -------------------------------------------------------------------------- |
-| [task-261213154441-japanese-analyzer-mecari](./task-261213154441-japanese-analyzer-mecari/task.md) | 日本語解析サービスの導入とMecariの採否を総合評価する | —    | `task-261213154713-analyzer-quality`, `task-261213154713-analyzer-latency` |
-
-### done（完了） — 49 件
+### done（完了） — 50 件
 
 | タスク                                                                                                                         | タイトル                                                               | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -55,6 +49,7 @@
 | [task-261122001915-mcp-timeout-guide](./task-261122001915-mcp-timeout-guide/task.md)                                           | MCP待機時間の説明を設定検証と一致させる                                | ✅ PASS | —                                                                                    |
 | [task-261122183845-colocate-mastra-stream-fixtures](./task-261122183845-colocate-mastra-stream-fixtures/task.md)               | Mastra応答テストの入力をテストの隣に移す                               | ✅ PASS | —                                                                                    |
 | [task-261123231316-agent-tool-disconnect](./task-261123231316-agent-tool-disconnect/task.md)                                   | 会話HTTP切断時に実行中のMCPと次の生成を止める                          | ✅ PASS | —                                                                                    |
+| [task-261213154441-japanese-analyzer-mecari](./task-261213154441-japanese-analyzer-mecari/task.md)                             | 日本語解析サービスの導入とMecariの採否を総合評価する                   | ✅ PASS | `task-261213154713-analyzer-quality`, `task-261213154713-analyzer-latency`           |
 | [task-261213154711-analyzer-query-api](./task-261213154711-analyzer-query-api/task.md)                                         | 日本語解析サービスでVOICEVOX標準クエリを返す                           | ✅ PASS | —                                                                                    |
 | [task-261213154711-mecari-runtime](./task-261213154711-mecari-runtime/task.md)                                                 | Mecariを日本語解析サービス内で実行できるようにする                     | ✅ PASS | —                                                                                    |
 | [task-261213154712-analyzer-compose](./task-261213154712-analyzer-compose/task.md)                                             | 日本語解析サービスを任意起動しConsulに登録する                         | ✅ PASS | `task-261213154712-mecari-query`                                                     |

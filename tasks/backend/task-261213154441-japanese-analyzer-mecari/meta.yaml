@@ -1,0 +1,15 @@
+id: task-261213154441-japanese-analyzer-mecari
+title: 日本語解析サービスの導入とMecariの採否を総合評価する
+category: backend
+status: done
+depends_on:
+  - task-261213154713-analyzer-quality
+  - task-261213154713-analyzer-latency
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-13
+closed_at: 2026-12-14
+legacy_ids: []
