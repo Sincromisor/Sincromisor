@@ -11,6 +11,7 @@ export type LookingGlassXrRenderer = {
     xr: {
         enabled: boolean;
         isPresenting?: boolean;
+        getBaseLayer?: () => XRWebGLLayer | XRProjectionLayer | null;
         getSession?: () => XRSession | null;
         setSession?: (session: XRSession) => Promise<void>;
     };

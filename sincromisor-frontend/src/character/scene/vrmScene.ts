@@ -1,5 +1,6 @@
 import type { Scene, Vector3 } from "three";
 import type { AvatarMotionProfile } from "../avatarProfile/avatarMotionProfileTypes";
+import { selectVrmFrameCamera } from "../lookingGlass/lookingGlassView";
 import type { SincroPoseRetargetConfig } from "../retargeting/sincroPoseRetargeter";
 import type { CharacterMotionTuning } from "../vrmCharacter/characterMotionConfig";
 import type { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
@@ -182,7 +183,7 @@ export class VRMScene {
         executeVrmSceneFrame({
             renderer: this.renderer,
             scene: this.scene,
-            camera: this.vrmCamera.camera,
+            camera: selectVrmFrameCamera(this.renderer.xr, this.vrmCamera),
             renderMetrics: this.renderMetrics,
             updateScene: () => this.updateScene(),
             vrmCharacterManager: this.vrmCharacterManager,

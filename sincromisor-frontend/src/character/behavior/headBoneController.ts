@@ -1,18 +1,12 @@
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
-import type { Object3D, PerspectiveCamera } from "three";
+import type { Object3D } from "three";
 import { Euler, MathUtils, Vector3 } from "three";
 import { CharacterGaze } from "../../features/gaze/characterGaze/characterGaze";
 import type { SincroFaceRetargetFrame } from "../retargeting/sincroFaceRetargeter";
 import type { VRMCamera } from "../scene/vrmCamera";
 import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
 
-/*
-    Humanoid bones
-    https://docs.unity3d.com/ja/2019.4/ScriptReference/HumanBodyBones.html
- */
-
-// 首(neck)ボーンの向きを制御する controller。
-// CharacterGaze が使える場合は顔検出ベース、未初期化時はカメラ追従でフォールバックする。
+/** 首の向きは顔の動作、視線、表示中のカメラの順で決める。 */
 export class HeadBoneController {
     private position: Vector3 = new Vector3(0, 0, 0);
     private rotation: Euler = new Euler(0, 0, 0);
@@ -37,11 +31,9 @@ export class HeadBoneController {
         this.characterGaze = CharacterGaze.getManager();
     }
 
-    // 毎フレームの首向き更新。検出可否に応じて gaze / camera fallback を切り替える。
+    /** 首の追従と発話時の動きを合成し、制御対象のボーンへ反映する。 */
     update(snapshot?: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
-        if (!this.headControlNode) {
-            return;
-        }
+        if (!this.headControlNode) return;
         const nowMs = snapshot?.nowMs ?? performance.now();
         const deltaMs =
             this.lastUpdateAtMs === undefined
@@ -56,33 +48,17 @@ export class HeadBoneController {
             this.applySincroFaceMotion(sincroFace);
             return;
         }
-        // 顔認識機能の状況を元に、顔認識モードと、カメラの方向を向くモードを切り替える
         if (
             snapshot?.motionPolicy.allowGazeMotion &&
             (snapshot.gaze.trackingEnabled || this.characterGaze.modelIsLoaded())
         ) {
-            const targetX = snapshot?.gaze.detected ? snapshot.gaze.targetX : 0.5;
-            const targetY = snapshot?.gaze.detected ? snapshot.gaze.targetY : 0.5;
-            const targetRx = MathUtils.clamp(
-                (targetY - 0.5) * MathUtils.degToRad(24),
-                MathUtils.degToRad(-10),
-                MathUtils.degToRad(10),
-            );
-            const targetRy = MathUtils.clamp(
-                -(targetX - 0.5) * MathUtils.degToRad(42),
-                MathUtils.degToRad(-18),
-                MathUtils.degToRad(18),
-            );
-            const timeConstantMs = snapshot?.gaze.detected ? 260 : 420;
-            const alpha = 1 - Math.exp(-deltaMs / timeConstantMs);
-            this.setEyeTarget(
-                this.rotation.x + (targetRx - this.rotation.x) * alpha,
-                this.rotation.y + (targetRy - this.rotation.y) * alpha,
-                0,
-            );
+            this.followGaze(snapshot.gaze, deltaMs);
         } else {
-            // カメラの方向を向くモード
-            this.setEyeToCamera(this.vrmCamera.camera);
+            // 首の上下の動きは半分に抑える。表示用のカメラや各視点の位置は変更しない。
+            const target = this.vrmCamera.headTargetPosition ?? this.vrmCamera.camera.position;
+            const direction = this.headControlNode.getWorldPosition(new Vector3());
+            const { x, y, z } = direction.subVectors(target, direction);
+            this.setEyeTarget(-Math.atan2(y, Math.hypot(x, z)) / 2, Math.atan2(x, z), 0);
         }
         if (snapshot?.motionPolicy.allowAiSpeechGesture) {
             this.applyAiSpeechMotion(snapshot, nowMs, deltaMs);
@@ -92,10 +68,31 @@ export class HeadBoneController {
         this.headControlNode.scale.copy(this.scale);
     }
 
-    /* VRMLookAtApplierを用いたほうがいいのでは? */
+    /** 視線を見失ったときは、追従時より時間をかけて正面に戻す。 */
+    private followGaze(gaze: CharacterBehaviorSnapshot["gaze"], deltaMs: number): void {
+        const targetX = gaze.detected ? gaze.targetX : 0.5;
+        const targetY = gaze.detected ? gaze.targetY : 0.5;
+        const targetRx = MathUtils.clamp(
+            (targetY - 0.5) * MathUtils.degToRad(24),
+            MathUtils.degToRad(-10),
+            MathUtils.degToRad(10),
+        );
+        const targetRy = MathUtils.clamp(
+            -(targetX - 0.5) * MathUtils.degToRad(42),
+            MathUtils.degToRad(-18),
+            MathUtils.degToRad(18),
+        );
+        const timeConstantMs = gaze.detected ? 260 : 420;
+        const alpha = 1 - Math.exp(-deltaMs / timeConstantMs);
+        this.setEyeTarget(
+            this.rotation.x + (targetRx - this.rotation.x) * alpha,
+            this.rotation.y + (targetRy - this.rotation.y) * alpha,
+            0,
+        );
+    }
+
     // 現状は簡易的に neck 回転へ直接反映する。極端な左右回転は clamp して不自然さを抑える。
     private setEyeTarget(rx: number, ry: number, rz: number) {
-        //const beta:float = Tools.ToRadians(-20);
         this.rotation.x = (this.rotation.x + rx) / 2;
         this.rotation.z = rz;
         if (ry > MathUtils.degToRad(90) || ry < MathUtils.degToRad(-90)) {
@@ -107,27 +104,6 @@ export class HeadBoneController {
         } else {
             this.rotation.y = ry;
         }
-    }
-
-    // 顔検出未使用/未初期化時のフォールバック。カメラ方向を向くように neck 回転を計算する。
-    private setEyeToCamera(camera: PerspectiveCamera): void {
-        // neckNode のワールド座標を取得してカメラとの方向ベクトルを求める
-        if (!this.headControlNode) {
-            return;
-        }
-        const neckWorldPos = this.headControlNode.getWorldPosition(new Vector3());
-        const cameraDirection = camera.position.clone().sub(neckWorldPos).normalize();
-
-        // X軸、Y軸の回転角度を計算し、setEyeTarget に反映
-        const angleX = -Math.atan2(
-            cameraDirection.y,
-            Math.sqrt(
-                cameraDirection.x * cameraDirection.x + cameraDirection.z * cameraDirection.z,
-            ),
-        );
-        const angleY = Math.atan2(cameraDirection.x, cameraDirection.z);
-        // そのままだと首の上下方向の動きが激しすぎるので、1/2にしておく
-        this.setEyeTarget(angleX / 2, angleY, 0);
     }
 
     private getHeadControlNode(): Object3D | undefined {

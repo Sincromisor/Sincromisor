@@ -6,7 +6,8 @@ import {
 import { getLookingGlassRuntimeConfig } from "./lookingGlassRuntimeConfig";
 import { markLookingGlassXrSession } from "./lookingGlassXrBaseLayer";
 
-export const DEFAULT_LOOKING_GLASS_TRACKBALL_PITCH_DEG = 25;
+// 水平に始めると頭と足の前後差が小さくなり、視点移動で足元だけが大きく動かない。
+const initialAngles = { trackballX: 0, trackballY: 0 };
 
 /** ページ内で一度でも Looking Glass ポリフィルが `navigator.xr` を差し替えたかを保持する。 */
 let polyfillActivatedInPage = false;
@@ -21,7 +22,7 @@ export function resetLookingGlassPolyfillActivatedForTests(): void {
     polyfillActivatedInPage = false;
 }
 
-// polyfill は生成時オプションを保持するため、起動直前に runtime config を読み込んで初期化する。
+/** 開始直前の設定を使ってポリフィルを初期化する。 */
 export function initializeLookingGlassPolyfill(): void {
     const runtimeConfig = getLookingGlassRuntimeConfig();
     const options: LookingGlassPolyfillOptions = {
@@ -33,20 +34,15 @@ export function initializeLookingGlassPolyfill(): void {
         targetDiam: runtimeConfig.targetDiam,
         fovy: (runtimeConfig.fovyDeg * Math.PI) / 180,
         depthiness: runtimeConfig.depthiness,
-        // LG セッション中の視点は Three.js カメラではなく polyfill 設定で決まるため、
-        // preview と同じ「やや上から」の見え方に合わせる既定ピッチをここで与える。
-        trackballX: 0,
-        trackballY: (DEFAULT_LOOKING_GLASS_TRACKBALL_PITCH_DEG * Math.PI) / 180,
+        ...initialAngles,
     };
     new LookingGlassWebXRPolyfill(options);
     polyfillActivatedInPage = true;
 }
 
+/** ポリフィルを再利用する場合も、前回ドラッグした視点角をリセットする。 */
 export function applyDefaultLookingGlassViewAngles(): void {
-    // polyfill 再初期化の有無に関わらず、セッション開始時に既定の視点角を再適用する。
-    // @lookingglass/webxr の内部状態はグローバルに残るため、停止/再開後に前回値が残る環境差を吸収する。
-    LookingGlassConfig.trackballX = 0;
-    LookingGlassConfig.trackballY = (DEFAULT_LOOKING_GLASS_TRACKBALL_PITCH_DEG * Math.PI) / 180;
+    Object.assign(LookingGlassConfig, initialAngles);
 }
 
 /**

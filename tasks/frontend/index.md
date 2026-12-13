@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 125 件）
+## タスク一覧（自動生成 / 全 126 件）
 
-### done（完了） — 124 件
+### done（完了） — 125 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -132,6 +132,7 @@
 | [task-261213004353-vrm-motion-update-dedup](./task-261213004353-vrm-motion-update-dedup/task.md)                       | 動作計算と360度照明の重複処理を削減する                                   | ✅ PASS | `task-261213004347-vrm-render-metrics-baseline`                                                                                                                         |
 | [task-261213004354-vrm-render-resolution-and-idle](./task-261213004354-vrm-render-resolution-and-idle/task.md)         | 3D描画の内部解像度上限と非表示時の更新停止を導入する                      | ✅ PASS | `task-261213002038-vrm-renderer-unification`, `task-261213004347-vrm-render-metrics-baseline`                                                                           |
 | [task-261213004402-vrm-adaptive-quality-control](./task-261213004402-vrm-adaptive-quality-control/task.md)             | 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する                | ✅ PASS | `task-261213004347-vrm-render-metrics-baseline`, `task-261213004354-vrm-render-resolution-and-idle`                                                                     |
+| [task-261213234559-looking-glass-quilt-view](./task-261213234559-looking-glass-quilt-view/task.md)                     | Looking Glassのキルトの行順と顔の向き、視差を両画面で補正する             | ✅ PASS | `task-261213002028-vrm-webgpu-lkg-device`                                                                                                                               |
 
 ### superseded（廃止） — 1 件
 

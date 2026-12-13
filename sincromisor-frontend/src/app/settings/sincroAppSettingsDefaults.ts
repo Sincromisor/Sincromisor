@@ -59,14 +59,14 @@ type SincroAppNumericSettingConstraints = {
     step: number;
 };
 
+/** 両ページの初期値と「標準」プリセットで共有するLooking Glassの構図。 */
 export const defaultSincroAppLookingGlassRuntimeConfig: LookingGlassRuntimeConfig = {
     tileHeight: 512,
     numViews: 45,
-    // 展示用の縦長画角で全身を収めやすいよう、既定値はやや下寄りにする。
-    targetY: 0.85,
-    // 展示実機で焦点が合いやすかった値をベースに、全身が入りやすいよう少し引く。
-    targetZ: 0.2,
-    targetDiam: 1.5,
+    // Portraitで同梱モデルの目元を視差ゼロの面に合わせ、頭から太ももまでを映す。
+    targetY: 1.13,
+    targetZ: 0.074,
+    targetDiam: 1.09,
     depthiness: 0.85,
     fovyDeg: 24,
 };
@@ -199,9 +199,9 @@ export const sincroAppNumericSettingConstraints: Record<
     characterEyeTrackingScale: { min: 0, max: 1.2, step: 0.01 },
     lgTileHeight: { min: 256, max: 2048, step: 1 },
     lgNumViews: { min: 8, max: 64, step: 1 },
-    lgTargetY: { min: -2, max: 4, step: 0.05 },
-    lgTargetZ: { min: -1, max: 2, step: 0.05 },
-    lgTargetDiam: { min: 0.1, max: 3, step: 0.05 },
+    lgTargetY: { min: -2, max: 4, step: 0.01 },
+    lgTargetZ: { min: -1, max: 2, step: 0.001 },
+    lgTargetDiam: { min: 0.1, max: 3, step: 0.01 },
     lgDepthiness: { min: 0, max: 4, step: 0.05 },
     lgFovyDeg: { min: 5, max: 80, step: 0.5 },
 };

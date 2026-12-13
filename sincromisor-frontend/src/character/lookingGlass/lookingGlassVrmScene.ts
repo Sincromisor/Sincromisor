@@ -3,6 +3,7 @@ import {
     DoubleSide,
     Mesh,
     MeshStandardMaterial,
+    PlaneGeometry,
     RepeatWrapping,
     SRGBColorSpace,
     TextureLoader,
@@ -12,9 +13,13 @@ import { VRMScene, type VRMSceneOptions } from "../scene/vrmScene";
 import { installLookingGlassBaseLayerSelector } from "./lookingGlassXrBaseLayer";
 import { LookingGlassXRController } from "./lookingGlassXrController";
 
-// Looking Glass 用の VRM シーン。
-// 360 背景動画は使わず、通常 VRMScene に Looking Glass 起動導線だけを追加する。
+/** 専用画面の床と、Looking Glass出力中に人物の奥行きを示す背景を管理する。 */
 export class LookingGlassVRMScene extends VRMScene {
+    private readonly backdrop = new Mesh(
+        new PlaneGeometry(6, 4),
+        new MeshStandardMaterial({ color: 0xc4def6, roughness: 0.9, metalness: 0.05 }),
+    );
+    private readonly previewLightPosition = this.vrmLight.light.position.clone();
     private lookingGlassXRController?: LookingGlassXRController;
     private lookingGlassStartButtonRequested = false;
     private releaseStateRecovery?: () => void;
@@ -25,7 +30,7 @@ export class LookingGlassVRMScene extends VRMScene {
 
     constructor(options: VRMSceneOptions) {
         super(options);
-        // 筐体の前傾（約25度）ぶんを視点側で補正し、キャラクターが後ろへ倒れて見える印象を抑える。
+        // 筐体の傾き補正は通常プレビューに限り、多視点出力は水平に始める。
         this.setCameraPitchCompensationDeg(LookingGlassVRMScene.CAMERA_PITCH_COMPENSATION_DEG);
         this.setCameraViewPose(
             LookingGlassVRMScene.PREVIEW_CAMERA_TARGET.clone(),
@@ -34,6 +39,11 @@ export class LookingGlassVRMScene extends VRMScene {
         // 展示向けの床テクスチャを見せるため、開発用グリッドは LG ページでは非表示にする。
         this.setGridHelperVisible(false);
         this.createTexturedFloor();
+        // 視点を動かしたときに人物と影の位置がずれるよう、壁を人物より奥に置く。
+        this.backdrop.position.set(0, 0.8, -0.62);
+        this.backdrop.receiveShadow = true;
+        this.backdrop.visible = false;
+        this.scene.add(this.backdrop);
         this.releaseStateRecovery = this.bindLookingGlassStateRecovery();
     }
 
@@ -81,6 +91,9 @@ export class LookingGlassVRMScene extends VRMScene {
 
     protected override onDispose(): void {
         this.releaseStateRecovery?.();
+        this.backdrop.removeFromParent();
+        this.backdrop.geometry.dispose();
+        this.backdrop.material.dispose();
         this.releaseStateRecovery = undefined;
         this.lookingGlassXRController?.dispose();
         this.lookingGlassXRController = undefined;
@@ -118,6 +131,10 @@ export class LookingGlassVRMScene extends VRMScene {
             if (!detail) {
                 return;
             }
+            if (detail.state === "active") {
+                this.backdrop.visible = true;
+                this.vrmLight.light.position.set(0.44, 0.2, 1).normalize();
+            }
             if (
                 detail.state === "idle" ||
                 detail.state === "starting" ||
@@ -127,6 +144,8 @@ export class LookingGlassVRMScene extends VRMScene {
                 this.refreshCameraInteractionBindings();
             }
             if (detail.state === "recovering" || detail.state === "idle") {
+                this.backdrop.visible = false;
+                this.vrmLight.light.position.copy(this.previewLightPosition);
                 // XR 終了直後は renderer/canvas のサイズが崩れることがあるため、次フレームで復元する。
                 requestAnimationFrame(() => {
                     this.refreshRendererLayout();

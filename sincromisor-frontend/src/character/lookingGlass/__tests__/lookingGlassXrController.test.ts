@@ -1,5 +1,8 @@
+import { LookingGlassConfig } from "@lookingglass/webxr";
+import { PerspectiveCamera, Vector3 } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetLookingGlassPolyfillActivatedForTests } from "../lookingGlassPolyfillLifecycle";
+import { selectVrmFrameCamera } from "../lookingGlassView";
 import type { LookingGlassXrRenderer } from "../lookingGlassVrButtonBridge";
 import type { LookingGlassStateEventDetail } from "../lookingGlassWebXrState";
 import { isLookingGlassXrSession } from "../lookingGlassXrBaseLayer";
@@ -32,6 +35,18 @@ function deferred<T>() {
     return { promise, resolve: complete, reject: fail };
 }
 
+function mockLayer() {
+    return {
+        framebufferHeight: 3360,
+        getViewport: (i: number) => ({
+            x: (i % 8) * 420,
+            y: Math.floor(i / 8) * 560,
+            width: 420,
+            height: 560,
+        }),
+    };
+}
+
 function setup() {
     const requestSession = vi.fn<() => Promise<Session>>();
     const isSessionSupported = vi.fn(async () => true);
@@ -39,8 +54,13 @@ function setup() {
 
     const states: LookingGlassStateEventDetail[] = [];
     window.addEventListener("sincro:looking-glass-state", (event) => states.push(event.detail));
+    const layer = mockLayer();
     const renderer = {
-        xr: { enabled: false, setSession: vi.fn(async (_session: Session) => {}) },
+        xr: {
+            enabled: false,
+            getBaseLayer: () => layer,
+            setSession: vi.fn(async (_session: Session) => {}),
+        },
         domElement: { style: { display: "" } },
     };
     // reason: Three.jsの描画器とXRセッション取得境界だけを置き換え、開始・停止の実装はそのまま使う。
@@ -57,6 +77,54 @@ describe("Looking Glassの開始と停止", () => {
     });
     afterEach(() => {
         vi.unstubAllGlobals();
+    });
+
+    it("各回の開始で視点を水平に戻し、描画先が行をまたいでも左下から順になる", async () => {
+        const { controller, renderer, requestSession } = setup();
+        const layer = renderer.xr.getBaseLayer();
+        const original = layer.getViewport;
+        for (let pass = 0; pass < 2; pass++) {
+            LookingGlassConfig.trackballY = 0.4;
+            requestSession.mockResolvedValueOnce(new Session());
+            await controller.start();
+            expect(LookingGlassConfig.trackballY).toBe(0);
+            for (let i = 0; i < 48; i++) {
+                const { x, y, width, height } = layer.getViewport(i);
+                // Three.jsのWebGLBackendが行う変換も含めて、実際の描画先を調べる。
+                const glY = layer.framebufferHeight - height - y;
+                expect({ x, y: glY, width, height }).toEqual(original(i));
+            }
+            await controller.stop();
+            expect(layer.getViewport).toBe(original);
+        }
+    });
+
+    it("登録セッションだけ両端の視点から首の目標を求め、元の視点を動かさない", async () => {
+        const { controller, requestSession } = setup();
+        const session = new Session();
+        const cameras = [-1, 3].map((x) => ({ position: new Vector3(x, 2, 4) }));
+        const xr = {
+            isPresenting: true,
+            getSession: () => session as unknown as XRSession, // reason: セッションの同一性だけを模擬する。
+            getCamera: () => ({ cameras }),
+        };
+        const view = {
+            camera: new PerspectiveCamera(),
+            lookingGlassCamera: new PerspectiveCamera(),
+            headTargetPosition: undefined,
+        };
+        expect(selectVrmFrameCamera(xr, view)).toBe(view.camera);
+        requestSession.mockResolvedValueOnce(session);
+        await controller.start();
+        expect(selectVrmFrameCamera(xr, view)).toBe(view.lookingGlassCamera);
+        expect(view.headTargetPosition).toEqual(new Vector3(1, 2, 4));
+        expect(cameras[0]?.position.x).toBe(-1);
+        cameras.length = 0;
+        selectVrmFrameCamera(xr, view);
+        expect(view.headTargetPosition).toBeUndefined();
+        xr.isPresenting = false;
+        expect(selectVrmFrameCamera(xr, view)).toBe(view.camera);
+        await controller.stop();
     });
 
     it("準備を待って停止した場合はセッションを取得しない", async () => {
@@ -246,6 +314,7 @@ describe("Looking Glassの開始と停止", () => {
         const renderer = {
             xr: {
                 enabled: true,
+                getBaseLayer: mockLayer,
                 isPresenting: true,
                 getSession: () => activeStandardSession as unknown as XRSession | null, // reason: 標準セッション有無の判定境界だけを模擬する。
                 setSession: vi.fn(async (_session: Session) => {}),

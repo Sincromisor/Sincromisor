@@ -1,4 +1,4 @@
-import type { Camera, Scene, Vector2, WebGLRenderer } from "three";
+import type { ArrayCamera, Camera, Scene, Vector2, WebGLRenderer } from "three";
 import { VRButton } from "three/addons/webxr/VRButton.js";
 import type { WebGPURenderer } from "three/webgpu";
 import { frontendLogger } from "../../shared/logging/appLogger";
@@ -223,6 +223,7 @@ export type RenderableSceneRenderer = {
     xr: {
         enabled: boolean;
         isPresenting?: boolean;
+        getCamera?: () => ArrayCamera;
         getSession?: () => XRSession | null;
         setSession?: (session: XRSession) => Promise<void>;
         addEventListener?: (type: "sessionend", listener: () => void) => void;
