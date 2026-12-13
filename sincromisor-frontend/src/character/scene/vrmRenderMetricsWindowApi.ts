@@ -19,6 +19,7 @@ export function installVrmRenderMetricsWindowApi(api: VrmRenderMetricsWindowApi)
         stop: () => api.stop(),
         reset: () => api.reset(),
         getSnapshot: () => api.getSnapshot(),
+        ...(api.setQualityTier ? { setQualityTier: (mode) => api.setQualityTier?.(mode) } : {}),
     };
     if (typeof window !== "undefined") {
         window.__SINCRO_VRM_RENDER_METRICS__ = exposed;

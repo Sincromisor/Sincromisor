@@ -4,16 +4,15 @@
 
 ## タスク一覧（自動生成 / 全 125 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
-| タスク                                                                                                     | タイトル                                                   | 判定 | 依存                                                                                                |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------- |
-| [task-261213002027-vrm-webgpu-device](./task-261213002027-vrm-webgpu-device/task.md)                       | 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する    | —    | `task-261213002027-vrm-webgpu-main`, `task-261213004347-vrm-render-metrics-baseline`                |
-| [task-261213002028-vrm-webgpu-lkg-device](./task-261213002028-vrm-webgpu-lkg-device/task.md)               | Looking Glass実機で専用画面と360度動画の立体表示を確認する | —    | `task-261213002027-vrm-webgpu-xr`                                                                   |
-| [task-261213002028-vrm-webgpu-obs](./task-261213002028-vrm-webgpu-obs/task.md)                             | OBSのブラウザーソースで透過描画と再開を確認する            | —    | `task-261213002027-vrm-webgpu-main`                                                                 |
-| [task-261213004402-vrm-adaptive-quality-control](./task-261213004402-vrm-adaptive-quality-control/task.md) | 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する | —    | `task-261213004347-vrm-render-metrics-baseline`, `task-261213004354-vrm-render-resolution-and-idle` |
+| タスク                                                                                       | タイトル                                                   | 判定 | 依存                                                                                 |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------ |
+| [task-261213002027-vrm-webgpu-device](./task-261213002027-vrm-webgpu-device/task.md)         | 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する    | —    | `task-261213002027-vrm-webgpu-main`, `task-261213004347-vrm-render-metrics-baseline` |
+| [task-261213002028-vrm-webgpu-lkg-device](./task-261213002028-vrm-webgpu-lkg-device/task.md) | Looking Glass実機で専用画面と360度動画の立体表示を確認する | —    | `task-261213002027-vrm-webgpu-xr`                                                    |
+| [task-261213002028-vrm-webgpu-obs](./task-261213002028-vrm-webgpu-obs/task.md)               | OBSのブラウザーソースで透過描画と再開を確認する            | —    | `task-261213002027-vrm-webgpu-main`                                                  |
 
-### done（完了） — 120 件
+### done（完了） — 121 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -137,6 +136,7 @@
 | [task-261213004347-vrm-render-metrics-baseline](./task-261213004347-vrm-render-metrics-baseline/task.md)               | VRM描画の性能計測と移行前基準値を整える                                   | ✅ PASS | —                                                                                                                                                                       |
 | [task-261213004353-vrm-motion-update-dedup](./task-261213004353-vrm-motion-update-dedup/task.md)                       | 動作計算と360度照明の重複処理を削減する                                   | ✅ PASS | `task-261213004347-vrm-render-metrics-baseline`                                                                                                                         |
 | [task-261213004354-vrm-render-resolution-and-idle](./task-261213004354-vrm-render-resolution-and-idle/task.md)         | 3D描画の内部解像度上限と非表示時の更新停止を導入する                      | ✅ PASS | `task-261213002038-vrm-renderer-unification`, `task-261213004347-vrm-render-metrics-baseline`                                                                           |
+| [task-261213004402-vrm-adaptive-quality-control](./task-261213004402-vrm-adaptive-quality-control/task.md)             | 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する                | ✅ PASS | `task-261213004347-vrm-render-metrics-baseline`, `task-261213004354-vrm-render-resolution-and-idle`                                                                     |
 
 ### superseded（廃止） — 1 件
 

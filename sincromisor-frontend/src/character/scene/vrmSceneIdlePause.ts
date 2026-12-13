@@ -1,4 +1,9 @@
 import type { Camera, Scene } from "three";
+import { Vector3 } from "three";
+import type { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
+import type { VrmContactShadow } from "./vrmContactShadow";
+import type { VrmIndoorSceneEffects } from "./vrmIndoorSceneEffects";
+import type { VrmSceneQualityCoordinator } from "./vrmSceneQualityCoordinator";
 import type { RenderableSceneRenderer } from "./vrmSceneRendererLifecycle";
 import { startRendererAnimationLoop } from "./vrmSceneRendererLifecycle";
 
@@ -80,18 +85,57 @@ export function syncHiddenRenderPause(params: {
     return false;
 }
 
+/** キャラクター可視状態の反映・タイマー/品質ウォームアップ初期化・描画ループ休止を一括実行する。 */
+export function applyCharacterVisibilityState(params: {
+    wasVisible: boolean;
+    visible: boolean;
+    pausedForHidden: boolean;
+    shouldPause: boolean;
+    renderer: PausableSceneRenderer | undefined;
+    startRequested: boolean;
+    scene: Scene;
+    camera: Camera | undefined;
+    vrmCharacterManager: Pick<VRMCharacterManager, "setVisible" | "resetMotionTimer">;
+    indoorEffects?: Pick<VrmIndoorSceneEffects, "setCharacterVisible">;
+    contactShadow?: Pick<VrmContactShadow, "visible">;
+    quality?: Pick<VrmSceneQualityCoordinator, "resetEvaluation">;
+    resumeLoop: () => void;
+}): boolean {
+    params.vrmCharacterManager.setVisible(params.visible);
+    params.indoorEffects?.setCharacterVisible(params.visible);
+    if (params.contactShadow) params.contactShadow.visible = params.visible;
+    return syncHiddenRenderPause({
+        wasVisible: params.wasVisible,
+        visible: params.visible,
+        pausedForHidden: params.pausedForHidden,
+        shouldPause: params.shouldPause,
+        renderer: params.renderer,
+        startRequested: params.startRequested,
+        scene: params.scene,
+        camera: params.camera,
+        resetMotionTimer: () => {
+            params.vrmCharacterManager.resetMotionTimer?.();
+            params.quality?.resetEvaluation();
+        },
+        resumeLoop: params.resumeLoop,
+    });
+}
+
 /**
- * 描画ループ開始時の非表示休止判定と、休止しない場合のループ登録を一括で調停する。
+ * 描画ループ開始時の非表示休止判定と、休止しない場合のループ登録・初回描画を一括で調停する。
  * `beginRenderLoop` と `setCharacterVisible` で非表示時の消去描画・停止ルールを一致させる。
  */
 export function startOrPauseSceneLoop(params: {
     characterVisible: boolean;
     shouldPause: boolean;
-    renderer: PausableSceneRenderer;
+    xrMode: boolean;
+    renderer: RenderableSceneRenderer;
     scene: Scene;
     camera: Camera;
+    vrmCharacterManager: Pick<VRMCharacterManager, "characterPosition">;
+    quality?: Pick<VrmSceneQualityCoordinator, "isAutoEvaluating" | "onAnimationFrame">;
     isCurrent: () => boolean;
-    onFrame: () => void;
+    renderFrame: (onFrameStart?: (frameStartMs: number) => void) => void;
 }): { pausedForHidden: boolean; registration?: Promise<void> } {
     if (!params.characterVisible && params.shouldPause) {
         pauseHiddenSceneRenderer(params.renderer, params.scene, params.camera);
@@ -101,11 +145,21 @@ export function startOrPauseSceneLoop(params: {
         params.renderer,
         () => {
             if (!params.isCurrent()) return;
-            params.onFrame();
+            const onFrameStart =
+                !params.renderer.xr?.isPresenting && params.quality?.isAutoEvaluating()
+                    ? (frameStartMs: number) =>
+                          params.quality?.onAnimationFrame(
+                              frameStartMs,
+                              Boolean(params.renderer.xr?.isPresenting),
+                          )
+                    : undefined;
+            params.renderFrame(onFrameStart);
         },
         () => !params.isCurrent(),
     );
     // モデル読込失敗と並行して登録が失敗しても未処理拒否を残さない。
     void registration.catch(() => undefined);
+    if (params.xrMode) params.vrmCharacterManager.characterPosition = new Vector3(0, 0, 0);
+    else params.renderFrame();
     return { pausedForHidden: false, registration };
 }

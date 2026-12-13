@@ -1,5 +1,6 @@
 import { Vector2 } from "three";
 import type { LiveInputTiming } from "../runtime/sincroMotionClock";
+import type { VrmQualityMode, VrmQualitySnapshot } from "./vrmAdaptiveQuality";
 import {
     computePercentile,
     readRendererFrameStats,
@@ -39,6 +40,7 @@ export type VrmRenderMetricsSnapshot = {
     drawingBufferHeight: number;
     internalPixels: number;
     pixelRatio: number;
+    quality?: VrmQualitySnapshot;
 };
 
 /** 1フレームの描画計測入力。 */
@@ -57,12 +59,13 @@ export type VrmRenderFrameSample = {
     liveInput?: LiveInputTiming;
 };
 
-/** 計測の開始・停止・区間リセット・集計取得を行う制御口。 */
+/** 計測の開始・停止・区間リセット・集計取得および試験用の品質段階固定を行う制御口。 */
 export type VrmRenderMetricsController = {
     start: () => void;
     stop: () => void;
     reset: () => void;
     getSnapshot: () => VrmRenderMetricsSnapshot;
+    setQualityTier?: (mode: VrmQualityMode) => void;
 };
 
 /** 計測バッファの最大保持数。長時間有効化時のメモリ増加を抑える。 */
@@ -91,6 +94,22 @@ export class VrmRenderMetricsCollector implements VrmRenderMetricsController {
     private readonly inputToRenderDelays: number[] = [];
     /** 毎フレームの描画バッファ寸法取得で一時 Vector2 を割り当てないための再利用領域。 */
     private readonly bufferSizeTarget = new Vector2();
+    private qualityReader?: () => VrmQualitySnapshot;
+    private qualityModeSetter?: (mode: VrmQualityMode) => void;
+
+    /** 品質制御の現在値読み取りと試験用固定口を接続する。 */
+    attachQualityControl(hooks: {
+        getSnapshot: () => VrmQualitySnapshot;
+        setQualityMode: (mode: VrmQualityMode) => void;
+    }): void {
+        this.qualityReader = hooks.getSnapshot;
+        this.qualityModeSetter = hooks.setQualityMode;
+    }
+
+    /** 試験・比較用途で品質段階を `"auto"` または指定段階へ固定する（OBS時は固定優先）。 */
+    setQualityTier(mode: VrmQualityMode): void {
+        this.qualityModeSetter?.(mode);
+    }
 
     /** 描画バッファ寸法の読み取りに使う再利用 Vector2 を返す。 */
     getBufferSizeTarget(): Vector2 {
@@ -185,6 +204,7 @@ export class VrmRenderMetricsCollector implements VrmRenderMetricsController {
             drawingBufferHeight: this.drawingBufferHeight,
             internalPixels: this.drawingBufferWidth * this.drawingBufferHeight,
             pixelRatio: this.pixelRatio,
+            ...(this.qualityReader ? { quality: this.qualityReader() } : {}),
         };
     }
 }
@@ -194,6 +214,7 @@ export function runMeasuredRenderFrame(params: {
     collector: VrmRenderMetricsCollector | undefined;
     renderer: VrmMeasurableRenderer;
     bufferSizeTarget?: Vector2;
+    frameStartMs?: number;
     updateScene: () => void;
     updateCharacter: () => void;
     render: () => void;
@@ -205,7 +226,7 @@ export function runMeasuredRenderFrame(params: {
         params.render();
         return;
     }
-    const frameStart = performance.now();
+    const frameStart = params.frameStartMs ?? performance.now();
     params.updateScene();
     const afterScene = performance.now();
     params.updateCharacter();

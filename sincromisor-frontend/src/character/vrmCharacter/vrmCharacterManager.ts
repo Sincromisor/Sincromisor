@@ -57,6 +57,8 @@ export type VRMCharacterManagerOptions = {
     enableInitialUpperBodyFraming?: boolean;
     /** 採用するモデルとワールド座標の境界を床影の配置へ通知する。 */
     onModelBounds?: (vrm: VRM, bounds: Box3) => void;
+    /** モデルの採用確定・破棄を通知する。品質制御の輪郭復元と適用に用いる。 */
+    onModelAdopted?: (vrm: VRM | undefined) => void;
 };
 
 /**
@@ -100,6 +102,7 @@ export class VRMCharacterManager {
     private readonly preparePortrait?: PrepareVrmPortrait;
     private readonly diagnostics?: VRMDiagnostics;
     private readonly onModelBounds?: VRMCharacterManagerOptions["onModelBounds"];
+    private readonly onModelAdopted?: VRMCharacterManagerOptions["onModelAdopted"];
     private readonly enableInitialUpperBodyFraming: boolean;
     private visible: boolean = true;
     private readonly retainVrmUrl?: (url: string) => () => void;
@@ -117,6 +120,7 @@ export class VRMCharacterManager {
         this.retainVrmUrl = options.retainVrmUrl;
         this.enableInitialUpperBodyFraming = options.enableInitialUpperBodyFraming ?? false;
         this.onModelBounds = options.onModelBounds;
+        this.onModelAdopted = options.onModelAdopted;
         this.behaviorState = CharacterBehaviorState.getManager();
         this.ready = this.replaceVrm(options.vrmUrl, options.loadSignal);
         // 初回失敗はreplaceVrmで記録済み。readyを待たない診断ページでも未処理拒否にしない。
@@ -214,6 +218,8 @@ export class VRMCharacterManager {
         const previous = this.vrm;
         this.scene.add(candidate.scene);
         Object.assign(this, next);
+        // 旧モデル破棄前に材質可視状態を復元し、新モデルへ初回描画前の品質段階を適用する。
+        this.onModelAdopted?.(candidate);
         // モデル固有のプロファイル変換結果はモデル交換まで不変のため、採用時に一度だけキャッシュする。
         this.cachedAvatarMotionProfile = profile;
         this.cachedMinimalAvatarMotionProfile = minimalProfile;
@@ -394,6 +400,7 @@ export class VRMCharacterManager {
         this.activeUrl = undefined;
         const current = this.vrm;
         this.vrm = undefined;
+        this.onModelAdopted?.(undefined);
         if (current) {
             this.scene.remove(current.scene);
             VRMUtils.deepDispose(current.scene);

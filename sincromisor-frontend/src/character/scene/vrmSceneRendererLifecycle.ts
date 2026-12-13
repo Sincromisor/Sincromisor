@@ -199,13 +199,13 @@ export function createSceneReadyPromise(params: {
 /** 描画器のアニメーションループを登録する。非同期登録の完了前に破棄された場合は即解除する。 */
 export function startRendererAnimationLoop(
     renderer: Pick<RenderableSceneRenderer, "setAnimationLoop">,
-    callback: () => void,
+    callback: (timeMs?: number) => void,
     isDisposed: () => boolean,
 ): Promise<void> {
     if (isDisposed()) return Promise.resolve();
-    const result: unknown = renderer.setAnimationLoop(() => {
+    const result: unknown = renderer.setAnimationLoop((timeMs) => {
         if (isDisposed()) return;
-        callback();
+        callback(timeMs);
     });
     if (result && typeof result === "object" && "then" in result) {
         return Promise.resolve(result).then(() => {

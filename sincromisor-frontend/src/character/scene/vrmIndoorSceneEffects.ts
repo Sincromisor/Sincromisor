@@ -4,6 +4,7 @@ import { type ConversationSceneId, resolveConversationScene } from "./conversati
 import { VrmContactShadow } from "./vrmContactShadow";
 import { VrmFaceShading } from "./vrmFaceShading";
 import type { VRMLight } from "./vrmLight";
+import type { VrmSceneQualityCoordinator } from "./vrmSceneQualityCoordinator";
 import { type UpperBodyShadowRenderer, VrmUpperBodyShadows } from "./vrmUpperBodyShadows";
 import type { WindowEnvironment } from "./windowEnvironment";
 
@@ -18,6 +19,9 @@ export class VrmIndoorSceneEffects {
     private latestModelBounds?: { vrm: VRM; bounds: Box3 };
     private conversationScene?: ReturnType<typeof resolveConversationScene>;
     private windowLightKey?: string;
+    private activeLightDirection: readonly [number, number, number] = [0, 1, 0];
+    /** 品質制御からの落ち影許可フラグ。シーン切替や描画器再接続後も保持する。 */
+    private upperBodyShadowsAllowed = true;
 
     constructor(
         private readonly scene: Scene,
@@ -29,10 +33,7 @@ export class VrmIndoorSceneEffects {
     /** 描画器が確定した時点で上半身の落ち影制御を生成し、保留済みのモデル・シーン設定を適用する。 */
     attachRenderer(renderer: UpperBodyShadowRenderer): void {
         // 描画器再構築時は旧制御の投影・受影フラグと影強度を元値へ戻してから新制御へ初期値を記録させる。
-        this.upperBodyShadows?.setEnabled(
-            false,
-            this.conversationScene?.lighting.direction ?? [0, 1, 0],
-        );
+        this.upperBodyShadows?.setEnabled(false, this.activeLightDirection);
         this.upperBodyShadows = new VrmUpperBodyShadows(this.vrmLight.light, this.scene, renderer);
         if (this.latestModelBounds) {
             this.upperBodyShadows.fitModel(
@@ -42,8 +43,8 @@ export class VrmIndoorSceneEffects {
         }
         if (this.conversationScene) {
             this.upperBodyShadows.setEnabled(
-                this.conversationScene.upperBodyShadows,
-                this.conversationScene.lighting.direction,
+                this.upperBodyShadowsAllowed && this.conversationScene.upperBodyShadows,
+                this.activeLightDirection,
             );
         }
     }
@@ -69,46 +70,68 @@ export class VrmIndoorSceneEffects {
         if (nextScene === this.conversationScene && key === this.windowLightKey) return;
         this.windowLightKey = key;
         this.conversationScene = nextScene;
-        this.vrmLight.applyLighting(environment?.lighting ?? nextScene.lighting, this.scene);
+        const activeLighting = environment?.lighting ?? nextScene.lighting;
+        this.activeLightDirection = activeLighting.direction;
+        this.vrmLight.applyLighting(activeLighting, this.scene);
         this.contactShadow.material.visible = nextScene.contactShadow;
-        this.upperBodyShadows?.setEnabled(nextScene.upperBodyShadows, nextScene.lighting.direction);
+        // 窓辺など動的光源シーンへ移る際も、影解除時に太陽方向を上書きしないよう現在の光源方向を渡す。
+        this.upperBodyShadows?.setEnabled(
+            this.upperBodyShadowsAllowed && nextScene.upperBodyShadows,
+            this.activeLightDirection,
+        );
         this.faceShading.setScale(nextScene.faceToonyScale);
     }
 
-    /** 品質制御などから上半身落ち影の有効状態を上書きする。 */
+    /** 現在の会話シーン定義が上半身落ち影を有効としているかを返す。 */
+    sceneUsesUpperBodyShadows(): boolean {
+        return Boolean(this.conversationScene?.upperBodyShadows);
+    }
+
+    /** 現在の会話シーンが OBS 用透過シーンかを返す。 */
+    isObsConversationScene(): boolean {
+        return this.conversationScene?.id === "obs";
+    }
+
+    /** 品質制御などから上半身落ち影の許可状態を上書きし、シーン切替や復旧後も維持する。 */
     setUpperBodyShadowsEnabled(enabled: boolean): void {
+        this.upperBodyShadowsAllowed = enabled;
         if (!this.conversationScene) return;
         this.upperBodyShadows?.setEnabled(
-            enabled && this.conversationScene.upperBodyShadows,
-            this.conversationScene.lighting.direction,
+            this.upperBodyShadowsAllowed && this.conversationScene.upperBodyShadows,
+            this.activeLightDirection,
         );
     }
 }
 
-/** `VRMScene.setConversationScene` の通常経路・単体試験互換経路を1か所で切り替えて適用する。 */
+/** `VRMScene.setConversationScene` の通常経路・単体試験互換経路と品質制御の OBS 固定同期を一括適用する。 */
 export function applySceneConversationSetting(params: {
     id: ConversationSceneId;
     environment?: WindowEnvironment;
     indoorEffects?: VrmIndoorSceneEffects;
+    quality?: VrmSceneQualityCoordinator;
     scene: Scene;
     vrmLight: VRMLight;
     contactShadow?: VrmContactShadow;
     standalone?: { scene: ReturnType<typeof resolveConversationScene>; key?: string };
 }): { scene: ReturnType<typeof resolveConversationScene>; key?: string } | undefined {
+    let next = params.standalone;
     if (params.indoorEffects) {
         params.indoorEffects.setConversationScene(params.id, params.environment);
-        return params.standalone;
+    } else if (params.contactShadow) {
+        next = applyStandaloneConversationScene({
+            id: params.id,
+            environment: params.environment,
+            scene: params.scene,
+            vrmLight: params.vrmLight,
+            contactShadow: params.contactShadow,
+            previousScene: params.standalone?.scene,
+            previousKey: params.standalone?.key,
+        });
     }
-    if (!params.contactShadow) return params.standalone;
-    return applyStandaloneConversationScene({
-        id: params.id,
-        environment: params.environment,
-        scene: params.scene,
-        vrmLight: params.vrmLight,
-        contactShadow: params.contactShadow,
-        previousScene: params.standalone?.scene,
-        previousKey: params.standalone?.key,
-    });
+    params.quality?.onConversationSceneChanged(
+        params.id === "obs" || Boolean(params.indoorEffects?.isObsConversationScene()),
+    );
+    return next;
 }
 
 /** 既存単体試験の直接注入（contactShadow のみ保持）向けにシーン定義を適用する。 */

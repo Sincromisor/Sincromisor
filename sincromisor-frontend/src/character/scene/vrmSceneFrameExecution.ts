@@ -1,6 +1,5 @@
 import { type Camera, GridHelper, Scene } from "three";
 import { frontendLogger } from "../../shared/logging/appLogger";
-import type { LiveInputTiming } from "../runtime/sincroMotionClock";
 import { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import { VRMCamera } from "./vrmCamera";
 import { VrmIndoorSceneEffects } from "./vrmIndoorSceneEffects";
@@ -10,6 +9,10 @@ import { runMeasuredRenderFrame, type VrmRenderMetricsCollector } from "./vrmRen
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
 import { stopRendererAnimationLoop } from "./vrmSceneIdlePause";
 import {
+    createVrmSceneQualityCoordinator,
+    type VrmSceneQualityCoordinator,
+} from "./vrmSceneQualityCoordinator";
+import {
     attachRendererBindings,
     createSceneReadyPromise,
     initSceneWebGpuRenderer,
@@ -18,32 +21,44 @@ import {
     type VRMSceneOptions,
 } from "./vrmSceneRendererLifecycle";
 
-/** 1フレームの環境→キャラクター→描画を、計測有無に応じて最小オーバーヘッドで実行する。 */
+/** 1フレームの環境→キャラクター→描画を、計測・品質判定の有無に応じて最小オーバーヘッドで実行する。 */
 export function executeVrmSceneFrame(params: {
     renderer: RenderableSceneRenderer;
     scene: Scene;
     camera: Camera;
     renderMetrics?: VrmRenderMetricsCollector;
     updateScene: () => void;
-    updateCharacter: (nowMs?: number) => void;
-    readLiveInput: () => LiveInputTiming | undefined;
+    vrmCharacterManager: Pick<VRMCharacterManager, "update" | "getLatestLiveInputTiming">;
+    onFrameStart?: (frameStartMs: number) => void;
     nowMs?: number;
 }): void {
-    const { renderer, scene, camera, renderMetrics, nowMs } = params;
-    if (!renderMetrics?.isEnabled()) {
+    const { renderer, scene, camera, renderMetrics, vrmCharacterManager, onFrameStart, nowMs } =
+        params;
+    const metricsEnabled = Boolean(renderMetrics?.isEnabled());
+    if (!metricsEnabled && !onFrameStart) {
         params.updateScene();
-        params.updateCharacter(nowMs);
+        vrmCharacterManager.update(nowMs);
         renderer.render(scene, camera);
         return;
     }
-    runMeasuredRenderFrame({
-        collector: renderMetrics,
-        renderer,
-        updateScene: params.updateScene,
-        updateCharacter: () => params.updateCharacter(nowMs),
-        render: () => renderer.render(scene, camera),
-        readLiveInput: params.readLiveInput,
-    });
+    // 計測基盤の frameIntervalMs と自動品質制御の負荷判定が同一の performance.now() 時刻源を共有する。
+    const frameStartMs = performance.now();
+    if (metricsEnabled) {
+        runMeasuredRenderFrame({
+            collector: renderMetrics,
+            renderer,
+            frameStartMs,
+            updateScene: params.updateScene,
+            updateCharacter: () => vrmCharacterManager.update(nowMs),
+            render: () => renderer.render(scene, camera),
+            readLiveInput: () => vrmCharacterManager.getLatestLiveInputTiming?.(),
+        });
+    } else {
+        params.updateScene();
+        vrmCharacterManager.update(nowMs);
+        renderer.render(scene, camera);
+    }
+    onFrameStart?.(frameStartMs);
 }
 
 /** 喪失した描画器を即時停止し、XRセッションの終了を確認したうえで資源を解放する。 */
@@ -77,14 +92,21 @@ export async function adoptRecoveredSceneRenderer(params: {
     }
 }
 
-/** `VRMScene` の基本シーングラフ（Scene・光源・グリッド・室内効果・カメラ・VRM管理）を組み立てる。 */
-export function createVrmSceneGraph(options: VRMSceneOptions): {
+/** `VRMScene` の基本シーングラフと品質制御（Scene・光源・室内効果・品質調停・VRM管理）を組み立てる。 */
+export function createVrmSceneGraph(
+    options: VRMSceneOptions,
+    hooks?: {
+        renderMetrics?: VrmRenderMetricsCollector;
+        applyResolutionScale?: (scale: number) => void;
+    },
+): {
     scene: Scene;
     vrmLight: VRMLight;
     gridHelper: GridHelper;
     indoorEffects?: VrmIndoorSceneEffects;
     vrmCamera: VRMCamera;
     vrmCharacterManager: VRMCharacterManager;
+    quality: VrmSceneQualityCoordinator;
 } {
     const scene = new Scene();
     const vrmLight = new VRMLight();
@@ -95,6 +117,12 @@ export function createVrmSceneGraph(options: VRMSceneOptions): {
     const indoorEffects = options.indoorScene
         ? new VrmIndoorSceneEffects(scene, vrmLight)
         : undefined;
+    const quality = createVrmSceneQualityCoordinator({
+        options,
+        indoorEffects,
+        renderMetrics: hooks?.renderMetrics,
+        applyResolutionScale: hooks?.applyResolutionScale,
+    });
     const vrmCamera = new VRMCamera(options.characterControlLayer);
     const vrmCharacterManager = new VRMCharacterManager({
         diagnostics: options.diagnostics,
@@ -107,10 +135,11 @@ export function createVrmSceneGraph(options: VRMSceneOptions): {
         onModelBounds: indoorEffects
             ? (vrm, bounds) => indoorEffects.fitModel(vrm, bounds)
             : undefined,
+        onModelAdopted: (vrm) => quality.onModelAdopted(vrm),
         enableInitialUpperBodyFraming: options.enableInitialUpperBodyFraming,
     });
     indoorEffects?.setConversationScene("room");
-    return { scene, vrmLight, gridHelper, indoorEffects, vrmCamera, vrmCharacterManager };
+    return { scene, vrmLight, gridHelper, indoorEffects, vrmCamera, vrmCharacterManager, quality };
 }
 
 /** 初回 WebGPURenderer を非同期初期化し、完了時に未破棄であれば採用と必要に応じたループ開始を行う。 */
@@ -126,35 +155,6 @@ export async function initializeInitialSceneRenderer(params: {
         return;
     }
     await params.onReady(initialized.renderer, initialized.backend);
-}
-
-/** 採用した描画器へ喪失監視・DOM配置・XRボタンを接続し、初回採用時のみ ready 診断を出す。 */
-export function bindAdoptedSceneRenderer(params: {
-    renderer: RenderableSceneRenderer;
-    backend: VrmRenderBackendKind;
-    lossController: VrmRendererLossController<RenderableSceneRenderer>;
-    canvasRoot: HTMLDivElement;
-    xrMode: boolean;
-    xrSessionMode?: XRSessionMode;
-    cleanups: Array<() => void>;
-    onResize: () => void;
-    onXrSessionEnd?: () => void;
-    onRendererReady: (renderer: RenderableSceneRenderer) => void;
-    emitReadyDiagnostic: boolean;
-}): void {
-    params.cleanups.push(
-        params.lossController.bindRenderer(params.renderer, params.backend),
-        ...attachRendererBindings({
-            renderer: params.renderer,
-            canvasRoot: params.canvasRoot,
-            xrMode: params.xrMode,
-            xrSessionMode: params.xrSessionMode ?? "immersive-vr",
-            onResize: params.onResize,
-            onXrSessionEnd: params.onXrSessionEnd,
-        }),
-    );
-    params.onRendererReady(params.renderer);
-    if (params.emitReadyDiagnostic) frontendLogger.diagnostic("render", "ready");
 }
 
 /** `VRMScene` の初回描画器初期化・喪失復旧・準備完了Promise・破棄回収を一括で構成する。 */
@@ -186,7 +186,11 @@ export function setupVrmSceneLifecycle(params: {
         cleanups: params.cleanups,
         onBeforeTeardown: params.onBeforeTeardown,
         finalizeRecovered: (r, b) => params.finalizeRenderer(r, b, false),
-        resumeAfterRecovery: () => params.onResumeLoop(true),
+        resumeAfterRecovery: async () => {
+            params.graph.vrmCamera.refreshInteractionBindings();
+            params.graph.quality.resetEvaluation();
+            await params.onResumeLoop(true);
+        },
         rollback: () => {
             releaseSceneRenderer(params.getRenderer(), params.cleanups);
             params.setRenderer(undefined);
@@ -211,6 +215,10 @@ export function setupVrmSceneLifecycle(params: {
     return {
         lossController,
         ready,
+        quality: params.graph.quality,
+        setGridHelperVisible: (visible: boolean) => {
+            params.graph.gridHelper.visible = visible;
+        },
         bindAdopted: (
             renderer: RenderableSceneRenderer,
             backend: VrmRenderBackendKind,
@@ -220,24 +228,30 @@ export function setupVrmSceneLifecycle(params: {
                 onXrSessionEnd: () => void;
                 onRendererReady: (adopted: RenderableSceneRenderer) => void;
             },
-        ) =>
-            bindAdoptedSceneRenderer({
-                renderer,
-                backend,
-                lossController,
-                canvasRoot: params.options.canvasRoot,
-                xrMode: params.options.xrMode ?? false,
-                cleanups: params.cleanups,
-                onResize: hooks.onResize,
-                onXrSessionEnd: hooks.onXrSessionEnd,
-                onRendererReady: hooks.onRendererReady,
-                emitReadyDiagnostic,
-            }),
+        ) => {
+            params.cleanups.push(
+                lossController.bindRenderer(renderer, backend),
+                ...attachRendererBindings({
+                    renderer,
+                    canvasRoot: params.options.canvasRoot,
+                    xrMode: params.options.xrMode ?? false,
+                    xrSessionMode: "immersive-vr",
+                    onResize: hooks.onResize,
+                    onXrSessionEnd: () => {
+                        params.graph.quality.resetEvaluation();
+                        hooks.onXrSessionEnd();
+                    },
+                }),
+            );
+            hooks.onRendererReady(renderer);
+            if (emitReadyDiagnostic) frontendLogger.diagnostic("render", "ready");
+        },
         dispose: (renderer: RenderableSceneRenderer | undefined, onDispose: () => void) => {
             lossController.dispose();
             rejectOnDispose(new DOMException("VRM scene disposed", "AbortError"));
             // XR セッション終了やシーン固有の後始末を描画器破棄より先に実行する。
             onDispose();
+            params.graph.quality.dispose();
             releaseSceneRenderer(renderer, params.cleanups);
             params.graph.vrmCamera.dispose?.();
             params.graph.vrmCharacterManager.dispose();

@@ -56,3 +56,65 @@ export function resolveEffectiveRenderPixelRatio(params: {
     const scale = clampRenderResolutionScale(params.resolutionScale ?? MAX_RENDER_RESOLUTION_SCALE);
     return Math.max(MIN_RENDER_RESOLUTION_SCALE, Math.min(safeDpr, maxDpr) * scale);
 }
+
+/** 品質調停器とフォールバックスケールから `VRMScene` の実効ピクセル比を算出する。OBS固定時は端末DPRを維持する。 */
+export function resolveSceneEffectivePixelRatio(
+    quality: { getEffectiveResolutionScale: () => number; isObsLocked: () => boolean } | undefined,
+    fallbackScale: number,
+): number {
+    return resolveEffectiveRenderPixelRatio({
+        resolutionScale: quality?.getEffectiveResolutionScale() ?? fallbackScale,
+        isObs: quality?.isObsLocked() ? true : undefined,
+    });
+}
+
+/** 品質調停器・手動指定・描画器実DPRをまとめて評価し、必要なら確定スケールを適用してリサイズする。 */
+export function applySceneResolutionScale(
+    quality:
+        | {
+              setManualResolutionScale: (scale: number) => void;
+              getEffectiveResolutionScale: () => number;
+              isObsLocked: () => boolean;
+          }
+        | undefined,
+    currentScale: number,
+    requestedScale: number,
+    manual: boolean,
+    currentRendererPixelRatio: number | undefined,
+    onApply: (effectiveScale: number) => void,
+): void {
+    if (manual) quality?.setManualResolutionScale(requestedScale);
+    const update = resolveScenePixelRatioUpdate({
+        currentScale,
+        requestedScale: quality?.getEffectiveResolutionScale() ?? requestedScale,
+        obsLocked: quality?.isObsLocked() ?? false,
+        currentRendererPixelRatio,
+    });
+    if (update.shouldResize) onApply(update.effectiveScale);
+}
+
+/**
+ * `VRMScene` の現在スケール・品質制御・OBS 固定状態から実効ピクセル比と更新要否を判定する。
+ * OBS 透過シーンへの切替や復帰でスケールが 1.0 のまま実効 DPR だけが変わる場合もリサイズ対象とする。
+ */
+export function resolveScenePixelRatioUpdate(params: {
+    currentScale: number;
+    requestedScale: number;
+    obsLocked: boolean;
+    currentRendererPixelRatio?: number;
+}): { effectiveScale: number; nextPixelRatio: number; shouldResize: boolean } {
+    const clamped = clampRenderResolutionScale(params.requestedScale);
+    const effectiveScale = params.obsLocked ? MAX_RENDER_RESOLUTION_SCALE : clamped;
+    const nextPixelRatio = resolveEffectiveRenderPixelRatio({
+        resolutionScale: effectiveScale,
+        isObs: params.obsLocked ? true : undefined,
+    });
+    const ratioChanged =
+        params.currentRendererPixelRatio !== undefined &&
+        params.currentRendererPixelRatio !== nextPixelRatio;
+    return {
+        effectiveScale,
+        nextPixelRatio,
+        shouldResize: params.currentScale !== effectiveScale || ratioChanged,
+    };
+}

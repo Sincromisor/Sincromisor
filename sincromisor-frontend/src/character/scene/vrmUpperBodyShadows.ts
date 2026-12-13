@@ -90,6 +90,7 @@ export class VrmUpperBodyShadows {
             this.restoreMeshes();
             this.renderer.shadowMap.enabled = false;
             this.light.shadow.intensity = this.originalShadowIntensity;
+            this.light.position.copy(this.direction);
             this.light.target.removeFromParent();
             this.light.target.position.set(0, 0, 0);
             this.light.target.updateMatrixWorld();
