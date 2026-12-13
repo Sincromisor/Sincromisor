@@ -4,7 +4,7 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 7 件 / blocked 5 件）
+## 進行中タスク（open 7 件 / blocked 4 件）
 
 ### open（未完） — 7 件
 
@@ -18,13 +18,12 @@
 | [backend](./backend/index.md) | [task-261213154713-analyzer-latency](./backend/task-261213154713-analyzer-latency/task.md)                 | 日本語解析サービスとMecariが音声応答時間と資源使用量に与える影響を測る | `task-261213154712-analyzer-voice-client` (open)                                             |
 | [backend](./backend/index.md) | [task-261213154713-analyzer-quality](./backend/task-261213154713-analyzer-quality/task.md)                 | 日本語解析方式による誤読と合成音声の自然さを比較する                   | `task-261213154712-mecari-query` (open)                                                      |
 
-### blocked（停止中） — 5 件
+### blocked（停止中） — 4 件
 
 | カテゴリ                                                      | タスク                                                                                                                                                                 | タイトル                                                   | 停止理由・依存                                                                                 |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | [character-sincro-motion](./character-sincro-motion/index.md) | [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./character-sincro-motion/task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得                 | M1 MacBook Air実機の内蔵カメラによる120秒収録環境待ち                                          |
 | [frontend](./frontend/index.md)                               | [task-261213002028-vrm-webgpu-lkg-device](./frontend/task-261213002028-vrm-webgpu-lkg-device/task.md)                                                                  | Looking Glass実機で専用画面と360度動画の立体表示を確認する | Bridgeの機器一覧にLooking Glass実機が表示され、映像を出力できることが必要（照会成功、接続0台） |
-| [frontend](./frontend/index.md)                               | [task-261213002028-vrm-webgpu-obs](./frontend/task-261213002028-vrm-webgpu-obs/task.md)                                                                                | OBSのブラウザーソースで透過描画と再開を確認する            | OBS Studio本体が起動しローカルのブラウザーソースを読み込める環境が必要                         |
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する      | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち                                   |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する                   | 利用許可済みの日本語実音声録音と事前注釈の準備待ち                                             |
 
@@ -40,7 +39,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 47   | 47   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 0    | 2      | 122  | 125  |
+| [frontend](./frontend/index.md)                                             | 0    | 1      | 123  | 125  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 70   | 70   |
