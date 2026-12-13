@@ -208,7 +208,13 @@ def test_deep_traceback_retains_origin():
 
 
 @pytest.mark.parametrize(
-    "worker", ["SpeechRecognizer", "SpeechRecognizerCPU", "SpeechRecognizerGemma"]
+    "worker",
+    [
+        "JapaneseAnalyzer",
+        "SpeechRecognizer",
+        "SpeechRecognizerCPU",
+        "SpeechRecognizerGemma",
+    ],
 )
 def test_uvicorn_probe_summaries(tmp_path, worker):
     """採用版の応答送信から標準出力・ファイルまでを通し、集計と秘匿を確認する。"""

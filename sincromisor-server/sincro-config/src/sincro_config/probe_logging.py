@@ -8,6 +8,7 @@ from typing import Self
 from .success_period import SuccessPeriod
 
 _SERVICES = {
+    "JapaneseAnalyzer",
     "SpeechExtractor",
     "SpeechRecognizer",
     "SpeechRecognizerCPU",

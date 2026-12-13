@@ -4,7 +4,20 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 6 件）
+## 進行中タスク（open 8 件 / blocked 6 件）
+
+### open（未完） — 8 件
+
+| カテゴリ                      | タスク                                                                                                     | タイトル                                                               | 依存状況                                                                                     |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [backend](./backend/index.md) | [task-261213154441-japanese-analyzer-mecari](./backend/task-261213154441-japanese-analyzer-mecari/task.md) | 日本語解析サービスの導入とMecariの採否を総合評価する                   | `task-261213154713-analyzer-quality` (open), `task-261213154713-analyzer-latency` (open)     |
+| [backend](./backend/index.md) | [task-261213154711-mecari-runtime](./backend/task-261213154711-mecari-runtime/task.md)                     | Mecariを日本語解析サービス内で実行できるようにする                     | なし（着手可）                                                                               |
+| [backend](./backend/index.md) | [task-261213154712-analyzer-compose](./backend/task-261213154712-analyzer-compose/task.md)                 | 日本語解析サービスを任意起動しConsulに登録する                         | `task-261213154712-mecari-query` (open)                                                      |
+| [backend](./backend/index.md) | [task-261213154712-analyzer-voice-cache](./backend/task-261213154712-analyzer-voice-cache/task.md)         | 日本語解析の方式と版ごとに合成音声キャッシュを分ける                   | 解決済み（着手可）                                                                           |
+| [backend](./backend/index.md) | [task-261213154712-analyzer-voice-client](./backend/task-261213154712-analyzer-voice-client/task.md)       | VoiceSynthesizerでクエリ取得先を切り替え障害時に直接接続へ戻す         | `task-261213154712-analyzer-compose` (open), `task-261213154712-analyzer-voice-cache` (open) |
+| [backend](./backend/index.md) | [task-261213154712-mecari-query](./backend/task-261213154712-mecari-query/task.md)                         | Mecariの発音とアクセントからVOICEVOXクエリを作る                       | `task-261213154711-mecari-runtime` (open)                                                    |
+| [backend](./backend/index.md) | [task-261213154713-analyzer-latency](./backend/task-261213154713-analyzer-latency/task.md)                 | 日本語解析サービスとMecariが音声応答時間と資源使用量に与える影響を測る | `task-261213154712-analyzer-voice-client` (open)                                             |
+| [backend](./backend/index.md) | [task-261213154713-analyzer-quality](./backend/task-261213154713-analyzer-quality/task.md)                 | 日本語解析方式による誤読と合成音声の自然さを比較する                   | `task-261213154712-mecari-query` (open)                                                      |
 
 ### blocked（停止中） — 6 件
 
@@ -17,11 +30,11 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する      | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち                                                                 |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する                   | 利用許可済みの日本語実音声録音と事前注釈の準備待ち                                                                           |
 
-## カテゴリ別集計（全 25 カテゴリ / 全 860 件）
+## カテゴリ別集計（全 25 カテゴリ / 全 869 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 0    | 0      | 41   | 41   |
+| [backend](./backend/index.md)                                               | 8    | 0      | 42   | 50   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 6    | 6    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |

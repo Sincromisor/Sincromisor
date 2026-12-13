@@ -36,6 +36,10 @@ speech-extractor = [
     "speech-extractor",
 ]
 
+japanese-analyzer = [
+    "japanese-analyzer",
+]
+
 speech-recognizer-cpu = ["speech-recognizer-cpu"]
 speech-recognizer-gemma = ["speech-recognizer-gemma"]
 
@@ -91,6 +95,7 @@ members = [
     "sincromisor-server/speech-extractor",
     "sincromisor-server/voice-synthesizer",
     "sincromisor-server/text-processor",
+    "sincromisor-server/japanese-analyzer",
 ]
 
 [tool.uv.sources]
@@ -103,6 +108,7 @@ speech-extractor = { workspace = true }
 speech-recognizer-nemo = { workspace = true }
 voice-synthesizer = { workspace = true }
 text-processor = { workspace = true }
+japanese-analyzer = { workspace = true }
 
 [tool.ty.src]
 include = [

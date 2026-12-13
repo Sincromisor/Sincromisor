@@ -59,6 +59,8 @@
     - Mastra API、管理者用Studio、会話履歴と認証
 - [VoiceSynthesizer](backend/services/voice-synthesizer.md)
     - 応答テキストから音声フレームへの変換
+- [JapaneseAnalyzer](backend/services/japanese-analyzer.md)
+    - 日本語テキストからVOICEVOX向けクエリを生成する内部APIと標準解析契約
 
 ## インフラ
 

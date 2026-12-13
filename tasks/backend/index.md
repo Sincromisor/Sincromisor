@@ -2,9 +2,22 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 41 件）
+## タスク一覧（自動生成 / 全 50 件）
 
-### done（完了） — 41 件
+### open（未完） — 8 件
+
+| タスク                                                                                             | タイトル                                                               | 判定 | 依存                                                                           |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------ |
+| [task-261213154441-japanese-analyzer-mecari](./task-261213154441-japanese-analyzer-mecari/task.md) | 日本語解析サービスの導入とMecariの採否を総合評価する                   | —    | `task-261213154713-analyzer-quality`, `task-261213154713-analyzer-latency`     |
+| [task-261213154711-mecari-runtime](./task-261213154711-mecari-runtime/task.md)                     | Mecariを日本語解析サービス内で実行できるようにする                     | —    | —                                                                              |
+| [task-261213154712-analyzer-compose](./task-261213154712-analyzer-compose/task.md)                 | 日本語解析サービスを任意起動しConsulに登録する                         | —    | `task-261213154712-mecari-query`                                               |
+| [task-261213154712-analyzer-voice-cache](./task-261213154712-analyzer-voice-cache/task.md)         | 日本語解析の方式と版ごとに合成音声キャッシュを分ける                   | —    | `task-261213154711-analyzer-query-api`                                         |
+| [task-261213154712-analyzer-voice-client](./task-261213154712-analyzer-voice-client/task.md)       | VoiceSynthesizerでクエリ取得先を切り替え障害時に直接接続へ戻す         | —    | `task-261213154712-analyzer-compose`, `task-261213154712-analyzer-voice-cache` |
+| [task-261213154712-mecari-query](./task-261213154712-mecari-query/task.md)                         | Mecariの発音とアクセントからVOICEVOXクエリを作る                       | —    | `task-261213154711-analyzer-query-api`, `task-261213154711-mecari-runtime`     |
+| [task-261213154713-analyzer-latency](./task-261213154713-analyzer-latency/task.md)                 | 日本語解析サービスとMecariが音声応答時間と資源使用量に与える影響を測る | —    | `task-261213154712-analyzer-voice-client`                                      |
+| [task-261213154713-analyzer-quality](./task-261213154713-analyzer-quality/task.md)                 | 日本語解析方式による誤読と合成音声の自然さを比較する                   | —    | `task-261213154712-mecari-query`                                               |
+
+### done（完了） — 42 件
 
 | タスク                                                                                                                         | タイトル                                                         | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -49,5 +62,6 @@
 | [task-261122001915-mcp-timeout-guide](./task-261122001915-mcp-timeout-guide/task.md)                                           | MCP待機時間の説明を設定検証と一致させる                          | ✅ PASS | —                                                                                    |
 | [task-261122183845-colocate-mastra-stream-fixtures](./task-261122183845-colocate-mastra-stream-fixtures/task.md)               | Mastra応答テストの入力をテストの隣に移す                         | ✅ PASS | —                                                                                    |
 | [task-261123231316-agent-tool-disconnect](./task-261123231316-agent-tool-disconnect/task.md)                                   | 会話HTTP切断時に実行中のMCPと次の生成を止める                    | ✅ PASS | —                                                                                    |
+| [task-261213154711-analyzer-query-api](./task-261213154711-analyzer-query-api/task.md)                                         | 日本語解析サービスでVOICEVOX標準クエリを返す                     | ✅ PASS | —                                                                                    |
 
 <!-- AUTOGEN:tasks END -->

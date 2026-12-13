@@ -98,6 +98,12 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/speech-recognizer-gemma/.python-version \
     ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-gemma/
 
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/japanese-analyzer/pyproject.toml \
+    ./sincromisor-server/japanese-analyzer/README.md \
+    ./sincromisor-server/japanese-analyzer/.python-version \
+    ${SINCRO_USER_DIR}/sincromisor-server/japanese-analyzer/
+
 # ロックの整合性を検証し、外部依存だけを導入する。
 # ソース未配置のワークスペースは後段で導入する。
 RUN --mount=type=cache,id=sincro-uv-cpu,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
