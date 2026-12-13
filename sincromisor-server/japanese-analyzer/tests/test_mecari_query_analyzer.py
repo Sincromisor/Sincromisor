@@ -220,7 +220,7 @@ def test_version_identifier_reflects_mode_model_dictionary_and_rules(tmp_path: P
         dictionary_fingerprint="none",
     )
     assert base != STANDARD_ANALYZER_VERSION
-    assert base.startswith("mecari-")
+    assert base.startswith("mecari-q2-")
 
     diff_model_ver = build_mecari_analyzer_version(
         model_version="models-20261220",
@@ -244,7 +244,7 @@ def test_version_identifier_reflects_mode_model_dictionary_and_rules(tmp_path: P
         model_version="models-20261212",
         model_digest="6ca3ca6343233bf4b853f37ec88de5b331ce6fd71e36b84e30372cb6b6e88281",
         rules_enabled=True,
-        rules_version="r1",
+        rules_version="r2",
         dictionary_fingerprint="none",
     )
 
@@ -625,7 +625,7 @@ def test_real_mecari_model_rules_dictionary_and_ablation():
 
         # 規則r1で日付に変わっていた残量を、旧版とは別のキーで合成する。
         remaining = with_rules_and_dict.plan("残りは3/4になった。")
-        assert "-r_r2-" in with_rules_and_dict.analyzer_version
+        assert "-r_r3-" in with_rules_and_dict.analyzer_version
         assert "-r_off-" in mecari_only.analyzer_version
         assert "ヨンブンノ" in remaining.kana_plan.kana.replace("'", "")
 
@@ -656,3 +656,56 @@ def test_real_mecari_model_rules_dictionary_and_ablation():
         )
     finally:
         with_rules_and_dict.close()
+
+
+def test_real_mecari_endings_and_number_boundaries() -> None:
+    paths = _real_mecari_paths()
+    if paths is None:
+        pytest.skip("実モデルとワーカーの指定が必要")
+    worker, model = paths
+    analyzer = MecariQueryAnalyzer(
+        runtime=MecariRuntime(worker_binary=worker, model_path=model),
+        client=VoiceVoxQueryClient(endpoint_resolver=lambda: None),
+        model_version=MECARI_MODEL_RELEASE,
+        model_digest=sha256_file(model),
+        dictionary=ReadingDictionary.empty(),
+        enable_normalization_rules=True,
+    )
+    try:
+        analyzer.start()
+        for text, ending in [
+            ("価格は1,280円（税込）です。", "ゼエコミデス'"),
+            ("東京（とうきょう）です。", "トオキョオデス'"),
+            ("今日はいい天気ですね。", "デ_スネ"),
+            ("行きますね。", "マ'_スネ"),
+            ("雨でした。", "デ_シタ"),
+            ("行きました。", "マ'_シタ"),
+            ("東京へ行きますか？", "マ'_スカ？"),
+        ]:
+            plan = analyzer.plan(text).kana_plan
+            assert plan.kana.endswith(ending)
+            assert all(p.accent - 1 not in p.devoiced_indices for p in plan.phrases)
+
+        for text, reading in [
+            ("進捗は3/4になった。", "ヨンブンノ/サン"),
+            ("容量の3/4になった。", "ヨンブンノ/サン"),
+            ("3/4に減った。", "ヨンブンノ/サン"),
+            ("確率は1/2です。", "ニブンノイチ"),
+            ("3/4に会議がある。", "サンガツ/ヨッカ"),
+            ("3/4(水)に実施", "サンガツ/ヨッカ"),
+            ("気温は-3.5℃です。", "マイナス/サンテン/ゴド"),
+        ]:
+            assert reading in analyzer.plan(text).kana_plan.kana.replace("'", "")
+        for text in (
+            "3/4",
+            "2026-12-13",
+            "14:30-15:00",
+            "UTF-8",
+            "フェーズ-2",
+            "レベル-3",
+            "チャプター-1",
+            "東京-大阪間",
+        ):
+            assert analyzer.plan(text).preparation.adjustments == ()
+    finally:
+        analyzer.close()

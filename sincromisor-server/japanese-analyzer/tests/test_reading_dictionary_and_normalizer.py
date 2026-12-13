@@ -174,7 +174,7 @@ def test_dictionary_takes_precedence_over_normalization_rules(tmp_path: Path):
 
 
 def test_remaining_fraction_before_change_of_state():
-    """日付にも見える真分数は残量の変化が明示された場合だけ日付より優先する。"""
+    """日付にも見える真分数は量の変化が読み取れる場合に日付より優先する。"""
     original = "残りは3/4になった。"
     result = prepare_reading_text(original)
     assert result.original_text == original
@@ -196,3 +196,34 @@ def test_remaining_fraction_before_change_of_state():
         prepare_reading_text(original, enable_normalization_rules=False).reading_text
         == original
     )
+
+
+@pytest.mark.parametrize(
+    ("original", "reading"),
+    [
+        ("進捗は3/4になった。", "進捗は4分の3になった。"),
+        ("容量の3/4になった。", "容量の4分の3になった。"),
+        ("3/4に減った。", "4分の3に減った。"),
+        ("確率は1/2です。", "確率は2分の1です。"),
+        ("3/4(水)に実施", "3月4日(水)に実施"),
+        ("気温は-3.5℃です。", "気温はマイナス3.5℃です。"),
+        ("（−３）", "（マイナス３）"),
+    ],
+)
+def test_quantity_date_and_sign(original: str, reading: str) -> None:
+    assert prepare_reading_text(original).reading_text == reading
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "フェーズ-2",
+        "レベル-3",
+        "チャプター-1",
+        "東京-大阪間",
+        "14:30-15:00",
+        "型番-１２",
+    ],
+)
+def test_hyphen_is_not_a_sign(text: str) -> None:
+    assert prepare_reading_text(text).adjustments == ()

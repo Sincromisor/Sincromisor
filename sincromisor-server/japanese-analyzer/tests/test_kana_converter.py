@@ -371,3 +371,34 @@ def test_build_voicevox_query_matches_standard_defaults_and_kana_format():
     assert query.outputSamplingRate == 44_100
     assert query.outputStereo is False
     assert query.kana == "トオ'、デ'_スカ？"
+
+
+@pytest.mark.parametrize(
+    ("reading", "expected"),
+    [
+        ("です", "デス'"),
+        ("ます", "マス'"),
+        ("ですね", "デ_スネ'"),
+        ("ますね", "マ_スネ'"),
+        ("でした", "デ_シタ'"),
+        ("ました", "マ_シタ'"),
+    ],
+)
+def test_flat_polite_endings(reading: str, expected: str) -> None:
+    token = _token(reading, [_part(list(reading), phrase_start=True)])
+    assert convert_mecari_to_kana(_result(reading, [token])).kana == expected
+
+
+@pytest.mark.parametrize(
+    ("level", "expected"), [("short", "ア'メデ_ス"), ("medium", "ア'メ、デス'")]
+)
+def test_only_short_boundary_joins_auxiliary(level: str, expected: str) -> None:
+    result = _result(
+        "雨）です",
+        [
+            _token("雨", [_part(["あ", "め"], accent_type=1)]),
+            _token("）", [_part([], kind="silence", silence_level=level)]),
+            _token("です", [_part(["で", "す"], phrase_start=True)]),
+        ],
+    )
+    assert convert_mecari_to_kana(result).kana == expected

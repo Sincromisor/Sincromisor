@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 52 件）
+## タスク一覧（自動生成 / 全 53 件）
 
-### done（完了） — 52 件
+### done（完了） — 53 件
 
 | タスク                                                                                                                         | タイトル                                                               | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -60,5 +60,6 @@
 | [task-261213154713-analyzer-quality](./task-261213154713-analyzer-quality/task.md)                                             | 日本語解析方式による誤読と合成音声の自然さを比較する                   | ✅ PASS | `task-261213154712-mecari-query`                                                     |
 | [task-261214014945-analyzer-adoption-adr](./task-261214014945-analyzer-adoption-adr/task.md)                                   | 日本語解析サービスとMecariの利用条件を設計判断案に残す                 | ✅ PASS | `task-261213154441-japanese-analyzer-mecari`                                         |
 | [task-261214014945-analyzer-remaining-fraction](./task-261214014945-analyzer-remaining-fraction/task.md)                       | 残量の変化を表す分数を日付と誤読しないようにする                       | ✅ PASS | `task-261213154441-japanese-analyzer-mecari`                                         |
+| [task-261214021428-mecari-kana-and-normalizer-fix](./task-261214021428-mecari-kana-and-normalizer-fix/task.md)                 | Mecariの句分断・平板無声化・前処理誤置換を修正する                     | ✅ PASS | —                                                                                    |
 
 <!-- AUTOGEN:tasks END -->

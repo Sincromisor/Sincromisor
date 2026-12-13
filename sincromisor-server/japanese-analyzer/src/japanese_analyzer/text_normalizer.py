@@ -13,16 +13,16 @@ from typing import Literal
 from .reading_dictionary import ReadingDictionary
 
 # 数値・記号調整規則の版識別子。規則を追加・変更したときはこの値を更新する。
-NORMALIZATION_RULES_VERSION = "r2"
+NORMALIZATION_RULES_VERSION = "r3"
 
 type AdjustmentSource = Literal["dictionary", "normalization"]
 
 # 温度記号 `°C` / `゜C`（全角含む）を `℃` へ揃え、Mecariが「どしー」と読むのを防ぐ。
 _TEMP_UNIT_PATTERN = re.compile(r"[°゜][CＣ]")
 # 文中の負号（例: 気温は-3℃です）がMecariで空発音(∅)になるのを防ぐ。
-# 直前が英数字でない場合だけ負号とみなし、日付(2026-12-13)や型番(UTF-8)は触らない。
+# 原文の先頭、区切り、助詞の後だけを候補にして、型番や範囲のハイフンを保つ。
 _NEGATIVE_NUMBER_PATTERN = re.compile(
-    r"(?<![0-9A-Za-z０-９Ａ-Ｚａ-ｚ])[-−－](?=[0-9０-９])"
+    r"(?:^|(?<=[\s（(「『、。:：=＝はがをにでと]))[-−－](?=[0-9０-９])"
 )
 # 2要素の整数スラッシュ（例: 3/4, 1/2）。3要素の日付(2026/12/13)は対象外とする。
 _SLASH_NUMBER_PATTERN = re.compile(
@@ -32,7 +32,13 @@ _SLASH_NUMBER_PATTERN = re.compile(
 _DATE_SUFFIX_PATTERN = re.compile(
     r"^(?:\s*[(（][月火水木金土日][)）]|に|から|まで|付|時点|現在|予定|締切)"
 )
-_FRACTION_PREFIX_PATTERN = re.compile(r"(?:を|約|ほぼ|およそ|ちょうど)$")
+_DATE_PREFIX_PATTERN = re.compile(
+    r"(?:会議|日程|予定|日付|開催日|締切|期限|予約)[はが]$"
+)
+_QUANTITY_CHANGE_PATTERN = re.compile(r"^に(?:な[るっりれろ]|減|増|縮|拡)")
+_FRACTION_PREFIX_PATTERN = re.compile(
+    r"(?:を|約|ほぼ|およそ|ちょうど|(?:確率|割合|比率)[はが])$"
+)
 _FRACTION_SUFFIX_PATTERN = re.compile(
     r"^(?:カップ|ほど|くらい|ぐらい|程度|以上|以下|未満|拍子|食べ|飲|残|減|増|割)"
 )
@@ -155,17 +161,15 @@ def _apply_slash_rules_on_span(
         before_context = full_text[max(0, abs_start - 8) : abs_start]
         after_context = full_text[abs_end : min(len(full_text), abs_end + 8)]
 
-        # 「に」だけでは日付と割合の変化を区別できない。残量と変化の両方が
-        # 明示された真分数だけを優先し、「会議は3/4になった」は日付のままにする。
-        remaining_fraction = (
+        # 「に」は到達した量も表す。変化を示す動詞の前の真分数は、
+        # 日程が明示されている場合を除いて量として扱う。
+        quantity_change = (
             0 < left_num < right_num
-            and before_context.endswith(("残りは", "残りが", "残量は", "残量が"))
-            and after_context.startswith(
-                ("になる", "になっ", "になり", "になれ", "になろ")
-            )
+            and _QUANTITY_CHANGE_PATTERN.match(after_context)
+            and not _DATE_PREFIX_PATTERN.search(before_context)
         )
         if (
-            not remaining_fraction
+            not quantity_change
             and 1 <= left_num <= 12
             and 1 <= right_num <= 31
             and _DATE_SUFFIX_PATTERN.match(after_context)
@@ -181,7 +185,7 @@ def _apply_slash_rules_on_span(
                 )
             )
         elif right_num >= 2 and (
-            remaining_fraction
+            quantity_change
             or _FRACTION_PREFIX_PATTERN.search(before_context)
             or _FRACTION_SUFFIX_PATTERN.match(after_context)
         ):
@@ -221,14 +225,9 @@ def _find_normalization_matches_on_span(
             )
         )
 
-    for match in _NEGATIVE_NUMBER_PATTERN.finditer(segment):
-        abs_start = span_start + match.start()
-        abs_end = span_start + match.end()
-        # 区間先頭が辞書置換直後など英数字直後の場合は負号扱いにしない。
-        if abs_start > 0 and _is_ascii_word_char(
-            unicodedata.normalize("NFKC", full_text[abs_start - 1])
-        ):
-            continue
+    # 辞書置換の直後を文頭と誤認しないよう、原文上で直前の文字を調べる。
+    for match in _NEGATIVE_NUMBER_PATTERN.finditer(full_text, span_start, span_end):
+        abs_start, abs_end = match.span()
         candidates.append(
             AppliedAdjustment(
                 source="normalization",

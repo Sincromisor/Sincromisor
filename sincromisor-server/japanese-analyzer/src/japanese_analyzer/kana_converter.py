@@ -20,7 +20,7 @@ from .voicevox_mora import (
 )
 
 # クエリ変換・無声化・記法生成ロジックの版識別子。仕様変更時はこの値を上げる。
-MECARI_QUERY_CONVERTER_VERSION = "q1"
+MECARI_QUERY_CONVERTER_VERSION = "q2"
 # VOICEVOX parse_kanaの1句あたりループ上限(300)に対し、安全余裕を持たせたモーラ上限。
 MAX_MORAS_PER_PHRASE = 250
 
@@ -36,7 +36,10 @@ DEFAULT_PAUSE_LENGTH_SCALE = 1.0
 _DEVOICED_VOWELS = frozenset({"A", "I", "U", "E", "O"})
 _FRICATIVE_CONSONANTS = frozenset({"s", "sh", "h", "hy", "f"})
 _QUESTION_MARKS = ("?", "？")
-# 休止（、）へ変換するsilenceレベル。`short`（括弧境界等）は句切れ(`/`)のみとする。
+# 短い括弧境界の直後は、独立した句と予測されやすい付属語を前句へ戻す。
+_SHORT_BOUNDARY_SUFFIXES = frozenset(
+    {"です", "ます", "でし", "まし", "に", "は", "が", "を", "の", "と", "も"}
+)
 _PAUSE_SILENCE_LEVELS = frozenset({"medium", "long", "generic"})
 
 
@@ -127,7 +130,7 @@ def _select_devoiced_indices(
     moras: list[str],
     from_long_vowel: list[bool],
     *,
-    nucleus: int | None,
+    accent: int,
     is_interrogative: bool,
 ) -> tuple[int, ...]:
     """東京方言の保守的な規則に従い、無声化するモーラの0始まり位置を返す。
@@ -141,8 +144,8 @@ def _select_devoiced_indices(
     for idx, mora in enumerate(moras):
         if devoiced and devoiced[-1] == idx - 1:
             continue
-        # 下げ核が置かれたモーラは原則として有声のまま保つ。
-        if nucleus is not None and idx + 1 == nucleus:
+        # 平板型の末尾にも記法上のアクセント印が付くため、変換後の位置で判定する。
+        if idx + 1 == accent:
             continue
         # 長音展開された母音が直後に続く場合は長母音のため無声化しない。
         if idx + 1 < count and from_long_vowel[idx + 1]:
@@ -150,6 +153,20 @@ def _select_devoiced_indices(
 
         consonant, vowel = VOICEVOX_MORA_PHONEMES[mora]
         if consonant not in VOICELESS_CONSONANTS or vowel not in DEVOICE_TARGET_VOWELS:
+            continue
+
+        # 「でした」「ました」のシは通常の無声子音間の規則で扱える。
+        # 「ですね」「ますね」では、次が有声子音でもスを無声化する。
+        polite_ending = (idx == count - 1 and not is_interrogative) or (
+            idx == count - 2 and moras[-1] == "ネ"
+        )
+        if (
+            polite_ending
+            and idx > 0
+            and mora == "ス"
+            and moras[idx - 1] in ("デ", "マ")
+        ):
+            devoiced.append(idx)
             continue
 
         if idx + 1 < count:
@@ -161,16 +178,6 @@ def _select_devoiced_indices(
                 and next_consonant in _FRICATIVE_CONSONANTS
             ):
                 devoiced.append(idx)
-            continue
-
-        # 句末の「です」「ます」は非疑問文であれば末尾「ス」を無声化して自然な語尾にする。
-        if (
-            not is_interrogative
-            and count >= 2
-            and mora == "ス"
-            and moras[idx - 1] in ("デ", "マ")
-        ):
-            devoiced.append(idx)
     return tuple(devoiced)
 
 
@@ -189,7 +196,7 @@ def _finalize_phrase(builder: _PhraseBuilder) -> ConvertedPhrase:
     devoiced = _select_devoiced_indices(
         builder.moras,
         builder.from_long_vowel,
-        nucleus=builder.nucleus,
+        accent=accent,
         is_interrogative=builder.is_interrogative,
     )
     return ConvertedPhrase(
@@ -230,6 +237,7 @@ def convert_mecari_to_kana(result: MecariAnalysisResult) -> ConvertedKanaPlan:
     """
     builders: list[_PhraseBuilder] = []
     current: _PhraseBuilder | None = None
+    after_short = False
 
     for token in result.tokens:
         has_question = _token_has_question_mark(token)
@@ -248,8 +256,11 @@ def convert_mecari_to_kana(result: MecariAnalysisResult) -> ConvertedKanaPlan:
                         builders[-1].is_interrogative = True
                     if part.silence_level in _PAUSE_SILENCE_LEVELS:
                         builders[-1].pause_after = True
-                # 休止後は後続のphrase_startに関わらず新しいアクセント句を開始する。
-                current = None
+                # 実際の休止は次の句開始予測に関係なく分断する。短い境界だけは
+                # 次の発音を見て、括弧の後の付属語を前句に含めるか決める。
+                after_short = part.silence_level == "short"
+                if not after_short or has_question:
+                    current = None
                 continue
 
             if not part.moras:
@@ -257,7 +268,11 @@ def convert_mecari_to_kana(result: MecariAnalysisResult) -> ConvertedKanaPlan:
             if not part.has_accent:
                 raise MecariConversionError("missing_accent")
 
-            if current is None or part.phrase_start:
+            attach = (
+                after_short and token.normalized_surface in _SHORT_BOUNDARY_SUFFIXES
+            )
+            after_short = False
+            if current is None or (part.phrase_start and not attach):
                 current = _PhraseBuilder(moras=[], from_long_vowel=[])
                 builders.append(current)
 
