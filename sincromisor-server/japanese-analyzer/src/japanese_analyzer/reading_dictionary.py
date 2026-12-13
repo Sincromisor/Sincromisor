@@ -20,6 +20,8 @@ from .voicevox_mora import hiragana_to_katakana
 
 # 辞書未設定・読込失敗時にキャッシュ版識別子へ埋め込む固定トークン。
 DICTIONARY_FINGERPRINT_NONE = "none"
+# 辞書照合は数値規則が無効でも行うため、照合処理の版を辞書側で区別する。
+_MATCH_VERSION = "v2"
 
 _YOMI_DASH_TRANSLATION: dict[int, str] = str.maketrans(
     {
@@ -308,7 +310,7 @@ class ReadingDictionary:
             active_entries=active,
             stats=stats,
             warnings=tuple(warnings),
-            fingerprint=f"mem_{hasher.hexdigest()[:12]}",
+            fingerprint=f"mem_{hasher.hexdigest()[:12]}_{_MATCH_VERSION}",
             configured=True,
             source_path=None,
         )
@@ -368,7 +370,7 @@ class ReadingDictionary:
             active_entries=active,
             stats=stats,
             warnings=tuple(warnings),
-            fingerprint=f"csv_{digest}",
+            fingerprint=f"csv_{digest}_{_MATCH_VERSION}",
             configured=True,
             source_path=source_path,
         )

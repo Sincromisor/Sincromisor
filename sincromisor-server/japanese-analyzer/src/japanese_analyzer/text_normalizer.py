@@ -6,6 +6,7 @@
 """
 
 import re
+import string
 import unicodedata
 from dataclasses import dataclass
 from typing import Literal
@@ -14,6 +15,8 @@ from .reading_dictionary import ReadingDictionary
 
 # 数値・記号調整規則の版識別子。規則を追加・変更したときはこの値を更新する。
 NORMALIZATION_RULES_VERSION = "r3"
+
+_ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 type AnalyzerMode = Literal["mecari", "voicevox"]
 type AdjustmentSource = Literal["dictionary", "normalization"]
@@ -94,17 +97,17 @@ def _find_dictionary_matches(
 
     # 1文字単位でNFKC対応表を保ち、全角英数を含む表記でも原文の正確な文字範囲を返す。
     norm_chars: list[str] = []
-    char_orig_start: list[int] = []
-    char_orig_end: list[int] = []
+    original_indices: list[int] = []
     for idx, ch in enumerate(text):
         nfkc = unicodedata.normalize("NFKC", ch)
         for nch in nfkc:
             norm_chars.append(nch)
-            char_orig_start.append(idx)
-            char_orig_end.append(idx + 1)
+            original_indices.append(idx)
 
     norm_text = "".join(norm_chars)
-    folded_text = norm_text.casefold()
+    # 全文のcasefoldは「ß」などを複数文字に展開し、原文対応表と位置がずれる。
+    # ASCIIの辞書項目だけを大小無視で照合するため、英字だけを1対1で変換する。
+    folded_text = norm_text.translate(_ASCII_LOWER)
     occupied = [False] * len(norm_text)
     matches: list[AppliedAdjustment] = []
 
@@ -112,7 +115,7 @@ def _find_dictionary_matches(
         target = entry.normalized_surface
         is_ascii = target.isascii()
         haystack = folded_text if is_ascii else norm_text
-        needle = target.casefold() if is_ascii else target
+        needle = target.lower() if is_ascii else target
         search_from = 0
         while True:
             pos = haystack.find(needle, search_from)
@@ -120,6 +123,15 @@ def _find_dictionary_matches(
                 break
             end = pos + len(needle)
             search_from = pos + 1
+            # 1文字が「株式会社」などに展開された場合、部分一致で元の文字を
+            # 丸ごと消したり、同じ文字を複数回置換したりしない。
+            if pos and original_indices[pos - 1] == original_indices[pos]:
+                continue
+            if (
+                end < len(norm_text)
+                and original_indices[end - 1] == original_indices[end]
+            ):
+                continue
             if any(occupied[pos:end]):
                 continue
             if is_ascii:
@@ -129,8 +141,8 @@ def _find_dictionary_matches(
                     continue
             for i in range(pos, end):
                 occupied[i] = True
-            orig_start = char_orig_start[pos]
-            orig_end = char_orig_end[end - 1]
+            orig_start = original_indices[pos]
+            orig_end = original_indices[end - 1] + 1
             matches.append(
                 AppliedAdjustment(
                     source="dictionary",
@@ -160,8 +172,13 @@ def _apply_slash_rules_on_span(
         abs_end = span_start + match.end()
         left_digits = unicodedata.normalize("NFKC", match.group(1))
         right_digits = unicodedata.normalize("NFKC", match.group(2))
-        left_num = int(left_digits)
-        right_num = int(right_digits)
+        # Pythonの整数変換の桁数制限を超える場合、その組だけを原文で残す。
+        # 同じ文の別の数値や辞書置換は引き続き処理できる。
+        try:
+            left_num = int(left_digits)
+            right_num = int(right_digits)
+        except ValueError:
+            continue
         before_context = full_text[max(0, abs_start - 8) : abs_start]
         after_context = full_text[abs_end : min(len(full_text), abs_end + 8)]
 

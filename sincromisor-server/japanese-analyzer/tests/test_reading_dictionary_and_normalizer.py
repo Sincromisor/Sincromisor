@@ -1,5 +1,6 @@
 """固有名詞辞書の読み上げ適用方針と数値・記号調整規則の切り分けを検証する。"""
 
+import hashlib
 import logging
 from pathlib import Path
 
@@ -227,3 +228,40 @@ def test_quantity_date_and_sign(original: str, reading: str) -> None:
 )
 def test_hyphen_is_not_a_sign(text: str) -> None:
     assert prepare_reading_text(text).adjustments == ()
+
+
+def test_dictionary_keeps_original_offsets_after_unicode_expansion() -> None:
+    dictionary = ReadingDictionary.load_from_csv(PROPER_NOUNS_FIXTURE)
+    digest = hashlib.sha256(PROPER_NOUNS_FIXTURE.read_bytes()).hexdigest()[:12]
+    assert dictionary.fingerprint == f"csv_{digest}_v2"
+    original = "ß ＳｉｎｃｒｏｍｉｓｏｒとİSincromisor、MySincromisor"
+    result = prepare_reading_text(
+        original, dictionary=dictionary, enable_normalization_rules=False
+    )
+    assert result.reading_text == "ß シンクロミソールとİシンクロミソール、MySincromisor"
+    assert [(a.original_start, a.original_end) for a in result.adjustments] == [
+        (2, 13),
+        (15, 26),
+    ]
+
+
+def test_dictionary_only_matches_whole_original_characters(tmp_path: Path) -> None:
+    csv = tmp_path / "dict.csv"
+    csv.write_text("surface,yomi\n株式,かぶしき\n会社,かいしゃ\n", encoding="utf-8")
+    dictionary = ReadingDictionary.load_from_csv(csv)
+    result = prepare_reading_text("㍿と会社", dictionary=dictionary)
+    assert result.reading_text == "㍿とカイシャ"
+
+
+def test_oversized_slash_numbers_do_not_cancel_other_adjustments() -> None:
+    digits = "９" * 4500
+    prefix = f"{digits}/2と1/{digits}。"
+    text = prefix + "3/4に会議。気温は-3℃"
+    assert (
+        prepare_reading_text(text).reading_text
+        == prefix + "3月4日に会議。気温はマイナス3℃"
+    )
+    assert (
+        prepare_reading_text(text, mode="voicevox").reading_text
+        == prefix + "3月4日に会議。気温はマイナス3度"
+    )
