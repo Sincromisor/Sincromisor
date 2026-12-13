@@ -2,7 +2,7 @@
 
 処理順は「固有名詞辞書の優先適用 -> 保護範囲外への数値・記号調整規則」に固定する。
 すべての置換箇所を原文オフセット付きで記録するため、後続の品質評価では
-辞書・調整規則が作用した箇所とMecari単独予測の箇所を機械的に切り分けられる。
+辞書・調整規則が作用した箇所と各解析器の予測に委ねた箇所を機械的に切り分けられる。
 """
 
 import re
@@ -15,10 +15,13 @@ from .reading_dictionary import ReadingDictionary
 # 数値・記号調整規則の版識別子。規則を追加・変更したときはこの値を更新する。
 NORMALIZATION_RULES_VERSION = "r3"
 
+type AnalyzerMode = Literal["mecari", "voicevox"]
 type AdjustmentSource = Literal["dictionary", "normalization"]
 
 # 温度記号 `°C` / `゜C`（全角含む）を `℃` へ揃え、Mecariが「どしー」と読むのを防ぐ。
 _TEMP_UNIT_PATTERN = re.compile(r"[°゜][CＣ]")
+# 標準解析は「℃」自体も「どしー」と読むため、単位の表記を直接「度」にする。
+_STANDARD_TEMP_UNIT_PATTERN = re.compile(r"℃|[°゜][CＣ]")
 # 文中の負号（例: 気温は-3℃です）がMecariで空発音(∅)になるのを防ぐ。
 # 原文の先頭、区切り、助詞の後だけを候補にして、型番や範囲のハイフンを保つ。
 _NEGATIVE_NUMBER_PATTERN = re.compile(
@@ -147,6 +150,7 @@ def _apply_slash_rules_on_span(
     full_text: str,
     span_start: int,
     span_end: int,
+    mode: AnalyzerMode,
 ) -> list[AppliedAdjustment]:
     """未保護区間内の `m/n` を前後文脈から日付または分数へ明示的に正規化する。"""
     segment = full_text[span_start:span_end]
@@ -189,6 +193,8 @@ def _apply_slash_rules_on_span(
             or _FRACTION_PREFIX_PATTERN.search(before_context)
             or _FRACTION_SUFFIX_PATTERN.match(after_context)
         ):
+            # 標準解析は「4分」を時間の「よんぷん」と読むため、分数の読みを明示する。
+            separator = "ぶんの" if mode == "voicevox" else "分の"
             adjustments.append(
                 AppliedAdjustment(
                     source="normalization",
@@ -196,7 +202,7 @@ def _apply_slash_rules_on_span(
                     original_start=abs_start,
                     original_end=abs_end,
                     original_surface=match.group(0),
-                    replacement=f"{right_num}分の{left_num}",
+                    replacement=f"{right_num}{separator}{left_num}",
                 )
             )
     return adjustments
@@ -206,12 +212,16 @@ def _find_normalization_matches_on_span(
     full_text: str,
     span_start: int,
     span_end: int,
+    mode: AnalyzerMode,
 ) -> list[AppliedAdjustment]:
     """辞書で保護されていない原文区間に対して数値・記号調整規則を適用する。"""
     segment = full_text[span_start:span_end]
     candidates: list[AppliedAdjustment] = []
 
-    for match in _TEMP_UNIT_PATTERN.finditer(segment):
+    unit_pattern = (
+        _STANDARD_TEMP_UNIT_PATTERN if mode == "voicevox" else _TEMP_UNIT_PATTERN
+    )
+    for match in unit_pattern.finditer(segment):
         abs_start = span_start + match.start()
         abs_end = span_start + match.end()
         candidates.append(
@@ -221,7 +231,7 @@ def _find_normalization_matches_on_span(
                 original_start=abs_start,
                 original_end=abs_end,
                 original_surface=match.group(0),
-                replacement="℃",
+                replacement="度" if mode == "voicevox" else "℃",
             )
         )
 
@@ -239,7 +249,7 @@ def _find_normalization_matches_on_span(
             )
         )
 
-    candidates.extend(_apply_slash_rules_on_span(full_text, span_start, span_end))
+    candidates.extend(_apply_slash_rules_on_span(full_text, span_start, span_end, mode))
     candidates.sort(key=lambda item: (item.original_start, -item.original_end))
 
     # 重なりがない候補だけを採用する。
@@ -258,6 +268,7 @@ def prepare_reading_text(
     *,
     dictionary: ReadingDictionary | None = None,
     enable_normalization_rules: bool = True,
+    mode: AnalyzerMode = "mecari",
 ) -> ReadingPreparationResult:
     """原文を保持したまま、辞書優先置換と数値・記号調整を適用した読み上げ用文字列を作る。"""
     dict_adjustments = (
@@ -271,13 +282,13 @@ def prepare_reading_text(
             if cursor < item.original_start:
                 all_adjustments.extend(
                     _find_normalization_matches_on_span(
-                        text, cursor, item.original_start
+                        text, cursor, item.original_start, mode
                     )
                 )
             cursor = item.original_end
         if cursor < len(text):
             all_adjustments.extend(
-                _find_normalization_matches_on_span(text, cursor, len(text))
+                _find_normalization_matches_on_span(text, cursor, len(text), mode)
             )
 
     all_adjustments.sort(key=lambda item: item.original_start)

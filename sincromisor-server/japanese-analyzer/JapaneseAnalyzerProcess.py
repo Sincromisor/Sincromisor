@@ -83,8 +83,16 @@ class JapaneseAnalyzerProcess:
         self, client: VoiceVoxQueryClient
     ) -> tuple[QueryAnalyzer, Callable[[], None] | None]:
         """設定された解析方式に応じたバックエンドと起動時フックを組み立てる。"""
+        dictionary = ReadingDictionary.load_from_csv_safe(
+            self._args.proper_noun_dictionary,
+            self._logger,
+        )
         if self._args.analyzer_mode == "voicevox":
-            return VoiceVoxStandardAnalyzer(client=client, ready=True), None
+            return VoiceVoxStandardAnalyzer(
+                client=client,
+                dictionary=dictionary,
+                enable_normalization_rules=self._args.normalization_rules,
+            ), None
 
         # mecari方式の必須パスはJapaneseAnalyzerProcessArgumentのmodel_validatorで検証済み。
         if self._args.mecari_worker is None or self._args.mecari_model is None:
@@ -92,10 +100,6 @@ class JapaneseAnalyzerProcess:
 
         worker_path = Path(self._args.mecari_worker)
         model_path = Path(self._args.mecari_model)
-        dictionary = ReadingDictionary.load_from_csv_safe(
-            self._args.proper_noun_dictionary,
-            self._logger,
-        )
         runtime = MecariRuntime(
             worker_binary=worker_path,
             model_path=model_path,

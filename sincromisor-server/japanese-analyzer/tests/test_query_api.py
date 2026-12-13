@@ -131,7 +131,9 @@ def test_statuses_audio_query_headers_errors_and_redaction(monkeypatch):
         connect_timeout=0.5,
         read_timeout=0.1,
     )
-    analyzer = VoiceVoxStandardAnalyzer(client=client, ready=False)
+    analyzer = VoiceVoxStandardAnalyzer(
+        client=client, ready=False, enable_normalization_rules=False
+    )
     original_close = analyzer.close
 
     def tracked_close() -> None:
@@ -360,7 +362,9 @@ class _StubAnalyzer:
         return AnalysisResult(
             query=VoiceVoxQuery.model_validate(sample_voicevox_query()),
             analyzer_mode="voicevox" if self.fallback else self.mode,
-            analyzer_version="voicevox-v1" if self.fallback else self.version,
+            analyzer_version=STANDARD_ANALYZER_VERSION
+            if self.fallback
+            else self.version,
             fallback=self.fallback,
         )
 
@@ -380,7 +384,7 @@ def test_fallback_header_and_unavailable_status():
         )
         assert res.status_code == 200
         assert res.headers[HEADER_ANALYZER_MODE] == "voicevox"
-        assert res.headers[HEADER_ANALYZER_VERSION] == "voicevox-v1"
+        assert res.headers[HEADER_ANALYZER_VERSION] == STANDARD_ANALYZER_VERSION
         assert res.headers[HEADER_ANALYZER_FALLBACK] == "true"
 
         stub.raise_error = AnalyzerUnavailableError("backend unavailable")

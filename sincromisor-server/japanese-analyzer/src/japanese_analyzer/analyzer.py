@@ -7,12 +7,24 @@ from typing import Protocol
 from pydantic import BaseModel
 from sincro_models.VoiceVoxQuery import VoiceVoxQuery
 
+from .reading_dictionary import DICTIONARY_FINGERPRINT_NONE, ReadingDictionary
+from .text_normalizer import NORMALIZATION_RULES_VERSION, prepare_reading_text
 from .voicevox_client import VoiceVoxQueryClient
 
 # VOICEVOX標準解析の方式識別子とキャッシュ参照用の版識別子。
 # VOICEVOXの/versionはlatestを返すため、解析サービス側で明示的な版を管理する。
 STANDARD_ANALYZER_MODE = "voicevox"
-STANDARD_ANALYZER_VERSION = "voicevox-v1"
+_STANDARD_BASE_VERSION = "voicevox-v1"
+
+
+def _standard_version(rules_enabled: bool, fingerprint: str) -> str:
+    """標準解析でも前処理の異なるクエリを同じ音声キャッシュに保存しない。"""
+    rules = NORMALIZATION_RULES_VERSION if rules_enabled else "off"
+    return f"{_STANDARD_BASE_VERSION}-r_{rules}-d_{fingerprint}"
+
+
+# Mecariからの代替時は常に原文を送る。通常の標準解析とは代替ヘッダーで区別する。
+STANDARD_ANALYZER_VERSION = _standard_version(False, DICTIONARY_FINGERPRINT_NONE)
 
 
 class AnalyzerNotReadyError(Exception):
@@ -61,7 +73,7 @@ class QueryAnalyzer(Protocol):
 
 
 class VoiceVoxStandardAnalyzer:
-    """VOICEVOXの/audio_queryをそのまま返す標準解析バックエンド。
+    """辞書と規則を適用した読み上げ文でVOICEVOXの/audio_queryを取得する標準解析バックエンド。
 
     準備状態を明示的に管理し、未準備時はstatusesでHTTP 503、audio_queryで
     AnalyzerNotReadyErrorを返すことで、後続のモデル読込み待ちと同じ死活契約を保つ。
@@ -72,13 +84,18 @@ class VoiceVoxStandardAnalyzer:
         client: VoiceVoxQueryClient,
         *,
         ready: bool = True,
-        version: str = STANDARD_ANALYZER_VERSION,
+        dictionary: ReadingDictionary | None = None,
+        enable_normalization_rules: bool = True,
     ) -> None:
         """VOICEVOXクライアントと初期の準備状態を保持する。"""
-        if not version.strip():
-            raise ValueError("Analyzer version must not be blank.")
         self._client = client
-        self._version = version
+        self._dictionary = (
+            dictionary if dictionary is not None else ReadingDictionary.empty()
+        )
+        self._rules_enabled = enable_normalization_rules
+        self._version = _standard_version(
+            self._rules_enabled, self._dictionary.fingerprint
+        )
         self._lock = Lock()
         self._ready = ready
 
@@ -109,12 +126,22 @@ class VoiceVoxStandardAnalyzer:
             ready = self._ready
         if not ready:
             raise AnalyzerNotReadyError("JapaneseAnalyzer is not ready")
-        query = self._client.audio_query(text=text, style_id=style_id)
+        preparation = prepare_reading_text(
+            text,
+            dictionary=self._dictionary,
+            enable_normalization_rules=self._rules_enabled,
+            mode="voicevox",
+        )
+        query = self._client.audio_query(
+            text=preparation.reading_text, style_id=style_id
+        )
         return AnalysisResult(
             query=query,
             analyzer_mode=STANDARD_ANALYZER_MODE,
             analyzer_version=self._version,
             fallback=False,
+            dictionary_applied_count=preparation.dictionary_applied_count,
+            normalization_applied_count=preparation.normalization_applied_count,
         )
 
     def close(self) -> None:

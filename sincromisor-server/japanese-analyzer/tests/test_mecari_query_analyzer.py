@@ -296,7 +296,7 @@ def test_mecari_http_lifecycle_fallback_vs_voicevox_outage_and_redaction():
         model_digest="6ca3ca634323",
     )
     app = create_analyzer_app(analyzer=analyzer, close_on_shutdown=True)
-    secret_text = "秘匿テスト本文・青い鳥456"
+    secret_text = "秘匿テスト本文・青い鳥456、気温は-3℃"
 
     try:
         with capture_sincro_jsonl_logs() as log_buf, run_uvicorn_app(app) as base_url:
@@ -422,6 +422,7 @@ def test_mecari_http_lifecycle_fallback_vs_voicevox_outage_and_redaction():
             assert fb_400.status_code == 200
             assert fb_400.headers[HEADER_ANALYZER_MODE] == STANDARD_ANALYZER_MODE
             assert fb_400.headers[HEADER_ANALYZER_FALLBACK] == "true"
+            assert fb_400.headers[HEADER_ANALYZER_VERSION] == "voicevox-v1-r_off-d_none"
             assert len(vv_state.audio_query_requests) == aq_before_400 + 1
             assert vv_state.audio_query_requests[-1]["text"] == [secret_text]
 

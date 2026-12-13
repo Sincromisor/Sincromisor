@@ -233,15 +233,12 @@ class JapaneseAnalyzerProcessArgument(SincromisorArgumentParser):
             cmd_name="--proper-noun-dictionary",
             env_name="SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY",
             default=None,
-            help="Optional path to proper noun CSV dictionary for reading overrides",
+            help="両方式で読み上げに使う固有名詞辞書CSVのパス（任意）",
         )
         cls.add_argument(
             parser=parser,
             cmd_name="--normalization-rules",
             env_name="SINCRO_ANALYZER_NORMALIZATION_RULES",
             default="true",
-            help=(
-                "Enable numeric/symbol reading normalization rules in mecari mode "
-                "(true/false, default: true)"
-            ),
+            help="両方式で数値・記号の読み上げを調整する（true/false、既定値 true）",
         )
