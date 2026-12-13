@@ -1,7 +1,8 @@
 id: task-261213002028-vrm-webgpu-obs
 title: OBSのブラウザーソースで透過描画と再開を確認する
 category: frontend
-status: open
+status: blocked
+blocked_reason: OBS Studio本体が起動しローカルのブラウザーソースを読み込める環境が必要
 depends_on:
   - task-261213002027-vrm-webgpu-main
 superseded_by: null

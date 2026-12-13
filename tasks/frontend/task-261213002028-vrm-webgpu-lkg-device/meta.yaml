@@ -1,7 +1,8 @@
 id: task-261213002028-vrm-webgpu-lkg-device
 title: Looking Glass実機で専用画面と360度動画の立体表示を確認する
 category: frontend
-status: open
+status: blocked
+blocked_reason: Looking Glass実機およびLooking Glass Bridgeが接続・稼働する環境が必要
 depends_on:
   - task-261213002027-vrm-webgpu-xr
 superseded_by: null

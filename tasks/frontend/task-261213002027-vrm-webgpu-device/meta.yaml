@@ -1,7 +1,9 @@
 id: task-261213002027-vrm-webgpu-device
 title: 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する
 category: frontend
-status: open
+status: blocked
+blocked_reason: WebGPU対応GPUでnavigator.gpu.requestAdapter()がアダプターを返す実機環境が必要（本環境はソフトウェアWebGL
+  2へフォールバック）
 depends_on:
   - task-261213002027-vrm-webgpu-main
   - task-261213004347-vrm-render-metrics-baseline

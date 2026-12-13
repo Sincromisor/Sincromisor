@@ -4,23 +4,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 3 件）
+## 進行中タスク（open 0 件 / blocked 6 件）
 
-### open（未完） — 3 件
+### blocked（停止中） — 6 件
 
-| カテゴリ                        | タスク                                                                                                | タイトル                                                   | 依存状況           |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------ |
-| [frontend](./frontend/index.md) | [task-261213002027-vrm-webgpu-device](./frontend/task-261213002027-vrm-webgpu-device/task.md)         | 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する    | 解決済み（着手可） |
-| [frontend](./frontend/index.md) | [task-261213002028-vrm-webgpu-lkg-device](./frontend/task-261213002028-vrm-webgpu-lkg-device/task.md) | Looking Glass実機で専用画面と360度動画の立体表示を確認する | 解決済み（着手可） |
-| [frontend](./frontend/index.md) | [task-261213002028-vrm-webgpu-obs](./frontend/task-261213002028-vrm-webgpu-obs/task.md)               | OBSのブラウザーソースで透過描画と再開を確認する            | 解決済み（着手可） |
-
-### blocked（停止中） — 3 件
-
-| カテゴリ                                                      | タスク                                                                                                                                                                 | タイトル                                              | 停止理由・依存                                               |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./character-sincro-motion/task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得            | M1 MacBook Air実機の内蔵カメラによる120秒収録環境待ち        |
-| [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
-| [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
+| カテゴリ                                                      | タスク                                                                                                                                                                 | タイトル                                                   | 停止理由・依存                                                                                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./character-sincro-motion/task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得                 | M1 MacBook Air実機の内蔵カメラによる120秒収録環境待ち                                                                        |
+| [frontend](./frontend/index.md)                               | [task-261213002027-vrm-webgpu-device](./frontend/task-261213002027-vrm-webgpu-device/task.md)                                                                          | 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する    | WebGPU対応GPUでnavigator.gpu.requestAdapter()がアダプターを返す実機環境が必要（本環境はソフトウェアWebGL 2へフォールバック） |
+| [frontend](./frontend/index.md)                               | [task-261213002028-vrm-webgpu-lkg-device](./frontend/task-261213002028-vrm-webgpu-lkg-device/task.md)                                                                  | Looking Glass実機で専用画面と360度動画の立体表示を確認する | Looking Glass実機およびLooking Glass Bridgeが接続・稼働する環境が必要                                                        |
+| [frontend](./frontend/index.md)                               | [task-261213002028-vrm-webgpu-obs](./frontend/task-261213002028-vrm-webgpu-obs/task.md)                                                                                | OBSのブラウザーソースで透過描画と再開を確認する            | OBS Studio本体が起動しローカルのブラウザーソースを読み込める環境が必要                                                       |
+| [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する      | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち                                                                 |
+| [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する                   | 利用許可済みの日本語実音声録音と事前注釈の準備待ち                                                                           |
 
 ## カテゴリ別集計（全 25 カテゴリ / 全 860 件）
 
@@ -34,7 +29,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 47   | 47   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 3    | 0      | 121  | 125  |
+| [frontend](./frontend/index.md)                                             | 0    | 3      | 121  | 125  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 70   | 70   |
