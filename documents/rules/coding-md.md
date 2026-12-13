@@ -40,7 +40,7 @@ Markdownは「次に読む人とLLMエージェントが短時間で判断でき
 | Prettier除外設定        | [.prettierignore](../../.prettierignore)   |
 | 実行スクリプト          | [package.json](../../package.json)         |
 
-- PrettierはMarkdown専用として扱う。TypeScript / JavaScript / JSONはBiome、PythonはRuff、Goは `gofmt`に任せる。
+- PrettierはMarkdown専用として扱う。TypeScript / JavaScript / JSONはBiome、PythonはRuff、Goは `gofmt`、C++は `clang-format`に任せる。
 - `.prettierrc.json`の `proseWrap: "preserve"`を前提に、本文の改行位置は書き手が意味単位で決める。
 - 箇条書きやネストのインデントはPrettierの出力に従う。手で揃えるためのスペース調整をしない。
 - 通常変更はリポジトリルートから `node_modules/.bin/prettier --write <変更したMarkdownファイル...>`で整形し、同じ対象を `--check`で確認する。

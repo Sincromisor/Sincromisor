@@ -1,7 +1,7 @@
 # ソースコードコメント品質
 
-> **対象範囲**: Python / TypeScript / Goを含む本番コード横断のコメント方針、書くべき場面、書き方、点検基準。
-> **言語別規約との関係**: 本書は「いつ・誰のために・何を書くか」を定める。docstring、JSDoc / TSDoc、Goの文書コメントなどの記法と言語固有の対象は [coding-py.md](coding-py.md)、[coding-ts.md](coding-ts.md)、[coding-go.md](coding-go.md) を参照する。
+> **対象範囲**: Python / TypeScript / Go / C++を含む本番コード横断のコメント方針、書くべき場面、書き方、点検基準。
+> **言語別規約との関係**: 本書は「いつ・誰のために・何を書くか」を定める。docstring、JSDoc / TSDoc、Goの文書コメント、C++のヘッダー・実装コメントなどの記法と言語固有の対象は [coding-py.md](coding-py.md)、[coding-ts.md](coding-ts.md)、[coding-go.md](coding-go.md)、[coding-cpp.md](coding-cpp.md) を参照する。
 
 ## 0. 基本原則 — 未来の読み手を助ける
 

@@ -154,7 +154,7 @@ Gitで追跡するすべてのファイル（タスク名・`meta.yaml`・索引
 
 通常は変更ファイルと影響を受けるパッケージ・テストに絞って確認する。横断変更や対象確認だけでは回帰を検出できない場合に範囲を広げる。
 
-- 言語別の対象確認は [TypeScript](../documents/rules/coding-ts.md#2-静的検査--フォーマッタ--コミット前チェック)、[Python](../documents/rules/coding-py.md#2-静的検査--フォーマッタ--コミット前チェック)、[Go](../documents/rules/coding-go.md#2-整形--静的検査--コミット前チェック)、[Markdown](../documents/rules/coding-md.md#2-静的検査--フォーマッタ--コミット前確認) を参照する。フロントエンド TS/TSX の構造上限詳細は [コード構造ルール](../documents/rules/code-structure.md#フロントエンドの構造検査) に従う。
+- 言語別の対象確認は [TypeScript](../documents/rules/coding-ts.md#2-静的検査--フォーマッタ--コミット前チェック)、[Python](../documents/rules/coding-py.md#2-静的検査--フォーマッタ--コミット前チェック)、[Go](../documents/rules/coding-go.md#2-整形--静的検査--コミット前チェック)、[C++](../documents/rules/coding-cpp.md#2-整形--静的検査--コミット前チェック)、[Markdown](../documents/rules/coding-md.md#2-静的検査--フォーマッタ--コミット前確認) を参照する。フロントエンド TS/TSX の構造上限詳細は [コード構造ルール](../documents/rules/code-structure.md#フロントエンドの構造検査) に従う。
 - タスク管理のみの変更では `npm run tasks:check`、`npm run tasks:index:check`、スクリプト変更時は `npm run tasks:test` を実行する。
 - Compose の確認・起動は [Docker Compose管理ルール](../documents/rules/docker-compose.md) に従い、文書の確認だけのためにサービスを起動しない。
 
