@@ -12,6 +12,7 @@ import {
     warmupLookingGlassPolyfillSession,
 } from "./lookingGlassPolyfillLifecycle";
 import { bindLookingGlassInput } from "./lookingGlassSessionInput";
+import { bindLookingGlassViewport } from "./lookingGlassView";
 import {
     bindLookingGlassVrButtonIntercept,
     createLookingGlassSessionAttempt,
@@ -135,6 +136,7 @@ export class LookingGlassXRController {
         await this.registerSessionOnRenderer(session);
         if (attempt.ended) recoverRendererAfterEndedXrSession(this.renderer);
         if (attempt.stopRequested || attempt.ended) return;
+        bindLookingGlassViewport(session, this.renderer.xr.getBaseLayer?.());
         this.activateLookingGlassSession();
     }
 

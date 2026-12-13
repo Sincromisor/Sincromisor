@@ -34,6 +34,9 @@
     - VRM正規化済みローカル姿勢、`VrmPoseComposer`、所有するボーン / 値の制限 / 警告の姿勢合成処理契約を置く。
 - `src/character/lookingGlass` / `src/character/vrm360`
     - Looking Glass / VRM360固有シーン実行時を置く。両ページは起動時から `WebGPURenderer`（`forceWebGL: true`）と `MToonNodeMaterial` を用い、XR開始時に描画器やキャンバスを交換しない。`LookingGlassXRController` がセッション取得・終了・入力を所有し、`lookingGlassXrBaseLayer.ts` により Looking Glass 登録セッション中だけ `XRWebGLLayer` を選択する。ポリフィル初期化前は標準の `VRButton` 動作を保ち、初期化後は `VRButton` の開始・停止も同一の `LookingGlassXRController` へ集約する（標準XRへ戻す場合はページを再読み込みする）。標準VRセッションが進行中の間は Looking Glass の開始を受け付けない。Looking Glass の視点操作はXRセッション開始時に表示先キャンバスへ接続し、終了時に解除する。アプリ開始・設定接続は `src/app/bootstrap`の共通手順で行う。
+    - 両ページともLooking Glass出力は毎回水平な視点から始める。[視点の補正](../../../../sincromisor-frontend/src/character/lookingGlass/lookingGlassView.ts)は登録済みセッションのレイヤーに限り、Three.js r187のWebGLバックエンドが行うY座標の反転を相殺する。これによりキルトの左下から行をまたいで視点が順に並ぶ。終了時にレイヤーの補正を解除する。
+    - 顔や視線の追跡が首の向きを決めていないときは、両端の視点の中点を向く。Three.jsが左端の視点をカメラへ書き戻すため、多視点描画と通常プレビューでカメラを分ける。
+    - 専用画面では出力中だけ人物の背後に影を受ける壁を置き、照明を斜め前から当てる。停止・復帰時は壁を隠し、照明を元に戻す。360度動画では映像を背景に使い、映像に応じた照明を保つ。
 - `src/character/vrmCharacter`
     - VRMキャラクター管理処理と動作制御処理のうち、振る舞い / 動作の変換 / IKに属さないVRM適用処理を置く。
 - `src/character/motionEvaluation`

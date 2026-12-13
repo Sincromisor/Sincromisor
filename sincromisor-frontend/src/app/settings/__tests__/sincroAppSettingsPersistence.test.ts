@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { getActiveSincroAppController } from "../../controller/activeSincroAppController";
 import { SincroAppController } from "../../controller/sincroAppController";
 import { SincroAppSettingsModel } from "../../settings/sincroAppSettingsModel";
+import { defaultSincroAppSettingsSnapshot } from "../sincroAppSettingsDefaults";
 import {
     SincroAppSettingsPersistence,
     sincroSettingsStorageKey,
@@ -139,6 +140,25 @@ it("復元と利用不可通知では保存せず、利用者変更・URL優先�
     app.applySettings({ lgTargetY: 1.35 });
     expect(saved.load().lgTargetY).toBe(1.35);
 });
+
+it.each(["looking-glass-vrm", "vrm360"] as const)(
+    "%sで標準の構図を適用しても目元の奥行きを丸めない",
+    (page) => {
+        storage();
+        const saved = new SincroAppSettingsPersistence(page);
+        saved.save({ lgTargetZ: 0.2, lgTargetY: 1.35 });
+        const app = new SincroAppController();
+        app.restoreSettings(page, {}, {});
+        expect(app.getSettingsSnapshot()).toMatchObject({ lgTargetZ: 0.2, lgTargetY: 1.35 });
+        const { lgTargetY, lgTargetZ, lgTargetDiam } = defaultSincroAppSettingsSnapshot;
+        app.applySettings({ lgTargetY, lgTargetZ, lgTargetDiam });
+        expect(saved.load()).toMatchObject({
+            lgTargetY: 1.13,
+            lgTargetZ: 0.074,
+            lgTargetDiam: 1.09,
+        });
+    },
+);
 
 it("視線・姿勢の不正項目と観測値を除外し、通常強度とラジアン精度を保つ", () => {
     const local = storage();

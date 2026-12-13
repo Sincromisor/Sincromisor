@@ -24,6 +24,9 @@ const SIMPLE_VRM_AUTO_FRAMING_CAMERA = {
 // simple-vrm / vrm360 / Looking Glass で「通常閲覧時の視点」を揃える基準になる。
 export class VRMCamera {
     public readonly camera: PerspectiveCamera;
+    /** 多視点表示で首を向ける位置。指定のないフレームは通常カメラの位置を使う。 */
+    headTargetPosition?: Vector3;
+    private multiviewCamera?: PerspectiveCamera;
     private controls: OrbitControls;
     private readonly cameraFov: number;
     private readonly inputLayer: HTMLElement;
@@ -45,6 +48,12 @@ export class VRMCamera {
         this.controls = this.createOrbitControls();
         this.controls.update();
         this.applyPitchCompensation();
+    }
+
+    /** XR描画器による視点の書き戻しから通常プレビューのカメラを隔離する。 */
+    get lookingGlassCamera(): PerspectiveCamera {
+        this.multiviewCamera ??= this.camera.clone();
+        return this.multiviewCamera;
     }
 
     // renderer resize に追従して射影行列を更新する。

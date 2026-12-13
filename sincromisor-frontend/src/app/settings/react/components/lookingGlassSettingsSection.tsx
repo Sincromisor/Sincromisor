@@ -1,6 +1,9 @@
 import { settingHelp } from "../../../../features/settings/react/fields/settingsFields";
 import { SettingsButton } from "../../../../features/settings/react/primitives/settingsPrimitives";
-import { defaultSincroAppSettingsSnapshot } from "../../sincroAppSettingsDefaults";
+import {
+    defaultSincroAppSettingsSnapshot,
+    sincroAppNumericSettingConstraints,
+} from "../../sincroAppSettingsDefaults";
 import type { ApplySettingsFn, SincroAppSettingsSnapshot } from "../panelTypes";
 import { NumericSettingField } from "./numericSettingField";
 
@@ -173,27 +176,21 @@ function LookingGlassTargetSettingsFields({
                 label="注視する高さ"
                 help={settingHelp.lgTargetY}
                 value={settings.lgTargetY}
-                min={-2}
-                max={4}
-                step={0.05}
+                {...sincroAppNumericSettingConstraints.lgTargetY}
                 onChange={(value) => onApplySettings({ lgTargetY: value })}
             />
             <NumericSettingField
                 label="注視する奥行き"
                 help={settingHelp.lgTargetZ}
                 value={settings.lgTargetZ}
-                min={-1}
-                max={2}
-                step={0.05}
+                {...sincroAppNumericSettingConstraints.lgTargetZ}
                 onChange={(value) => onApplySettings({ lgTargetZ: value })}
             />
             <NumericSettingField
                 label="注視する範囲"
                 help={settingHelp.lgTargetDiam}
                 value={settings.lgTargetDiam}
-                min={0.1}
-                max={3}
-                step={0.05}
+                {...sincroAppNumericSettingConstraints.lgTargetDiam}
                 onChange={(value) => onApplySettings({ lgTargetDiam: value })}
             />
         </>
