@@ -72,8 +72,8 @@ describe("motion QA regression edge acceptance", () => {
 
     it("handles invalid sources, rejected fetchers, middle blank lines, and no-frame logs", async () => {
         const logText = createLogText("neutral-10s");
-        const withMiddleBlank = logText.replace("\n", "\n\n");
-        const manifestOnly = logText.split(/\r?\n/)[0];
+        const [manifestOnly, ...frames] = logText.split(/\r?\n/);
+        const withMiddleBlank = [manifestOnly, "", ...frames].join("\n");
 
         const invalidBoth = await manifest([
             { fixtureId: "neutral-10s", logText, logUrl: "/fixture.ndjson" },

@@ -62,6 +62,27 @@ func TestOperationalEndpointsAndDrainAdmission(t *testing.T) {
 	}
 }
 
+func TestCandidateResponseWithMetrics(t *testing.T) {
+	metrics := observability.NewRegistry()
+	sessions := &fakeSessions{candidateApplied: true}
+	server := newTestServer(t, sessions, "")
+	server.recorder = metrics
+	body := `{"session_id":"01K1AF2Y0H0000000000000000","offer_revision":1,"candidate":{"candidate":"candidate:<marker>","sdpMid":"<mid>"}}`
+	response := performRequest(server.Handler(), http.MethodPost, candidatePath, body)
+	if sessions.lastCandidate == nil || sessions.lastCandidate.Candidate != "candidate:<marker>" {
+		t.Fatal("candidate not delivered unchanged")
+	}
+	if response.Code != http.StatusOK || strings.TrimSpace(response.Body.String()) != `{"status":true}` ||
+		response.Header().Get("Content-Type") != "application/json" ||
+		response.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("unexpected candidate response: %d %v %q", response.Code, response.Header(), response.Body.String())
+	}
+	report := performRequest(metrics.Handler(), http.MethodGet, metricsPath, "")
+	if !strings.Contains(report.Body.String(), `sincro_rtc_signaling_requests_total{endpoint="candidate",status_class="2xx"} 1`) {
+		t.Fatalf("unexpected candidate metrics: %s", report.Body.String())
+	}
+}
+
 func TestMutationPanicClosesKnownSessionAndReturns500(t *testing.T) {
 	sessions := &panicSessions{panicUpdate: true}
 	metrics := observability.NewRegistry()

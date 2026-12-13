@@ -10,6 +10,7 @@ import (
 	"time"
 )
 
+// statusWriter は確定した応答をそのまま転送し、要求ごとの計測用に状態コードを保持する。
 type statusWriter struct {
 	http.ResponseWriter
 	status int
@@ -137,8 +138,10 @@ func (s *Server) withSessionMutation(sessionID string, mutate func()) {
 	mutate()
 }
 
+// writeJSON はエラーを含むAPI応答の形式を固定し、ブラウザーによる内容からの形式推測を防ぐ。
 func writeJSON(writer http.ResponseWriter, status int, payload any) {
 	writer.Header().Set("Content-Type", "application/json")
+	writer.Header().Set("X-Content-Type-Options", "nosniff")
 	writer.WriteHeader(status)
 	if err := json.NewEncoder(writer).Encode(payload); err != nil {
 		slog.Error("write json response failed", "reason", "response_write_error")

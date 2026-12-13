@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { mdCell } from "../lib.mjs";
 
 /**
  * genIndex.mjs の冪等性とルート横断索引（tasks/index.md）の構造・Prettier 互換性を担保する。
@@ -61,6 +62,10 @@ function run(args) {
 }
 
 describe("genIndex 冪等性とルート横断索引", () => {
+    test("セル内の縦線とバックスラッシュをすべて保ち、改行を空白にまとめる", () => {
+        assert.equal(mdCell(" a\\|b|c\\d\r\n\n次\r行 "), "a\\\\\\|b\\|c\\\\d 次 行");
+    });
+
     test("生成 → 再生成で tasks/index.md と各カテゴリ index.md の内容が一致し Prettier 互換である", () => {
         writeMeta(
             join(tmp, "tasks", "chore", "task-260101000000-open"),

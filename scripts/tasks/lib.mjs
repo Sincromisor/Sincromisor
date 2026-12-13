@@ -396,9 +396,9 @@ export function sortByStatusThenId(a, b) {
 	return r !== 0 ? r : a.id.localeCompare(b.id);
 }
 
-/** マークダウンのテーブルセルで安全に使えるようパイプ等をエスケープ。 */
+/** 表の区切りを保つため、縦線とその直前にも現れるバックスラッシュを一度にエスケープする。 */
 export function mdCell(s) {
-	return s.replace(/\|/g, "\\|").replace(/\n+/g, " ").trim();
+	return s.replace(/[\\|]/g, "\\$&").replace(/[\r\n]+/g, " ").trim();
 }
 
 /** `from` ファイルから `to` ファイルへの POSIX 相対リンク（`./` 始まりを保証）。 */

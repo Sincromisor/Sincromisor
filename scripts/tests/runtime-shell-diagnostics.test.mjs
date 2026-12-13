@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import test from "node:test";
+
+// 起動元の作業ディレクトリにかかわらず、このテストと同じリポジトリのスクリプトを使う。
+const cwd = new URL("../../", import.meta.url);
 
 test("登録とS3署名確認の失敗を成功にせず秘密を出さない", () => {
 	const dir = mkdtempSync(join(tmpdir(), "runtime-shell-"));
@@ -28,13 +31,8 @@ test("登録とS3署名確認の失敗を成功にせず秘密を出さない", 
 		command("consul", "echo private-response-token; exit 7");
 		const registered = spawnSync(
 			"sh",
-			[
-				"-c",
-				'. "$1"; register_service fake',
-				"test",
-				resolve("Docker/common/service-register.sh"),
-			],
-			{ env, encoding: "utf8" },
+			["-c", ". ./Docker/common/service-register.sh && register_service fake"],
+			{ cwd, env, encoding: "utf8" },
 		);
 		assert.equal(registered.status, 7);
 		assert.deepEqual(
@@ -46,6 +44,7 @@ test("登録とS3署名確認の失敗を成功にせず秘密を出さない", 
 		command("weed", "cat; echo private-response-token; exit 0");
 		command("curl", "exit 22");
 		const bootstrap = spawnSync("sh", ["Docker/seaweedfs/s3-bootstrap.sh"], {
+			cwd,
 			env,
 			encoding: "utf8",
 		});
@@ -61,6 +60,7 @@ test("登録とS3署名確認の失敗を成功にせず秘密を出さない", 
 				"sh",
 				[`Docker/service-initializer/${file}`, "sh", "-c", "exit 0"],
 				{
+					cwd,
 					env: { ...env, [variable]: "private-secret-token" },
 					encoding: "utf8",
 				},
@@ -83,7 +83,7 @@ calls=0
 consul() { calls=$((calls + 1)); [ "$calls" -ne 5 ] || return 7; }
 date() { echo $((calls * 150)); }
 for step in 1 2 3 4 5 6; do register_service fake || [ "$?" = 7 ] || exit 1; done
-[ "$calls" = 6 ]`], { encoding: "utf8" });
+[ "$calls" = 6 ]`], { cwd, encoding: "utf8" });
 	assert.equal(result.status, 0, result.stderr);
 	const rows = result.stdout.trim().split("\n").map(JSON.parse);
 	assert.deepEqual(rows.map(row=>row.outcome), ["success","summary","failed","recovered"]);
@@ -101,7 +101,7 @@ replace_template_vars() { :; }
 consul() { echo "$2" >&3; }
 exec 3>&2
 register_service fixture
-monitor_ip_and_reregister redis 6379 fixture 1`], { encoding: "utf8" });
+monitor_ip_and_reregister redis 6379 fixture 1`], { cwd, encoding: "utf8" });
 	assert.equal(result.status, 0);
 	assert.deepEqual(result.stderr.trim().split("\n"),["register","register","register","deregister","register"]);
 	const rows=result.stdout.trim().split("\n").map(JSON.parse);

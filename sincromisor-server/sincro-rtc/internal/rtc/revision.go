@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"hash"
 	"sync"
 
 	"github.com/google/uuid"
@@ -202,7 +203,7 @@ func (r *revisionState) addCandidate(
 	return false, nil
 }
 
-// candidateHash はwire tupleを曖昧な区切りのないSHA-256入力へ変換する。
+// candidateHash は候補の重複判定に使う。値の有無と長さも含め、フィールドの境界を区別する。
 func candidateHash(candidate *Candidate) [sha256.Size]byte {
 	hash := sha256.New()
 	if candidate == nil {
@@ -225,22 +226,18 @@ func candidateHash(candidate *Candidate) [sha256.Size]byte {
 	return result
 }
 
-type candidateHashWriter interface {
-	Write([]byte) (int, error)
-}
-
-func writeOptionalCandidateField(hash candidateHashWriter, value *string) {
+func writeOptionalCandidateField(h hash.Hash, value *string) {
 	if value == nil {
-		hash.Write([]byte{0})
+		h.Write([]byte{0})
 		return
 	}
-	hash.Write([]byte{1})
-	writeCandidateField(hash, []byte(*value))
+	h.Write([]byte{1})
+	writeCandidateField(h, []byte(*value))
 }
 
-func writeCandidateField(hash candidateHashWriter, value []byte) {
+func writeCandidateField(h hash.Hash, value []byte) {
 	var length [8]byte
 	binary.BigEndian.PutUint64(length[:], uint64(len(value))+1)
-	hash.Write(length[:])
-	hash.Write(value)
+	h.Write(length[:])
+	h.Write(value)
 }
