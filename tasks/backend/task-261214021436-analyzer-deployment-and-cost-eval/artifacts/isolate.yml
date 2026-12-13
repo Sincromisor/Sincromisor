@@ -1,0 +1,12 @@
+# 測定専用プロジェクトでは外部へのポート公開を止める。
+services:
+    agent-server:
+        ports: !reset []
+    sincro-frontend:
+        ports: !reset []
+    sincro-rtc:
+        ports: !reset []
+    victoria-logs:
+        ports: !reset []
+    sincro-voicevox:
+        ports: ["127.0.0.1:18082:50021"]
