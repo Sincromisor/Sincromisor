@@ -341,6 +341,13 @@ def test_real_mecari_model_analysis_and_boundaries(tmp_path: Path):
     assert paths is not None
     worker_bin, model_path = paths
 
+    empty = tmp_path / "empty.bin"
+    empty.touch()
+    with pytest.raises(MecariModelLoadError):
+        MecariRuntime(
+            worker_binary=worker_bin, model_path=empty, verify_model_sha256=False
+        ).start()
+
     # FlatBuffers識別子位置(offset 4)にMJLLを持つ破損モデルおよび途中で切れた実モデルを
     # 実バイナリの構造検証で異常終了なく拒否できることを確認する。
     corrupt_model = tmp_path / "corrupt.bin"
@@ -370,6 +377,15 @@ def test_real_mecari_model_analysis_and_boundaries(tmp_path: Path):
         pid = runtime.worker_pid
         assert pid is not None
 
+        # 同じファイルを参照する読取専用のプライベートマッピングを確認する。
+        maps = Path(f"/proc/{pid}/maps")
+        if maps.exists():
+            assert any(
+                line.endswith(f" {model_path.resolve()}") and line.split()[1] == "r--p"
+                for line in maps.read_text().splitlines()
+            )
+
+        _check_original_ranges(runtime)
         # 1. 「東京へ行きますか？」: 原文対応、発音、句開始、モーラ核位置、末尾休止を確認する。
         tokyo = runtime.analyze("東京へ行きますか？")
         assert tokyo.has_speech_moras
@@ -447,3 +463,30 @@ def test_real_mecari_model_analysis_and_boundaries(tmp_path: Path):
         assert [r.input_text for r in batch_results] == batch
         assert all(r.has_speech_moras for r in batch_results)
         assert runtime.worker_pid == pid
+
+
+def _check_original_ranges(runtime: MecariRuntime) -> None:
+    """展開文字を複数ノードに分けても原文範囲と空白を重複・欠落させない。"""
+    text = "　㈱ Ｇｏｏｇｌｅ ½ ｱｲｳ　"
+    result = runtime.analyze(text)
+    assert result.normalized_text == "(株) Google ½ アイウ"
+    assert result.trailing_whitespace == "　"
+    symbol, word, fraction, *_ = result.tokens
+    assert (symbol.surface, symbol.normalized_surface) == ("㈱", "(株)")
+    assert [p.pronunciation for p in symbol.pron_parts] == ["∅", "かぶ", "sil-s"]
+    assert word.pron_parts[0].is_foreign_script
+    assert not any(p.is_foreign_script for p in fraction.pron_parts)
+    assert (
+        "".join(t.leading_whitespace + t.surface for t in result.tokens)
+        + result.trailing_whitespace
+        == text
+    )
+    for token in result.tokens:
+        assert (
+            text.encode()[token.orig_byte_begin : token.orig_byte_end]
+            == token.surface.encode()
+        )
+        assert (
+            result.normalized_text.encode()[token.norm_byte_begin : token.norm_byte_end]
+            == token.normalized_surface.encode()
+        )

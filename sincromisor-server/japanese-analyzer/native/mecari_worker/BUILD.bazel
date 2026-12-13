@@ -4,6 +4,8 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
+load("//mecari/bazel:icu_wasm_data.bzl", "build_icu_wasm_data")
+
 package(default_visibility = ["//visibility:private"])
 
 cc_library(
@@ -11,7 +13,6 @@ cc_library(
     srcs = ["model_loader.cc"],
     hdrs = ["model_loader.h"],
     deps = [
-        "//mecari:filesystem",
         "//mecari:japanese_analyzer_linear",
         "//mecari:japanese_analyzer_linear_resources",
         "//mecari:japanese_feature_extractor_cc_fbs",
@@ -20,6 +21,7 @@ cc_library(
         "//mecari:japanese_model_linear_cc_fbs",
         "//mecari:pron_type",
         "//mecari/pitch_accent:japanese_accent_feature_extractor_cc_fbs",
+        "@abseil-cpp//absl/cleanup",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
@@ -40,13 +42,12 @@ cc_library(
         "//mecari:japanese_node_mecari",
         "//mecari:special_prons",
         "//mecari:util",
-        "//mecari/web_demo:mecari_web_demo_core",
+        "//mecari:japanese_util",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:status_macros",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",
         "@abseil-cpp//absl/strings:string_view",
-        "@abseil-cpp//absl/types:span",
         "@icu//icu4c/source/common:platform",
     ],
 )
@@ -63,15 +64,23 @@ cc_library(
     ],
 )
 
+# 上流のデータ生成規則だけを利用し、単体実行に必要なICUデータを組み込む。
+build_icu_wasm_data(
+    name = "icu_data",
+    out = "icu_data.h",
+    icu_deps = ["@icu//icu4c/source/common:platform"],
+)
+
 cc_binary(
     name = "mecari_worker",
-    srcs = ["mecari_worker_main.cc"],
+    srcs = ["mecari_worker_main.cc", ":icu_data.h"],
     visibility = ["//visibility:public"],
     deps = [
         ":mecari_analyzer",
         ":model_loader",
         ":worker_protocol",
-        "//mecari/web_demo:wasm_icu_init",
+        "@icu//icu4c/source/common:platform",
+        "@xz//:lzma",
         "@abseil-cpp//absl/status",
         "@abseil-cpp//absl/status:statusor",
         "@abseil-cpp//absl/strings",

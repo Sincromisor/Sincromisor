@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 54 件）
+## タスク一覧（自動生成 / 全 55 件）
 
-### done（完了） — 54 件
+### done（完了） — 55 件
 
 | タスク                                                                                                                         | タイトル                                                               | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -62,5 +62,6 @@
 | [task-261214014945-analyzer-remaining-fraction](./task-261214014945-analyzer-remaining-fraction/task.md)                       | 残量の変化を表す分数を日付と誤読しないようにする                       | ✅ PASS | `task-261213154441-japanese-analyzer-mecari`                                         |
 | [task-261214021428-mecari-kana-and-normalizer-fix](./task-261214021428-mecari-kana-and-normalizer-fix/task.md)                 | Mecariの句分断・平板無声化・前処理誤置換を修正する                     | ✅ PASS | —                                                                                    |
 | [task-261214021428-standard-analyzer-preprocess](./task-261214021428-standard-analyzer-preprocess/task.md)                     | VOICEVOX標準解析で辞書と前処理規則を比較・適用できるようにする         | ✅ PASS | —                                                                                    |
+| [task-261214021429-mecari-worker-core-and-mmap](./task-261214021429-mecari-worker-core-and-mmap/task.md)                       | Mecariワーカーのweb_demo依存を除去しmmap読込みと並列性を整理する       | ✅ PASS | —                                                                                    |
 
 <!-- AUTOGEN:tasks END -->

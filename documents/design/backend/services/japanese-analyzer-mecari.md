@@ -14,7 +14,7 @@
     - `sincromisor-server/assets/3rd_party/mecari/` のライセンス・帰属表記
 - 非対象
     - Mecari出力からVOICEVOXクエリへの変換・辞書適用・標準解析への代替統合（[JapaneseAnalyzer設計](japanese-analyzer.md) を参照）
-    - Docker Compose配備とConsul登録（後続タスクで実装）
+    - [Docker Compose配備](../../infrastructure/compose.md#任意の日本語解析)と[Consul登録](../../infrastructure/consul.md#日本語解析の登録と探索)
 
 ## 採用した版・検証・帰属
 
@@ -35,13 +35,16 @@
 ## Python 3.14からの呼出し方式と並列実行方針
 
 - **採用方式: 専用C++20常駐ワーカー（`mecari_worker`）**
-    - ワーカーは責務ごとに4モジュールへ分割している: モデル読込み・FlatBuffer検証と整列バッファ所有（[model_loader.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/model_loader.h)）、UTF-8検証・発音分類・Mecari解析（[mecari_analyzer.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_analyzer.h)）、行単位フレーム解析とJSON直列化（[worker_protocol.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/worker_protocol.h)）、およびCLI引数解析・組込みICU初期化・入出力ループ（[mecari_worker_main.cc](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_worker_main.cc)）。
-    - 起動時に `EnsureIcuDataInitialized()` で組込みICUデータを初期化し、8バイト整列バッファ上で `flatbuffers::Verifier`・必須テーブルを検証してから `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` を1回だけ構築し、`status()` と `PronType::kProns` を確認する。
+    - ワーカーは責務ごとに4モジュールへ分割している: モデル読込み・FlatBuffer検証と読取専用マッピングの所有（[model_loader.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/model_loader.h)）、UTF-8検証・発音分類・Mecari解析（[mecari_analyzer.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_analyzer.h)）、行単位フレーム解析とJSON直列化（[worker_protocol.h](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/worker_protocol.h)）、およびCLI引数解析・組込みICU初期化・入出力ループ（[mecari_worker_main.cc](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_worker_main.cc)）。
+    - 上流の `//mecari/bazel:icu_wasm_data.bzl` で抽出したICUデータを組み込む。`InitializeIcu()` は起動時に一度だけXZを16バイト整列の静的領域（2 MiB）へ展開し、外部ファイル参照を無効化して登録する。データが収まらない場合は起動に失敗する。
+    - `MappedModel` が通常ファイルを `mmap`（`PROT_READ`、`MAP_PRIVATE`）による読取専用マッピングで保持する。大きさ、8バイト整列、識別子、FlatBuffer構造と必須テーブルを検査し、`JapaneseAnalyzerLinear<JapaneseLatticeMecari>` の状態と発音種別を確認する。ファイル記述子はマップ後に閉じ、領域は解析器の破棄後に `munmap` する。マップ中のファイルを直接上書き・切り詰めると参照時に異常終了し得るため、更新は別ファイルを検証してから置き換え、ワーカーを再起動する。
+    - `JapaneseLatticeMecari` の最良経路から発音部分とアクセントを取り出す。正規化した表記の先頭と最終バイトを `icu::Edits` で原文へ戻し、同じ文字から展開したノードを統合する。ノード間の空白と末尾空白は原文から保持する。トークン抽出とICU初期化のいずれも上流のデモに依存しない。
     - 要求は `<request_id>\t<base64_utf8_text>\n` で送り、応答は1行のJSON（`stdout` 即時flush）で受け取る。
     - `pybind11` / `ctypes` による同一プロセス実行ではなく常駐ワーカーを選んだ理由は、Mecariが `-fno-exceptions` かつ一部経路に `QCHECK` / `DCHECK` と `uint16_t` 発音長制約を持つためである。別プロセスへ分離することで、想定外の異常終了でもPythonプロセス全体を落とさず回収・再起動でき、Python 3.14のC-API依存や他サービスへの依存混入も防げる。
 - **並列実行方針**
     - Python側の [MecariRuntime](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/runtime.py) は単一常駐ワーカーの標準入出力パイプに対する送受信・応答検証・障害回収を `threading.Lock`（I/Oロック）で1トランザクションとして直列化し、複数スレッドからの同時呼出しでも行境界の混線や後続ワーカーの誤終了を防ぐ。
-    - 死活確認（`is_ready` / `worker_pid`）は別の軽量ロックで参照し、解析中もFastAPIのヘルスチェックをブロックしない。将来の負荷に応じてワーカープールへ拡張できる。
+    - 死活確認（`is_ready` / `worker_pid`）は別の軽量ロックで参照し、解析中もFastAPIのヘルスチェックをブロックしない。
+    - [短文8種類の測定](../../../../tasks/backend/task-261214021429-mecari-worker-core-and-mmap/task.md#並列要求)で、8並列時のロック待ちp95は約13.4 ms、解析全体のp95は約15.3 ms。会話用短文では単一ワーカーを維持する。処理中は1件であり、長文を含む場合や8並列を超える場合の待ち時間は保証しない。既定10秒の通信期限はロック取得後に始まり、ロック待ちには適用されない。
     - 上流C++の `JapaneseAnalyzerLinear::Analyze` / `PredictAccents` は `const` メソッドとして実装され公式CLIでも並列呼出しされているが、本サービスでの並列安全性はPython側の直列化によって保証する。
 
 ## 取得・ビルド・単体実行手順

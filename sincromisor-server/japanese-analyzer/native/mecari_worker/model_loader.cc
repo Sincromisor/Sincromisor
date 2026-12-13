@@ -2,21 +2,25 @@
 
 #include "sincromisor_worker/model_loader.h"
 
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <memory>
-#include <new>
 #include <string>
 #include <utility>
 
+#include "absl/cleanup/cleanup.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
+#include "flatbuffers/base.h"
 #include "flatbuffers/flatbuffer_builder.h"
 #include "flatbuffers/verifier.h"
-#include "mecari/filesystem.h"
 #include "mecari/japanese_analyzer_linear_resources.h"
 #include "mecari/japanese_feature_extractor.lite.fbs.h"
 #include "mecari/japanese_lattice_populator.lite.fbs.h"
@@ -64,7 +68,7 @@ absl::Status ValidateRequiredTables(
 }
 
 // 整列済みバッファの識別子・構造整合性・必須テーブルをまとめて検証する。
-absl::Status VerifyLinearAccentModelBuffer(const AlignedByteBuffer& buffer) {
+absl::Status VerifyLinearAccentModelBuffer(const MappedModel& buffer) {
   if (buffer.size() < kMinFlatBufferHeaderBytes) {
     return absl::InvalidArgumentError("Model FlatBuffer is too small.");
   }
@@ -94,19 +98,18 @@ absl::Status VerifyLinearAccentModelBuffer(const AlignedByteBuffer& buffer) {
 
 }  // namespace
 
-AlignedByteBuffer::AlignedByteBuffer(uint8_t* data, size_t size) noexcept
+MappedModel::MappedModel(uint8_t* data, size_t size) noexcept
     : data_(data), size_(size) {}
 
-AlignedByteBuffer::~AlignedByteBuffer() { Reset(); }
+MappedModel::~MappedModel() { Reset(); }
 
-AlignedByteBuffer::AlignedByteBuffer(AlignedByteBuffer&& other) noexcept
+MappedModel::MappedModel(MappedModel&& other) noexcept
     : data_(other.data_), size_(other.size_) {
   other.data_ = nullptr;
   other.size_ = 0;
 }
 
-AlignedByteBuffer& AlignedByteBuffer::operator=(
-    AlignedByteBuffer&& other) noexcept {
+MappedModel& MappedModel::operator=(MappedModel&& other) noexcept {
   if (this != &other) {
     Reset();
     data_ = other.data_;
@@ -117,54 +120,55 @@ AlignedByteBuffer& AlignedByteBuffer::operator=(
   return *this;
 }
 
-absl::StatusOr<AlignedByteBuffer> AlignedByteBuffer::CopyFrom(
-    absl::string_view bytes) {
-  const size_t alloc_size =
-      bytes.empty() ? kFlatBufferAlignmentBytes : bytes.size();
-  // -fno-exceptions ビルドでは std::nothrow を使い、確保失敗をStatusで返す。
-  void* raw = ::operator new(
-      alloc_size, std::align_val_t{kFlatBufferAlignmentBytes}, std::nothrow);
-  if (raw == nullptr) {
-    return absl::ResourceExhaustedError(
-        "Failed to allocate aligned buffer for Mecari model.");
+absl::StatusOr<MappedModel> MappedModel::Open(absl::string_view path) {
+  // 検証とマッピングには同じ記述子を使う。mmap後は記述子を閉じても
+  // マッピングが残るため、成功・失敗いずれもここで閉じる。
+  const int fd =
+      open(std::string(path).c_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+  if (fd < 0) {
+    return absl::NotFoundError("Cannot open Mecari model.");
   }
-  auto* data = static_cast<uint8_t*>(raw);
-  if (!bytes.empty()) {
-    std::memcpy(data, bytes.data(), bytes.size());
+  absl::Cleanup close_file = [fd] { close(fd); };
+  struct stat info{};
+  if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode) || info.st_size <= 0 ||
+      static_cast<uint64_t>(info.st_size) >= FLATBUFFERS_MAX_BUFFER_SIZE) {
+    return absl::InvalidArgumentError("Invalid Mecari model file or size.");
   }
-  return AlignedByteBuffer(data, bytes.size());
+
+  const size_t size = static_cast<size_t>(info.st_size);
+  void* address = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+  if (address == MAP_FAILED) {
+    return absl::ResourceExhaustedError("Cannot map Mecari model.");
+  }
+  MappedModel model(static_cast<uint8_t*>(address), size);
+  // FlatBuffersが要求する整列を、型付きポインタに変換する前に確認する。
+  if (reinterpret_cast<uintptr_t>(address) % kFlatBufferAlignmentBytes != 0) {
+    return absl::InvalidArgumentError("Misaligned Mecari model.");
+  }
+  return model;
 }
 
-void AlignedByteBuffer::Reset() noexcept {
+void MappedModel::Reset() noexcept {
   if (data_ != nullptr) {
-    ::operator delete(data_, std::align_val_t{kFlatBufferAlignmentBytes});
+    munmap(data_, size_);
     data_ = nullptr;
     size_ = 0;
   }
 }
 
-LoadedMecariModel::LoadedMecariModel(AlignedByteBuffer buf,
+LoadedMecariModel::LoadedMecariModel(MappedModel buf,
                                      LinearAnalyzer loaded_analyzer)
     : buffer(std::move(buf)), analyzer(std::move(loaded_analyzer)) {}
 
 absl::StatusOr<std::unique_ptr<LoadedMecariModel>> LoadPronsPitchModel(
     absl::string_view model_path) {
-  std::string raw_bytes;
-  ABSL_RETURN_IF_ERROR(
-      mecari::filesystem::GetContents(model_path, &raw_bytes, true));
-
-  ABSL_ASSIGN_OR_RETURN(AlignedByteBuffer aligned_buf,
-                        AlignedByteBuffer::CopyFrom(raw_bytes));
-  // 読込み直後の生バッファを解放し、常駐メモリを1コピー分（約29 MiB）に抑える。
-  raw_bytes.clear();
-  raw_bytes.shrink_to_fit();
-
-  ABSL_RETURN_IF_ERROR(VerifyLinearAccentModelBuffer(aligned_buf));
+  ABSL_ASSIGN_OR_RETURN(MappedModel mapping, MappedModel::Open(model_path));
+  ABSL_RETURN_IF_ERROR(VerifyLinearAccentModelBuffer(mapping));
 
   ABSL_ASSIGN_OR_RETURN(
       mecari::OwnedJapaneseAnalyzerLinearResources resources,
       mecari::OwnedJapaneseAnalyzerLinearResources::BuildFromRoot(
-          aligned_buf.data()));
+          mapping.data()));
   LinearAnalyzer analyzer(std::move(resources));
   ABSL_RETURN_IF_ERROR(analyzer.status());
   if (analyzer.pron_type() != mecari::PronType::kProns) {
@@ -172,7 +176,7 @@ absl::StatusOr<std::unique_ptr<LoadedMecariModel>> LoadPronsPitchModel(
         "Expected a Mecari prons+pitch model (PronType::kProns).");
   }
 
-  return std::make_unique<LoadedMecariModel>(std::move(aligned_buf),
+  return std::make_unique<LoadedMecariModel>(std::move(mapping),
                                              std::move(analyzer));
 }
 
