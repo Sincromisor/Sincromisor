@@ -8,13 +8,14 @@ from threading import Event
 from time import perf_counter
 
 import boto3
+import requests
 from botocore.client import BaseClient
 from botocore.exceptions import BotoCoreError, ClientError
 from botocore.response import StreamingBody
 from redis import Redis
 from redis.backoff import NoBackoff
 from redis.retry import Retry
-from sincro_config import SincromisorLoggerConfig
+from sincro_config import ServiceDiscoveryReferrer, SincromisorLoggerConfig
 from sincro_config.runtime_diagnostics import failure_fields
 from sincro_models import (
     VoiceSynthesizerChunk,
@@ -23,6 +24,7 @@ from sincro_models import (
     VoiceVoxQuery,
 )
 from voice_synthesizer.analysis_cache import AnalysisCache, cache_request
+from voice_synthesizer.analyzer_client import AnalyzerClient, AnalyzerError
 from voice_synthesizer.cache_writer import S3_CONFIG, VoiceCacheWriter
 from voice_synthesizer.stream_logging import stream_log
 from voice_synthesizer.voice_stream import StreamContext, stream_voice
@@ -32,6 +34,8 @@ from .VoiceSynthesizer import VoiceSynthesizer
 
 class VoiceCacheManager:
     """Redis、S3、実生成の順に音声を得て、本文の記録を一つの境界で制御する。"""
+
+    analyzer: AnalyzerClient | None = None
 
     class VoiceSynthesizerServerException(Exception):
         """生成失敗を呼出元へ通知する。原因の値はログへ文字列化しない。"""
@@ -48,6 +52,7 @@ class VoiceCacheManager:
         s3_secret_key: str,
         *,
         cache_writer: VoiceCacheWriter,
+        analyzer_referrer: ServiceDiscoveryReferrer | None = None,
     ) -> None:
         """接続ごとのキャッシュクライアントと独立した生成ログ設定を準備する。"""
         self.cache_writer = cache_writer
@@ -74,9 +79,16 @@ class VoiceCacheManager:
             )
             resources.callback(self.s3_client.close)
             self.bucket_name: str = "voice-synthesizer"
+            if analyzer_referrer is not None:
+                session = requests.Session()
+                resources.callback(session.close)
+                self.analyzer = AnalyzerClient(
+                    analyzer_referrer, session, VoiceSynthesizer.HTTP_TIMEOUT
+                )
             self.vsynth: VoiceSynthesizer = VoiceSynthesizer(
                 host=voicevox_host,
                 port=voicevox_port,
+                analyzer=self.analyzer,
             )
             resources.callback(self.vsynth.close)
             self._resources = resources.pop_all()
@@ -92,6 +104,7 @@ class VoiceCacheManager:
         session_id: str | None = None,
         sequence_id: int | None = None,
         analysis: AnalysisCache | None = None,
+        cancelled: Event | None = None,
     ) -> VoiceSynthesizerResult:
         """取得順序を維持し、保存を予約して取得元と実際の生成条件を記録する。
 
@@ -115,7 +128,7 @@ class VoiceCacheManager:
                     ),
                 }
             )
-        context = StreamContext(0, Event(), ids, analysis=analysis)
+        context = StreamContext(0, cancelled or Event(), ids, analysis=analysis)
         try:
             result = self._load_or_generate(vs_request, context)
         except Exception as error:
@@ -132,9 +145,11 @@ class VoiceCacheManager:
                 "peer": "voicevox" if source == "generated" else source,
                 **failure_fields(cause),
             }
-            if isinstance(cause, self.vsynth.ProtocolError):
+            if isinstance(cause, AnalyzerError):
+                failure["peer"] = "japanese_analyzer"
+            if isinstance(cause, (self.vsynth.ProtocolError, AnalyzerError)):
                 failure["http_status"] = cause.status_code
-            self.logger.exception(failure)
+            self.logger.error(failure)
             raise
         source = context.cache_source
         if self.log_synthesis:
@@ -169,6 +184,8 @@ class VoiceCacheManager:
         self, request: VoiceSynthesizerRequest, context: StreamContext
     ) -> VoiceSynthesizerResult:
         """完全音声も逐次と同じ条件で参照し、S3命中時は同じキーへ昇格する。"""
+        if self.analyzer is not None:
+            context.analysis = self.analyzer.prepare(context.cancelled, context.ids)
         analysis = context.analysis
         key_request = cache_request(request, analysis, streaming=False)
         if key_request is not None:
@@ -179,7 +196,10 @@ class VoiceCacheManager:
                 return cached
         try:
             result = self.vsynth.generate(
-                vs_request=request, diagnostic_ids=context.ids
+                vs_request=request,
+                diagnostic_ids=context.ids,
+                analysis=analysis,
+                cancelled=context.cancelled,
             )
         except Exception as error:
             raise self.VoiceSynthesizerServerException from error
@@ -192,6 +212,8 @@ class VoiceCacheManager:
     ) -> Iterator[VoiceSynthesizerChunk]:
         """通常会話用の逐次PCMを返す。呼出元がiteratorと進行中の読取りを回収する。"""
         with stream_log(self, request, context):
+            if self.analyzer is not None:
+                context.analysis = self.analyzer.prepare(context.cancelled, context.ids)
             yield from stream_voice(self, request, context)
 
     def load_cached_voice(

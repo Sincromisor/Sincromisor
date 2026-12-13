@@ -1,9 +1,15 @@
+"""音声合成プロセスの環境変数とCLI引数を検証する。"""
+
 from argparse import ArgumentParser
+from typing import Literal
 
 from sincro_config import SincromisorArgumentParser
 
 
 class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
+    """解析先だけを選択し、モデルや辞書の設定は解析サービスに任せる。"""
+
+    query_source: Literal["direct", "japanese_analyzer"] = "direct"
     host: str
     port: int
     public_bind_host: str
@@ -14,7 +20,15 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
 
     @classmethod
     def set_args(cls, parser: ArgumentParser) -> None:
+        """既存環境では解析サービスを探索せず、直接接続を保つ。"""
         super().set_args(parser=parser)
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--query-source",
+            env_name="SINCRO_SYNTHESIZER_QUERY_SOURCE",
+            default="direct",
+            help="Query source (direct or japanese_analyzer)",
+        )
 
         default_bind_port: int = 8005
 
@@ -73,5 +87,3 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
             default=None,
             help="S3 secret key(default: None)",
         )
-
-        return

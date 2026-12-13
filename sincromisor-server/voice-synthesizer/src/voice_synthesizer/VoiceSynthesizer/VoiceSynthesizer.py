@@ -16,6 +16,12 @@ from sincro_models import (
     VoiceVoxQuery,
 )
 from sincro_models.audio_encoder import encode_audio
+from voice_synthesizer.analysis_cache import AnalysisCache
+from voice_synthesizer.analyzer_client import (
+    AnalyzerClient,
+    AnalyzerError,
+    check_cancelled,
+)
 from voice_synthesizer.mora_timing import build_mora_queue
 from voice_synthesizer.wav_stream import iter_pcm
 
@@ -25,14 +31,21 @@ from .VoiceVox import VoiceVox
 class VoiceSynthesizer(VoiceVox):
     """VOICEVOXの生成結果を音声とモーラ時刻へ整え、指定形式へ変換する。"""
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 50021) -> None:
+    def __init__(
+        self,
+        host: str = "127.0.0.1",
+        port: int = 50021,
+        *,
+        analyzer: AnalyzerClient | None = None,
+    ) -> None:
         """共有HTTP処理へ接続先を渡す。初期化時には通信しない。"""
         super().__init__(host=host, port=port)
-        self.host: str = host
-        self.port: int = port
+        self.analyzer = analyzer
 
     @contextmanager
-    def __operation(self, stage: str, ids: dict[str, object]) -> Generator[None]:
+    def __operation(
+        self, stage: str, ids: dict[str, object]
+    ) -> Generator[dict[str, object]]:
         """生成の一段階を計測する。失敗原因は値を文字列化せず、例外をそのまま返す。"""
         started = perf_counter()
         fields: dict[str, object] = {
@@ -42,10 +55,10 @@ class VoiceSynthesizer(VoiceVox):
             "outcome": "success",
         }
         try:
-            yield
+            yield fields
         except (Exception, GeneratorExit) as error:
             fields.update(failure_fields(error), outcome="failed")
-            if isinstance(error, self.ProtocolError):
+            if isinstance(error, (self.ProtocolError, AnalyzerError)):
                 fields.update(http_status=error.status_code, reason="http_failure")
             raise
         finally:
@@ -55,23 +68,51 @@ class VoiceSynthesizer(VoiceVox):
                 fields,
             )
 
+    def _query(
+        self,
+        request: VoiceSynthesizerRequest,
+        cancelled: Event,
+        ids: dict[str, object],
+        analysis: AnalysisCache | None,
+    ) -> VoiceVoxQuery:
+        """両経路の未命中時に一度だけ原文を送り、取得元にかかわらず会話用の長さへ揃える。"""
+        with self.__operation("audio_query", ids) as fields:
+            check_cancelled(cancelled)
+            query = None
+            if self.analyzer is not None:
+                fields.update(
+                    peer="japanese_analyzer", query_source="japanese_analyzer"
+                )
+                if analysis is None:
+                    analysis = self.analyzer.prepare(cancelled, ids)
+                check_cancelled(cancelled)
+                query = self.analyzer.query(request, analysis, ids)
+            fields["fallback"] = analysis.fallback if analysis else False
+            if query is None:
+                check_cancelled(cancelled)
+                fields.update(peer="voicevox", query_source="direct")
+                query = self.audio_query(
+                    text=request.message, style_id=request.style_id
+                )
+            check_cancelled(cancelled)
+            query.prePhonemeLength = request.pre_phoneme_length
+            query.postPhonemeLength = request.post_phoneme_length
+            return self.query_filter(query)
+
     def generate(
         self,
         vs_request: VoiceSynthesizerRequest,
         *,
         diagnostic_ids: dict[str, object] | None = None,
+        analysis: AnalysisCache | None = None,
+        cancelled: Event | None = None,
     ) -> VoiceSynthesizerResult:
         """クエリ、WAVと時刻、変換の順に生成する。診断IDは音声・保存形式へ含めない。"""
         ids = diagnostic_ids or {"speech_id": vs_request.speech_id}
-        with self.__operation("audio_query", ids):
-            query: VoiceVoxQuery = self.audio_query(
-                text=vs_request.message,
-                style_id=vs_request.style_id,
-            )
-            query.prePhonemeLength = vs_request.pre_phoneme_length
-            query.postPhonemeLength = vs_request.post_phoneme_length
-            query = self.query_filter(query)
+        cancelled = cancelled or Event()
+        query = self._query(vs_request, cancelled, ids, analysis)
         with self.__operation("synthesis", ids):
+            check_cancelled(cancelled)
             wav: bytes = self.query_synthesis(query, style_id=vs_request.style_id)
             mora_list: list[VoiceSynthesizerMora] = build_mora_queue(query)
             sp_time: float = self.__wav_speaking_time(wav)
@@ -99,18 +140,14 @@ class VoiceSynthesizer(VoiceVox):
         request: VoiceSynthesizerRequest,
         cancelled: Event,
         ids: dict[str, object],
+        analysis: AnalysisCache | None = None,
     ) -> Generator[tuple[VoiceVoxQuery, bytes]]:
         """48kHz monoの区間を返し、全WAV検証後の時刻だけを安全な診断へ残す。"""
-        with self.__operation("audio_query", ids):
-            query = self.audio_query(request.message, request.style_id)
-            query.prePhonemeLength = request.pre_phoneme_length
-            query.postPhonemeLength = request.post_phoneme_length
-            query.outputSamplingRate = 48_000
-            query.outputStereo = False
-            query = self.query_filter(query)
-        if cancelled.is_set():
-            raise InterruptedError("Synthesis cancelled")
+        query = self._query(request, cancelled, ids, analysis)
+        query.outputSamplingRate = 48_000
+        query.outputStereo = False
         with self.__operation("streaming_synthesis", ids):
+            check_cancelled(cancelled)
             parts = self.query_synthesis_stream(query, request.style_id, cancelled)
             try:
                 for pcm in iter_pcm(parts):

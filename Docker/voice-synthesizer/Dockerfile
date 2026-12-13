@@ -129,5 +129,7 @@ RUN --mount=type=cache,id=sincro-uv-cpu,target=${SINCRO_USER_DIR}/.cache/uv,uid=
 
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server
 
+ENV SINCRO_SYNTHESIZER_QUERY_SOURCE=direct
+
 # 起動時は対象グループを含む導入済み環境をそのまま使う。
 CMD ["uv", "run", "--no-sync", "voice-synthesizer/VoiceSynthesizerProcess.py"]

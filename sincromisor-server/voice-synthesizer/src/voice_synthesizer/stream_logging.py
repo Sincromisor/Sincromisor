@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from sincro_config.runtime_diagnostics import failure_fields
 from sincro_models import VoiceSynthesizerRequest
+from voice_synthesizer.analyzer_client import AnalyzerError
 from voice_synthesizer.voice_stream import StreamContext
 
 if TYPE_CHECKING:
@@ -34,6 +35,9 @@ def stream_log(
     try:
         yield
     except (Exception, GeneratorExit) as error:
+        peer = (
+            "voicevox" if context.cache_source == "generated" else context.cache_source
+        )
         manager.logger.log(
             logging.WARNING,
             {
@@ -45,9 +49,9 @@ def stream_log(
                 "duration_ms": (perf_counter() - started) * 1000,
                 "cache": context.cache_source,
                 "stage": "synthesis",
-                "peer": "voicevox"
-                if context.cache_source == "generated"
-                else context.cache_source,
+                "peer": "japanese_analyzer"
+                if isinstance(error, AnalyzerError)
+                else peer,
                 **failure_fields(error),
             },
         )

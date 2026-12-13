@@ -37,7 +37,7 @@ READMEは起動と利用できる機能を案内し、内部のモデル形式�
 [日本語解析サービス](../backend/services/japanese-analyzer.md)は `analyzer` でのみ起動する。
 既定の `full,chat` や `backend` には含めない。併用する場合は `.env` の `COMPOSE_PROFILES` に `,analyzer` を追記する。
 単独の検証では以下のようにConsulサーバー、合成用エージェント、VOICEVOXと解析サービスだけを選べる。
-ホストに解析ポートは公開しない。VoiceSynthesizerの接続先は変わらない。
+ホストに解析ポートは公開しない。プロファイルの追加だけではVoiceSynthesizerの取得先は変わらない。
 
 標準解析は `SINCRO_ANALYZER_MODE=voicevox`（既定）でモデル不要。
 先に空の保存先を用意すると、後から同じユーザーでモデルを配置できる。
@@ -65,7 +65,9 @@ docker compose --profile analyzer up -d --no-deps --build --force-recreate --wai
 設定・辞書の変更後も再作成し、上記の疎通例で版と代替ヘッダーを確認する。
 モデル未準備時の503は失敗扱いで、起動猶予は読込み上限30秒を含む40秒。
 ワーカー停止後に正常な候補から外れたままなら、資材を確認して `docker compose --profile analyzer restart japanese-analyzer` で復旧する。
-解析だけを外すときは `docker compose --profile analyzer stop japanese-analyzer` で[登録解除](consul.md#日本語解析の登録と探索)を確認し、プロファイルから `analyzer` を外す。
+会話に使う場合は `backend` または `full` と併用し、解析の疎通後に `.env` で [クエリ取得先](../backend/services/voice-synthesizer.md#クエリ取得先の選択)を `SINCRO_SYNTHESIZER_QUERY_SOURCE=japanese_analyzer` にする。
+会話の終了を待ち、`docker compose up -d --no-deps --build --wait voice-synthesizer` で反映する。解析は任意なので起動依存に含めない。
+解析だけを外すときは取得先を `direct` に戻し同様に反映する。続いて `docker compose --profile analyzer stop japanese-analyzer` で[登録解除](consul.md#日本語解析の登録と探索)を確認し、プロファイルから `analyzer` を外す。
 
 ## 認識器の配置
 

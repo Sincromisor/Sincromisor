@@ -5,6 +5,7 @@ import logging
 from threading import Event
 
 from fastapi import WebSocket
+from sincro_config import ServiceDiscoveryReferrer
 from sincro_config.runtime_diagnostics import failure_fields
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from sincro_models import (
@@ -34,6 +35,7 @@ class VoiceSynthesizerWorker:
         s3_secret_key: str,
         *,
         cache_writer: VoiceCacheWriter,
+        analyzer_referrer: ServiceDiscoveryReferrer | None = None,
     ) -> None:
         """接続ごとの音声キャッシュと話者スタイルを準備する。"""
         self.__vvox: VoiceCacheManager = VoiceCacheManager(
@@ -46,6 +48,7 @@ class VoiceSynthesizerWorker:
             s3_access_key=s3_access_key,
             s3_secret_key=s3_secret_key,
             cache_writer=cache_writer,
+            analyzer_referrer=analyzer_referrer,
         )
         self.__voicevox_style_id: int = voicevox_style_id
 

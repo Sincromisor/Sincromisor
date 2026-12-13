@@ -41,7 +41,7 @@ Sincromisor公開元を示す `org.opencontainers.image.revision`とは区別す
 `/streaming_synthesis`は固定長の `segment_length`と、段階拡大用の任意の `max_segment_length`を提供する。
 会話では `segment_length=0.43`、`max_segment_length=2.4`を指定し、0.43→0.86→1.72→2.4秒に拡大する。
 先頭は採用Engineの40フレームで、24→48kHz再サンプリング後に19,920サンプルとなる。44byteのWAVヘッダーと9,600byteのHTTP読取、100msのPCM区間化を通しても、次の生成区間を待たず300ms分を転送できる。0.3秒指定では28フレームから13,280サンプルとなり、このHTTP経路で先に転送できるのは100msだけである。
-通常の会話では `/audio_query`から得たクエリを48kHzモノラルへ設定し、`/streaming_synthesis`を段階拡大で受信する。
+通常の会話では[選択した取得先](#クエリ取得先の選択)から得たクエリを48kHzモノラルへ設定し、`/streaming_synthesis`を段階拡大で受信する。
 WAVの形式・宣言サイズ・受信サイズを検証し、生PCMを区間ごとにWebSocketへ送る。全体のOpus変換・保存を待たず、
 Goが順次バッファへ載せて20msごとにOpus符号化する。区間モデルは [音声パイプライン契約](../../contracts/audio-pipeline-websocket.md#合成音声の区間転送) を正本とする。
 完全音声を要求する既存の `get_voice`と `/synthesis`による生成も、キャッシュ・診断用の経路として保持する。
@@ -111,11 +111,22 @@ VOICEVOXの中央ログの除去とDocker原本の扱いは[ログ設計](../../
 
 `voice_cache_operation`は読取（復号込み）または書込全体の`duration_ms`を持つ。Redis/S3の読取・復号・書込を区別し、キー不存在と権限拒否・接続失敗・破損を分ける。会話・発話IDを付け、キー・本文・音声・例外文字列は記録しない。S3読取の生成への代替、保存失敗時の継続、破損キャッシュの例外伝播は従来どおりとする。opusenc/fdkaacの非ゼロ終了・起動不能は共有 `audio_command_failure`で記録する。診断はstderrの先頭64 KiBを固定語彙へ置換し、原文を出さない。コマンドの実行回数や既存の出力取得方法は変えない。
 
+## クエリ取得先の選択
+
+`SINCRO_SYNTHESIZER_QUERY_SOURCE`（`--query-source`）の既定値は `direct`。VOICEVOXの `/audio_query` を使い、日本語解析サービスを探索しない。
+[任意の日本語解析](../../infrastructure/compose.md#任意の日本語解析)を起動して `japanese_analyzer` を指定すると、最初の同期読取りでConsulの正常な `JapaneseAnalyzer` 1件と [状態APIの方式・版](japanese-analyzer.md#版識別子と代替の識別)を解決する。
+同じ接続では参照版を再利用し、キャッシュ未命中時だけ原文と話者を送る。通常応答で版違いを検出したら次の要求で再探索する。命中だけが続く場合は変更を検出できないため、更新後すぐに新しい版を使うには再接続する。
+逐次・完全音声とも無音・休止長をここで揃え、合成は常にVOICEVOXへ直接送る。
+
+- 未登録、探索・状態取得失敗、クエリ取得時の接続不能・時間切れ・503では、その接続の残りを直接合成に切り替える。保存は省略し、次の接続で再探索する。
+- サービス内の代替結果はそのまま使う。4xx、502・504、その他の非200（503を除く）、不正なクエリは再送せず生成失敗とする。時間切れ時に先方で進行中の処理は取り消せない。
+- `synthesis_operation` の `stage=audio_query` に取得元 `query_source`（`direct` / `japanese_analyzer`）、代替有無 `fallback`（不明ならnull）、通信相手 `peer`（`voicevox` / `japanese_analyzer`）を記録する。直接接続への切替原因は `synthesis_query_fallback` の段階・原因・HTTP状態で追う。いずれも本文・カナ・URLを含めない。
+
 ## HTTP接続の所有と待機上限
 
-接続ごとのVoiceVoxがRequestsのSessionを所有し、連続要求で接続プールを再利用する。APIごとの応答はその場で解放し、WebSocket終了時にWorker、VoiceCacheManager、VoiceSynthesizerの順で終了を伝えてSessionを閉じる。Sessionは他のクライアント生成が成功した後、初期化の最後に作る。
+接続ごとのVoiceVoxがRequestsのSessionを所有し、連続要求で接続プールを再利用する。APIごとの応答はその場で解放し、WebSocket終了時にWorker、VoiceCacheManager、VoiceSynthesizerの順で終了を伝えてSessionを閉じる。解析を選択した場合は別のSessionを接続の `ExitStack` に登録する。初期化途中の失敗でも取得済みの資源を逆順に解放する。
 
-HTTPは接続5秒・読取り30秒とし、自動再試行は行わない。HTTP非成功は本文・URLを含めないProtocolErrorで伝え、タイムアウトは既存の生成失敗経路へ伝播する。
+両方とも接続5秒・読取り30秒で自動再試行しない。解析先のリダイレクトも追わない。クエリ取得後、直接接続への代替前、合成前に取消を確認する。VOICEVOX直接通信の非成功は本文・URLを含めないProtocolErrorで伝え、タイムアウトは既存の生成失敗経路へ伝播する。
 
 ## 逐次生成・キャッシュ・接続終了
 
@@ -143,9 +154,9 @@ Redis・S3とも `analyzer-v1/<ハッシュ>/` の下に逐次用キーまたは
 
 未命中ならクエリの取得側が同じ条件に実際の方式・版を `actual` として記録し、代替有無を `fallback` に設定する。
 参照版と一致し代替なしと確認できた音声だけを保存する。サービス内の標準代替、障害時の直接接続、版違い、応答情報不足は音声だけを返す。
-非同期保存には要求時に確定したキーを含む派生型を深くコピーして渡す。サービスへのHTTP接続と応答情報の設定は別途利用側で行う。
+非同期保存には要求時に確定したキーを含む派生型を深くコピーして渡す。
 
-ProcessはWorkerの終了後にcloseを呼び、合成用Session、S3、Redisを逆順に解放する。
+ProcessはWorkerの終了後にcloseを呼び、合成用Session、任意の解析用Session、S3、Redisを逆順に解放する。
 構築途中の失敗でも取得済みクライアントを閉じる。RedisとS3はいずれも接続5秒・読取30秒、自動再試行なしとし、
 完全音声経路の外部変換30秒上限を維持する。これらは処理全体の一律期限ではなく各I/Oの待機制限である。
 

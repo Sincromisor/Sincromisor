@@ -61,7 +61,9 @@ def stream_voice(
     source = (
         _cached_pcm(cached)
         if cached is not None
-        else manager.vsynth.generate_pcm(request, context.cancelled, context.ids)
+        else manager.vsynth.generate_pcm(
+            request, context.cancelled, context.ids, analysis
+        )
     )
     full_pcm = bytearray()
     sequence, offset = 0, 0

@@ -230,8 +230,10 @@ def test_cache_timeout_and_partial_initialization_cleanup(monkeypatch):
     s3.close.assert_called_once()
 
 
-@pytest.mark.parametrize("disconnect", [False, True])
-def test_real_worker_websocket_delayed_http_and_close(monkeypatch, disconnect):
+@pytest.mark.parametrize(
+    ("disconnect", "missing"), [(False, False), (True, False), (False, True)]
+)
+def test_real_worker_websocket_delayed_http_and_close(monkeypatch, disconnect, missing):
     async def run():
         started, release, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
         handlers = []
@@ -291,6 +293,9 @@ def test_real_worker_websocket_delayed_http_and_close(monkeypatch, disconnect):
                 "fixture",
                 "fixture",
                 cache_writer=cache_writer,
+                analyzer_referrer=Mock(get_random_worker=Mock(return_value=None))
+                if missing
+                else None,
             )
 
             async def send_bytes(pack):
@@ -344,7 +349,7 @@ def test_real_worker_websocket_delayed_http_and_close(monkeypatch, disconnect):
                     await ws.close()
                     await asyncio.wait_for(finished.wait(), 5)
                 assert cache_writer.submit_generated.call_count == (
-                    0 if disconnect else 1
+                    0 if disconnect or missing else 1
                 )
                 redis.close.assert_called_once()
                 s3.close.assert_called_once()

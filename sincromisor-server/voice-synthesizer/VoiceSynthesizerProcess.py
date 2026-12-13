@@ -147,6 +147,9 @@ class VoiceSynthesizerProcess:
                     s3_access_key=self.__args.s3_access_key,
                     s3_secret_key=self.__args.s3_secret_key,
                     cache_writer=cache_writer,
+                    analyzer_referrer=referrer
+                    if self.__args.query_source == "japanese_analyzer"
+                    else None,
                 )
                 await voice_synthesizer.communicate(ws=ws, diagnostic=diagnostic)
             except asyncio.CancelledError as error:
