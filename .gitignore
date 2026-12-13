@@ -39,6 +39,7 @@ samples
 volumes/consul-data
 volumes/sincro-cache
 volumes/llama-models
+volumes/mecari/
 volumes/proper-noun-dictionaries/
 # 廃止済みMinIOの保存データも誤って公開しない。
 volumes/minio

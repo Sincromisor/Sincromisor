@@ -126,3 +126,20 @@ def test_mecari_mode_arguments(monkeypatch):
     assert args.mecari_model == "/opt/mecari_prons_pitch.bin"
     assert args.proper_noun_dictionary == "/opt/proper_nouns.csv"
     assert args.normalization_rules is False
+
+
+def test_consul_registration_requires_public_host(monkeypatch):
+    """単体起動用の待受先を誤って他コンテナへ案内しない。"""
+    monkeypatch.setattr("sys.argv", ["JapaneseAnalyzerProcess.py"])
+    monkeypatch.setenv("SINCRO_CONSUL_AGENT_HOST", "consul-agent-synthesizer")
+    monkeypatch.delenv("SINCRO_ANALYZER_PUBLIC_BIND_HOST", raising=False)
+    with pytest.raises(ValidationError):
+        JapaneseAnalyzerProcessArgument.argparse()
+    monkeypatch.setenv("SINCRO_ANALYZER_PUBLIC_BIND_HOST", "japanese-analyzer")
+    monkeypatch.setenv("SINCRO_ANALYZER_PUBLIC_BIND_PORT", "8018")
+    args = JapaneseAnalyzerProcessArgument.argparse()
+    assert args.public_bind_host == "japanese-analyzer"
+    assert args.public_bind_port == 8018
+    monkeypatch.setenv("SINCRO_CONSUL_AGENT_PORT", "65536")
+    with pytest.raises(ValidationError):
+        JapaneseAnalyzerProcessArgument.argparse()

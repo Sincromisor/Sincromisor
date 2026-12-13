@@ -32,6 +32,41 @@ READMEは起動と利用できる機能を案内し、内部のモデル形式�
 対象を確認してから起動する。`COMPOSE_PROFILES`が空でプロファイルも指定しなければ、起動対象は0件となる。
 `--profile`と環境変数の併用時の選択範囲は、起動前に `config --services`で確認する。
 
+## 任意の日本語解析
+
+[日本語解析サービス](../backend/services/japanese-analyzer.md)は `analyzer` でのみ起動する。
+既定の `full,chat` や `backend` には含めない。併用する場合は `.env` の `COMPOSE_PROFILES` に `,analyzer` を追記する。
+単独の検証では以下のようにConsulサーバー、合成用エージェント、VOICEVOXと解析サービスだけを選べる。
+ホストに解析ポートは公開しない。VoiceSynthesizerの接続先は変わらない。
+
+標準解析は `SINCRO_ANALYZER_MODE=voicevox`（既定）でモデル不要。
+先に空の保存先を用意すると、後から同じユーザーでモデルを配置できる。
+
+```sh
+mkdir -p volumes/mecari volumes/proper-noun-dictionaries
+docker compose --profile analyzer config --quiet
+docker compose --profile analyzer config --services
+docker compose --profile analyzer up -d --wait
+docker compose --profile analyzer exec japanese-analyzer curl -fsS http://127.0.0.1:8008/api/v1/JapaneseAnalyzer/statuses
+docker compose --profile analyzer exec japanese-analyzer curl -fsi -H 'Content-Type: application/json' -d '{"text":"東京へ行きますか？","style_id":0}' http://127.0.0.1:8008/api/v1/JapaneseAnalyzer/voicevox/audio_query
+```
+
+Mecariへ切り替える場合はLinux amd64で[固定版の取得とビルド](../backend/services/japanese-analyzer-mecari.md)を行う。
+[保存先と権限](storage.md#日本語解析のモデルと辞書)を確認し、`.env` に `SINCRO_ANALYZER_MODE=mecari` を指定する。
+辞書は任意で、`SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY` にコンテナ内のCSVパスを指定する。数値・記号の調整は `SINCRO_ANALYZER_NORMALIZATION_RULES=false` で無効にできる。
+
+```sh
+uv run --no-config --group japanese-analyzer python -m japanese_analyzer.mecari.assets volumes/mecari
+bash sincromisor-server/japanese-analyzer/native/mecari_worker/build_worker.sh volumes/mecari
+docker compose --profile analyzer up -d --no-deps --build --force-recreate --wait japanese-analyzer
+```
+
+上の再作成コマンドは依存先が稼働済みの場合に使う。モデルやワーカーの更新前には解析サービスを停止し、版とハッシュを確認した資材を配置する。
+設定・辞書の変更後も再作成し、上記の疎通例で版と代替ヘッダーを確認する。
+モデル未準備時の503は失敗扱いで、起動猶予は読込み上限30秒を含む40秒。
+ワーカー停止後に正常な候補から外れたままなら、資材を確認して `docker compose --profile analyzer restart japanese-analyzer` で復旧する。
+解析だけを外すときは `docker compose --profile analyzer stop japanese-analyzer` で[登録解除](consul.md#日本語解析の登録と探索)を確認し、プロファイルから `analyzer` を外す。
+
 ## 認識器の配置
 
 `SINCRO_RECOGNIZER_LAYOUT`を起動対象、Goの新規・再接続先、提供する会話モード、bandogの監視対象に共通で使う。未指定時は`current`とする。

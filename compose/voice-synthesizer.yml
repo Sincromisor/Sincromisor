@@ -57,6 +57,7 @@ services:
         logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
         profiles:
             - full
+            - analyzer
             - backend
         image: ${SINCRO_REGISTRY_NAME}/voicevox:latest
         pull_policy: build
@@ -92,6 +93,7 @@ services:
         profiles:
             - full
             - backend
+            - analyzer
         image: hashicorp/consul:2.1.0
         command:
             [

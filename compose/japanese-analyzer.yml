@@ -1,0 +1,45 @@
+services:
+    japanese-analyzer:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles: [analyzer]
+        build:
+            context: ..
+            dockerfile: ./Docker/japanese-analyzer/Dockerfile
+        image: ${SINCRO_REGISTRY_NAME}/japanese-analyzer:latest
+        pull_policy: build
+        restart: unless-stopped
+        # Uvicornが停止後に再送するシグナルでもPythonの終了処理を通す。
+        stop_signal: SIGINT
+        networks: [sincromisor-net]
+        volumes:
+            - ../volumes/mecari:/opt/mecari:ro
+            - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro
+        environment:
+            SINCRO_ANALYZER_HOST: ${SINCRO_ANALYZER_HOST:-0.0.0.0}
+            SINCRO_ANALYZER_PORT: ${SINCRO_ANALYZER_PORT:-8008}
+            SINCRO_ANALYZER_PUBLIC_BIND_HOST: ${SINCRO_ANALYZER_PUBLIC_BIND_HOST:-japanese-analyzer}
+            SINCRO_ANALYZER_PUBLIC_BIND_PORT: ${SINCRO_ANALYZER_PUBLIC_BIND_PORT:-${SINCRO_ANALYZER_PORT:-8008}}
+            SINCRO_CONSUL_AGENT_HOST: ${SINCRO_ANALYZER_CONSUL_AGENT_HOST:-consul-agent-synthesizer}
+            SINCRO_CONSUL_AGENT_PORT: ${SINCRO_ANALYZER_CONSUL_AGENT_PORT:-8500}
+            SINCRO_ANALYZER_MODE: ${SINCRO_ANALYZER_MODE:-voicevox}
+            SINCRO_ANALYZER_MECARI_WORKER: ${SINCRO_ANALYZER_MECARI_WORKER:-/opt/mecari/mecari_worker}
+            SINCRO_ANALYZER_MECARI_MODEL: ${SINCRO_ANALYZER_MECARI_MODEL:-/opt/mecari/mecari_prons_pitch.bin}
+            SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY: ${SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY:-}
+            SINCRO_ANALYZER_NORMALIZATION_RULES: ${SINCRO_ANALYZER_NORMALIZATION_RULES:-true}
+        depends_on:
+            consul-agent-synthesizer:
+                condition: service_healthy
+            sincro-voicevox:
+                condition: service_healthy
+        healthcheck:
+            test:
+                - CMD-SHELL
+                - >-
+                    test "$$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:$${SINCRO_ANALYZER_PORT}/api/v1/JapaneseAnalyzer/statuses)" = 200
+            interval: 10s
+            timeout: 5s
+            start_period: 40s
+            retries: 3
+
+networks:
+    sincromisor-net:

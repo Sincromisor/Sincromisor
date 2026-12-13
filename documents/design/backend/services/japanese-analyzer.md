@@ -14,7 +14,7 @@
     - 単体起動と疎通手順
 - 非対象
     - Mecariワーカーのビルドとモデル取得・SHA-256検証手順（[JapaneseAnalyzer（Mecari実行環境）](japanese-analyzer-mecari.md) を参照）
-    - Docker Compose・Consul登録とVoiceSynthesizerからの呼び出し切替（後続タスクで追加する）
+    - VoiceSynthesizerからの呼び出し切替
     - 前後無音、休止長、48kHzモノラル変換、口形同期、音声キャッシュ保存（VoiceSynthesizer側が所有する）
 
 ## 責務
@@ -149,12 +149,16 @@
 
 ## 設定と単体起動
 
-設定の正本は [process_argument.py](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/models/process_argument.py) である。環境変数または同名のCLI引数で指定する。Consul設定は単体起動では不要である。
+設定の正本は [process_argument.py](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/models/process_argument.py) である。環境変数または同名のCLI引数で指定する。単体起動ではConsulホストを省略し固定のVOICEVOX接続先を使う。[Compose起動](../../infrastructure/compose.md#任意の日本語解析)では[Consulによる探索と登録](../../infrastructure/consul.md#日本語解析の登録と探索)を行う。
 
 | CLI引数                      | 環境変数                                   | 既定値      | 用途                                                |
 | ---------------------------- | ------------------------------------------ | ----------- | --------------------------------------------------- |
 | `--host`                     | `SINCRO_ANALYZER_HOST`                     | `127.0.0.1` | 待受ホスト                                          |
 | `--port`                     | `SINCRO_ANALYZER_PORT`                     | `8008`      | 待受ポート                                          |
+| `--public-bind-host`         | `SINCRO_ANALYZER_PUBLIC_BIND_HOST`         | 未設定      | Consul利用時に必須の登録先                          |
+| `--public-bind-port`         | `SINCRO_ANALYZER_PUBLIC_BIND_PORT`         | 待受ポート  | Consul登録ポート                                    |
+| `--consul-agent-host`        | `SINCRO_CONSUL_AGENT_HOST`                 | 未設定      | 指定時に登録と探索を有効化                          |
+| `--consul-agent-port`        | `SINCRO_CONSUL_AGENT_PORT`                 | `8500`      | Consul接続ポート                                    |
 | `--analyzer-mode`            | `SINCRO_ANALYZER_MODE`                     | `voicevox`  | 解析方式（`voicevox` または `mecari`）              |
 | `--voicevox-host`            | `SINCRO_ANALYZER_VOICEVOX_HOST`            | `127.0.0.1` | VOICEVOX接続先ホスト                                |
 | `--voicevox-port`            | `SINCRO_ANALYZER_VOICEVOX_PORT`            | `50021`     | VOICEVOX接続先ポート                                |

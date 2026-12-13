@@ -186,8 +186,7 @@ def _validate_finite_query(query: VoiceVoxQuery) -> None:
 class VoiceVoxQueryClient:
     """VOICEVOXのクエリ関連APIを要求ごとに解決・呼び出し、接続プールを所有する。
 
-    単体起動では固定の接続先リゾルバーを受け取り、後続のConsul連携では要求ごとの
-    動的解決へ差し替えられる境界とする。
+    単体起動では固定の接続先を使い、Consul利用時には新しい要求ごとに正常な接続先を選ぶ。
     Sessionは上限付きの貸出プールで管理し、1要求が1Sessionを排他利用する。
     close()は待機中のSessionを即時に閉じ、進行中の要求が借りているSessionは
     その要求のfinally節で返却代わりに閉じるため、スレッド増減でSessionが蓄積しない。

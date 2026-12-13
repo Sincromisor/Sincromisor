@@ -22,6 +22,13 @@
 - SeaweedFS
     - 認識音声・認識結果と音声合成キャッシュを保存する。運用ログはVictoriaLogsへ保存する。
 
+## 日本語解析のモデルと辞書
+
+[解析サービス](compose.md#任意の日本語解析)は `volumes/mecari/` を `/opt/mecari` へ、認識器と共有する `volumes/proper-noun-dictionaries/` を `/opt/sincromisor/proper-noun-dictionaries` へ読み取り専用でマウントする。
+UID 1001にディレクトリの通過、モデルと辞書の読取り、ワーカーの実行を許可する。
+既定の `SINCRO_ANALYZER_MECARI_WORKER` は `/opt/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL` は `/opt/mecari/mecari_prons_pitch.bin`。
+資材はGitとイメージに含めず再作成時も再利用する。辞書を読めない場合は空辞書で続行するため、状態応答の版に辞書の指紋があることも確認する。
+
 ## CPU認識器のモデル
 
 CPU認識器はKodamaの固定資材をイメージ内の`/opt/sincromisor/models/kodama`へ配置する。

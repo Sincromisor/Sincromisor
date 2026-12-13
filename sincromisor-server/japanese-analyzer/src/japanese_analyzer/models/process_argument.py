@@ -6,7 +6,7 @@ from typing import Literal, Self
 from pydantic import Field, field_validator, model_validator
 from sincro_config import SincromisorArgumentParser
 
-# 既存の内部サービスポート（8001〜8007）と重複しない単体起動用ポート。
+# 既存の内部サービスポート（8001〜8007）と重複しないポート。
 DEFAULT_ANALYZER_PORT = 8008
 # VOICEVOX標準APIの既定ポート。
 DEFAULT_VOICEVOX_PORT = 50021
@@ -21,7 +21,7 @@ type AnalyzerModeName = Literal["voicevox", "mecari"]
 
 
 class JapaneseAnalyzerProcessArgument(SincromisorArgumentParser):
-    """単体起動時の待受先、解析方式、VOICEVOX接続先、Mecari・辞書設定を保持する設定モデル。
+    """起動時の待受先、解析方式、VOICEVOX接続先、Mecari・辞書設定を保持する設定モデル。
 
     環境変数の読取りは本クラスに集約し、サービス本体では検証済みの属性だけを使う。
     Consul設定は基底クラスから継承するが、単体起動では未設定を許容する。
@@ -29,6 +29,8 @@ class JapaneseAnalyzerProcessArgument(SincromisorArgumentParser):
 
     host: str
     port: int = Field(gt=0, le=65535)
+    public_bind_host: str | None = None
+    public_bind_port: int | None = Field(default=None, gt=0, le=65535)
     analyzer_mode: AnalyzerModeName
     voicevox_host: str
     voicevox_port: int = Field(gt=0, le=65535)
@@ -85,7 +87,20 @@ class JapaneseAnalyzerProcessArgument(SincromisorArgumentParser):
 
     @model_validator(mode="after")
     def _validate_mode_requirements(self) -> Self:
-        """mecari方式を選んだ場合はワーカーとモデルのパス指定を必須にする。"""
+        """Consul登録とMecari解析でそれぞれ必要になる設定を検証する。"""
+        if self.consul_agent_host is not None:
+            if (
+                not self.consul_agent_host.strip()
+                or not (self.public_bind_host or "").strip()
+            ):
+                raise ValueError(
+                    "Consul registration requires agent and public bind hosts."
+                )
+            if (
+                self.consul_agent_port is None
+                or not 1 <= self.consul_agent_port <= 65535
+            ):
+                raise ValueError("Invalid Consul agent port.")
         if self.analyzer_mode == "mecari":
             if self.mecari_worker is None:
                 raise ValueError(
@@ -116,6 +131,23 @@ class JapaneseAnalyzerProcessArgument(SincromisorArgumentParser):
             default=DEFAULT_ANALYZER_PORT,
             help=f"Port to bind to (default: {DEFAULT_ANALYZER_PORT})",
         )
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--public-bind-host",
+            env_name="SINCRO_ANALYZER_PUBLIC_BIND_HOST",
+            help="Consulに登録するホスト名",
+        )
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--public-bind-port",
+            env_name="SINCRO_ANALYZER_PUBLIC_BIND_PORT",
+            help="Consulに登録するポート（省略時は待受ポート）",
+        )
+        cls._set_analyzer_args(parser)
+
+    @classmethod
+    def _set_analyzer_args(cls, parser: ArgumentParser) -> None:
+        """解析方式と接続先の設定を登録する。"""
         cls.add_argument(
             parser=parser,
             cmd_name="--analyzer-mode",
@@ -157,6 +189,11 @@ class JapaneseAnalyzerProcessArgument(SincromisorArgumentParser):
                 f"(default: {DEFAULT_READ_TIMEOUT_SECONDS})"
             ),
         )
+        cls._set_mecari_args(parser)
+
+    @classmethod
+    def _set_mecari_args(cls, parser: ArgumentParser) -> None:
+        """Mecariワーカーと読みの調整設定を登録する。"""
         cls.add_argument(
             parser=parser,
             cmd_name="--mecari-worker",

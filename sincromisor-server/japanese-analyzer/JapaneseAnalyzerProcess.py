@@ -21,7 +21,11 @@ from japanese_analyzer.voicevox_client import (
     VoiceVoxQueryClient,
 )
 from setproctitle import setproctitle
-from sincro_config import SincromisorLoggerConfig
+from sincro_config import (
+    ServiceDiscoveryReferrer,
+    ServiceDiscoveryReporter,
+    SincromisorLoggerConfig,
+)
 
 
 def _safe_model_digest(model_path: Path) -> str:
@@ -35,7 +39,7 @@ def _safe_model_digest(model_path: Path) -> str:
 
 
 class JapaneseAnalyzerProcess:
-    """単体起動設定から解析バックエンドとFastAPIアプリを組み立てて実行する。"""
+    """起動設定から解析バックエンドとFastAPIアプリを組み立てて実行する。"""
 
     def __init__(
         self,
@@ -47,14 +51,33 @@ class JapaneseAnalyzerProcess:
         self._logger: Logger = logging.getLogger("sincro." + self.__class__.__name__)
         self._logger.info("===== Starting JapaneseAnalyzerProcess =====")
         self._args = args
-        static_endpoint = VoiceVoxEndpoint(
-            host=args.voicevox_host,
-            port=args.voicevox_port,
-        )
-        # 単体起動では起動設定の固定接続先を返し、後続でConsul解決へ差し替えられるようにする。
-        self._endpoint_resolver: VoiceVoxEndpointResolver = endpoint_resolver or (
-            lambda: static_endpoint
-        )
+        self._reporter: ServiceDiscoveryReporter | None = None
+        if args.consul_agent_host is not None:
+            # 登録と探索は同じエージェントを使う。設定不足は引数検証で拒否済み。
+            assert args.consul_agent_port is not None
+            assert args.public_bind_host is not None
+            self._reporter = ServiceDiscoveryReporter(
+                worker_type="JapaneseAnalyzer",
+                consul_host=args.consul_agent_host,
+                consul_port=args.consul_agent_port,
+                public_bind_host=args.public_bind_host,
+                public_bind_port=args.public_bind_port or args.port,
+            )
+            referrer = ServiceDiscoveryReferrer(
+                args.consul_agent_host, args.consul_agent_port
+            )
+
+            def resolve() -> VoiceVoxEndpoint | None:
+                """再作成後のIPへ追随し、正常な候補がなければAPIへ解決失敗を伝える。"""
+                worker = referrer.get_random_worker(worker_type="SincroVoiceVox")
+                if worker is None:
+                    return None
+                return VoiceVoxEndpoint(worker.service_address, worker.service_port)
+
+            self._endpoint_resolver = endpoint_resolver or resolve
+        else:
+            endpoint = VoiceVoxEndpoint(args.voicevox_host, args.voicevox_port)
+            self._endpoint_resolver = endpoint_resolver or (lambda: endpoint)
 
     def _build_analyzer(
         self, client: VoiceVoxQueryClient
@@ -107,9 +130,13 @@ class JapaneseAnalyzerProcess:
 
     def start(self) -> None:
         """Uvicornを起動し、共通JSONLログ設定を維持したまま要求を待ち受ける。"""
+        app = self.create_app()
+        if self._reporter is not None:
+            # 登録更新と終了時の全ID解除は共通レポーターに委ねる。
+            self._reporter.start()
         try:
             uvicorn.run(
-                self.create_app(),
+                app,
                 host=self._args.host,
                 port=self._args.port,
                 log_config=None,
