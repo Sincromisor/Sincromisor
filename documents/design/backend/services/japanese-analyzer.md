@@ -161,6 +161,7 @@ uv run --group dev --group japanese-analyzer pytest sincromisor-server/japanese-
 
 ## 参照
 
+- [JapaneseAnalyzer（Mecari実行環境）](japanese-analyzer-mecari.md)
 - [VoiceSynthesizer設計](voice-synthesizer.md)
 - [ログの保存と検索](../../infrastructure/logging.md)
 - [VoiceVoxQueryモデル](../../../../sincromisor-server/sincro-models/src/sincro_models/VoiceVoxQuery.py)

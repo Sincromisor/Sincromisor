@@ -61,6 +61,7 @@
     - 応答テキストから音声フレームへの変換
 - [JapaneseAnalyzer](backend/services/japanese-analyzer.md)
     - 日本語テキストからVOICEVOX向けクエリを生成する内部APIと標準解析契約
+    - [Mecari実行環境](backend/services/japanese-analyzer-mecari.md): `google/mecari` の固定版取得・ビルド、常駐ワーカー呼出し契約、モデル更新手順
 
 ## インフラ
 

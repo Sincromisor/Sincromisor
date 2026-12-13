@@ -1,0 +1,47 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+============================================
+
+Sincromisor's `mecari_worker` binary incorporates code from `google/mecari`
+(commit `5faf9a60aa70ca7433ed476d7a0a80c22f476b5a`, Apache License 2.0) and
+statically linked C++ dependencies declared in upstream `MODULE.bazel`
+(reviewed 2026-12-13):
+
+1. Mecari (`https://github.com/google/mecari`)
+   Copyright 2026 Google LLC.
+   License: Apache License 2.0 (see LICENSE in this directory).
+
+2. Subako NLP (`https://github.com/google/subako-nlp`, commit `dd8a8503b89a698cacf761ce489f62c8655f1676`)
+   License: Apache License 2.0.
+
+3. Abseil C++ (`https://github.com/abseil/abseil-cpp`, commit `e92c357f19dfd9c2390d388aaa98e72adb2abac0`)
+   License: Apache License 2.0.
+
+4. Gloop (`https://github.com/abseil/gloop`, commit `c26a6fedb616e9660113d83fdb9c7e0cf7f34d89`)
+   License: Apache License 2.0.
+
+5. FlatBuffers (`flatbuffers` 25.12.19.bcr.1)
+   License: Apache License 2.0.
+
+6. ICU4C (`icu` 78.2.bcr.3)
+   License: Unicode License v3 / ICU License.
+
+7. libunibreak (`libunibreak` 8.0)
+   License: zlib/libpng License.
+
+8. marisa-trie (`marisa-trie` 0.3.1.bcr.2)
+   License: BSD-2-Clause or LGPL-2.1-or-later.
+
+9. RE2 (`re2` 2025-11-05.bcr.1)
+   License: BSD-3-Clause.
+
+10. Protocol Buffers (`protobuf` 36.0.bcr.1)
+    License: BSD-3-Clause.
+
+11. xxHash (`xxhash` 0.8.3.bcr.1)
+    License: BSD-2-Clause.
+
+12. XZ Utils / liblzma (`xz` 5.4.5.bcr.9)
+    License: 0BSD / Public Domain.
+
+13. LLVM libc++ / libc++abi (statically linked on Ubuntu 24.04 builder)
+    License: Apache License 2.0 with LLVM Exceptions.

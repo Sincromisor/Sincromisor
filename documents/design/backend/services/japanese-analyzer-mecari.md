@@ -1,0 +1,134 @@
+# バックエンドサービス: JapaneseAnalyzer（Mecari実行環境）
+
+## 要約
+
+- [google/mecari](https://github.com/google/mecari) の発音・アクセント予測モデル（`mecari_prons_pitch.bin`）をローカルで再利用実行するための取得・ビルド・呼出し境界を定める（公式説明・配布物は2026-12-13参照）。
+- Python 3.14からの呼出しには、モデルを常駐保持するC++20ワーカーバイナリ（`mecari_worker`）との標準入出力プロトコル（`subprocess.Popen` + `threading.Lock`）を採用し、C++内部の `-fno-exceptions` や境界異常からHTTPプロセスを隔離する。
+- ビルド依存（Clang 22 / libc++ 22 / Bazel 9）は専用ビルダーに閉じ込め、`mecari_worker` は組込みICUデータと静的リンクした `libc++` により標準のUbuntu 24.04環境で追加ランタイムなしに動作する。
+
+## 対象範囲
+
+- 対象
+    - `sincromisor-server/japanese-analyzer/native/mecari_worker/` のC++20常駐ワーカーとビルダー定義
+    - `sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/` のモデル取得・SHA-256検証・実行モジュール
+    - `sincromisor-server/assets/3rd_party/mecari/` のライセンス・帰属表記
+- 非対象
+    - Mecari出力からVOICEVOXクエリへの変換・辞書適用・標準解析への代替統合（後続タスクで実装）
+    - Docker Compose配備とConsul登録（後続タスクで実装）
+
+## 採用した版・検証・帰属
+
+| 項目                 | 固定値                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| 上流ソース           | `https://github.com/google/mecari`                                                           |
+| 固定コミット         | `5faf9a60aa70ca7433ed476d7a0a80c22f476b5a`                                                   |
+| 公開モデルリリース   | `models-20261212`                                                                            |
+| 配布アーカイブ       | `mecari_prons_pitch.bin.xz`（25,876,900 bytes）                                              |
+| アーカイブ SHA-256   | `43c1a804539430e2551fcabe7b6f5ee8f5de0052d3d44602797afbee0a3f27f3`                           |
+| 展開後モデル         | `mecari_prons_pitch.bin`（29,374,808 bytes、識別子 `MJLL`）                                  |
+| 展開後モデル SHA-256 | `6ca3ca6343233bf4b853f37ec88de5b331ce6fd71e36b84e30372cb6b6e88281`                           |
+| ライセンス・帰属配置 | [assets/3rd_party/mecari/](../../../../sincromisor-server/assets/3rd_party/mecari/README.md) |
+
+- モデル本体はGitへ追加しない。取得時は [assets.py](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/assets.py) で圧縮アーカイブと展開後ファイルの双方をSHA-256照合し、起動時はオフライン検証のみを行う。
+- モデルの学習データは非公開であるが、公開モデルは公式リリースのとおり Apache License 2.0 で配布されている。
+
+## Python 3.14からの呼出し方式と並列実行方針
+
+- **採用方式: 専用C++20常駐ワーカー（`mecari_worker`）**
+    - [mecari_worker_main.cc](../../../../sincromisor-server/japanese-analyzer/native/mecari_worker/mecari_worker_main.cc) は起動時に `EnsureIcuDataInitialized()` で組込みICUデータを初期化し、8バイト整列バッファ上で `flatbuffers::Verifier`・必須テーブル・`PronType::kProns` を検証してから `JapaneseAnalyzerLinear<JapaneseLatticeMecari>` を1回だけ構築する。
+    - 要求は `<request_id>\t<base64_utf8_text>\n` で送り、応答は1行のJSON（`stdout` 即時flush）で受け取る。
+    - `pybind11` / `ctypes` による同一プロセス実行ではなく常駐ワーカーを選んだ理由は、Mecariが `-fno-exceptions` かつ一部経路に `QCHECK` / `DCHECK` と `uint16_t` 発音長制約を持つためである。別プロセスへ分離することで、想定外の異常終了でもPythonプロセス全体を落とさず回収・再起動でき、Python 3.14のC-API依存や他サービスへの依存混入も防げる。
+- **並列実行方針**
+    - Python側の [MecariRuntime](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/runtime.py) は単一常駐ワーカーの標準入出力パイプに対する送受信・応答検証・障害回収を `threading.Lock`（I/Oロック）で1トランザクションとして直列化し、複数スレッドからの同時呼出しでも行境界の混線や後続ワーカーの誤終了を防ぐ。
+    - 死活確認（`is_ready` / `worker_pid`）は別の軽量ロックで参照し、解析中もFastAPIのヘルスチェックをブロックしない。将来の負荷に応じてワーカープールへ拡張できる。
+    - 上流C++の `JapaneseAnalyzerLinear::Analyze` / `PredictAccents` は `const` メソッドとして実装され公式CLIでも並列呼出しされているが、本サービスでの並列安全性はPython側の直列化によって保証する。
+
+## 取得・ビルド・単体実行手順
+
+リポジトリルートで次を実行する。モデルとバイナリはGit管理外の一時先（例: `work.agents/`）へ配置する。
+
+```sh
+# 1. モデル取得とSHA-256検証・XZ展開
+uv run --no-config --group japanese-analyzer python -m japanese_analyzer.mecari.assets work.agents/mecari-models
+
+# 2. Ubuntu 24.04 + Clang 22 + Bazel 9ビルダーで単一バイナリをビルド
+bash sincromisor-server/japanese-analyzer/native/mecari_worker/build_worker.sh work.agents/mecari-build
+
+# 3. HTTPサービスとは独立した単体実行（オフライン、モデル再利用）
+uv run --no-config --offline --group japanese-analyzer python -m japanese_analyzer.mecari \
+  --worker work.agents/mecari-build/mecari_worker \
+  --model work.agents/mecari-models/mecari_prons_pitch.bin \
+  "東京へ行きますか？" "14:30に集合です。"
+```
+
+## 後続のクエリ変換へ渡す出力契約と例
+
+出力モデルは [models.py](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/models.py) の `MecariAnalysisResult` である。
+
+- **原文対応**: 各 `MecariToken` の `orig_byte_begin`〜`orig_byte_end` は `input_text.encode("utf-8")` 上のバイト範囲 `[begin, end)` であり、正規化後の `normalized_surface`（例: `？` → `?`）と原文 `surface` を両方保持する。
+- **発音・句開始・核の位置と単位**: 各 `MecariPronPart` はひらがな発音 `pronunciation`、`SplitIntoMoras()` によるモーラ列 `moras`、句開始 `phrase_start`、部分内下げ核位置 `accent_type`（モーラ単位。`0` は当該部分に核なし、`N>=1` は当該部分の先頭から第Nモーラ直後で下降）を持つ。`has_accent=false` はアクセント予測の欠落を表し、平板型予測（`has_accent=true, accent_type=0`）とは区別する。母音の無声化はMecari出力に含まれないため、後続のクエリ変換側で方針を定める。アクセント句全体の核位置は、`phrase_start=true` から連続する発音部分の `len(moras)` を累積して求める。
+- **休止・無音・未知の区別**: `kind` が `"speech"` / `"silence"` / `"empty"` / `"unknown"` を区別する。休止は `silence_level`（`sil-s`→`short`、`sil-m`→`medium`、`sil-l`→`long`、`sil`→`generic`）、発音なし記号は `empty`（`∅`）、未知発音は `unknown`（`*`）となる。
+- **後続タスクへの引き継ぎ注意点**
+    - クエリ変換（`task-261213154712-mecari-query`）: 実モデルで「ケーキを3/4食べた」の `3/4` が「さんがつよっか」と誤読されることを確認済みであり、分数・数値の正規化と辞書優先の切り分け対象に含める。キャッシュ版識別子（`X-Analyzer-Version`）にはMecari実装・モデルの版識別子と辞書・調整規則の版を含める。
+    - Compose配備（`task-261213154712-analyzer-compose`）: 現行ビルダーは `linux-amd64` 向けBazeliskを使う。実行イメージはglibc 2.39以上・UID 1001アクセス・モデル読取り専用配置を満たし、常駐ワーカー異常終了後に外部からの解析要求が止まっても復旧できるよう再起動責務を設計する。バイナリ再配布時は `THIRD_PARTY_NOTICES` の依存ライブラリ個別ライセンス本文の要否も確認する。
+
+### 実モデル出力例（`mecari_prons_pitch.bin` / `models-20261212`）
+
+- **入力: `東京へ行きますか？`**（正規化後: `東京へ行きますか?`）
+
+| 原文 | UTF-8範囲 | 発音       | モーラ             | 種別      | 句開始  | 部分核 |
+| ---- | --------- | ---------- | ------------------ | --------- | ------- | ------ |
+| 東京 | `0..6`    | とーきょー | `と, ー, きょ, ー` | `speech`  | `true`  | `0`    |
+| へ   | `6..9`    | え         | `え`               | `speech`  | `false` | `0`    |
+| 行き | `9..15`   | いき       | `い, き`           | `speech`  | `true`  | `0`    |
+| ます | `15..21`  | ます       | `ま, す`           | `speech`  | `false` | `1`    |
+| か   | `21..24`  | か         | `か`               | `speech`  | `false` | `0`    |
+| ？   | `24..27`  | `sil-m`    | `[]`               | `silence` | `false` | `0`    |
+
+句単位では「とーきょーえ」（核0・平板）と「いきますか」（核3）および末尾の中休止（`sil-m`、原文 `？` で疑問文判定可）に分かれる。
+
+- **入力: `14:30に集合です。`**
+    - `14:30`（`0..5`, `is_semiotic=true`）は1トークン内に6つの `pron_parts` を持ち、2つのアクセント句に分かれる。
+        - 第1句: `じゅー`（`phrase_start=true`, `accent_type=1`）→ `よ`（`0`）→ `じ`（`0`）
+        - 第2句: `さん`（`phrase_start=true`, `accent_type=0`）→ `じゅっ`（`1`）→ `ぷん`（`0`）→ 後続トークン `に`（`5..8`, `phrase_start=false`, `0`）
+    - 第3句: `集合`（`8..14`, `しゅーごー`, `phrase_start=true`, `0`）→ `です`（`14..20`, `です`, `phrase_start=false`, `1`）
+    - 末尾: `。`（`20..23`, `sil-m`, `kind=silence`, `silence_level=medium`）
+- **入力: `？！。、`**
+    - `has_speech_moras=false`。`？`/`。` は `kind=silence`（`medium`）、`！`/`、` は `kind=empty`（`∅`）として返り、プロセスは異常終了しない。
+
+## 障害・境界入力の識別
+
+| 例外クラス                | 発生条件                                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `MecariModelLoadError`    | バイナリ・モデル不在、SHA-256不一致、FlatBuffer破損、非 `kProns` モデル、起動時間切れ                                       |
+| `MecariUnanalyzableError` | 空文字・空白のみ、NUL文字、不正UTF-8（単独サロゲート）、UTF-8 16 KiB超、NFKC正規化後の連続英数字1,024文字超、Mecari解析拒否 |
+| `MecariWorkerError`       | ワーカー異常終了、1要求あたりの送信・受信合計待機上限超過（既定10秒）、応答JSON 4 MiB超、余剰フレーム・ID不一致、終了後利用 |
+
+`MecariWorkerError` 発生時は `quit` 送信を省いて子プロセスを有限時間内で強制終了・回収し、`auto_restart=True`（既定）では次回要求時に自動再起動する。例外メッセージ、原因連鎖（トレースバック）、および運用ログには入力本文や発音を含めない。C++ワーカー側の `std::getline` 自体にはフレーム長上限がないため、入力長上限の強制はPython側（`MecariRuntime`）の責務とする。
+
+## モデル・実装更新時の手順
+
+1. 上流 [google/mecari](https://github.com/google/mecari) の新コミットとリリース（`SHA256SUMS.txt`）を確認し、`.bin.xz` および展開後 `.bin` のSHA-256を算出する。
+2. 次の箇所を同時に更新する。
+    - `sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/assets.py`（コミット・リリース・SHA-256）
+    - `sincromisor-server/japanese-analyzer/native/mecari_worker/Dockerfile.builder`（`MECARI_COMMIT`、必要ならBazelisk/LLVM版）
+    - `sincromisor-server/assets/3rd_party/mecari/README.md`・`THIRD_PARTY_NOTICES`（依存変更時はライセンスも再確認）
+    - 本書（固定値と実モデル出力例）
+3. `build_worker.sh` でワーカーを再ビルドし、`SINCRO_MECARI_WORKER_BIN` と `SINCRO_MECARI_MODEL_PATH` を指定して `pytest sincromisor-server/japanese-analyzer/tests` を実行して実モデル回帰を確認する。
+4. 後続の `japanese-analyzer` キャッシュ版識別子（`X-Analyzer-Version`）へモデル版更新が反映されることを確認する。
+
+## 変更時の確認
+
+```sh
+uv run --no-config --offline --group dev ruff check sincromisor-server/japanese-analyzer
+uv run --no-config --offline --group dev ruff format --check sincromisor-server/japanese-analyzer
+uv run --no-config --offline --group dev --group japanese-analyzer ty check sincromisor-server/japanese-analyzer
+SINCRO_MECARI_WORKER_BIN=work.agents/mecari-build/mecari_worker \
+  SINCRO_MECARI_MODEL_PATH=work.agents/mecari-models/mecari_prons_pitch.bin \
+  uv run --no-config --offline --group dev --group japanese-analyzer pytest sincromisor-server/japanese-analyzer/tests
+```
+
+## 参照
+
+- [JapaneseAnalyzer設計](japanese-analyzer.md)
+- [Mecariライセンスと配布元情報](../../../../sincromisor-server/assets/3rd_party/mecari/README.md)

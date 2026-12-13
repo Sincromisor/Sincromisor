@@ -1,0 +1,37 @@
+# Copyright 2026 Sincromisor Contributors.
+# Mecariの公式ソースツリー内へ配置して単一の常駐ワーカーバイナリをビルドするための定義。
+
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_binary(
+    name = "mecari_worker",
+    srcs = ["mecari_worker_main.cc"],
+    deps = [
+        "//mecari:filesystem",
+        "//mecari:input_normalization",
+        "//mecari:japanese_analyzer_linear",
+        "//mecari:japanese_analyzer_linear_resources",
+        "//mecari:japanese_feature_extractor_cc_fbs",
+        "//mecari:japanese_lattice_mecari",
+        "//mecari:japanese_lattice_populator_cc_fbs",
+        "//mecari:japanese_model_linear_cc_fbs",
+        "//mecari:japanese_moras",
+        "//mecari:japanese_node_mecari",
+        "//mecari:pron_type",
+        "//mecari:special_prons",
+        "//mecari:util",
+        "//mecari/pitch_accent:japanese_accent_feature_extractor_cc_fbs",
+        "//mecari/web_demo:mecari_web_demo_core",
+        "//mecari/web_demo:wasm_icu_init",
+        "@abseil-cpp//absl/status",
+        "@abseil-cpp//absl/status:status_macros",
+        "@abseil-cpp//absl/status:statusor",
+        "@abseil-cpp//absl/strings",
+        "@abseil-cpp//absl/strings:string_view",
+        "@abseil-cpp//absl/types:span",
+        "@flatbuffers//:runtime_cc",
+        "@icu//icu4c/source/common:platform",
+    ],
+)
