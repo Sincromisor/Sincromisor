@@ -79,6 +79,9 @@
 
 ## 設計判断
 
+- [ADR-261214 日本語解析サービスとMecariの利用条件](decisions/ADR-261214-japanese-analyzer.md)
+    - 直接接続を既定に保ち、用途に応じて解析方式を選ぶ提案と見直し条件
+
 - [ADR-261107 MediaPipe追跡構成の選択](decisions/ADR-261107-mediapipe-tracking-composition.md)
     - 現行Holistic APIとの比較、個別Landmarkerを維持する理由と見直し条件
 
