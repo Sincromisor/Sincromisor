@@ -34,12 +34,14 @@ class AnalyzerStatus(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class AnalysisResult:
-    """1要求の解析結果とHTTP応答ヘッダーへ転記する実行メタ情報。"""
+    """1要求の解析結果とHTTP応答ヘッダー・診断ログへ転記する実行メタ情報。"""
 
     query: VoiceVoxQuery
     analyzer_mode: str
     analyzer_version: str
     fallback: bool = False
+    dictionary_applied_count: int = 0
+    normalization_applied_count: int = 0
 
 
 class QueryAnalyzer(Protocol):

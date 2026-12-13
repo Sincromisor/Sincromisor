@@ -13,7 +13,7 @@
     - `sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/` のモデル取得・SHA-256検証・実行モジュール
     - `sincromisor-server/assets/3rd_party/mecari/` のライセンス・帰属表記
 - 非対象
-    - Mecari出力からVOICEVOXクエリへの変換・辞書適用・標準解析への代替統合（後続タスクで実装）
+    - Mecari出力からVOICEVOXクエリへの変換・辞書適用・標準解析への代替統合（[JapaneseAnalyzer設計](japanese-analyzer.md) を参照）
     - Docker Compose配備とConsul登録（後続タスクで実装）
 
 ## 採用した版・検証・帰属
@@ -69,8 +69,8 @@ uv run --no-config --offline --group japanese-analyzer python -m japanese_analyz
 - **原文対応**: 各 `MecariToken` の `orig_byte_begin`〜`orig_byte_end` は `input_text.encode("utf-8")` 上のバイト範囲 `[begin, end)` であり、正規化後の `normalized_surface`（例: `？` → `?`）と原文 `surface` を両方保持する。
 - **発音・句開始・核の位置と単位**: 各 `MecariPronPart` はひらがな発音 `pronunciation`、`SplitIntoMoras()` によるモーラ列 `moras`、句開始 `phrase_start`、部分内下げ核位置 `accent_type`（モーラ単位。`0` は当該部分に核なし、`N>=1` は当該部分の先頭から第Nモーラ直後で下降）を持つ。`has_accent=false` はアクセント予測の欠落を表し、平板型予測（`has_accent=true, accent_type=0`）とは区別する。母音の無声化はMecari出力に含まれないため、後続のクエリ変換側で方針を定める。アクセント句全体の核位置は、`phrase_start=true` から連続する発音部分の `len(moras)` を累積して求める。
 - **休止・無音・未知の区別**: `kind` が `"speech"` / `"silence"` / `"empty"` / `"unknown"` を区別する。休止は `silence_level`（`sil-s`→`short`、`sil-m`→`medium`、`sil-l`→`long`、`sil`→`generic`）、発音なし記号は `empty`（`∅`）、未知発音は `unknown`（`*`）となる。
-- **後続タスクへの引き継ぎ注意点**
-    - クエリ変換（`task-261213154712-mecari-query`）: 実モデルで「ケーキを3/4食べた」の `3/4` が「さんがつよっか」と誤読されることを確認済みであり、分数・数値の正規化と辞書優先の切り分け対象に含める。キャッシュ版識別子（`X-Analyzer-Version`）にはMecari実装・モデルの版識別子と辞書・調整規則の版を含める。
+- **関連タスクとの接続点**
+    - クエリ変換（[JapaneseAnalyzer設計](japanese-analyzer.md)）: 実モデルで「ケーキを3/4食べた」の `3/4` が「さんがつよっか」と誤読され、「気温は-3℃です。」で負号が `∅` に落ちる事象を前処理規則と辞書優先で扱い、調整規則の有効/無効でMecari単独予測と切り分けられる。キャッシュ版識別子（`X-Analyzer-Version`）には方式・変換版・モデル版/SHA-256・調整規則・辞書フィンガープリントを含める。
     - Compose配備（`task-261213154712-analyzer-compose`）: 現行ビルダーは `linux-amd64` 向けBazeliskを使う。実行イメージはglibc 2.39以上・UID 1001アクセス・モデル読取り専用配置を満たし、常駐ワーカー異常終了後に外部からの解析要求が止まっても復旧できるよう再起動責務を設計する。バイナリ再配布時は `THIRD_PARTY_NOTICES` の依存ライブラリ個別ライセンス本文の要否も確認する。
 
 ### 実モデル出力例（`mecari_prons_pitch.bin` / `models-20261212`）

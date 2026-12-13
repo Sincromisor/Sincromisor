@@ -358,3 +358,125 @@ def test_non_finite_numbers_and_body_read_timeouts_and_bounded_pool():
             endpoint_resolver=lambda: None,
             connect_timeout=float("inf"),
         )
+
+
+def test_accent_phrases_and_engine_manifest_sampling_rate():
+    state = SimpleNamespace(
+        manifest_status=200,
+        manifest_body=json.dumps({"default_sampling_rate": 44100}).encode("utf-8"),
+        manifest_calls=0,
+        accent_status=200,
+        accent_body=json.dumps(
+            [
+                {
+                    "moras": [
+                        {
+                            "text": "ア",
+                            "consonant": None,
+                            "consonant_length": None,
+                            "vowel": "a",
+                            "vowel_length": 0.1,
+                            "pitch": 5.5,
+                        }
+                    ],
+                    "accent": 1,
+                    "pause_mora": None,
+                    "is_interrogative": False,
+                }
+            ]
+        ).encode(),
+        accent_calls=[],
+    )
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):  # reason: BaseHTTPRequestHandlerの規約名。
+            if urlsplit(self.path).path == "/engine_manifest":
+                state.manifest_calls += 1
+                self.send_response(state.manifest_status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(state.manifest_body)))
+                self.end_headers()
+                self.wfile.write(state.manifest_body)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def do_POST(self):  # reason: BaseHTTPRequestHandlerの規約名。
+            parsed = urlsplit(self.path)
+            if parsed.path == "/accent_phrases":
+                state.accent_calls.append(parse_qs(parsed.query))
+                self.send_response(state.accent_status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(state.accent_body)))
+                self.end_headers()
+                self.wfile.write(state.accent_body)
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    client = VoiceVoxQueryClient(
+        endpoint_resolver=lambda: VoiceVoxEndpoint("127.0.0.1", server.server_port)
+    )
+    try:
+        phrases, sr = client.accent_phrases_and_sampling_rate("ア'", 0, is_kana=True)
+        assert len(phrases) == 1
+        assert sr == 44100
+        assert state.manifest_calls == 1
+        assert state.accent_calls[-1] == {
+            "speaker": ["0"],
+            "text": ["ア'"],
+            "is_kana": ["true"],
+        }
+        # キャッシュにより2回目以降は/engine_manifestを再取得しない。
+        _phrases2, sr2 = client.accent_phrases_and_sampling_rate("ア'", 1, is_kana=True)
+        assert sr2 == 44100
+        assert state.manifest_calls == 1
+
+        # 空のaccent_phrasesや非有限数値はVoiceVoxInvalidResponseErrorで拒否する。
+        state.accent_body = b"[]"
+        with pytest.raises(VoiceVoxInvalidResponseError):
+            client.accent_phrases("ア'", 0, is_kana=True)
+
+        state.accent_body = (
+            '[{"moras":[{"text":"ア","consonant":null,"consonant_length":null,'
+            '"vowel":"a","vowel_length":1e400,"pitch":5.5}],"accent":1,'
+            '"pause_mora":null,"is_interrogative":false}]'
+        ).encode()
+        with pytest.raises(VoiceVoxInvalidResponseError):
+            client.accent_phrases("ア'", 0, is_kana=True)
+
+        # /engine_manifestが404の互換エンジンは既定24000Hzへフォールバックする。
+        client_404 = VoiceVoxQueryClient(
+            endpoint_resolver=lambda: VoiceVoxEndpoint("127.0.0.1", server.server_port)
+        )
+        try:
+            state.manifest_status = 404
+            state.manifest_body = b'{"detail":"not found"}'
+            assert client_404.default_sampling_rate() == 24000
+        finally:
+            client_404.close()
+
+        # /engine_manifestが503の場合は上流障害としてVoiceVoxProtocolErrorをそのまま返す。
+        client_503 = VoiceVoxQueryClient(
+            endpoint_resolver=lambda: VoiceVoxEndpoint("127.0.0.1", server.server_port)
+        )
+        try:
+            state.manifest_status = 503
+            with pytest.raises(VoiceVoxProtocolError) as err:
+                client_503.default_sampling_rate()
+            assert err.value.status_code == 503
+        finally:
+            client_503.close()
+    finally:
+        client.close()
+        server.shutdown()
+        thread.join()
+        server.server_close()

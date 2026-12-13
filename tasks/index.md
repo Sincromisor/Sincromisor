@@ -4,19 +4,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 7 件 / blocked 6 件）
+## 進行中タスク（open 6 件 / blocked 6 件）
 
-### open（未完） — 7 件
+### open（未完） — 6 件
 
 | カテゴリ                      | タスク                                                                                                     | タイトル                                                               | 依存状況                                                                                     |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [backend](./backend/index.md) | [task-261213154441-japanese-analyzer-mecari](./backend/task-261213154441-japanese-analyzer-mecari/task.md) | 日本語解析サービスの導入とMecariの採否を総合評価する                   | `task-261213154713-analyzer-quality` (open), `task-261213154713-analyzer-latency` (open)     |
-| [backend](./backend/index.md) | [task-261213154712-analyzer-compose](./backend/task-261213154712-analyzer-compose/task.md)                 | 日本語解析サービスを任意起動しConsulに登録する                         | `task-261213154712-mecari-query` (open)                                                      |
+| [backend](./backend/index.md) | [task-261213154712-analyzer-compose](./backend/task-261213154712-analyzer-compose/task.md)                 | 日本語解析サービスを任意起動しConsulに登録する                         | 解決済み（着手可）                                                                           |
 | [backend](./backend/index.md) | [task-261213154712-analyzer-voice-cache](./backend/task-261213154712-analyzer-voice-cache/task.md)         | 日本語解析の方式と版ごとに合成音声キャッシュを分ける                   | 解決済み（着手可）                                                                           |
 | [backend](./backend/index.md) | [task-261213154712-analyzer-voice-client](./backend/task-261213154712-analyzer-voice-client/task.md)       | VoiceSynthesizerでクエリ取得先を切り替え障害時に直接接続へ戻す         | `task-261213154712-analyzer-compose` (open), `task-261213154712-analyzer-voice-cache` (open) |
-| [backend](./backend/index.md) | [task-261213154712-mecari-query](./backend/task-261213154712-mecari-query/task.md)                         | Mecariの発音とアクセントからVOICEVOXクエリを作る                       | 解決済み（着手可）                                                                           |
 | [backend](./backend/index.md) | [task-261213154713-analyzer-latency](./backend/task-261213154713-analyzer-latency/task.md)                 | 日本語解析サービスとMecariが音声応答時間と資源使用量に与える影響を測る | `task-261213154712-analyzer-voice-client` (open)                                             |
-| [backend](./backend/index.md) | [task-261213154713-analyzer-quality](./backend/task-261213154713-analyzer-quality/task.md)                 | 日本語解析方式による誤読と合成音声の自然さを比較する                   | `task-261213154712-mecari-query` (open)                                                      |
+| [backend](./backend/index.md) | [task-261213154713-analyzer-quality](./backend/task-261213154713-analyzer-quality/task.md)                 | 日本語解析方式による誤読と合成音声の自然さを比較する                   | 解決済み（着手可）                                                                           |
 
 ### blocked（停止中） — 6 件
 
@@ -33,7 +32,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 7    | 0      | 43   | 50   |
+| [backend](./backend/index.md)                                               | 6    | 0      | 44   | 50   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 6    | 6    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |

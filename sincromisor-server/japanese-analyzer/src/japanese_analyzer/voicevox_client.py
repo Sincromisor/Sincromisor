@@ -1,5 +1,6 @@
-"""VOICEVOXの/audio_queryへ安全に接続し、応答をVoiceVoxQueryへ検証する。"""
+"""VOICEVOXのクエリ関連API（/audio_query, /accent_phrases, /engine_manifest）へ安全に接続し応答を検証する。"""
 
+import logging
 import math
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -9,18 +10,44 @@ from time import monotonic
 from typing import Literal
 
 import requests
-from pydantic import ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    TypeAdapter,
+    ValidationError,
+)
 from requests.adapters import HTTPAdapter
-from sincro_models.VoiceVoxQuery import VoiceVoxMora, VoiceVoxQuery
+from sincro_models.VoiceVoxQuery import (
+    VoiceVoxAccentPhrase,
+    VoiceVoxMora,
+    VoiceVoxQuery,
+)
 
 # 既存のVoiceVox.pyと同じ接続・読取り待機上限（秒）。
 DEFAULT_VOICEVOX_CONNECT_TIMEOUT = 5.0
 DEFAULT_VOICEVOX_READ_TIMEOUT = 30.0
+# /engine_manifest 未実装の互換エンジン向け既定サンプリング周波数（Hz）。
+DEFAULT_VOICEVOX_SAMPLING_RATE = 24_000
 # アイドル保持するHTTP Sessionの上限。AnyIOのスレッド増減でSessionが蓄積するのを防ぐ。
 DEFAULT_MAX_IDLE_SESSIONS = 16
+# 接続先ごとのdefault_sampling_rateキャッシュ上限。動的エンドポイント増加時の肥大を防ぐ。
+_MAX_CACHED_SAMPLING_RATES = 64
 # /audio_query応答の読取り塊と上限サイズ（16 MiB）。異常な応答によるメモリ枯渇を防ぐ。
 _RESPONSE_CHUNK_SIZE = 16384
 _MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+
+_ACCENT_PHRASE_LIST_ADAPTER = TypeAdapter(list[VoiceVoxAccentPhrase])
+
+
+class _EngineManifestPayload(BaseModel):
+    """VOICEVOX /engine_manifest のうち既定サンプリング周波数だけを厳密検証するモデル。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    default_sampling_rate: StrictInt = Field(gt=0)
+
 
 type TimeoutPhase = Literal["connect", "read", "unknown"]
 
@@ -122,6 +149,22 @@ def _is_finite_mora(mora: VoiceVoxMora) -> bool:
     return math.isfinite(mora.vowel_length) and math.isfinite(mora.pitch)
 
 
+def _validate_finite_accent_phrases(
+    phrases: list[VoiceVoxAccentPhrase],
+) -> None:
+    """アクセント句列のすべての音素長・音高が有限値であることを検証する。"""
+    for phrase in phrases:
+        if phrase.pause_mora is not None and not _is_finite_mora(phrase.pause_mora):
+            raise VoiceVoxInvalidResponseError(
+                "VOICEVOX returned non-finite pause_mora field"
+            )
+        for mora in phrase.moras:
+            if not _is_finite_mora(mora):
+                raise VoiceVoxInvalidResponseError(
+                    "VOICEVOX returned non-finite mora field"
+                )
+
+
 def _validate_finite_query(query: VoiceVoxQuery) -> None:
     """非有限値（NaN/Infinity）を含むクエリを拒否し、null化による破損を防ぐ。"""
     scalars = (
@@ -137,20 +180,11 @@ def _validate_finite_query(query: VoiceVoxQuery) -> None:
         raise VoiceVoxInvalidResponseError("VOICEVOX returned non-finite scalar field")
     if query.pauseLength is not None and not math.isfinite(query.pauseLength):
         raise VoiceVoxInvalidResponseError("VOICEVOX returned non-finite pauseLength")
-    for phrase in query.accent_phrases:
-        if phrase.pause_mora is not None and not _is_finite_mora(phrase.pause_mora):
-            raise VoiceVoxInvalidResponseError(
-                "VOICEVOX returned non-finite pause_mora field"
-            )
-        for mora in phrase.moras:
-            if not _is_finite_mora(mora):
-                raise VoiceVoxInvalidResponseError(
-                    "VOICEVOX returned non-finite mora field"
-                )
+    _validate_finite_accent_phrases(query.accent_phrases)
 
 
 class VoiceVoxQueryClient:
-    """VOICEVOXの/audio_queryを要求ごとに解決・呼び出し、接続プールを所有する。
+    """VOICEVOXのクエリ関連APIを要求ごとに解決・呼び出し、接続プールを所有する。
 
     単体起動では固定の接続先リゾルバーを受け取り、後続のConsul連携では要求ごとの
     動的解決へ差し替えられる境界とする。
@@ -185,6 +219,8 @@ class VoiceVoxQueryClient:
         self._pool: LifoQueue[requests.Session] = LifoQueue(maxsize=max_idle_sessions)
         self._state_lock = Lock()
         self._closed = False
+        self._sampling_rate_cache: dict[tuple[str, int], int] = {}
+        self._logger = logging.getLogger("sincro.VoiceVoxQueryClient")
 
     def _borrow_session(self) -> requests.Session:
         """待機プールからSessionを借り、空きがなければ新規生成する。"""
@@ -250,20 +286,8 @@ class VoiceVoxQueryClient:
             raise VoiceVoxTimeoutError("read")
         return bytes(chunks)
 
-    def audio_query(self, text: str, style_id: int) -> VoiceVoxQuery:
-        """入力テキストと話者IDをVOICEVOXの/audio_queryへ送り、検証済みクエリを返す。
-
-        VoiceVox.pyと同じく話者指定はクエリーパラメーター`speaker`へ変換する。
-        接続と応答本文読取りの全体期限に上限を設け、自動再試行とリダイレクト追跡は行わない。
-        失敗は本文・URLを含まない専用例外で伝える。
-
-        Raises:
-            VoiceVoxEndpointUnavailableError: 接続先を解決できなかった場合。
-            VoiceVoxTimeoutError: 接続または応答読取りが待機上限を超えた場合。
-            VoiceVoxConnectionError: 接続断やクライアント終了済みなどで通信できない場合。
-            VoiceVoxProtocolError: VOICEVOXがHTTP 200以外を返した場合。
-            VoiceVoxInvalidResponseError: 応答JSONがVoiceVoxQuery契約を満たさない場合。
-        """
+    def _resolve_endpoint(self) -> VoiceVoxEndpoint:
+        """接続先リゾルバーからVOICEVOXエンドポイントを解決する。"""
         try:
             endpoint = self._endpoint_resolver()
         except Exception as error:  # reason: 接続先解決の任意失敗を本文・URLなしの上流解決不能例外へ閉じる。
@@ -272,14 +296,24 @@ class VoiceVoxQueryClient:
             ) from error
         if endpoint is None:
             raise VoiceVoxEndpointUnavailableError("VOICEVOX endpoint is unavailable")
+        return endpoint
 
+    def _request_bytes(
+        self,
+        *,
+        method: Literal["GET", "POST"],
+        endpoint: VoiceVoxEndpoint,
+        path: str,
+        params: dict[str, str | int] | None = None,
+    ) -> bytes:
+        """上限付きプールと全体期限を用いて単一HTTP要求を送り、200本文バイト列を返す。"""
         session = self._borrow_session()
         reusable = False
-        params: dict[str, str | int] = {"speaker": style_id, "text": text}
         try:
             read_deadline = monotonic() + self._read_timeout
-            with session.post(
-                url=f"{endpoint.base_url}/audio_query",
+            with session.request(
+                method=method,
+                url=f"{endpoint.base_url}{path}",
                 params=params,
                 timeout=(self._connect_timeout, self._read_timeout),
                 allow_redirects=False,
@@ -300,7 +334,111 @@ class VoiceVoxQueryClient:
             raise VoiceVoxConnectionError("VOICEVOX request failed") from error
         finally:
             self._release_session(session, reusable=reusable)
+        return payload
 
+    def _get_sampling_rate_for_endpoint(self, endpoint: VoiceVoxEndpoint) -> int:
+        """接続先エンジンの既定サンプリング周波数をキャッシュ付きで取得する。
+
+        `/engine_manifest` が未実装（404/405）の互換エンジンに限り既定24kHzへ倒し、
+        接続失敗・タイムアウト・5xx・不正JSONは上流障害としてそのまま伝える。
+        """
+        cache_key = (endpoint.host, endpoint.port)
+        with self._state_lock:
+            cached = self._sampling_rate_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        try:
+            payload = self._request_bytes(
+                method="GET",
+                endpoint=endpoint,
+                path="/engine_manifest",
+            )
+        except VoiceVoxProtocolError as error:
+            if error.status_code in (404, 405):
+                self._logger.warning(
+                    {
+                        "event": "voicevox_manifest_unavailable",
+                        "upstream_status": error.status_code,
+                        "fallback_sampling_rate": DEFAULT_VOICEVOX_SAMPLING_RATE,
+                    }
+                )
+                with self._state_lock:
+                    if len(self._sampling_rate_cache) >= _MAX_CACHED_SAMPLING_RATES:
+                        self._sampling_rate_cache.clear()
+                    self._sampling_rate_cache[cache_key] = (
+                        DEFAULT_VOICEVOX_SAMPLING_RATE
+                    )
+                return DEFAULT_VOICEVOX_SAMPLING_RATE
+            raise
+
+        try:
+            manifest = _EngineManifestPayload.model_validate_json(payload)
+        except ValidationError as error:
+            raise VoiceVoxInvalidResponseError(
+                "VOICEVOX returned invalid engine_manifest payload"
+            ) from error
+
+        with self._state_lock:
+            if len(self._sampling_rate_cache) >= _MAX_CACHED_SAMPLING_RATES:
+                self._sampling_rate_cache.clear()
+            self._sampling_rate_cache[cache_key] = manifest.default_sampling_rate
+        return manifest.default_sampling_rate
+
+    def _fetch_accent_phrases(
+        self,
+        *,
+        endpoint: VoiceVoxEndpoint,
+        text: str,
+        style_id: int,
+        is_kana: bool,
+    ) -> list[VoiceVoxAccentPhrase]:
+        """指定エンドポイントの/accent_phrasesを呼び出し、有限数値まで検証して返す。"""
+        params: dict[str, str | int] = {
+            "speaker": style_id,
+            "text": text,
+            "is_kana": "true" if is_kana else "false",
+        }
+        payload = self._request_bytes(
+            method="POST",
+            endpoint=endpoint,
+            path="/accent_phrases",
+            params=params,
+        )
+        try:
+            phrases = _ACCENT_PHRASE_LIST_ADAPTER.validate_json(payload)
+        except ValidationError as error:
+            raise VoiceVoxInvalidResponseError(
+                "VOICEVOX returned invalid accent_phrases payload"
+            ) from error
+        if is_kana and not phrases:
+            raise VoiceVoxInvalidResponseError(
+                "VOICEVOX returned empty accent_phrases for kana input"
+            )
+        _validate_finite_accent_phrases(phrases)
+        return phrases
+
+    def audio_query(self, text: str, style_id: int) -> VoiceVoxQuery:
+        """入力テキストと話者IDをVOICEVOXの/audio_queryへ送り、検証済みクエリを返す。
+
+        VoiceVox.pyと同じく話者指定はクエリーパラメーター`speaker`へ変換する。
+        接続と応答本文読取りの全体期限に上限を設け、自動再試行とリダイレクト追跡は行わない。
+        失敗は本文・URLを含まない専用例外で伝える。
+
+        Raises:
+            VoiceVoxEndpointUnavailableError: 接続先を解決できなかった場合。
+            VoiceVoxTimeoutError: 接続または応答読取りが待機上限を超えた場合。
+            VoiceVoxConnectionError: 接続断やクライアント終了済みなどで通信できない場合。
+            VoiceVoxProtocolError: VOICEVOXがHTTP 200以外を返した場合。
+            VoiceVoxInvalidResponseError: 応答JSONがVoiceVoxQuery契約を満たさない場合。
+        """
+        endpoint = self._resolve_endpoint()
+        payload = self._request_bytes(
+            method="POST",
+            endpoint=endpoint,
+            path="/audio_query",
+            params={"speaker": style_id, "text": text},
+        )
         try:
             query = VoiceVoxQuery.model_validate_json(payload)
         except ValidationError as error:
@@ -309,6 +447,49 @@ class VoiceVoxQueryClient:
             ) from error
         _validate_finite_query(query)
         return query
+
+    def accent_phrases(
+        self,
+        text: str,
+        style_id: int,
+        *,
+        is_kana: bool = True,
+    ) -> list[VoiceVoxAccentPhrase]:
+        """AquesTalk風記法または通常文から指定話者の音素長・音高付きアクセント句列を取得する。"""
+        endpoint = self._resolve_endpoint()
+        return self._fetch_accent_phrases(
+            endpoint=endpoint,
+            text=text,
+            style_id=style_id,
+            is_kana=is_kana,
+        )
+
+    def default_sampling_rate(self) -> int:
+        """接続先VOICEVOXエンジンの既定サンプリング周波数（Hz）を返す。"""
+        endpoint = self._resolve_endpoint()
+        return self._get_sampling_rate_for_endpoint(endpoint)
+
+    def accent_phrases_and_sampling_rate(
+        self,
+        text: str,
+        style_id: int,
+        *,
+        is_kana: bool = True,
+    ) -> tuple[list[VoiceVoxAccentPhrase], int]:
+        """同一エンドポイントからアクセント句列と既定サンプリング周波数を取得する。
+
+        先に `/accent_phrases` を呼ぶことで、4xx記法不正や上流障害時に不要な
+        `/engine_manifest` 要求を発生させない。
+        """
+        endpoint = self._resolve_endpoint()
+        phrases = self._fetch_accent_phrases(
+            endpoint=endpoint,
+            text=text,
+            style_id=style_id,
+            is_kana=is_kana,
+        )
+        sampling_rate = self._get_sampling_rate_for_endpoint(endpoint)
+        return phrases, sampling_rate
 
     def close(self) -> None:
         """待機プール内のSessionをすべて閉じ、以降の借出しを拒否する。"""

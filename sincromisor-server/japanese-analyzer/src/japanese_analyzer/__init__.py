@@ -1,4 +1,4 @@
-"""日本語解析サービスのHTTP API、VOICEVOX接続、解析実装をまとめるパッケージ。"""
+"""日本語解析サービスのHTTP API、VOICEVOX接続、解析・変換実装をまとめるパッケージ。"""
 
 from .analyzer import (
     STANDARD_ANALYZER_MODE,
@@ -10,6 +10,21 @@ from .analyzer import (
     QueryAnalyzer,
     VoiceVoxStandardAnalyzer,
 )
+from .kana_converter import (
+    MECARI_QUERY_CONVERTER_VERSION,
+    ConvertedKanaPlan,
+    ConvertedPhrase,
+    MecariConversionError,
+    build_voicevox_query,
+    convert_mecari_to_kana,
+    format_voicevox_kana,
+)
+from .mecari_analyzer import (
+    MECARI_ANALYZER_MODE,
+    MecariQueryAnalyzer,
+    MecariQueryPlan,
+    build_mecari_analyzer_version,
+)
 from .query_api import (
     HEADER_ANALYZER_FALLBACK,
     HEADER_ANALYZER_MODE,
@@ -18,9 +33,22 @@ from .query_api import (
     ErrorResponse,
     create_analyzer_app,
 )
+from .reading_dictionary import (
+    DICTIONARY_FINGERPRINT_NONE,
+    ReadingDictionary,
+    ReadingDictionaryEntry,
+    ReadingDictionaryStats,
+)
+from .text_normalizer import (
+    NORMALIZATION_RULES_VERSION,
+    AppliedAdjustment,
+    ReadingPreparationResult,
+    prepare_reading_text,
+)
 from .voicevox_client import (
     DEFAULT_VOICEVOX_CONNECT_TIMEOUT,
     DEFAULT_VOICEVOX_READ_TIMEOUT,
+    DEFAULT_VOICEVOX_SAMPLING_RATE,
     VoiceVoxClientError,
     VoiceVoxConnectionError,
     VoiceVoxEndpoint,
@@ -35,18 +63,33 @@ from .voicevox_client import (
 __all__ = [
     "DEFAULT_VOICEVOX_CONNECT_TIMEOUT",
     "DEFAULT_VOICEVOX_READ_TIMEOUT",
+    "DEFAULT_VOICEVOX_SAMPLING_RATE",
+    "DICTIONARY_FINGERPRINT_NONE",
     "HEADER_ANALYZER_FALLBACK",
     "HEADER_ANALYZER_MODE",
     "HEADER_ANALYZER_VERSION",
+    "MECARI_ANALYZER_MODE",
+    "MECARI_QUERY_CONVERTER_VERSION",
+    "NORMALIZATION_RULES_VERSION",
     "STANDARD_ANALYZER_MODE",
     "STANDARD_ANALYZER_VERSION",
     "AnalysisResult",
     "AnalyzerNotReadyError",
     "AnalyzerStatus",
     "AnalyzerUnavailableError",
+    "AppliedAdjustment",
     "AudioQueryRequest",
+    "ConvertedKanaPlan",
+    "ConvertedPhrase",
     "ErrorResponse",
+    "MecariConversionError",
+    "MecariQueryAnalyzer",
+    "MecariQueryPlan",
     "QueryAnalyzer",
+    "ReadingDictionary",
+    "ReadingDictionaryEntry",
+    "ReadingDictionaryStats",
+    "ReadingPreparationResult",
     "VoiceVoxClientError",
     "VoiceVoxConnectionError",
     "VoiceVoxEndpoint",
@@ -57,5 +100,10 @@ __all__ = [
     "VoiceVoxQueryClient",
     "VoiceVoxStandardAnalyzer",
     "VoiceVoxTimeoutError",
+    "build_mecari_analyzer_version",
+    "build_voicevox_query",
+    "convert_mecari_to_kana",
     "create_analyzer_app",
+    "format_voicevox_kana",
+    "prepare_reading_text",
 ]

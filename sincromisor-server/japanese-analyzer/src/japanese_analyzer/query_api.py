@@ -1,7 +1,7 @@
 """日本語解析サービスのFastAPI境界、応答ヘッダー、失敗分類と秘匿を構成する。"""
 
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from time import monotonic
 
@@ -82,10 +82,12 @@ def create_analyzer_app(
     analyzer: QueryAnalyzer,
     *,
     close_on_shutdown: bool = True,
+    on_startup: Callable[[], None] | None = None,
 ) -> FastAPI:
     """日本語解析サービスのFastAPIアプリケーションを組み立てる。
 
-    ライフサイクル終了時は close_on_shutdown が真なら analyzer.close() を呼ぶ。
+    on_startup を渡した場合はライフサイクル開始時に実行し、
+    終了時は close_on_shutdown が真なら analyzer.close() を呼ぶ。
     入力検証失敗・上流失敗・予期せぬ例外のいずれも固定エラー応答へ変換し、
     応答本体や運用ログへ本文・カナ・接続先URLを出さない。
     """
@@ -93,7 +95,9 @@ def create_analyzer_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
-        """サーバー終了時に解析バックエンドの所有資源を解放する。"""
+        """サーバー開始時の初期化と終了時の所有資源解放を行う。"""
+        if on_startup is not None:
+            on_startup()
         try:
             yield
         finally:
@@ -298,6 +302,8 @@ def create_analyzer_app(
                 "analyzer_mode": result.analyzer_mode,
                 "analyzer_version": result.analyzer_version,
                 "fallback": result.fallback,
+                "dictionary_applied_count": result.dictionary_applied_count,
+                "normalization_applied_count": result.normalization_applied_count,
                 "http_status": 200,
                 "duration_ms": _duration_ms(started_at),
             }
