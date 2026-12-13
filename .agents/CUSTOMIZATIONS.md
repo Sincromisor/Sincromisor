@@ -72,8 +72,8 @@
 ## タスクの実装可能性と自律補完
 
 - 対象ファイル: `.claude/commands/new-task.md`、`.claude/commands/run-task.md`、`.claude/agents/task-reviewer.md`、`.claude/agents/task-implementer.md`、`tasks/AUTHORING-CHECKLIST.md`、`tasks/README.md`、`scripts/tasks/newTask.mjs`
-- 上流との差分: 起票時に必要な外部入力の供給元と消費先を追跡する。補完・縮小・判断待ちは [自律補完の基準](../tasks/AUTHORING-CHECKLIST.md#実行時の自律補完) に従い、明示的に要求された要件は削らない。
-- 理由: 通常の実装確認で作業が止まることを防ぎつつ、構成上の未決定事項では確実に停止するため。
+- 上流との差分: 起票時に必要な外部入力の供給元と消費先を追跡する。補完・縮小・判断待ちは [自律補完の基準](../tasks/AUTHORING-CHECKLIST.md#実行時の自律補完) に従い、明示的に要求された要件は削らない。また、[タスク分割の判断基準](../tasks/AUTHORING-CHECKLIST.md#タスク分割の判断基準) を `new-task` の既定動作へ組み込み、明示的な分割指示がない複合依頼でも `--depends` 付きで適切に分割しつつ、同一責務の実装・対象テスト・同期文書を細切れにしない歯止めを置く。
+- 理由: 通常の実装確認で作業が止まることや、1依頼が巨大な単一タスクへ膨らむことを防ぎつつ、過剰分割や構成上の未決定事項での見落としも避けるため。
 - 更新時の確認: `npm run gen:codex`、`npm run gen:codex:check`、`npm run tasks:check` を実行する。
 
 ## 趣味開発に合わせた作業手順
