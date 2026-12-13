@@ -4,13 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 125 件）
 
-### blocked（停止中） — 1 件
-
-| タスク                                                                                       | タイトル                                                   | 判定 | 依存                              |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---- | --------------------------------- |
-| [task-261213002028-vrm-webgpu-lkg-device](./task-261213002028-vrm-webgpu-lkg-device/task.md) | Looking Glass実機で専用画面と360度動画の立体表示を確認する | —    | `task-261213002027-vrm-webgpu-xr` |
-
-### done（完了） — 123 件
+### done（完了） — 124 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -130,6 +124,7 @@
 | [task-261213002027-vrm-webgpu-main](./task-261213002027-vrm-webgpu-main/task.md)                                       | 通常画面とOBSをWebGPURendererへ移行する                                   | ✅ PASS | `task-261213002026-vrm-node-portrait`, `task-261213002026-vrm-scene-async-start`, `task-261213002026-vrm-node-shadows`, `task-261213004347-vrm-render-metrics-baseline` |
 | [task-261213002027-vrm-webgpu-motion-debug](./task-261213002027-vrm-webgpu-motion-debug/task.md)                       | 動作検証画面を新しい描画器に移し再生時刻を維持する                        | ✅ PASS | `task-261213002025-vrm-node-material`, `task-261213002026-vrm-scene-async-start`                                                                                        |
 | [task-261213002027-vrm-webgpu-xr](./task-261213002027-vrm-webgpu-xr/task.md)                                           | Looking Glassと360度動画をWebGL 2固定の新しい描画器に移行する             | ✅ PASS | `task-261213002026-vrm-node-portrait`, `task-261213002026-vrm-xr-base-layer`, `task-261213002026-vrm-scene-async-start`, `task-261213002026-vrm-node-shadows`           |
+| [task-261213002028-vrm-webgpu-lkg-device](./task-261213002028-vrm-webgpu-lkg-device/task.md)                           | Looking Glass実機で専用画面と360度動画の立体表示を確認する                | ✅ PASS | `task-261213002027-vrm-webgpu-xr`                                                                                                                                       |
 | [task-261213002028-vrm-webgpu-obs](./task-261213002028-vrm-webgpu-obs/task.md)                                         | OBSのブラウザーソースで透過描画と再開を確認する                           | ✅ PASS | `task-261213002027-vrm-webgpu-main`                                                                                                                                     |
 | [task-261213002038-vrm-renderer-unification](./task-261213002038-vrm-renderer-unification/task.md)                     | 全VRM画面の移行後に旧描画器の分岐を撤去する                               | ✅ PASS | `task-261213002027-vrm-webgpu-main`, `task-261213002027-vrm-webgpu-motion-debug`, `task-261213002027-vrm-webgpu-xr`                                                     |
 | [task-261213002053-vrm-renderer-loss-recovery](./task-261213002053-vrm-renderer-loss-recovery/task.md)                 | 描画デバイス喪失後のVRM表示の復旧と再試行を整える                         | ✅ PASS | `task-261213002038-vrm-renderer-unification`                                                                                                                            |
