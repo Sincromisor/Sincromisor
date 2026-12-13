@@ -2,7 +2,7 @@ id: task-261213002028-vrm-webgpu-lkg-device
 title: Looking Glass実機で専用画面と360度動画の立体表示を確認する
 category: frontend
 status: blocked
-blocked_reason: Bridgeの機器一覧にLooking Glass実機が表示され、映像を出力できることが必要（照会成功、接続0台）
+blocked_reason: Portraitに両ページを等倍出力済み。実機を左右から見た奥行き・視差の向きと像の欠け・重複の目視判定が必要
 depends_on:
   - task-261213002027-vrm-webgpu-xr
 superseded_by: null
