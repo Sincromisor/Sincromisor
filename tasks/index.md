@@ -4,21 +4,20 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 7 件）
+## 進行中タスク（open 3 件 / blocked 6 件）
 
 ### open（未完） — 3 件
 
-| カテゴリ                      | タスク                                                                                                     | タイトル                                                               | 依存状況                                                                                    |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [backend](./backend/index.md) | [task-261213154441-japanese-analyzer-mecari](./backend/task-261213154441-japanese-analyzer-mecari/task.md) | 日本語解析サービスの導入とMecariの採否を総合評価する                   | `task-261213154713-analyzer-quality` (blocked), `task-261213154713-analyzer-latency` (open) |
-| [backend](./backend/index.md) | [task-261213154712-analyzer-voice-client](./backend/task-261213154712-analyzer-voice-client/task.md)       | VoiceSynthesizerでクエリ取得先を切り替え障害時に直接接続へ戻す         | 解決済み（着手可）                                                                          |
-| [backend](./backend/index.md) | [task-261213154713-analyzer-latency](./backend/task-261213154713-analyzer-latency/task.md)                 | 日本語解析サービスとMecariが音声応答時間と資源使用量に与える影響を測る | `task-261213154712-analyzer-voice-client` (open)                                            |
+| カテゴリ                      | タスク                                                                                                     | タイトル                                                               | 依存状況                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
+| [backend](./backend/index.md) | [task-261213154441-japanese-analyzer-mecari](./backend/task-261213154441-japanese-analyzer-mecari/task.md) | 日本語解析サービスの導入とMecariの採否を総合評価する                   | `task-261213154713-analyzer-latency` (open)      |
+| [backend](./backend/index.md) | [task-261213154712-analyzer-voice-client](./backend/task-261213154712-analyzer-voice-client/task.md)       | VoiceSynthesizerでクエリ取得先を切り替え障害時に直接接続へ戻す         | 解決済み（着手可）                               |
+| [backend](./backend/index.md) | [task-261213154713-analyzer-latency](./backend/task-261213154713-analyzer-latency/task.md)                 | 日本語解析サービスとMecariが音声応答時間と資源使用量に与える影響を測る | `task-261213154712-analyzer-voice-client` (open) |
 
-### blocked（停止中） — 7 件
+### blocked（停止中） — 6 件
 
 | カテゴリ                                                      | タスク                                                                                                                                                                 | タイトル                                                   | 停止理由・依存                                                                                                               |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| [backend](./backend/index.md)                                 | [task-261213154713-analyzer-quality](./backend/task-261213154713-analyzer-quality/task.md)                                                                             | 日本語解析方式による誤読と合成音声の自然さを比較する       | 方式を伏せた試聴回答待ち。聴取条件とアクセント・無声化・間・疑問文末の結果を集計して再開する。                               |
 | [character-sincro-motion](./character-sincro-motion/index.md) | [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./character-sincro-motion/task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得                 | M1 MacBook Air実機の内蔵カメラによる120秒収録環境待ち                                                                        |
 | [frontend](./frontend/index.md)                               | [task-261213002027-vrm-webgpu-device](./frontend/task-261213002027-vrm-webgpu-device/task.md)                                                                          | 実機のWebGPUとWebGL 2で通常画面の画質と追従性を比較する    | WebGPU対応GPUでnavigator.gpu.requestAdapter()がアダプターを返す実機環境が必要（本環境はソフトウェアWebGL 2へフォールバック） |
 | [frontend](./frontend/index.md)                               | [task-261213002028-vrm-webgpu-lkg-device](./frontend/task-261213002028-vrm-webgpu-lkg-device/task.md)                                                                  | Looking Glass実機で専用画面と360度動画の立体表示を確認する | Looking Glass実機およびLooking Glass Bridgeが接続・稼働する環境が必要                                                        |
@@ -30,7 +29,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 3    | 1      | 46   | 50   |
+| [backend](./backend/index.md)                                               | 3    | 0      | 47   | 50   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 6    | 6    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |
