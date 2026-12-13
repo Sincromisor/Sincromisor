@@ -53,6 +53,11 @@ export class EyeBehaviorController {
         this.captureEyeBone(vrm, "rightEye");
     }
 
+    /** 非表示による更新休止からの再開時に前回更新時刻を初期化し、視線補間の急変を防ぐ。 */
+    resetClock(): void {
+        this.lastUpdateAtMs = undefined;
+    }
+
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         const nowMs = snapshot.nowMs;
         const deltaMs =

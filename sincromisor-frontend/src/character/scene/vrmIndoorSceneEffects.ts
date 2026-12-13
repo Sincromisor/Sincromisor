@@ -85,6 +85,32 @@ export class VrmIndoorSceneEffects {
     }
 }
 
+/** `VRMScene.setConversationScene` の通常経路・単体試験互換経路を1か所で切り替えて適用する。 */
+export function applySceneConversationSetting(params: {
+    id: ConversationSceneId;
+    environment?: WindowEnvironment;
+    indoorEffects?: VrmIndoorSceneEffects;
+    scene: Scene;
+    vrmLight: VRMLight;
+    contactShadow?: VrmContactShadow;
+    standalone?: { scene: ReturnType<typeof resolveConversationScene>; key?: string };
+}): { scene: ReturnType<typeof resolveConversationScene>; key?: string } | undefined {
+    if (params.indoorEffects) {
+        params.indoorEffects.setConversationScene(params.id, params.environment);
+        return params.standalone;
+    }
+    if (!params.contactShadow) return params.standalone;
+    return applyStandaloneConversationScene({
+        id: params.id,
+        environment: params.environment,
+        scene: params.scene,
+        vrmLight: params.vrmLight,
+        contactShadow: params.contactShadow,
+        previousScene: params.standalone?.scene,
+        previousKey: params.standalone?.key,
+    });
+}
+
 /** 既存単体試験の直接注入（contactShadow のみ保持）向けにシーン定義を適用する。 */
 export function applyStandaloneConversationScene(params: {
     id: ConversationSceneId;

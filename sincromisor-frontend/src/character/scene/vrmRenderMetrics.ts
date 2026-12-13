@@ -1,4 +1,4 @@
-import type { Vector2 } from "three";
+import { Vector2 } from "three";
 import type { LiveInputTiming } from "../runtime/sincroMotionClock";
 import {
     computePercentile,
@@ -89,6 +89,13 @@ export class VrmRenderMetricsCollector implements VrmRenderMetricsController {
     private readonly characterUpdateDurations: number[] = [];
     private readonly renderSubmitDurations: number[] = [];
     private readonly inputToRenderDelays: number[] = [];
+    /** 毎フレームの描画バッファ寸法取得で一時 Vector2 を割り当てないための再利用領域。 */
+    private readonly bufferSizeTarget = new Vector2();
+
+    /** 描画バッファ寸法の読み取りに使う再利用 Vector2 を返す。 */
+    getBufferSizeTarget(): Vector2 {
+        return this.bufferSizeTarget;
+    }
 
     isEnabled(): boolean {
         return this.enabled;
@@ -186,7 +193,7 @@ export class VrmRenderMetricsCollector implements VrmRenderMetricsController {
 export function runMeasuredRenderFrame(params: {
     collector: VrmRenderMetricsCollector | undefined;
     renderer: VrmMeasurableRenderer;
-    bufferSizeTarget: Vector2;
+    bufferSizeTarget?: Vector2;
     updateScene: () => void;
     updateCharacter: () => void;
     render: () => void;
@@ -205,7 +212,10 @@ export function runMeasuredRenderFrame(params: {
     const afterCharacter = performance.now();
     params.render();
     const afterRender = performance.now();
-    const stats = readRendererFrameStats(params.renderer, params.bufferSizeTarget);
+    const stats = readRendererFrameStats(
+        params.renderer,
+        params.bufferSizeTarget ?? params.collector.getBufferSizeTarget(),
+    );
     params.collector.recordFrame({
         frameStartedAtMs: frameStart,
         sceneUpdateMs: afterScene - frameStart,

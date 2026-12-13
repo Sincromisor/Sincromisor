@@ -181,6 +181,11 @@ export class VRM360Scene extends VRMScene {
         this.scene.add(floor);
     }
 
+    protected override shouldPauseWhenCharacterHidden(): boolean {
+        // 360度動画と簡易照明はキャラクター非表示時も継続更新する。
+        return false;
+    }
+
     protected override updateScene(): void {
         // 360映像の動画フレームが変化したときだけ簡易ライトを更新し、描画頻度による過剰平滑化を防ぐ。
         const lighting = this.sphereVideo.getLightingUpdate();

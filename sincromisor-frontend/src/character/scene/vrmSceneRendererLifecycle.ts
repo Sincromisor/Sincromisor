@@ -12,6 +12,8 @@ import {
 } from "./vrmRendererBackend";
 import type { RendererDeviceLossInfo, VrmRendererLossState } from "./vrmRendererLossRecovery";
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
+import { resolveEffectiveRenderPixelRatio } from "./vrmRenderResolution";
+import { stopRendererAnimationLoop } from "./vrmSceneIdlePause";
 
 /** VRMScene が使用する統一描画器型。 */
 export type VrmSceneRenderer = WebGPURenderer;
@@ -43,7 +45,10 @@ export type VRMSceneOptions = {
 };
 
 /** 非同期の WebGPURenderer を生成・初期化し、完了時に描画器と実バックエンドを返す。 */
-export async function initSceneWebGpuRenderer(options: VRMSceneOptions): Promise<{
+export async function initSceneWebGpuRenderer(
+    options: VRMSceneOptions,
+    pixelRatio: number = resolveEffectiveRenderPixelRatio({}),
+): Promise<{
     renderer: RenderableSceneRenderer;
     backend: VrmRenderBackendKind;
 }> {
@@ -53,22 +58,32 @@ export async function initSceneWebGpuRenderer(options: VRMSceneOptions): Promise
         forceWebGL: options.forceWebGL,
         width: positiveDimensionOrDefault(options.canvasRoot.clientWidth, window.innerWidth),
         height: positiveDimensionOrDefault(options.canvasRoot.clientHeight, window.innerHeight),
-        pixelRatio: window.devicePixelRatio,
+        pixelRatio,
     });
     return { renderer: initialized.renderer, backend: initialized.actualBackend };
 }
 
-/** キャンバス配置・XRボタンの登録をまとめ、破棄用解除関数一覧へ追加する。 */
+/** キャンバス配置・XR終了時のレイアウト復元・XRボタンの登録をまとめ、破棄用解除関数一覧へ追加する。 */
 export function attachRendererBindings(params: {
     renderer: RenderableSceneRenderer;
     canvasRoot: HTMLDivElement;
     xrMode: boolean;
     xrSessionMode: XRSessionMode;
     onResize: () => void;
+    onXrSessionEnd?: () => void;
 }): Array<() => void> {
     const cleanups: Array<() => void> = [
         mountRendererCanvas(params.renderer, params.canvasRoot, params.onResize),
     ];
+    // 標準 WebXR 提示中はリサイズやスケール変更・非表示休止を保留するため、終了時に最新状態を反映する。
+    const xr = params.renderer.xr;
+    if (typeof xr.addEventListener === "function") {
+        const handleSessionEnd = () => (params.onXrSessionEnd ?? params.onResize)();
+        xr.addEventListener("sessionend", handleSessionEnd);
+        cleanups.push(() => {
+            xr.removeEventListener?.("sessionend", handleSessionEnd);
+        });
+    }
     if (params.xrMode) {
         const concreteRenderer = params.renderer as VrmSceneRenderer; // reason: XRモードのVRButton生成は初期化成功後の具象描画器に対してのみ実行する。
         cleanups.push(mountStandardVrButton(concreteRenderer, params.xrSessionMode));
@@ -81,18 +96,20 @@ export function positiveDimensionOrDefault(value: number, defaultValue: number):
     return value > 0 ? value : defaultValue;
 }
 
-/** 親要素またはウィンドウから現在サイズとピクセル比を描画器・カメラへ適用する。 */
+/** 親要素またはウィンドウから現在サイズと実効ピクセル比を描画器・カメラへ適用する。XR提示中はThree.jsへ委ねる。 */
 export function resizeVrmRenderer(
-    renderer: Pick<VrmSceneRenderer, "domElement" | "setSize" | "setPixelRatio">,
+    renderer: Pick<RenderableSceneRenderer, "domElement" | "setSize" | "setPixelRatio" | "xr">,
     onAspectChange: (aspect: number) => void,
     fallbackParent?: HTMLElement,
+    pixelRatio: number = resolveEffectiveRenderPixelRatio({}),
 ): void {
+    if (renderer.xr?.isPresenting) return;
     const parentElement = renderer.domElement.parentElement ?? fallbackParent;
     if (!parentElement) return;
     const width = positiveDimensionOrDefault(parentElement.clientWidth, window.innerWidth);
     const height = positiveDimensionOrDefault(parentElement.clientHeight, window.innerHeight);
+    renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height);
-    renderer.setPixelRatio(window.devicePixelRatio);
     onAspectChange(width / height);
 }
 
@@ -151,7 +168,7 @@ export function releaseSceneRenderer(
 ): void {
     for (const cleanup of cleanups.splice(0)) cleanup();
     if (!renderer) return;
-    void renderer.setAnimationLoop(null);
+    stopRendererAnimationLoop(renderer);
     renderer.dispose?.();
 }
 
@@ -193,7 +210,7 @@ export function startRendererAnimationLoop(
     if (result && typeof result === "object" && "then" in result) {
         return Promise.resolve(result).then(() => {
             if (isDisposed()) {
-                void renderer.setAnimationLoop(null);
+                stopRendererAnimationLoop(renderer);
             }
         });
     }
@@ -208,6 +225,8 @@ export type RenderableSceneRenderer = {
         isPresenting?: boolean;
         getSession?: () => XRSession | null;
         setSession?: (session: XRSession) => Promise<void>;
+        addEventListener?: (type: "sessionend", listener: () => void) => void;
+        removeEventListener?: (type: "sessionend", listener: () => void) => void;
     };
     shadowMap: { enabled: boolean };
     outputColorSpace: string;

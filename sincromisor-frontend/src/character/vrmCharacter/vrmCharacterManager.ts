@@ -68,6 +68,7 @@ export class VRMCharacterManager {
     public vrm?: VRM;
     private motionSeries?: number;
     private lastMotionTimeMs?: number;
+    private resetTimerOnNextUpdate = false;
     private readonly timer = new Timer();
     private scene: Scene;
     private vrmCamera: VRMCamera;
@@ -120,6 +121,16 @@ export class VRMCharacterManager {
         this.ready = this.replaceVrm(options.vrmUrl, options.loadSignal);
         // 初回失敗はreplaceVrmで記録済み。readyを待たない診断ページでも未処理拒否にしない。
         void this.ready.catch(() => undefined);
+    }
+
+    /** 非表示による更新休止からの再開時に、姿勢・口形・顔リターゲット・視線・揺れ物が大きな経過時間差で跳ぶのを防ぐ。 */
+    resetMotionTimer(): void {
+        this.timer.reset();
+        this.lastMotionTimeMs = undefined;
+        this.resetTimerOnNextUpdate = true;
+        this.sincroFaceRetargeter.resetClock?.();
+        this.mouthMorphController?.resetClock();
+        this.eyeBehaviorController?.resetClock();
     }
 
     /**
@@ -234,7 +245,8 @@ export class VRMCharacterManager {
         this.lastMotionTimeMs = motionTimeMs;
         // Timerは読取りでは進まないため、同じフレーム時刻で一度更新して秒単位の差分を共有する。
         this.timer.update(nowMs);
-        const deltaSeconds = this.timer.getDelta();
+        const deltaSeconds = this.resetTimerOnNextUpdate ? 0 : this.timer.getDelta();
+        this.resetTimerOnNextUpdate = false;
         this.motionElapsedSeconds += deltaSeconds;
         this.latestBehaviorSnapshot = this.behaviorState.update(nowMs);
         const sincroFace = this.sincroFaceRetargeter.retarget(
@@ -260,7 +272,7 @@ export class VRMCharacterManager {
             chatTorso:
                 this.latestBehaviorSnapshot.talkMode === "chat"
                     ? {
-                          elapsedSeconds: nowMs / 1000,
+                          elapsedSeconds: this.motionElapsedSeconds,
                           behavior: {
                               vad: this.latestBehaviorSnapshot.vad,
                               gaze: this.latestBehaviorSnapshot.gaze,

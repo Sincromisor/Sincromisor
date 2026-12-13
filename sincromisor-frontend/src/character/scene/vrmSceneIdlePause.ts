@@ -1,0 +1,111 @@
+import type { Camera, Scene } from "three";
+import type { RenderableSceneRenderer } from "./vrmSceneRendererLifecycle";
+import { startRendererAnimationLoop } from "./vrmSceneRendererLifecycle";
+
+/** ループ停止と消去描画に必要な描画器の最小インターフェース。 */
+export type PausableSceneRenderer = Pick<RenderableSceneRenderer, "setAnimationLoop" | "render">;
+
+/**
+ * 描画器のアニメーションループを停止する。
+ *
+ * Three.js r187 の `WebGPURenderer.setAnimationLoop(null)` はアプリ側コールバックを解除するだけで、
+ * 内部 `Animation` が毎フレーム回す `requestAnimationFrame` と `nodeFrame.update()` を止めない。
+ * 内部ループの `stop()` が存在する場合は併せて停止し、非表示中や破棄時の CPU・タイマー消費を防ぐ。
+ * 再開時は `setAnimationLoop(callback)` または `render()` が `Animation.start()` を自動で再起動する。
+ */
+export function stopRendererAnimationLoop(
+    renderer: Pick<PausableSceneRenderer, "setAnimationLoop">,
+): void {
+    void renderer.setAnimationLoop(null);
+    if ("_animation" in renderer) {
+        const animation = (renderer as { _animation?: unknown })._animation; // reason: Three.js r187 の公開型に無い内部 Animation.stop() を安全に検出し、非表示中の rAF 継続を止める。
+        if (
+            animation &&
+            typeof animation === "object" &&
+            "stop" in animation &&
+            typeof animation.stop === "function"
+        ) {
+            animation.stop();
+        }
+    }
+}
+
+/**
+ * 非表示休止へ入るときに 1 フレームだけ消去を描画し、Three.js 内部ループを含めて停止する。
+ * `render()` が内部 `Animation.start()` を起こすため、必ず `render()` の直後に停止を呼ぶ。
+ */
+export function pauseHiddenSceneRenderer(
+    renderer: PausableSceneRenderer,
+    scene: Scene,
+    camera: Camera,
+): void {
+    renderer.render(scene, camera);
+    stopRendererAnimationLoop(renderer);
+}
+
+/**
+ * キャラクター可視状態の変化に応じて、通常画面の描画ループ休止と安全な再開を調停する。
+ *
+ * - 非表示へ遷移し休止可能であれば 1 フレームだけ消去描画してループを止める。
+ * - 再表示へ遷移した際は、描画器が一時喪失中でも次回更新で姿勢・口形・揺れ物が跳ばないよう
+ *   必ずモーションタイマーを初期化する。
+ */
+export function syncHiddenRenderPause(params: {
+    wasVisible: boolean;
+    visible: boolean;
+    pausedForHidden: boolean;
+    shouldPause: boolean;
+    renderer: PausableSceneRenderer | undefined;
+    startRequested: boolean;
+    scene: Scene;
+    camera: Camera | undefined;
+    resetMotionTimer: () => void;
+    resumeLoop: () => void;
+}): boolean {
+    if (!params.visible) {
+        if (!params.shouldPause) return params.pausedForHidden;
+        if (!params.pausedForHidden && params.renderer && params.camera && params.startRequested) {
+            pauseHiddenSceneRenderer(params.renderer, params.scene, params.camera);
+            return true;
+        }
+        return params.pausedForHidden;
+    }
+    const needsTimerReset = params.pausedForHidden || (!params.wasVisible && params.shouldPause);
+    if (needsTimerReset) {
+        params.resetMotionTimer();
+    }
+    if (params.pausedForHidden && params.renderer && params.startRequested) {
+        params.resumeLoop();
+    }
+    return false;
+}
+
+/**
+ * 描画ループ開始時の非表示休止判定と、休止しない場合のループ登録を一括で調停する。
+ * `beginRenderLoop` と `setCharacterVisible` で非表示時の消去描画・停止ルールを一致させる。
+ */
+export function startOrPauseSceneLoop(params: {
+    characterVisible: boolean;
+    shouldPause: boolean;
+    renderer: PausableSceneRenderer;
+    scene: Scene;
+    camera: Camera;
+    isCurrent: () => boolean;
+    onFrame: () => void;
+}): { pausedForHidden: boolean; registration?: Promise<void> } {
+    if (!params.characterVisible && params.shouldPause) {
+        pauseHiddenSceneRenderer(params.renderer, params.scene, params.camera);
+        return { pausedForHidden: true };
+    }
+    const registration = startRendererAnimationLoop(
+        params.renderer,
+        () => {
+            if (!params.isCurrent()) return;
+            params.onFrame();
+        },
+        () => !params.isCurrent(),
+    );
+    // モデル読込失敗と並行して登録が失敗しても未処理拒否を残さない。
+    void registration.catch(() => undefined);
+    return { pausedForHidden: false, registration };
+}

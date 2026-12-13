@@ -63,6 +63,15 @@ export class FaceMorphController {
         }
     }
 
+    /**
+     * 非表示による更新休止からの再開時に前回更新時刻とバネ速度を初期化する。
+     * 現在の口形重みは維持し、休止時間分の大きな経過時間差で口形が一気に跳ぶのを防ぐ。
+     */
+    resetClock(): void {
+        this.lastNowMs = undefined;
+        this.resetVelocities();
+    }
+
     /** キャラクター全体と同じ描画ループで、現在の優先入力に応じた口形を適用する。 */
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         const dtMs = this.advanceClock(snapshot.nowMs);

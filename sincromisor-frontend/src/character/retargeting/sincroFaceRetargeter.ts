@@ -79,6 +79,11 @@ export class SincroFaceRetargeter {
         };
     }
 
+    /** 非表示による更新休止からの再開時に前回更新時刻を初期化し、顔・頭補間の急変を防ぐ。 */
+    resetClock(): void {
+        this.lastUpdateAtMs = undefined;
+    }
+
     retarget(snapshot: SincroFaceMotionSnapshot, nowMs: number): SincroFaceRetargetFrame {
         const deltaMs =
             this.lastUpdateAtMs === undefined

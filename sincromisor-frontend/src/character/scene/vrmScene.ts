@@ -1,4 +1,4 @@
-import { type GridHelper, type Scene, Vector2, Vector3 } from "three";
+import { type GridHelper, type Scene, Vector3 } from "three";
 import type { AvatarMotionProfile } from "../avatarProfile/avatarMotionProfileTypes";
 import type { SincroPoseRetargetConfig } from "../retargeting/sincroPoseRetargeter";
 import type { CharacterMotionTuning } from "../vrmCharacter/characterMotionConfig";
@@ -6,26 +6,26 @@ import type { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import type { ConversationSceneId, resolveConversationScene } from "./conversationScenes";
 import type { VRMCamera } from "./vrmCamera";
 import type { VrmContactShadow } from "./vrmContactShadow";
-import {
-    applyStandaloneConversationScene,
-    type VrmIndoorSceneEffects,
-} from "./vrmIndoorSceneEffects";
+import { applySceneConversationSetting, type VrmIndoorSceneEffects } from "./vrmIndoorSceneEffects";
 import type { VRMLight } from "./vrmLight";
-import type { VrmRendererLossController } from "./vrmRendererLossRecovery";
 import { VrmRenderMetricsCollector, type VrmRenderMetricsController } from "./vrmRenderMetrics";
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
 import {
-    bindAdoptedSceneRenderer,
+    clampRenderResolutionScale,
+    resolveEffectiveRenderPixelRatio,
+} from "./vrmRenderResolution";
+import {
     createVrmSceneGraph,
-    createVrmSceneLossController,
     executeVrmSceneFrame,
-    initializeInitialSceneRenderer,
-    registerBoundSceneAnimationLoop,
+    setupVrmSceneLifecycle,
 } from "./vrmSceneFrameExecution";
 import {
-    createSceneReadyPromise,
+    startOrPauseSceneLoop,
+    stopRendererAnimationLoop,
+    syncHiddenRenderPause,
+} from "./vrmSceneIdlePause";
+import {
     type RenderableSceneRenderer,
-    releaseSceneRenderer,
     resizeVrmRenderer,
     type VRMSceneOptions,
 } from "./vrmSceneRendererLifecycle";
@@ -35,7 +35,7 @@ export type { VRMSceneOptions };
 
 /**
  * VRM表示ページの共通ベースシーン。
- * 描画器・キャンバス・ResizeObserver・VRButton・描画ループの寿命を所有し、
+ * 描画器・キャンバス・ResizeObserver・VRButton・描画ループ・内部解像度・非表示休止の寿命を所有し、
  * 非同期描画器では初期化完了まで描画・XR開始・`render: ready` 診断を遅延させる。
  */
 export class VRMScene {
@@ -45,22 +45,19 @@ export class VRMScene {
     private readonly indoorEffects?: VrmIndoorSceneEffects;
     /** 既存単体試験の直接注入との互換のためフィールド参照を残す。 */
     private readonly contactShadow?: VrmContactShadow;
-    private conversationScene?: ReturnType<typeof resolveConversationScene>;
-    private windowLightKey?: string;
+    private standaloneScene?: { scene: ReturnType<typeof resolveConversationScene>; key?: string };
     private readonly gridHelper: GridHelper;
     private readonly vrmCharacterManager: VRMCharacterManager;
     private readonly vrmCamera: VRMCamera;
     protected readonly vrmLight: VRMLight;
-    private readonly xrSessionMode: XRSessionMode = "immersive-vr";
     private readonly xrMode: boolean;
     private readonly renderMetrics = new VrmRenderMetricsCollector();
-    private readonly metricsBufferSize = new Vector2();
-    private readonly lossController: VrmRendererLossController<RenderableSceneRenderer>;
-    private readonly rendererReady: Promise<void>;
-    private readonly combinedReady: Promise<void>;
-    private rejectOnDispose?: (error: unknown) => void;
+    private readonly lifecycle: ReturnType<typeof setupVrmSceneLifecycle>;
     private detectedBackend: VrmRenderBackendKind = "unknown";
     private startRequested = false;
+    private characterVisible = true;
+    private pausedForHidden = false;
+    private renderResolutionScale = 1;
     private loopRegistration?: Promise<void>;
     private disposed = false;
     private cleanups: Array<() => void> = [];
@@ -68,30 +65,6 @@ export class VRMScene {
     constructor(options: VRMSceneOptions) {
         this.canvasRoot = options.canvasRoot;
         this.xrMode = options.xrMode ?? false;
-        this.lossController = createVrmSceneLossController({
-            options,
-            takeCurrentRenderer: () => {
-                const current = this.renderer;
-                this.renderer = undefined;
-                return current;
-            },
-            cleanups: this.cleanups,
-            onBeforeTeardown: () => this.onBeforeRendererTeardown(),
-            finalizeRecovered: (renderer, backend) =>
-                this.finalizeRenderer(renderer, backend, false),
-            resumeAfterRecovery: async () => {
-                this.vrmCamera.refreshInteractionBindings();
-                this.handleResize();
-                if (!this.startRequested) return;
-                await this.beginRenderLoop();
-                if (this.xrMode) this.renderFrame();
-            },
-            rollback: () => {
-                releaseSceneRenderer(this.renderer, this.cleanups);
-                this.renderer = undefined;
-            },
-            onStateChange: options.onRendererLossStateChange,
-        });
         const graph = createVrmSceneGraph(options);
         this.scene = graph.scene;
         this.vrmLight = graph.vrmLight;
@@ -99,59 +72,65 @@ export class VRMScene {
         this.indoorEffects = graph.indoorEffects;
         this.vrmCamera = graph.vrmCamera;
         this.vrmCharacterManager = graph.vrmCharacterManager;
-        this.rendererReady = initializeInitialSceneRenderer({
+        this.lifecycle = setupVrmSceneLifecycle({
             options,
+            graph,
+            cleanups: this.cleanups,
+            getPixelRatio: () => this.getEffectivePixelRatio(),
             isDisposed: () => this.disposed,
-            onReady: async (renderer, backend) => {
-                this.finalizeRenderer(renderer, backend);
-                if (this.startRequested) await this.beginRenderLoop();
+            getLoopRegistration: () => this.loopRegistration,
+            getRenderer: () => this.renderer,
+            setRenderer: (renderer) => {
+                this.renderer = renderer;
+            },
+            onBeforeTeardown: () => this.onBeforeRendererTeardown(),
+            finalizeRenderer: (r, b, emitReady) => this.finalizeRenderer(r, b, emitReady),
+            onResumeLoop: async (isRecovery) => {
+                if (isRecovery) {
+                    this.vrmCamera.refreshInteractionBindings();
+                    this.handleResize();
+                }
+                if (!this.startRequested) return;
+                await this.beginRenderLoop();
+                if (isRecovery && this.xrMode) this.renderFrame();
             },
         });
-        const readyState = createSceneReadyPromise({
-            rendererReady: this.rendererReady,
-            modelReady: this.vrmCharacterManager.ready,
-            getLoopRegistration: () => this.loopRegistration,
-            isDisposed: () => this.disposed,
-        });
-        this.rejectOnDispose = readyState.rejectOnDispose;
-        this.combinedReady = readyState.ready;
     }
 
     /** 描画器の初期化成功と初回モデルの読込完了の両方を待つ。 */
     get ready(): Promise<void> {
-        return this.combinedReady;
+        return this.lifecycle.ready;
     }
     /** 初期化完了後に実際に使用されている描画バックエンド種別を返す。 */
     get actualBackend(): VrmRenderBackendKind {
         return this.detectedBackend;
     }
+    /** 開発・試験用の描画性能計測窓口を返す。未有効時は通常描画への負荷を抑える。 */
+    get renderMetricsController(): VrmRenderMetricsController {
+        return this.renderMetrics;
+    }
     /** デバイス喪失後の自動復旧に失敗し、明示的な描画再試行が必要かを返す。 */
     needsRendererRecovery(): boolean {
-        return this.lossController.needsRecovery();
+        return this.lifecycle.lossController.needsRecovery();
     }
     /** デバイス喪失後の描画復旧が進行中かを返す。 */
     isRendererRecovering(): boolean {
-        return this.lossController.isRecovering();
+        return this.lifecycle.lossController.isRecovering();
     }
     /** 稼働中の体験やモデルを維持したまま、喪失した描画器だけの再準備を再試行する。 */
     retryRendererRecovery(): Promise<boolean> {
-        return this.lossController.retryRecovery();
+        return this.lifecycle.lossController.retryRecovery();
     }
     /** 同じ描画資源を保ち、モデルとモデル固有制御だけを交換する。 */
     replaceVrm(url: string, signal?: AbortSignal): Promise<void> {
         return this.vrmCharacterManager.replaceVrm(url, signal);
-    }
-    /** 開発・試験用の描画性能計測窓口を返す。未有効時は通常描画への負荷を抑える。 */
-    get renderMetricsController(): VrmRenderMetricsController {
-        return this.renderMetrics;
     }
 
     /** 継続描画の予約とXR切替は描画器が所有し、初期化完了後かつ未破棄時のみ開始する。 */
     start(): void {
         if (this.disposed) return;
         this.startRequested = true;
-        if (!this.renderer) return;
-        this.beginRenderLoop();
+        if (this.renderer) void this.beginRenderLoop();
     }
 
     /** 描画器・ResizeObserver・VRButton・DOM要素・モデルをすべて回収する。 */
@@ -159,15 +138,9 @@ export class VRMScene {
         if (this.disposed) return;
         this.disposed = true;
         this.startRequested = false;
-        this.lossController.dispose();
-        this.rejectOnDispose?.(new DOMException("VRM scene disposed", "AbortError"));
-        this.rejectOnDispose = undefined;
-        // XR セッション終了やシーン固有の後始末を描画器破棄より先に実行する。
-        this.onDispose();
-        releaseSceneRenderer(this.renderer, this.cleanups);
+        const renderer = this.renderer;
         this.renderer = undefined;
-        this.vrmCamera.dispose?.();
-        this.vrmCharacterManager.dispose();
+        this.lifecycle.dispose(renderer, () => this.onDispose());
     }
 
     private finalizeRenderer(
@@ -179,30 +152,34 @@ export class VRMScene {
         this.detectedBackend = backend;
         this.renderMetrics.setBackend(backend);
         this.indoorEffects?.attachRenderer(renderer);
-        bindAdoptedSceneRenderer({
-            renderer,
-            backend,
-            lossController: this.lossController,
-            canvasRoot: this.canvasRoot,
-            xrMode: this.xrMode,
-            xrSessionMode: this.xrSessionMode,
-            cleanups: this.cleanups,
+        this.lifecycle.bindAdopted(renderer, backend, emitReadyDiagnostic, {
             onResize: () => this.handleResize(),
+            onXrSessionEnd: () => {
+                this.handleResize();
+                if (this.characterVisible === false) this.setCharacterVisible(false);
+            },
             onRendererReady: (adopted) => this.onRendererReady(adopted),
-            emitReadyDiagnostic,
         });
     }
 
     private beginRenderLoop(): Promise<void> {
         if (this.disposed || !this.renderer) return Promise.resolve();
         const activeRenderer = this.renderer;
-        const registration = registerBoundSceneAnimationLoop({
-            activeRenderer,
-            isCurrent: () => !this.disposed && this.renderer === activeRenderer,
+        this.pausedForHidden = false;
+        const { pausedForHidden, registration } = startOrPauseSceneLoop({
+            characterVisible: this.characterVisible !== false,
+            shouldPause: this.shouldPauseWhenCharacterHidden(),
+            renderer: activeRenderer,
+            scene: this.scene,
+            camera: this.vrmCamera.camera,
+            isCurrent: () =>
+                !this.disposed && !this.pausedForHidden && this.renderer === activeRenderer,
             onFrame: () => this.renderFrame(),
         });
+        this.pausedForHidden = pausedForHidden;
+        if (!registration) return Promise.resolve();
         this.loopRegistration = registration;
-        if (this.xrMode) this.vrmCharacterManager.characterPosition = new Vector3(0, 0, 0.0);
+        if (this.xrMode) this.vrmCharacterManager.characterPosition = new Vector3(0, 0, 0);
         else this.renderFrame();
         return registration;
     }
@@ -215,7 +192,6 @@ export class VRMScene {
             scene: this.scene,
             camera: this.vrmCamera.camera,
             renderMetrics: this.renderMetrics,
-            metricsBufferSize: this.metricsBufferSize,
             updateScene: () => this.updateScene(),
             updateCharacter: (ts) => this.vrmCharacterManager.update(ts),
             readLiveInput: () => this.vrmCharacterManager.getLatestLiveInputTiming?.(),
@@ -229,19 +205,36 @@ export class VRMScene {
             this.renderer,
             (aspect) => this.vrmCamera.updateAspect(aspect),
             this.canvasRoot,
+            this.getEffectivePixelRatio(),
         );
     }
 
-    /** 描画器・カメラ・レイアウト更新の派生シーン向け保護口。 */
+    /** 3D 内部解像度のスケール（0.5〜1.0）を設定し、リサイズ・XR終了後も維持する。OBSでは固定扱い。 */
+    setRenderResolutionScale(scale: number): void {
+        const next = clampRenderResolutionScale(scale);
+        if (this.renderResolutionScale === next) return;
+        this.renderResolutionScale = next;
+        this.handleResize();
+    }
+    /** 現在の端末ピクセル比・上限・解像度スケールから 3D 描画用の実効ピクセル比を返す。 */
+    getEffectivePixelRatio(): number {
+        return resolveEffectiveRenderPixelRatio({
+            resolutionScale: this.renderResolutionScale ?? 1,
+        });
+    }
+
     protected onRendererReady(_renderer: RenderableSceneRenderer): void {}
     protected async onBeforeRendererTeardown(): Promise<void> {}
     protected onDispose(): void {}
     protected updateScene(): void {}
+    protected shouldPauseWhenCharacterHidden(): boolean {
+        return !this.xrMode && !this.renderer?.xr?.isPresenting;
+    }
     protected setCameraPitchCompensationDeg(deg: number): void {
         this.vrmCamera.setPitchCompensationDeg(deg);
     }
-    protected setCameraViewPose(target: Vector3, cameraPosition: Vector3): void {
-        this.vrmCamera.setViewPose(target, cameraPosition);
+    protected setCameraViewPose(target: Vector3, pos: Vector3): void {
+        this.vrmCamera.setViewPose(target, pos);
     }
     protected refreshCameraInteractionBindings(): void {
         this.vrmCamera.refreshInteractionBindings();
@@ -253,30 +246,38 @@ export class VRMScene {
         this.gridHelper.visible = visible;
     }
 
+    /** キャラクター可視状態を切り替え、通常画面では非表示中の更新・描画ループを休止する。 */
     setCharacterVisible(visible: boolean): void {
+        const wasVisible = this.characterVisible !== false;
+        this.characterVisible = visible;
         this.vrmCharacterManager.setVisible(visible);
         this.indoorEffects?.setCharacterVisible(visible);
         if (this.contactShadow) this.contactShadow.visible = visible;
+        this.pausedForHidden = syncHiddenRenderPause({
+            wasVisible,
+            visible,
+            pausedForHidden: Boolean(this.pausedForHidden),
+            shouldPause: this.shouldPauseWhenCharacterHidden(),
+            renderer: this.renderer,
+            startRequested: Boolean(this.startRequested),
+            scene: this.scene,
+            camera: this.vrmCamera?.camera,
+            resetMotionTimer: () => this.vrmCharacterManager.resetMotionTimer?.(),
+            resumeLoop: () => void this.beginRenderLoop(),
+        });
     }
 
     /** 通常ページの定義を表示中の光源と床影へ反映する。人物の表示状態は別に保持する。 */
     setConversationScene(id: ConversationSceneId, environment?: WindowEnvironment): void {
-        if (this.indoorEffects) {
-            this.indoorEffects.setConversationScene(id, environment);
-            return;
-        }
-        if (!this.contactShadow) return;
-        const applied = applyStandaloneConversationScene({
+        this.standaloneScene = applySceneConversationSetting({
             id,
             environment,
+            indoorEffects: this.indoorEffects,
             scene: this.scene,
             vrmLight: this.vrmLight,
             contactShadow: this.contactShadow,
-            previousScene: this.conversationScene,
-            previousKey: this.windowLightKey,
+            standalone: this.standaloneScene,
         });
-        this.conversationScene = applied.scene;
-        this.windowLightKey = applied.key;
     }
 
     setCharacterMotionTuning(tuning: Partial<CharacterMotionTuning>): void {
@@ -288,8 +289,10 @@ export class VRMScene {
     getAvatarMotionProfile(): AvatarMotionProfile | undefined {
         return this.vrmCharacterManager.getAvatarMotionProfile();
     }
-    /** 再生・単発描画では入口で確定したミリ秒時刻を、そのままキャラクターへ渡す。 */
+    /** 再生・単発描画では入口で確定したミリ秒時刻をそのまま渡す。休止中や未開始時は内部 rAF を残さない。 */
     renderOnce(nowMs: number = performance.now()): void {
         this.renderFrame(nowMs);
+        if ((this.pausedForHidden || !this.startRequested) && this.renderer)
+            stopRendererAnimationLoop(this.renderer);
     }
 }

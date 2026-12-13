@@ -74,6 +74,11 @@ export class LookingGlassVRMScene extends VRMScene {
         controller.dispose();
     }
 
+    protected override shouldPauseWhenCharacterHidden(): boolean {
+        // Looking Glass ページは XR 出力とプレビューの視点操作を継続するため休止しない。
+        return false;
+    }
+
     protected override onDispose(): void {
         this.releaseStateRecovery?.();
         this.releaseStateRecovery = undefined;

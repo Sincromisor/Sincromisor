@@ -1,4 +1,4 @@
-import { type Camera, GridHelper, Scene, type Vector2 } from "three";
+import { type Camera, GridHelper, Scene } from "three";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import type { LiveInputTiming } from "../runtime/sincroMotionClock";
 import { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
@@ -8,12 +8,13 @@ import { VRMLight } from "./vrmLight";
 import { VrmRendererLossController, type VrmRendererLossState } from "./vrmRendererLossRecovery";
 import { runMeasuredRenderFrame, type VrmRenderMetricsCollector } from "./vrmRenderMetrics";
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
+import { stopRendererAnimationLoop } from "./vrmSceneIdlePause";
 import {
     attachRendererBindings,
+    createSceneReadyPromise,
     initSceneWebGpuRenderer,
     type RenderableSceneRenderer,
     releaseSceneRenderer,
-    startRendererAnimationLoop,
     type VRMSceneOptions,
 } from "./vrmSceneRendererLifecycle";
 
@@ -23,7 +24,6 @@ export function executeVrmSceneFrame(params: {
     scene: Scene;
     camera: Camera;
     renderMetrics?: VrmRenderMetricsCollector;
-    metricsBufferSize: Vector2;
     updateScene: () => void;
     updateCharacter: (nowMs?: number) => void;
     readLiveInput: () => LiveInputTiming | undefined;
@@ -39,7 +39,6 @@ export function executeVrmSceneFrame(params: {
     runMeasuredRenderFrame({
         collector: renderMetrics,
         renderer,
-        bufferSizeTarget: params.metricsBufferSize,
         updateScene: params.updateScene,
         updateCharacter: () => params.updateCharacter(nowMs),
         render: () => renderer.render(scene, camera),
@@ -54,7 +53,7 @@ export async function teardownLostSceneRenderer(params: {
     onBeforeTeardown: () => Promise<void>;
 }): Promise<void> {
     const { lostRenderer, cleanups, onBeforeTeardown } = params;
-    void lostRenderer?.setAnimationLoop(null);
+    if (lostRenderer) stopRendererAnimationLoop(lostRenderer);
     await onBeforeTeardown();
     const activeSession = lostRenderer?.xr.getSession?.();
     if (activeSession) await activeSession.end();
@@ -76,25 +75,6 @@ export async function adoptRecoveredSceneRenderer(params: {
         params.rollback();
         throw error;
     }
-}
-
-/** 現行描画器に紐づくアニメーションループを登録し、交換済み旧描画器からの後着コールバックを遮断する。 */
-export function registerBoundSceneAnimationLoop(params: {
-    activeRenderer: RenderableSceneRenderer;
-    isCurrent: () => boolean;
-    onFrame: () => void;
-}): Promise<void> {
-    const registration = startRendererAnimationLoop(
-        params.activeRenderer,
-        () => {
-            if (!params.isCurrent()) return;
-            params.onFrame();
-        },
-        () => !params.isCurrent(),
-    );
-    // モデル読込失敗と並行して登録が失敗しても未処理拒否を残さない。
-    void registration.catch(() => undefined);
-    return registration;
 }
 
 /** `VRMScene` の基本シーングラフ（Scene・光源・グリッド・室内効果・カメラ・VRM管理）を組み立てる。 */
@@ -136,10 +116,11 @@ export function createVrmSceneGraph(options: VRMSceneOptions): {
 /** 初回 WebGPURenderer を非同期初期化し、完了時に未破棄であれば採用と必要に応じたループ開始を行う。 */
 export async function initializeInitialSceneRenderer(params: {
     options: VRMSceneOptions;
+    getPixelRatio: () => number;
     isDisposed: () => boolean;
     onReady: (renderer: RenderableSceneRenderer, backend: VrmRenderBackendKind) => Promise<void>;
 }): Promise<void> {
-    const initialized = await initSceneWebGpuRenderer(params.options);
+    const initialized = await initSceneWebGpuRenderer(params.options, params.getPixelRatio());
     if (params.isDisposed()) {
         initialized.renderer.dispose?.();
         return;
@@ -154,9 +135,10 @@ export function bindAdoptedSceneRenderer(params: {
     lossController: VrmRendererLossController<RenderableSceneRenderer>;
     canvasRoot: HTMLDivElement;
     xrMode: boolean;
-    xrSessionMode: XRSessionMode;
+    xrSessionMode?: XRSessionMode;
     cleanups: Array<() => void>;
     onResize: () => void;
+    onXrSessionEnd?: () => void;
     onRendererReady: (renderer: RenderableSceneRenderer) => void;
     emitReadyDiagnostic: boolean;
 }): void {
@@ -166,17 +148,107 @@ export function bindAdoptedSceneRenderer(params: {
             renderer: params.renderer,
             canvasRoot: params.canvasRoot,
             xrMode: params.xrMode,
-            xrSessionMode: params.xrSessionMode,
+            xrSessionMode: params.xrSessionMode ?? "immersive-vr",
             onResize: params.onResize,
+            onXrSessionEnd: params.onXrSessionEnd,
         }),
     );
     params.onRendererReady(params.renderer);
     if (params.emitReadyDiagnostic) frontendLogger.diagnostic("render", "ready");
 }
 
+/** `VRMScene` の初回描画器初期化・喪失復旧・準備完了Promise・破棄回収を一括で構成する。 */
+export function setupVrmSceneLifecycle(params: {
+    options: VRMSceneOptions;
+    graph: ReturnType<typeof createVrmSceneGraph>;
+    cleanups: Array<() => void>;
+    getPixelRatio: () => number;
+    isDisposed: () => boolean;
+    getLoopRegistration: () => Promise<void> | undefined;
+    getRenderer: () => RenderableSceneRenderer | undefined;
+    setRenderer: (renderer: RenderableSceneRenderer | undefined) => void;
+    onBeforeTeardown: () => Promise<void>;
+    finalizeRenderer: (
+        renderer: RenderableSceneRenderer,
+        backend: VrmRenderBackendKind,
+        emitReadyDiagnostic: boolean,
+    ) => void;
+    onResumeLoop: (isRecovery: boolean) => Promise<void>;
+}) {
+    const lossController = createVrmSceneLossController({
+        options: params.options,
+        getPixelRatio: params.getPixelRatio,
+        takeCurrentRenderer: () => {
+            const current = params.getRenderer();
+            params.setRenderer(undefined);
+            return current;
+        },
+        cleanups: params.cleanups,
+        onBeforeTeardown: params.onBeforeTeardown,
+        finalizeRecovered: (r, b) => params.finalizeRenderer(r, b, false),
+        resumeAfterRecovery: () => params.onResumeLoop(true),
+        rollback: () => {
+            releaseSceneRenderer(params.getRenderer(), params.cleanups);
+            params.setRenderer(undefined);
+        },
+        onStateChange: params.options.onRendererLossStateChange,
+    });
+    const rendererReady = initializeInitialSceneRenderer({
+        options: params.options,
+        getPixelRatio: params.getPixelRatio,
+        isDisposed: params.isDisposed,
+        onReady: async (renderer, backend) => {
+            params.finalizeRenderer(renderer, backend, true);
+            await params.onResumeLoop(false);
+        },
+    });
+    const { ready, rejectOnDispose } = createSceneReadyPromise({
+        rendererReady,
+        modelReady: params.graph.vrmCharacterManager.ready,
+        getLoopRegistration: params.getLoopRegistration,
+        isDisposed: params.isDisposed,
+    });
+    return {
+        lossController,
+        ready,
+        bindAdopted: (
+            renderer: RenderableSceneRenderer,
+            backend: VrmRenderBackendKind,
+            emitReadyDiagnostic: boolean,
+            hooks: {
+                onResize: () => void;
+                onXrSessionEnd: () => void;
+                onRendererReady: (adopted: RenderableSceneRenderer) => void;
+            },
+        ) =>
+            bindAdoptedSceneRenderer({
+                renderer,
+                backend,
+                lossController,
+                canvasRoot: params.options.canvasRoot,
+                xrMode: params.options.xrMode ?? false,
+                cleanups: params.cleanups,
+                onResize: hooks.onResize,
+                onXrSessionEnd: hooks.onXrSessionEnd,
+                onRendererReady: hooks.onRendererReady,
+                emitReadyDiagnostic,
+            }),
+        dispose: (renderer: RenderableSceneRenderer | undefined, onDispose: () => void) => {
+            lossController.dispose();
+            rejectOnDispose(new DOMException("VRM scene disposed", "AbortError"));
+            // XR セッション終了やシーン固有の後始末を描画器破棄より先に実行する。
+            onDispose();
+            releaseSceneRenderer(renderer, params.cleanups);
+            params.graph.vrmCamera.dispose?.();
+            params.graph.vrmCharacterManager.dispose();
+        },
+    };
+}
+
 /** `VRMScene` の喪失監視・XR終了・再構築・ロールバックを束ねた復旧制御器を生成する。 */
 export function createVrmSceneLossController(params: {
     options: VRMSceneOptions;
+    getPixelRatio: () => number;
     takeCurrentRenderer: () => RenderableSceneRenderer | undefined;
     cleanups: Array<() => void>;
     onBeforeTeardown: () => Promise<void>;
@@ -192,7 +264,8 @@ export function createVrmSceneLossController(params: {
                 cleanups: params.cleanups,
                 onBeforeTeardown: params.onBeforeTeardown,
             }),
-        createReplacementRenderer: () => initSceneWebGpuRenderer(params.options),
+        createReplacementRenderer: () =>
+            initSceneWebGpuRenderer(params.options, params.getPixelRatio()),
         adoptRecoveredRenderer: (renderer, backend) =>
             adoptRecoveredSceneRenderer({
                 renderer,
