@@ -22,6 +22,7 @@ from sincro_models import (
     VoiceSynthesizerResult,
     VoiceVoxQuery,
 )
+from voice_synthesizer.analysis_cache import AnalysisCache, cache_request
 from voice_synthesizer.cache_writer import S3_CONFIG, VoiceCacheWriter
 from voice_synthesizer.stream_logging import stream_log
 from voice_synthesizer.voice_stream import StreamContext, stream_voice
@@ -90,6 +91,7 @@ class VoiceCacheManager:
         *,
         session_id: str | None = None,
         sequence_id: int | None = None,
+        analysis: AnalysisCache | None = None,
     ) -> VoiceSynthesizerResult:
         """取得順序を維持し、保存を予約して取得元と実際の生成条件を記録する。
 
@@ -113,31 +115,11 @@ class VoiceCacheManager:
                     ),
                 }
             )
+        context = StreamContext(0, Event(), ids, analysis=analysis)
         try:
-            source = "redis"
-            result = self.__get_voice_redis(vs_request, ids)
-            if result is None:
-                source = "s3"
-                result = self.__get_voice_s3(vs_request, ids)
-                if result is not None:
-                    self.cache_writer.submit(
-                        vs_request,
-                        result,
-                        StreamContext(0, Event(), ids),
-                        redis_only=True,
-                    )
-            if result is None:
-                source = "generated"
-                try:
-                    result = self.vsynth.generate(
-                        vs_request=vs_request, diagnostic_ids=ids
-                    )
-                except Exception as error:
-                    raise self.VoiceSynthesizerServerException from error
-                self.cache_writer.submit(
-                    vs_request, result, StreamContext(0, Event(), ids)
-                )
+            result = self._load_or_generate(vs_request, context)
         except Exception as error:
+            source = context.cache_source
             cause = error.__cause__ or error
             failure = {
                 "event": "synthesis_processing",
@@ -154,6 +136,7 @@ class VoiceCacheManager:
                 failure["http_status"] = cause.status_code
             self.logger.exception(failure)
             raise
+        source = context.cache_source
         if self.log_synthesis:
             self.logger.info(
                 {
@@ -180,6 +163,28 @@ class VoiceCacheManager:
                 "duration_ms": (perf_counter() - start) * 1000,
             }
         )
+        return result
+
+    def _load_or_generate(
+        self, request: VoiceSynthesizerRequest, context: StreamContext
+    ) -> VoiceSynthesizerResult:
+        """完全音声も逐次と同じ条件で参照し、S3命中時は同じキーへ昇格する。"""
+        analysis = context.analysis
+        key_request = cache_request(request, analysis, streaming=False)
+        if key_request is not None:
+            cached = self.load_cached_voice(key_request, context)
+            if cached is not None:
+                if context.cache_source == "s3":
+                    self.save_cached_voice(key_request, cached, context)
+                return cached
+        try:
+            result = self.vsynth.generate(
+                vs_request=request, diagnostic_ids=context.ids
+            )
+        except Exception as error:
+            raise self.VoiceSynthesizerServerException from error
+        if key_request is not None and key_request.accepts(analysis):
+            self.save_cached_voice(key_request, result, context)
         return result
 
     def stream_voice(

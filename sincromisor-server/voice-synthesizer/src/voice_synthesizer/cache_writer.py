@@ -194,7 +194,8 @@ class VoiceCacheWriter:
             self._bytes += size
         queued = False
         try:
-            # 深いコピーに失敗しても予約枠を返す。bytesの共有は不変なので安全である。
+            # 派生型のままコピーして参照時の解析版と無音条件を保持する。
+            # コピー失敗時も予約枠を返す。bytesの共有は不変なので安全である。
             job = _WriteJob(
                 request.model_copy(deep=True),
                 build_result(),

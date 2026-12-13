@@ -4,17 +4,16 @@
 
 ## タスク一覧（自動生成 / 全 50 件）
 
-### open（未完） — 5 件
+### open（未完） — 4 件
 
 | タスク                                                                                             | タイトル                                                               | 判定 | 依存                                                                           |
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------ |
 | [task-261213154441-japanese-analyzer-mecari](./task-261213154441-japanese-analyzer-mecari/task.md) | 日本語解析サービスの導入とMecariの採否を総合評価する                   | —    | `task-261213154713-analyzer-quality`, `task-261213154713-analyzer-latency`     |
-| [task-261213154712-analyzer-voice-cache](./task-261213154712-analyzer-voice-cache/task.md)         | 日本語解析の方式と版ごとに合成音声キャッシュを分ける                   | —    | `task-261213154711-analyzer-query-api`                                         |
 | [task-261213154712-analyzer-voice-client](./task-261213154712-analyzer-voice-client/task.md)       | VoiceSynthesizerでクエリ取得先を切り替え障害時に直接接続へ戻す         | —    | `task-261213154712-analyzer-compose`, `task-261213154712-analyzer-voice-cache` |
 | [task-261213154713-analyzer-latency](./task-261213154713-analyzer-latency/task.md)                 | 日本語解析サービスとMecariが音声応答時間と資源使用量に与える影響を測る | —    | `task-261213154712-analyzer-voice-client`                                      |
 | [task-261213154713-analyzer-quality](./task-261213154713-analyzer-quality/task.md)                 | 日本語解析方式による誤読と合成音声の自然さを比較する                   | —    | `task-261213154712-mecari-query`                                               |
 
-### done（完了） — 45 件
+### done（完了） — 46 件
 
 | タスク                                                                                                                         | タイトル                                                         | 判定    | 依存                                                                                 |
 | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------ |
@@ -62,6 +61,7 @@
 | [task-261213154711-analyzer-query-api](./task-261213154711-analyzer-query-api/task.md)                                         | 日本語解析サービスでVOICEVOX標準クエリを返す                     | ✅ PASS | —                                                                                    |
 | [task-261213154711-mecari-runtime](./task-261213154711-mecari-runtime/task.md)                                                 | Mecariを日本語解析サービス内で実行できるようにする               | ✅ PASS | —                                                                                    |
 | [task-261213154712-analyzer-compose](./task-261213154712-analyzer-compose/task.md)                                             | 日本語解析サービスを任意起動しConsulに登録する                   | ✅ PASS | `task-261213154712-mecari-query`                                                     |
+| [task-261213154712-analyzer-voice-cache](./task-261213154712-analyzer-voice-cache/task.md)                                     | 日本語解析の方式と版ごとに合成音声キャッシュを分ける             | ✅ PASS | `task-261213154711-analyzer-query-api`                                               |
 | [task-261213154712-mecari-query](./task-261213154712-mecari-query/task.md)                                                     | Mecariの発音とアクセントからVOICEVOXクエリを作る                 | ✅ PASS | `task-261213154711-analyzer-query-api`, `task-261213154711-mecari-runtime`           |
 
 <!-- AUTOGEN:tasks END -->
