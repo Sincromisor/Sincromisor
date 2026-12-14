@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>Sincromisor ねこのひとこと</title>
+  <path fill="#6956bd"
+    d="M11 58L14 20Q15 9 25 15L48 30Q64 26 80 30L103 15Q113 9 114 20L117 58C124 87 103 105 71 105H58L34 118Q27 121 28 114L31 98Q5 86 11 58Z"/>
+  <path stroke="#fff9f1" stroke-linecap="round" stroke-width="10" d="M40 60v8M88 60v8"/>
+  <path fill="none" stroke="#fff9f1" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="M51 77Q58 84 64 75Q70 84 77 77"/>
+  <path fill="#ffbb51" d="M80 11Q83 27 97 30Q83 33 80 49Q77 33 63 30Q77 27 80 11Z"/>
+</svg>

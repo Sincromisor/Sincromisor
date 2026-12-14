@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>Sincromisor こだま</title>
+  <path fill="#238888"
+    d="M15 78Q11 84 10 78C7 66 7 55 12 43C21 21 42 9 64 9C72 9 79 10 86 13L104 6C108 5 110 7 109 11L105 29C103 45 92 55 76 57L48 60Q26 62 15 78Z"/>
+  <path fill="#f47760"
+    d="M113 50Q117 44 118 50C121 62 121 73 116 85C107 107 86 119 64 119C56 119 49 118 42 115L24 122C20 123 18 121 19 117L23 99C25 83 36 73 52 71L80 68Q102 66 113 50Z"/>
+  <path stroke="#fffaf0" stroke-width="10" stroke-linecap="round" d="M46 34v7M69 32v7M59 89v7M82 87v7"/>
+</svg>
