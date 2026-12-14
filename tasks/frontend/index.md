@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 127 件）
+## タスク一覧（自動生成 / 全 128 件）
 
-### done（完了） — 126 件
+### done（完了） — 127 件
 
 | タスク                                                                                                                 | タイトル                                                                  | 判定    | 依存                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -134,6 +134,7 @@
 | [task-261213004402-vrm-adaptive-quality-control](./task-261213004402-vrm-adaptive-quality-control/task.md)             | 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する                | ✅ PASS | `task-261213004347-vrm-render-metrics-baseline`, `task-261213004354-vrm-render-resolution-and-idle`                                                                     |
 | [task-261213234559-looking-glass-quilt-view](./task-261213234559-looking-glass-quilt-view/task.md)                     | Looking Glassのキルトの行順と顔の向き、視差を両画面で補正する             | ✅ PASS | `task-261213002028-vrm-webgpu-lkg-device`                                                                                                                               |
 | [task-261215011316-sincromisor-logo-concepts](./task-261215011316-sincromisor-logo-concepts/task.md)                   | SincromisorのロゴマークをSVGで5案作成する                                 | ✅ PASS | —                                                                                                                                                                       |
+| [task-261215012256-boater-logo](./task-261215012256-boater-logo/task.md)                                               | ロゴ案01のボーターハットと前髪を描き直し白黒版を作る                      | ✅ PASS | —                                                                                                                                                                       |
 
 ### superseded（廃止） — 1 件
 
