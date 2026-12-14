@@ -1,4 +1,4 @@
-# Sincromisor
+# ![Sincromisor](sincromisor-frontend/public/logo.svg)
 
 Webブラウザーで、かわいいキャラクターになっておしゃべりしたり、キャラクターと会話したりできます。
 

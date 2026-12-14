@@ -12,8 +12,9 @@ test("画像を読み込み、画面幅を変えても体験選択と会話例�
     await page.goto("http://127.0.0.1:5173/");
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
     for (const area of ["header", "footer"]) {
-        const logo = page.locator(`${area} .brand img`);
-        await expect(logo).toHaveAttribute("src", "/favicon.svg");
+        const brand = page.locator(area).getByRole("link", { name: "Sincromisor トップ" });
+        const logo = brand.getByRole("img", { name: "Sincromisor" });
+        await expect(logo).toHaveAttribute("src", "/logo.svg");
         await expect(logo).toBeVisible();
         await logo.evaluate((image: HTMLImageElement) => image.decode());
     }

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 692 116" width="346" height="58">
+  <title>Sincromisor</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .wordmark { stroke: #f8f7f3; }
+    }
+  </style>
+  <svg width="116" height="116" viewBox="0 0 128 128">
+    <g fill="#fff" stroke="#fff" stroke-linejoin="round">
+      <path stroke-width="5" d="M16 100C13 91 14 79 16 68C20 45 39 32 68 32C98 32 112 48 116 72L120 98Q122 109 109 109H95C80 124 50 124 34 109H28Q19 109 16 100Z"/>
+      <g transform="rotate(-12 58 39)" stroke-width="10.5">
+        <path d="M21 39L23 18Q23 13 29 13H89Q95 13 95 18L97 39Z"/>
+        <path d="M13 38Q59 34 105 38C119 39 119 53 106 52Q59 46 12 52C0 53 0 39 13 38Z"/>
+      </g>
+    </g>
+    <path fill="#51342f"
+      d="M16 100C13 91 14 79 16 68C20 45 39 32 68 32C98 32 112 48 116 72L120 98Q122 109 109 109H95C80 124 50 124 34 109H28Q19 109 16 100Z"/>
+    <path fill="#ffe2cc"
+      d="M32 82Q32 66 43 58Q50 73 68 77Q63 71 62 65Q78 74 96 70L98 83C100 102 84 113 65 113C45 113 32 102 32 83Z"/>
+    <path stroke="#51342f" stroke-width="8" stroke-linecap="round" d="M48 80v7M82 80v7"/>
+    <path fill="none" stroke="#51342f" stroke-width="5" stroke-linecap="round" d="M59 96Q65 102 71 96"/>
+    <path stroke="#f78d81" stroke-width="5.5" stroke-linecap="round" d="M40 95h4M86 95h4"/>
+    <g transform="rotate(-12 58 39)">
+      <path fill="#eeeeee" stroke="#453938" stroke-width="5.5" stroke-linejoin="round"
+        d="M21 39L23 18Q23 13 29 13H89Q95 13 95 18L97 39Z"/>
+      <path fill="#453938" d="M22 25H97L98 40H22Z"/>
+      <path fill="#eeeeee" stroke="#453938" stroke-width="5.5"
+        d="M13 38Q59 34 105 38C119 39 119 53 106 52Q59 46 12 52C0 53 0 39 13 38Z"/>
+      <path fill="#453938" stroke="#dedede" stroke-width="3.6" stroke-linejoin="round"
+        d="M30 23C18 13 12 13 12 26C12 38 18 38 30 30C42 38 48 38 48 26C48 13 42 13 30 23Z"/>
+    </g>
+  </svg>
+  <svg x="136" width="556" height="116" viewBox="0 0 1066 112">
+    <g class="wordmark" fill="none" stroke="#453938" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+      <g transform="translate(3 0)"><path d="M67 19C51 0 11 5 11 30C11 60 70 47 70 81C70 108 24 113 6 91"/></g>
+      <g transform="translate(108 0)"><path d="M0 11V101"/></g>
+      <g transform="translate(150 0)"><path d="M0 101V16C0 10 4 9 8 14L66 98C70 103 74 102 74 96V11"/></g>
+      <g transform="translate(254 0)"><path d="M80 21A46 46 0 1 0 80 91"/></g>
+      <g transform="translate(371 0)"><path d="M0 101V11H31C74 11 74 63 31 63H19Q35 63 46 80L61 101"/></g>
+      <g transform="translate(459 0)"><path d="M92 56A46 46 0 1 1 0 56A46 46 0 1 1 92 56Z"/></g>
+      <g transform="translate(586 0)"><path d="M0 101V39C0 1 54 1 54 39V83M54 39C54 1 108 1 108 39V101"/></g>
+      <g transform="translate(736 0)"><path d="M0 11V101"/></g>
+      <g transform="translate(769 0)"><path d="M67 19C51 0 11 5 11 30C11 60 70 47 70 81C70 108 24 113 6 91"/></g>
+      <g transform="translate(866 0)"><path d="M92 56A46 46 0 1 1 0 56A46 46 0 1 1 92 56Z"/></g>
+      <g transform="translate(993 0)"><path d="M0 101V11H31C74 11 74 63 31 63H19Q35 63 46 80L61 101"/></g>
+    </g>
+  </svg>
+</svg>

@@ -32,11 +32,11 @@
 
 ## ロゴとファビコン
 
-全ページのファビコンとトップページのヘッダー・フッターには、同じ[ロゴのSVG](../../../sincromisor-frontend/public/favicon.svg)を使う。トップページでは隣にサービス名があるため、ロゴの代替テキストは空にする。
+トップページのヘッダー・フッターと[README](../../../README.md)の先頭見出しでは、[ロゴマーク](../../../sincromisor-frontend/public/favicon.svg)と[ロゴタイプ「アーチ」](../../images/logotype-concepts/05-arch.svg)を横に並べた[共通のSVG](../../../sincromisor-frontend/public/logo.svg)を使う。代替テキストは「Sincromisor」とする。暗い配色では文字を明るくし、背景が明るいトップページでは常に墨色で表示する。マークや文字の形を変えたときは共通のSVGにも反映する。
 
 白黒で使う場合は、頬紅を省いた[モノクロ版のSVG](../../../sincromisor-frontend/public/favicon-mono.svg)を利用できる。
 
-ロゴの変更時は、従来のパスから取得するブラウザー向けに [favicon.ico](../../../sincromisor-frontend/public/favicon.ico) も更新する。SVGから描画した16、32、48、64、128、256pxの透過PNGを一つのICOに収める。
+全ページのファビコンにはロゴマークだけを使う。マークの変更時は、従来のパスから取得するブラウザー向けに [favicon.ico](../../../sincromisor-frontend/public/favicon.ico) も更新する。SVGから描画した16、32、48、64、128、256pxの透過PNGを一つのICOに収める。
 
 ## 開発時の起動とビルド
 
