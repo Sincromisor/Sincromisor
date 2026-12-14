@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1066 112" width="1066" height="112">
+  <title>Sincromisor ロゴタイプ「アーチ」（モノクロ）</title>
+  <g fill="none" stroke="#000" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(3 0)"><path d="M67 19C51 0 11 5 11 30C11 60 70 47 70 81C70 108 24 113 6 91"/></g>
+    <g transform="translate(108 0)"><path d="M0 11V101"/></g>
+    <g transform="translate(150 0)"><path d="M0 101V16C0 10 4 9 8 14L66 98C70 103 74 102 74 96V11"/></g>
+    <g transform="translate(254 0)"><path d="M80 21A46 46 0 1 0 80 91"/></g>
+    <g transform="translate(371 0)"><path d="M0 101V11H31C74 11 74 63 31 63H19Q35 63 46 80L61 101"/></g>
+    <g transform="translate(459 0)"><path d="M92 56A46 46 0 1 1 0 56A46 46 0 1 1 92 56Z"/></g>
+    <g transform="translate(586 0)"><path d="M0 101V39C0 1 54 1 54 39V83M54 39C54 1 108 1 108 39V101"/></g>
+    <g transform="translate(736 0)"><path d="M0 11V101"/></g>
+    <g transform="translate(769 0)"><path d="M67 19C51 0 11 5 11 30C11 60 70 47 70 81C70 108 24 113 6 91"/></g>
+    <g transform="translate(866 0)"><path d="M92 56A46 46 0 1 1 0 56A46 46 0 1 1 92 56Z"/></g>
+    <g transform="translate(993 0)"><path d="M0 101V11H31C74 11 74 63 31 63H19Q35 63 46 80L61 101"/></g>
+  </g>
+</svg>
