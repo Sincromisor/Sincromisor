@@ -10,7 +10,7 @@
   <path fill="#000"
     d="M16 100C13 91 14 79 16 68C20 45 39 32 68 32C98 32 112 48 116 72L120 98Q122 109 109 109H95C80 124 50 124 34 109H28Q19 109 16 100Z"/>
   <path fill="#fff"
-    d="M32 82Q32 72 43 66Q51 62 54 56Q61 69 79 72Q74 66 73 60Q82 69 96 69L98 83C100 102 84 113 65 113C45 113 32 102 32 83Z"/>
+    d="M32 82Q32 73 43 70Q50 68 54 62Q58 73 71 77Q68 71 68 65Q78 73 96 70L98 83C100 102 84 113 65 113C45 113 32 102 32 83Z"/>
   <path stroke="#000" stroke-width="8" stroke-linecap="round" d="M48 80v7M82 80v7"/>
   <path fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" d="M59 96Q65 102 71 96"/>
   <g transform="rotate(-12 58 39)">
