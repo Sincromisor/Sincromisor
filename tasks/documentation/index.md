@@ -4,9 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 47 件）
+## タスク一覧（自動生成 / 全 48 件）
 
-### done（完了） — 47 件
+### done（完了） — 48 件
 
 | タスク                                                                                                                         | タイトル                                                            | 判定    | 依存                                     |
 | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------- | ---------------------------------------- |
@@ -57,5 +57,6 @@
 | [task-261209011749-scene-art-workflow](./task-261209011749-scene-art-workflow/task.md)                                         | 背景の構図選びと採光素材の作り方を補足する                          | ✅ PASS | —                                        |
 | [task-261212234632-vrm-rendering-research](./task-261212234632-vrm-rendering-research/task.md)                                 | 3D描画基盤の刷新案と同梱VRMの比較結果を調査報告にまとめる           | ✅ PASS | —                                        |
 | [task-261212235827-looking-glass-rendering-compatibility](./task-261212235827-looking-glass-rendering-compatibility/task.md)   | Looking GlassとWebGPUの併用条件とXRの迂回策を調査報告に追記する     | ✅ PASS | —                                        |
+| [task-261215023018-clarify-journal-scope](./task-261215023018-clarify-journal-scope/task.md)                                   | ホストのjournal設定を導入手順から外し、ログ収集の範囲を明確にする   | ✅ PASS | —                                        |
 
 <!-- AUTOGEN:tasks END -->

@@ -106,7 +106,7 @@ TextProcessor・AgentServer・LLM、音声合成・Redis・S3・VOICEVOXは、�
 
 下流側では `SINCRO_EXTRACTOR_PUBLIC_BIND_HOST`、`SINCRO_RECOGNIZER_PUBLIC_BIND_HOST`、`SINCRO_PROCESSOR_PUBLIC_BIND_HOST`、`SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST` も下流ホストの管理IPv4へ揃える。
 これらは別ホストへ知らせる接続先であり、コンテナ内の待受アドレス `0.0.0.0` を置き換える設定ではない。
-ホスト識別子は全ホストで一意にする。各ホストの [journal準備](logging.md#起動前にjournalを準備する) と時刻同期も済ませる。
+ホスト識別子は全ホストで一意にし、各ホストの時刻を同期する。
 
 管理ネットワークでは、RTCから下流APIのTCP 8002〜8005、中央ログのTCP 9428へ到達できるようにする。
 ConsulサーバーのTCP 8300・TCP/UDP 8301と、各ホストの担当エージェントのTCP/UDPも相互到達が必要である。
