@@ -32,7 +32,9 @@
 
 ## ロゴとファビコン
 
-トップページのヘッダー・フッターと[README](../../../README.md)の先頭見出しでは、[ロゴマーク](../../../sincromisor-frontend/public/favicon.svg)と[ロゴタイプ「アーチ」](../../images/logotype-concepts/05-arch.svg)を横に並べた[共通のSVG](../../../sincromisor-frontend/public/logo.svg)を使う。代替テキストは「Sincromisor」とする。暗い配色では文字を明るくし、背景が明るいトップページでは常に墨色で表示する。マークや文字の形を変えたときは共通のSVGにも反映する。
+トップページのヘッダー・フッターと[README](../../../README.md)の先頭見出しでは、[ロゴマーク](../../../sincromisor-frontend/public/favicon.svg)とロゴタイプ「アーチ」を横に並べた[共通のSVG](../../../sincromisor-frontend/public/logo.svg)を使う。代替テキストは「Sincromisor」とする。
+
+採用した字形は[原案](../../images/logotype-concepts/05-arch.svg)の線幅を15に太くし、線端の丸みを抑えている。共通のSVGでは文字の線と線端に同じ `currentColor` を使う。暗い配色では文字を明るくし、背景が明るいトップページでは常に墨色で表示する。マークを変更したときは共通のSVGにも反映する。
 
 白黒で使う場合は、頬紅を省いた[モノクロ版のSVG](../../../sincromisor-frontend/public/favicon-mono.svg)を利用できる。
 
