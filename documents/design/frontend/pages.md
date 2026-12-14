@@ -34,6 +34,8 @@
 
 全ページのファビコンとトップページのヘッダー・フッターには、同じ[ロゴのSVG](../../../sincromisor-frontend/public/favicon.svg)を使う。トップページでは隣にサービス名があるため、ロゴの代替テキストは空にする。
 
+白黒で使う場合は、頬紅を省いた[モノクロ版のSVG](../../../sincromisor-frontend/public/favicon-mono.svg)を利用できる。
+
 ロゴの変更時は、従来のパスから取得するブラウザー向けに [favicon.ico](../../../sincromisor-frontend/public/favicon.ico) も更新する。SVGから描画した16、32、48、64、128、256pxの透過PNGを一つのICOに収める。
 
 ## 開発時の起動とビルド
