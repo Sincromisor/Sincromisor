@@ -10,6 +10,13 @@ test("画像を読み込み、画面幅を変えても体験選択と会話例�
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
     });
     await page.goto("http://127.0.0.1:5173/");
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
+    for (const area of ["header", "footer"]) {
+        const logo = page.locator(`${area} .brand img`);
+        await expect(logo).toHaveAttribute("src", "/favicon.svg");
+        await expect(logo).toBeVisible();
+        await logo.evaluate((image: HTMLImageElement) => image.decode());
+    }
     const portrait = page.locator(".character-image");
     await expect(portrait).toHaveAttribute("src", "/images/main/character.png");
     expect(await portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1024);

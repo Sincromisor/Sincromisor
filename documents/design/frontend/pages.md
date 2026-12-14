@@ -30,6 +30,12 @@
 | `motion-debug`          | `src/pages/motionDebug/index.html`         | `/motion-debug/`          | 実験用 | Pose動作の変換 / IK調整 | `frontend/character/motion.md`, `frontend/character/tracking.md` |
 | `pose-landmarker-spike` | `src/pages/poseLandmarkerSpike/index.html` | `/pose-landmarker-spike/` | 実験用 | MediaPipe Pose性能検証  | `frontend/character/tracking.md`                                 |
 
+## ロゴとファビコン
+
+全ページのファビコンとトップページのヘッダー・フッターには、同じ[ロゴのSVG](../../../sincromisor-frontend/public/favicon.svg)を使う。トップページでは隣にサービス名があるため、ロゴの代替テキストは空にする。
+
+ロゴの変更時は、従来のパスから取得するブラウザー向けに [favicon.ico](../../../sincromisor-frontend/public/favicon.ico) も更新する。SVGから描画した16、32、48、64、128、256pxの透過PNGを一つのICOに収める。
+
 ## 開発時の起動とビルド
 
 画面を編集するときは、リポジトリのルートから次を実行する。Viteの `/` でトップページ、`/simple-vrm/` で会話ページを確認できる。

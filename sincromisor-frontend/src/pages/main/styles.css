@@ -18,7 +18,7 @@ p, h1, h2, h3 { margin: 0; }
 .skip-link:focus { top: 15px; }
 .site-header { height: 112px; display: flex; align-items: center; justify-content: space-between; gap: 25px; }
 .brand { display: inline-flex; align-items: center; font-family: Arial, sans-serif; font-size: 25px; font-weight: 700; letter-spacing: -1px; }
-.brand-mark { width: 34px; height: 38px; display: inline-grid; place-content: center; margin-right: 10px; border-radius: 13px 13px 13px 2px; background: var(--accent); color: #fff; font-size: 37px; font-style: italic; line-height: 1; }
+.brand-mark { margin-right: 8px; }
 .brand-dot { color: var(--accent); }
 .site-header nav { display: flex; gap: 32px; font-size: 13px; }
 .site-header nav a { padding-block: 14px; }
@@ -108,7 +108,6 @@ details[open] summary::after { content: '−'; }
 details p { font-size: 12px; line-height: 1.9; color: var(--muted); padding: 0 16px 20px 0; }
 .site-footer { border-top: 1px solid var(--line); min-height: 125px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .site-footer .brand { font-size: 19px; }
-.site-footer .brand-mark { width: 25px; height: 29px; font-size: 29px; border-radius: 9px 9px 9px 2px; }
 .site-footer p { font-size: 12px; }
 @media (min-width: 1500px) { .hero { padding-top: 60px; padding-bottom: 78px; } }
 @media (max-width: 1050px) {
@@ -128,7 +127,7 @@ details p { font-size: 12px; line-height: 1.9; color: var(--muted); padding: 0 1
     .site-header { height: 85px; }
     .site-header nav { display: none; }
     .brand { font-size: 21px; }
-    .brand-mark { width: 28px; height: 32px; font-size: 32px; }
+    .site-header .brand-mark { width: 34px; height: 34px; }
     .header-start { padding: 10px 13px; gap: 10px; min-height: 44px; font-size: 11px; }
     .hero { grid-template-columns: 1fr; padding-top: 17px; gap: 35px; padding-bottom: 50px; }
     .hero-copy { padding: 0; }
