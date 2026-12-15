@@ -2,6 +2,31 @@ import { expect, test } from "@playwright/test";
 
 test.use({ channel: "chrome", baseURL: "http://127.0.0.1:5173" });
 
+test.describe("トップの挨拶", () => {
+    test.use({ timezoneId: "Asia/Tokyo" });
+
+    test("ページを開いたまま日付をまたいで四つの挨拶が切り替わる", async ({ page }) => {
+        await page.clock.install({ time: new Date("2026-01-01T22:59:00+09:00") });
+        await page.clock.pauseAt(new Date("2026-01-01T22:59:59+09:00"));
+        await page.setViewportSize({ width: 320, height: 900 });
+        await page.goto("/");
+        const greeting = page.locator(".greeting");
+        await expect(greeting).toHaveText("こんばんは!");
+        await page.clock.fastForward(1000);
+        await expect(greeting).toHaveText("おやすみ!");
+        await expect(greeting).toBeInViewport({ ratio: 1 });
+        await page.clock.fastForward("05:59:59");
+        await expect(greeting).toHaveText("おやすみ!");
+        await page.clock.fastForward(1000);
+        await expect(greeting).toHaveText("おはよう!");
+        await page.clock.fastForward("06:00:00");
+        await expect(greeting).toHaveText("こんにちは!");
+        await expect(greeting).toBeInViewport({ ratio: 1 });
+        await page.clock.fastForward("06:00:00");
+        await expect(greeting).toHaveText("こんばんは!");
+    });
+});
+
 // 起動済みサーバーに対して、トップの配信素材と画面幅ごとの選択操作を確認する。
 test("画面幅を変えても画像と二つの入口を表示し、案内を開ける", async ({ page }) => {
     const errors: string[] = [];

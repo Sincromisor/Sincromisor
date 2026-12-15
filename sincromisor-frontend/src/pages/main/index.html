@@ -8,6 +8,7 @@
         <title>Sincromisor — キャラクターと話す。キャラクターになる。</title>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="stylesheet" href="/pages/main/styles.css" />
+        <script type="module" src="/pages/main/greeting.ts"></script>
     </head>
     <body id="top">
         <a class="skip-link" href="#main">本文へ移動</a>
@@ -36,7 +37,7 @@
                         <img class="character-image" src="/images/main/character.png" width="1024" height="1536" fetchpriority="high"
                             alt="オレンジの髪留めと赤い眼鏡をつけたボブヘアのキャラクターが、こちらに手を振っている" />
                         <svg class="wave" aria-hidden="true" viewBox="0 0 64 50"><path d="M9 32l14 4M23 10l12 14M48 4l-1 15"/></svg>
-                        <span class="greeting">こんにちは。</span>
+                        <span class="greeting"></span>
                     </div>
 
                     <!-- 体験をURLで渡す。機器の準備と開始操作は会話ページで行う。 -->

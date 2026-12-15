@@ -71,11 +71,12 @@ nav svg, .more svg { width: 21px; }
 .portrait::before { background: #ffe4cc; width: 107%; aspect-ratio: 1; top: 49%; left: 50%; transform: translate(-50%, -50%); }
 .portrait::after { background: #eddccb; width: 50%; height: 3.8%; bottom: 5%; left: 27%; }
 .wave { position: absolute; top: 13%; left: 15%; width: 14%; color: #e97536; stroke-width: 3.5; }
+.greeting:empty { display: none; }
 .greeting {
     position: absolute;
     top: 7%;
     left: 71%;
-    padding: .8em 1em .8em 1.65em;
+    padding: .8em 1.2em;
     transform: rotate(7deg);
     font: 1.125rem/1.6 var(--rounded);
     background: white;
@@ -180,7 +181,7 @@ footer .brand img { width: 170px; }
     .hero { display: block; padding: 6px 0 32px; min-height: auto; }
     .experiences { display: flex; flex-direction: column; width: min(88%, 450px); }
     .portrait { height: clamp(238px, min(42svh, 92vw), 415px); margin-bottom: 16px; }
-    .greeting { font-size: .8125rem; padding: .65em .6em .65em 1.15em; }
+    .greeting { font-size: .8125rem; padding: .65em .9em; }
     .thread { top: 20%; height: 22%; width: 145%; left: -22%; }
     .choice {
         width: 100%;
