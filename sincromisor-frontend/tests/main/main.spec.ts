@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test.use({ channel: "chrome" });
+test.use({ channel: "chrome", baseURL: "http://127.0.0.1:5173" });
 
 // 起動済みサーバーに対して、トップの配信素材と画面幅ごとの選択操作を確認する。
-test("画像を読み込み、画面幅を変えても体験選択と会話例が一致する", async ({ page }) => {
+test("画面幅を変えても画像と二つの入口を表示し、案内を開ける", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("response", (response) => {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
     });
-    await page.goto("http://127.0.0.1:5173/");
+    await page.goto("/");
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.svg");
     for (const area of ["header", "footer"]) {
         const brand = page.locator(area).getByRole("link", { name: "Sincromisor トップ" });
@@ -21,33 +21,33 @@ test("画像を読み込み、画面幅を変えても体験選択と会話例�
     const portrait = page.locator(".character-image");
     await expect(portrait).toHaveAttribute("src", "/images/main/character.png");
     expect(await portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1024);
-    await expect(page.locator(".avatar-crop")).toHaveCSS(
-        "background-image",
-        /\/images\/main\/character\.png/,
-    );
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    await expect(page.locator("dialog")).toHaveCount(0);
     for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-        const talk = page.getByRole("radio", { name: /^キャラクターと話す/ });
-        const sincro = page.getByRole("radio", { name: /^キャラクターになる/ });
-        await talk.check();
-        await expect(page.locator(".chat-copy")).toBeVisible();
-        await talk.focus();
-        await page.keyboard.press("ArrowDown");
-        await expect(sincro).toBeChecked();
-        await expect(page.locator(".sincro-copy")).toBeVisible();
-        await expect(page.locator(".chat-copy")).toBeHidden();
-        await expect(page.locator("dialog")).toHaveCount(0);
-        await expect(page.getByText("01 / 02", { exact: true })).toHaveCount(0);
-        await page.locator('[data-choose="chat"]').click();
-        await expect(talk).toBeChecked();
-        await page.locator('[data-choose="sincro"]').click();
-        await expect(sincro).toBeChecked();
+        await expect(portrait).toBeInViewport({ ratio: 1 });
+        const talk = page.getByRole("link", { name: /キャラクターと\s*話す/ });
+        const sincro = page.getByRole("link", { name: /キャラクターに\s*なる/ });
+        await expect(talk).toBeVisible();
+        await expect(sincro).toBeVisible();
+        await expect(talk).toHaveAccessibleDescription(/声で答えてくれます/);
+        await expect(sincro).toHaveAccessibleDescription(/その子の声で読み上げます/);
     }
-    await page.getByText("このページで実際に会話できますか？", { exact: true }).click();
+    await page.getByRole("link", { name: "よくある質問" }).click();
+    await page.getByText("自分のキャラクターを使えますか？").click();
+    await expect(page.getByText(/VRM 1.0形式のモデル/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "360度カメラ（実験的）" })).toHaveAttribute(
+        "href",
+        "/vrm360/",
+    );
     await expect(
-        page.getByText("「はじめる」から会話ページへ進み、", { exact: false }),
-    ).toBeVisible();
+        page.getByRole("link", { name: "Looking Glass（専用機器が必要）" }),
+    ).toHaveAttribute("href", "/looking-glass-vrm/");
+    await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+        "href",
+        "https://github.com/Sincromisor/Sincromisor",
+    );
     await page.emulateMedia({ reducedMotion: "reduce" });
     expect(
         await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
@@ -55,54 +55,53 @@ test("画像を読み込み、画面幅を変えても体験選択と会話例�
     expect(errors).toEqual([]);
 });
 
-test("正式トップの両開始ボタンから選んだ体験へ直接進む", async ({ page }) => {
-    for (const selector of [".header-start", ".hero-actions button"]) {
-        for (const mode of ["sincro", "chat", "echo", "playback"]) {
-            await page.goto("http://127.0.0.1:5173/index.html");
-            await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-            await expect(page.getByRole("link", { name: "360度カメラ（実験的）" })).toHaveAttribute(
-                "href",
-                "/vrm360/",
-            );
-            await expect(
-                page.getByRole("link", { name: "Looking Glass（専用機器が必要）" }),
-            ).toHaveAttribute("href", "/looking-glass-vrm/");
-            await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
-                "href",
-                "https://github.com/Sincromisor/Sincromisor",
-            );
-            if (["echo", "playback"].includes(mode))
-                await page.getByText("音声診断", { exact: true }).click();
-            await page.locator(`input[value="${mode}"]`).check();
-            await expect(page.locator("dialog")).toHaveCount(0);
-            await page.locator(selector).focus();
-            await page.keyboard.press("Enter");
-            await expect(page).toHaveURL(`http://127.0.0.1:5173/simple-vrm/?talkMode=${mode}`);
-            const setting = page
-                .getByRole("dialog")
-                .locator(`input[type="radio"][value="${mode}"]`);
-            await expect(setting).toBeChecked();
-            await expect(setting).toBeVisible();
-            await page
-                .getByRole("dialog")
-                .locator(`input[type="radio"][value="${mode === "chat" ? "sincro" : "chat"}"]`)
-                .check();
-        }
-    }
+test("体験と音声診断のリンクから選んだ設定へ直接進む", async ({ page }) => {
+    // Vite単体では設定APIがないため、移動先で両方の会話モードを選び直せる構成を再現する。
+    await page.route("**/api/v1/RTCSignalingServer/config.json", (route) =>
+        route.fulfill({
+            json: {
+                conversationModes: ["chat", "sincro"],
+                iceServers: [],
+                offerURL: "/fixture/rtc",
+                candidateURL: "/fixture/candidate",
+            },
+        }),
+    );
     const setting = (value: string) =>
         page.getByRole("dialog").locator(`input[type="radio"][value="${value}"]`);
-    // URLの選択を表示しても保存値は変えず、未指定・不正値では最後の利用者入力へ戻す。
+    for (const [mode, name] of [
+        ["chat", /キャラクターと\s*話す/],
+        ["sincro", /キャラクターに\s*なる/],
+        ["echo", "入力音声を折り返す"],
+        ["playback", "サンプル音声を繰り返す"],
+    ] as const) {
+        await page.goto("/index.html");
+        if (mode === "echo" || mode === "playback") {
+            await page.getByRole("link", { name: "音声診断" }).click();
+            await expect(page.getByRole("link", { name })).toBeInViewport();
+        }
+        await page.getByRole("link", { name }).press("Enter");
+        await expect(page).toHaveURL(`/simple-vrm/?talkMode=${mode}`);
+        await expect(setting(mode)).toBeChecked();
+        await expect(setting(mode)).toBeVisible();
+        await setting(mode === "chat" ? "sincro" : "chat").check();
+    }
+    // 保存はロック取得後に行うため、書き込み完了を待ってからページを離れる。
     await setting("sincro").check();
-    await page.goto("http://127.0.0.1:5173/simple-vrm/?talkMode=chat");
+    await expect
+        .poll(() => page.evaluate(() => localStorage.getItem("sincromisor:settings:simple-vrm")))
+        .toContain('"talkMode":"sincro"');
+    // URLの選択を表示しても保存値は変えず、未指定・不正値では最後の利用者入力へ戻す。
+    await page.goto("/simple-vrm/?talkMode=chat");
     await expect(setting("chat")).toBeChecked();
     for (const query of ["", "?talkMode=invalid"]) {
-        await page.goto(`http://127.0.0.1:5173/simple-vrm/${query}`);
+        await page.goto(`/simple-vrm/${query}`);
         await expect(setting("sincro")).toBeChecked();
     }
     // このテストで作った設定だけを消し、保存値のない初回起動も確認する。
     await page.evaluate(() => localStorage.removeItem("sincromisor:settings:simple-vrm"));
     for (const query of ["", "?talkMode=invalid"]) {
-        await page.goto(`http://127.0.0.1:5173/simple-vrm/${query}`);
+        await page.goto(`/simple-vrm/${query}`);
         await expect(setting("chat")).toBeChecked();
     }
 });

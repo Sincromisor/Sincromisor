@@ -3,123 +3,122 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#f8f7f3" />
-        <meta name="description" content="好きなキャラクターと話す。そのキャラクターになる。声と表情でつながるSincromisor。" />
-        <title>Sincromisor — 好きな存在と、好きな自分に。</title>
+        <meta name="theme-color" content="#fffcf6" />
+        <meta name="description" content="好きなキャラクターと声で会話する。あなたの言葉をキャラクターの声で読み上げる。Sincromisorで二つの体験を楽しめます。" />
+        <title>Sincromisor — キャラクターと話す。キャラクターになる。</title>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="stylesheet" href="/pages/main/styles.css" />
-        <script type="module" src="/pages/main/main.ts"></script>
     </head>
-    <body>
+    <body id="top">
         <a class="skip-link" href="#main">本文へ移動</a>
-        <header class="site-header wrap">
-            <a class="brand" href="#" aria-label="Sincromisor トップ">
+        <header class="wrap">
+            <a class="brand" href="#top" aria-label="Sincromisor トップ">
                 <img src="/logo.svg" alt="Sincromisor" width="251" height="42" />
             </a>
-            <nav aria-label="メインナビゲーション">
-                <a href="#experience">できること</a>
+            <nav aria-label="ページ内">
                 <a href="#how-it-works">はじめかた</a>
                 <a href="#questions">よくある質問</a>
+                <a href="#sound">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4.5-8v12M12 2v20m4.5-14v8M21 10v4"/></svg>
+                    音声診断
+                </a>
             </nav>
-            <button class="button header-start" type="submit" form="experience-form">はじめる <span aria-hidden="true">↗</span></button>
         </header>
 
         <main id="main">
-            <section class="hero wrap" aria-labelledby="hero-title">
-                <div class="hero-copy">
-                    <p class="eyebrow"><span class="little-spark" aria-hidden="true">✳</span> あなたと、キャラクターのあいだに。</p>
-                    <h1 id="hero-title">好きな存在と、<br />好きな<span class="accent-word">自分に<svg viewBox="0 0 240 15" fill="none" aria-hidden="true"><path d="M3 11Q100 0 235 7" /></svg></span>。</h1>
-                    <p class="hero-description">とりとめのない話も、なりたかった姿も。<br />声と表情でつながる、あなただけの時間。<br />ここから、もうひとつの日常がはじまります。</p>
-
-                    <form id="experience-form" action="/simple-vrm/" method="get">
-                        <fieldset class="mode-picker">
-                            <legend class="visually-hidden">体験</legend>
-                            <label class="mode-choice">
-                                <input type="radio" name="talkMode" value="chat" checked />
-                                <span class="mode-icon" aria-hidden="true">☏</span>
-                                <span><strong>キャラクターと話す</strong></span>
-                                <span class="radio-mark" aria-hidden="true"></span>
-                            </label>
-                            <label class="mode-choice">
-                                <input type="radio" name="talkMode" value="sincro" />
-                                <span class="mode-icon" aria-hidden="true">✳</span>
-                                <span><strong>キャラクターになる</strong></span>
-                                <span class="radio-mark" aria-hidden="true"></span>
-                            </label>
-                            <details class="mode-diagnostics">
-                                <summary>音声診断<span></span></summary>
-                                <label class="mode-choice">
-                                    <input type="radio" name="talkMode" value="echo" />
-                                    <span class="mode-icon" aria-hidden="true">↩</span>
-                                    <span><strong>入力音声を折り返す</strong><small>ヘッドホンをご使用ください</small></span>
-                                    <span class="radio-mark" aria-hidden="true"></span>
-                                </label>
-                                <label class="mode-choice">
-                                    <input type="radio" name="talkMode" value="playback" />
-                                    <span class="mode-icon" aria-hidden="true">↻</span>
-                                    <span><strong>サンプル音声を繰り返す</strong><small>音声・テロップ・口形の同期を確認</small></span>
-                                    <span class="radio-mark" aria-hidden="true"></span>
-                                </label>
-                            </details>
-                        </fieldset>
-                    </form>
-                    <div class="hero-actions">
-                        <button class="button primary" type="submit" form="experience-form">はじめる <span aria-hidden="true">↗</span></button>
-                        <a class="text-link" href="#experience">もう少し知る <span aria-hidden="true">↓</span></a>
+            <section class="hero" id="experience" aria-labelledby="hero-title">
+                <h1 class="visually-hidden" id="hero-title">Sincromisorで楽しむ二つの体験</h1>
+                <svg class="thread" aria-hidden="true" viewBox="0 0 1440 240" preserveAspectRatio="none">
+                    <path d="M-20 82C60 90 118 171 59 180C15 187 34 88 120 144S260 242 395 174S469 52 430 85S531 223 706 145S946 73 1058 153S1321 214 1369 123C1403 60 1314 92 1351 156Q1380 209 1470 141"/>
+                </svg>
+                <div class="experiences">
+                    <div class="portrait">
+                        <img class="character-image" src="/images/main/character.png" width="1024" height="1536" fetchpriority="high"
+                            alt="オレンジの髪留めと赤い眼鏡をつけたボブヘアのキャラクターが、こちらに手を振っている" />
+                        <svg class="wave" aria-hidden="true" viewBox="0 0 64 50"><path d="M9 32l14 4M23 10l12 14M48 4l-1 15"/></svg>
+                        <span class="greeting">こんにちは。</span>
                     </div>
+
+                    <!-- 体験をURLで渡す。機器の準備と開始操作は会話ページで行う。 -->
+                    <a class="choice" href="/simple-vrm/?talkMode=chat" aria-labelledby="chat-title" aria-describedby="chat-description">
+                        <svg class="illustration" aria-hidden="true" viewBox="0 0 80 70">
+                            <path fill="#ffb183" d="M39 39c0-11 8-18 20-18s18 8 18 17c0 6-3 11-8 14l2 10-11-6c-12 1-21-6-21-17Z"/>
+                            <path fill="var(--paper)" d="M5 27C5 14 15 6 30 6s25 9 25 22-11 22-26 22l-5-.4L12 57l2-12C8 41 5 35 5 27Z"/>
+                            <path stroke-width="4.2" d="M19 28h.2M30 28h.2M41 28h.2"/>
+                        </svg>
+                        <h2 id="chat-title">キャラクターと<span class="verb">話す</span></h2>
+                        <p id="chat-description">話しかけると、<br />声で答えてくれます。</p>
+                        <span class="arrow" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M4 14h19m-8-8 8 8-8 8"/></svg></span>
+                    </a>
+                    <a class="choice" href="/simple-vrm/?talkMode=sincro" aria-labelledby="sincro-title" aria-describedby="sincro-description">
+                        <svg class="illustration" aria-hidden="true" viewBox="0 0 80 70">
+                            <g transform="rotate(11 51 28)">
+                                <rect x="28" y="6" width="44" height="47" rx="15" fill="#ffb183"/>
+                                <path d="M59 22v4m-13 4q5 7 10 0"/>
+                            </g>
+                            <g transform="rotate(-9 31 39)">
+                                <rect x="7" y="16" width="47" height="46" rx="16" fill="var(--paper)"/>
+                                <path d="M21 33v4m19-4v4m-14 6q5 6 10 0"/>
+                            </g>
+                        </svg>
+                        <h2 id="sincro-title">キャラクターに<span class="verb">なる</span></h2>
+                        <p id="sincro-description">あなたの言葉を、<br />その子の声で読み上げます。</p>
+                        <span class="arrow" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M4 14h19m-8-8 8 8-8 8"/></svg></span>
+                    </a>
                 </div>
-
-                <div class="hero-visual">
-                    <div class="portrait-frame">
-                        <img class="character-image" src="/images/main/character.png" alt="約6頭身のトゥーン調キャラクターの全身像。ダークブラウンのボブ、オレンジの三角の髪留め、赤いオーバル型アンダーリムメガネが特徴。白い半袖シャツに細めのオレンジのネクタイ、ダークグレーの膝丈スカート、短い白ソックス、シンプルな白いスニーカー姿で手を振っている" width="1024" height="1536" fetchpriority="high" />
-                    </div>
-                    <div class="message-card" aria-live="polite" aria-atomic="true">
-                        <span class="message-avatar" aria-hidden="true">✳</span>
-                        <div><p class="chat-copy">おかえり。今日はどんな一日だった？</p><p class="sincro-copy">今度は、わたしがあなたの声になるね。</p></div>
-                    </div>
-                    <div class="voice-card" aria-hidden="true"><span class="voice-symbol">♩</span><span class="waveform"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-                    <span class="visual-spark" aria-hidden="true">✳</span>
-                </div>
+                <a class="more" href="#how-it-works">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></svg>
+                    はじめかた
+                </a>
             </section>
 
-            <div class="promise-strip wrap" aria-label="体験の特徴">
-                <p><span aria-hidden="true">◌</span> 文字だけじゃない、声の会話</p>
-                <p><span aria-hidden="true">✧</span> 好きな姿で、自分らしく</p>
-                <p><span aria-hidden="true">⌂</span> あなたの環境で動く安心感</p>
-            </div>
-
-            <section class="experience-section wrap" id="experience" aria-labelledby="experience-title">
-                <div class="section-heading"><div><h2 id="experience-title">今日は、どんな自分でいよう。</h2></div></div>
-                <div class="experience-grid">
-                    <article class="experience-card talk-card"><div class="chat-art" aria-hidden="true"><span>ねえ、ちょっと聞いて。</span><span>うん、聞かせて。<b>✳</b></span></div><h3>いつもの話が、特別になる。</h3><p>うれしかったこと、ふと思いついたこと。<br />好きなキャラクターと、声で気ままにおしゃべり。</p><a class="text-link" href="#main" data-choose="chat">キャラクターと話す <span aria-hidden="true">↗</span></a></article>
-                    <article class="experience-card become-card"><div class="sync-art" aria-hidden="true"><span class="human-outline">☺</span><span class="sync-connection">↔</span><span class="avatar-crop"></span></div><h3>「なりたい」を、日常に。</h3><p>あなたの声と動きが、キャラクターの表現に。<br />お気に入りの姿で、もうひとつの自分を楽しもう。</p><button class="text-link" type="button" data-choose="sincro">キャラクターになる <span aria-hidden="true">↗</span></button></article>
-                </div>
+            <section class="guide" id="how-it-works" aria-labelledby="guide-title">
+                <h2 id="guide-title">はじめかた</h2>
+                <ol>
+                    <li><h3>「話す」か「なる」を選ぶ</h3><p>選んだ体験の設定画面が開きます。移動先でも切り替えられます。</p></li>
+                    <li><h3>キャラクターと機器を選ぶ</h3><p>使いたいマイクやカメラを選び、ブラウザーで使用を許可します。カメラを使わずに始めることもできます。</p></li>
+                    <li><h3>「開始」を押して、ひとこと</h3><p>まずはマイクに向かって「こんにちは」と話してみましょう。</p></li>
+                </ol>
             </section>
 
-            <section class="steps-section wrap" id="how-it-works" aria-labelledby="steps-title">
-                <div><h2 id="steps-title">好きな姿で、<br />声をかけてみよう。</h2></div>
-                <ol class="steps"><li><span>01</span><div><h3>楽しみかたを選ぶ</h3></div></li><li><span>02</span><div><h3>キャラクターと機器を設定</h3><p>好きなVRMモデルや、マイク・カメラを選びます。</p></div></li><li><span>03</span><div><h3>あなたの声で、はじめよう</h3></div></li></ol>
-            </section>
-
-            <section class="faq-section wrap" id="questions" aria-labelledby="faq-title">
-                <h2 id="faq-title">気になること。</h2>
-                <div class="faq-list"><details><summary>好きなキャラクターを使えますか？</summary><p>VRM 1.0形式のモデルを選べます。モデルの利用条件を確認してご利用ください。選択したモデルはブラウザー内に保存され、サーバーへアップロードされません。</p></details><details><summary>はじめるには、何が必要ですか？</summary><p>ブラウザー、マイク、カメラと、設定済みのSincromisorサーバーが必要です。キャラクターと話すモードでは、管理下のAgentServerとLLMも使います。</p></details><details><summary>このページで実際に会話できますか？</summary><p>「はじめる」から会話ページへ進み、キャラクターや機器を設定すると体験を開始できます。ここで選んだ楽しみかたは、移動先でも変更できます。</p></details></div>
-            </section>
-            <section class="wrap other-displays" aria-labelledby="other-displays-title">
-                <h2 id="other-displays-title">ほかの表示で楽しむ。</h2>
+            <section class="guide" id="questions" aria-labelledby="faq-title">
+                <h2 id="faq-title">よくある質問</h2>
                 <div>
-                    <a class="text-link" href="/vrm360/">360度カメラ（実験的） <span aria-hidden="true">↗</span></a>
-                    <a class="text-link" href="/looking-glass-vrm/">Looking Glass（専用機器が必要） <span aria-hidden="true">↗</span></a>
+                    <details>
+                        <summary>何を用意すればいいですか？</summary>
+                        <p>ブラウザー、マイク、設定済みのSincromisorサーバーが必要です。動きをキャラクターに反映するにはカメラも使います。「話す」には、管理下のAgentServerと会話用の言語モデルが必要です。</p>
+                    </details>
+                    <details>
+                        <summary>自分のキャラクターを使えますか？</summary>
+                        <p>はい。利用条件を確認したうえで、VRM 1.0形式のモデルを選んでください。モデルはブラウザー内に保存され、サーバーには送られません。</p>
+                    </details>
+                    <details>
+                        <summary>会話は記録されますか？</summary>
+                        <p>標準設定では、サーバーに会話の本文と音声生成の詳細が記録されます。実際の設定は管理者にご確認ください。</p>
+                    </details>
+                </div>
+            </section>
+
+            <section class="guide" id="sound" aria-labelledby="sound-title">
+                <h2 id="sound-title">音声診断</h2>
+                <div>
+                    <a href="/simple-vrm/?talkMode=echo" aria-describedby="echo-note">入力音声を折り返す <span aria-hidden="true">→</span></a>
+                    <p id="echo-note">ヘッドホンをご使用ください。</p>
+                    <a href="/simple-vrm/?talkMode=playback" aria-describedby="playback-note">サンプル音声を繰り返す <span aria-hidden="true">→</span></a>
+                    <p id="playback-note">音声とテロップ、口の動きが合っているか確認できます。</p>
                 </div>
             </section>
         </main>
 
-        <footer class="site-footer wrap">
-            <a class="brand" href="#" aria-label="Sincromisor トップ">
+        <footer class="wrap">
+            <a class="brand" href="#top" aria-label="Sincromisor トップ">
                 <img src="/logo.svg" alt="Sincromisor" width="191" height="32" />
             </a>
-            <p>好きな存在と、好きな自分に。</p>
-            <a class="text-link" href="https://github.com/Sincromisor/Sincromisor">GitHub <span aria-hidden="true">↗</span></a>
+            <div class="links">
+                <a href="/vrm360/">360度カメラ（実験的） <span aria-hidden="true">↗</span></a>
+                <a href="/looking-glass-vrm/">Looking Glass（専用機器が必要） <span aria-hidden="true">↗</span></a>
+                <a href="https://github.com/Sincromisor/Sincromisor">GitHub <span aria-hidden="true">↗</span></a>
+            </div>
         </footer>
     </body>
 </html>

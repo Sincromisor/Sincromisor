@@ -1,0 +1,13 @@
+id: task-261215234322-home-talk-become
+title: トップページを丸ゴシックの二つの入口とキャラクター中心の構図に刷新する
+category: frontend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-15
+closed_at: 2026-12-15
+legacy_ids: []
