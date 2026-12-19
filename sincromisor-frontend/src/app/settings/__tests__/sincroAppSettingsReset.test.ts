@@ -3,6 +3,12 @@ import { afterEach, expect, it, vi } from "vitest";
 const clearStoredScenes = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../../../character/scene/packages/localSceneStorage", () => ({ clearStoredScenes }));
 
+const clearTranslateVoiceSample = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../../../features/translate/translateVoiceSampleStore", () => ({
+    clearTranslateVoiceSample,
+    stopTranslateVoiceSaving: vi.fn(),
+}));
+
 afterEach(() => vi.unstubAllGlobals());
 
 it("取消・書込み中・全ページ削除・失敗再実行を通して所有データだけを初期化する", async () => {
@@ -74,6 +80,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
     await resetSincroAppSettings();
     expect(open).not.toHaveBeenCalled();
     expect(clearStoredScenes).not.toHaveBeenCalled();
+    expect(clearTranslateVoiceSample).not.toHaveBeenCalled();
     expect(localStorage.removeItem).not.toHaveBeenCalled();
     expect(reload).not.toHaveBeenCalled();
 
@@ -104,6 +111,7 @@ it("取消・書込み中・全ページ削除・失敗再実行を通して所�
     );
     expect(reload).toHaveBeenCalledOnce();
     expect(clearStoredScenes).toHaveBeenCalledOnce();
+    expect(clearTranslateVoiceSample).toHaveBeenCalledOnce();
     await files.saveVrmThumbnailBlob(new Blob(["late conversion"]));
     expect(cache.put).toHaveBeenCalledOnce();
 

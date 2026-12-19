@@ -14,6 +14,7 @@ type RtcPeerConnectionFactoryParams = {
     onConnectionStateChange: (state: RTCPeerConnectionState) => void;
     onIceConnectionStateChange: (state: RTCIceConnectionState) => void;
     onTelopMessage: (msg: TelopChannelMessage) => void;
+    onTranslateEvent?: Parameters<typeof createRtcDataChannels>[0]["onTranslateEvent"];
     onTextMessage: (msg: ChatMessage) => void;
     sendIceCandidate: (candidate: RTCIceCandidateInit | null) => void;
     sincroConfig: SincroRTCConfig;

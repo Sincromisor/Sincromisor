@@ -1,0 +1,14 @@
+id: task-261219230419-frontend-translate-voice-and-rtc
+title: フロントエンドに声色見本生成・プリセット音声と translate RTC契約を実装する
+category: realtime-translate
+status: done
+depends_on:
+  - task-261219230349-translate-contracts-and-design
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-19
+closed_at: 2026-12-20
+legacy_ids: []

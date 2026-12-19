@@ -45,3 +45,37 @@ it.each([undefined, "old-session"])(
         expect(request).toHaveBeenCalledTimes(2);
     },
 );
+
+it("翻訳初回Offerだけに見本を載せる", async () => {
+    const request = vi
+        .fn<typeof fetch>()
+        .mockImplementation(async () =>
+            Response.json({ type: "answer", sdp: "answer", session_id: "session" }),
+        );
+    vi.stubGlobal("fetch", request);
+    vi.stubGlobal(
+        "RTCPeerConnection",
+        class {
+            createOffer = async () => ({ type: "offer", sdp: "sdp" });
+            setLocalDescription = vi.fn();
+            setRemoteDescription = vi.fn();
+            localDescription = { type: "offer", sdp: "sdp" };
+        },
+    );
+    const sample = btoa("a".repeat(32000));
+    for (const sessionId of [undefined, "session"]) {
+        await negotiateRtcSession({
+            forceIceRestart: sessionId !== undefined,
+            identity: { requestId: "id", revision: sessionId ? 2 : 1, sessionId },
+            logger: { addRtcEventLog: vi.fn(), answerSDP: vi.fn(), offerSDP: vi.fn() },
+            peerConnection: new RTCPeerConnection(),
+            sincroConfig: { offerURL: "/offer" },
+            talkMode: "translate",
+            translate: { direction: "ja2en", voice_preset: "female", voice_sample: sample },
+        });
+    }
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toMatchObject({
+        translate: { direction: "ja2en", voice_preset: "female", voice_sample: sample },
+    });
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).not.toHaveProperty("translate");
+});

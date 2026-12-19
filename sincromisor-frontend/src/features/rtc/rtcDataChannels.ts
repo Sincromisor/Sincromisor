@@ -1,5 +1,6 @@
 import { frontendLogger } from "../../shared/logging/appLogger";
 import type { DebugConsoleManager } from "../debug/model/debugConsoleManager";
+import { parseTranslateEvent, type TranslateEvent } from "../translate/translateTypes";
 import {
     type ChatMessage,
     parseChatMessagePayload,
@@ -13,6 +14,7 @@ type RtcDataChannelParams = {
         "addRtcEventLog" | "addTelopChannelLog" | "addTextChannelLog"
     >;
     onTelopMessage: (msg: TelopChannelMessage) => void;
+    onTranslateEvent?: (event: TranslateEvent) => void;
     onTextMessage: (msg: ChatMessage) => void;
     peerConnection: RTCPeerConnection;
     signal: AbortSignal;
@@ -57,6 +59,8 @@ function createTelopChannel(params: RtcDataChannelParams): RTCDataChannel {
     dc.addEventListener(
         "message",
         (evt) => {
+            // 翻訳モードではモーラ列を使用しないため、予期しない本文も記録しない。
+            if (params.onTranslateEvent) return;
             params.logger.addTelopChannelLog(`< [telop_ch] ${evt.data}\n`);
             try {
                 params.onTelopMessage(parseTelopChannelPayload(String(evt.data)));
@@ -95,6 +99,18 @@ function createTextChannel(params: RtcDataChannelParams): RTCDataChannel {
     dc.addEventListener(
         "message",
         (evt) => {
+            if (params.onTranslateEvent) {
+                try {
+                    if (typeof evt.data !== "string") throw new Error("Invalid translate payload.");
+                    const event = parseTranslateEvent(evt.data);
+                    if (event.type === "translate_finish") throw new Error("Unexpected finish.");
+                    params.onTranslateEvent(event);
+                } catch {
+                    // 訳文や不正入力を診断ログへ残さない。
+                    params.logger.addRtcEventLog("Invalid translate payload.");
+                }
+                return;
+            }
             params.logger.addTextChannelLog(`< [text_ch] ${evt.data}\n`);
             try {
                 params.onTextMessage(parseChatMessagePayload(String(evt.data)));

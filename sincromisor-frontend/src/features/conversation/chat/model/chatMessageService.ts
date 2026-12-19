@@ -106,6 +106,20 @@ export class ChatMessageService {
         });
     }
 
+    /** 訳文増分を接続世代ごとの履歴として更新する。本文は通常文字列として描画する。 */
+    writeTranslateMessage(text: string, sessionGeneration: number): void {
+        this.writeMessage({
+            ...new ChatMessageBuilder({
+                messageType: "system",
+                speakerId: "translate",
+                speakerName: "翻訳",
+                speechId: 0,
+                message: text,
+            }),
+            message_id: `translate-${sessionGeneration}`,
+        });
+    }
+
     /** 誰かわからないユーザーのメッセージを出力する。主にデバッグ用。 */
     writeUnknownUserMessage(message: string, isHTML: boolean = false): void {
         const chatMessage: ChatMessage = new ChatMessageBuilder({

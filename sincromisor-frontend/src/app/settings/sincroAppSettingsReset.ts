@@ -3,6 +3,10 @@ import {
     stopLocalSceneSaving,
 } from "../../character/scene/packages/localScenePackages";
 import { DialogVrmFileService } from "../../features/dialog/model/dialogVrmFileService";
+import {
+    clearTranslateVoiceSample,
+    stopTranslateVoiceSaving,
+} from "../../features/translate/translateVoiceSampleStore";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { userStorageResetKey, withUserStorageLock } from "../../shared/storage/userStorageReset";
 import {
@@ -25,7 +29,7 @@ export function buildResetSettingsUrl(href: string): string {
 export async function resetSincroAppSettings(): Promise<void> {
     if (
         !window.confirm(
-            "全ページの設定・デバッグ調整と、保存したVRM・サムネイル・個人背景を削除します。元のローカルファイルは削除しません。再読み込みにより会話が終了し、全て初期設定に戻ります。実行しますか？",
+            "全ページの設定・デバッグ調整と、保存したVRM・サムネイル・個人背景・カスタム声色見本を削除します。元のローカルファイルは削除しません。再読み込みにより会話が終了し、全て初期設定に戻ります。実行しますか？",
         )
     )
         return;
@@ -34,6 +38,7 @@ export async function resetSincroAppSettings(): Promise<void> {
     SincroAppSettingsPersistence.stopSaving();
     DialogVrmFileService.stopSaving();
     stopLocalSceneSaving();
+    stopTranslateVoiceSaving();
     try {
         if (!window.navigator?.locks) throw new Error("Web Locks are unavailable.");
         await withUserStorageLock(async () => {
@@ -44,6 +49,7 @@ export async function resetSincroAppSettings(): Promise<void> {
             window.localStorage.setItem(userStorageResetKey, crypto.randomUUID());
             await DialogVrmFileService.clearSavedSelection();
             await clearLocalScenePackages();
+            await clearTranslateVoiceSample();
         });
     } catch (error) {
         frontendLogger.warn("Failed to reset saved settings, VRM and local scenes.", { error });

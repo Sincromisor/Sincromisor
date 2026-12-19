@@ -161,3 +161,14 @@ describe("parseTelopChannelPayload", () => {
         ).toThrow();
     });
 });
+
+it("翻訳モードの提供を受理する", () => {
+    expect(
+        parseSincroRTCConfig({
+            offerURL: "/offer",
+            candidateURL: "/candidate",
+            iceServers: [],
+            conversationModes: ["translate"],
+        }).conversationModes,
+    ).toEqual(["translate"]);
+});

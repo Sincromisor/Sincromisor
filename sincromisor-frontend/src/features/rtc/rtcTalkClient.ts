@@ -1,7 +1,9 @@
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { diagnosticReason } from "../../shared/logging/browserDiagnostics";
 import { ChatMessageService } from "../conversation/chat/model/chatMessageService";
+import { TalkManager } from "../conversation/talk/talkManager";
 import { DebugConsoleManager } from "../debug/model/debugConsoleManager";
+import type { TranslateEvent, TranslateOfferSettings } from "../translate/translateTypes";
 import { replaceRtcAudioTrack, setRtcAudioMute } from "./rtcAudioTrackSender";
 import { unavailableTalkModeReason } from "./rtcBoundarySchema";
 import { RtcBundleDiagnostics } from "./rtcBundleDiagnostics";
@@ -52,6 +54,24 @@ export class RTCTalkClient {
     private sincroConfig: SincroRTCConfig;
     private readonly talkMode: string;
 
+    /** 翻訳イベントの追加購読窓口。 */
+    translateEventCallback: (event: TranslateEvent) => void = () => {};
+
+    /** 話し終えを通知する。送信できない状態では明示的に失敗する。 */
+    sendTranslateFinish(): void {
+        if (this.talkMode !== "translate" || this.bundle.textChannel.readyState !== "open") {
+            throw new Error("Translate channel is unavailable.");
+        }
+        const event: TranslateEvent = { type: "translate_finish" };
+        this.bundle.textChannel.send(JSON.stringify(event));
+        this.receiveTranslateEvent(event);
+    }
+
+    private receiveTranslateEvent(event: TranslateEvent): void {
+        TalkManager.getManager().addTranslateEvent(event);
+        this.translateEventCallback(event);
+    }
+
     /** telop_ch受信を上位conversation/character層へ通知する差し替え可能callback。 */
     telopChannelCallback: (msg: TelopChannelMessage) => void = () => {};
     /** text_ch受信を上位conversation層へ通知する差し替え可能callback。 */
@@ -78,6 +98,7 @@ export class RTCTalkClient {
             typeof createRtcPeerConnectionBundle
         >[0]["onRemoteAudioTrack"],
         private readonly onRemoteAudioEnd?: () => void,
+        private readonly translateSettings?: TranslateOfferSettings,
     ) {
         this.audioTrack = audioTrack;
         this.sincroConfig = sincroConfig;
@@ -101,6 +122,7 @@ export class RTCTalkClient {
             return this.negotiationFlight;
         }
         this.diagnostics.start();
+        if (this.talkMode === "translate") TalkManager.getManager().beginSession();
         this.chatMessageService.writeSystemMessage(
             this.talkMode === "echo"
                 ? "入力音声の折り返し診断に接続します。認識・合成には接続しません。"
@@ -229,6 +251,7 @@ export class RTCTalkClient {
                 signal: this.generationAbortController.signal,
                 sincroConfig: this.sincroConfig,
                 talkMode: this.talkMode,
+                translate: this.translateSettings,
             });
             if (!this.isCurrentGeneration(generation)) {
                 return;
@@ -469,6 +492,7 @@ export class RTCTalkClient {
             this.failReplacement("RTC接続の準備に失敗しました。接続を開始し直してください。");
             return;
         }
+        if (this.talkMode === "translate") TalkManager.getManager().beginSession();
         this.sessionResetCallback();
         this.diagnostics.start();
         await this.runInitialNegotiation(previousSessionId);
@@ -525,6 +549,10 @@ export class RTCTalkClient {
             onConnectionStateChange: (state) => this.onConnectionState(generation, state),
             onIceConnectionStateChange: (state) => this.onIceConnectionState(generation, state),
             onTelopMessage: (msg) => this.telopChannelCallback(msg),
+            onTranslateEvent:
+                this.talkMode === "translate"
+                    ? (event) => this.receiveTranslateEvent(event)
+                    : undefined,
             onTextMessage: (msg) => this.textChannelCallback(msg),
             sendIceCandidate: (candidate) => this.onIceCandidate(generation, candidate),
             sincroConfig: this.sincroConfig,
