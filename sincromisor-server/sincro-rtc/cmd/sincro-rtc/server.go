@@ -19,6 +19,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/signaling"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/signaling/offer"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
 // serve はHTTP待受、終了シグナルの待機、資源の後始末、HTTP停止を順に調停する。
@@ -44,6 +45,7 @@ func serve(
 		cfg.STUNURL,
 		logger,
 		signaling.Options{
+			Translator:       translate.Resolver{Config: cfg},
 			RecognizerLayout: cfg.RecognizerLayout, State: processState,
 			Recorder: recorder, Metrics: metricsHandler,
 		},

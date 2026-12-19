@@ -17,6 +17,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/observability"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc/datachannel"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
 // newSession は検証済みdependencyからPeerConnection、input.Processor、codec、lifecycle ownerを組み立てる。
@@ -46,10 +47,10 @@ func newSession(
 		option = options[0]
 	}
 	playbackMaterial := option.playback
-	if id == "" || (talkMode != "chat" && talkMode != "sincro" && talkMode != "echo" && talkMode != "playback") {
+	if id == "" || (talkMode != "chat" && talkMode != "sincro" && talkMode != "echo" && talkMode != "playback" && talkMode != "translate") {
 		return nil, errors.New("rtc session identity or talk mode is invalid")
 	}
-	if synthDecoder == nil || inputObserver == nil || clock == nil || logger == nil || onClosed == nil || (talkMode != "echo" && talkMode != "playback" && coordinator == nil) || (talkMode == "playback" && playbackMaterial == nil) {
+	if synthDecoder == nil || inputObserver == nil || clock == nil || logger == nil || onClosed == nil || (talkMode != "echo" && talkMode != "playback" && talkMode != "translate" && coordinator == nil) || (talkMode == "playback" && playbackMaterial == nil) || (talkMode == "translate" && option.translation == nil) {
 		return nil, errors.New("rtc session dependencies must not be nil")
 	}
 	recorder := observability.Discard()
@@ -75,7 +76,7 @@ func newSession(
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	session := &Session{
-		id: id, talkMode: talkMode, echo: talkMode == "echo", playback: playbackMaterial, pc: pc, pipeline: coordinator, synthDecoder: synthDecoder, input: input, logger: logger,
+		translation: option.translation, id: id, talkMode: talkMode, echo: talkMode == "echo", playback: playbackMaterial, pc: pc, pipeline: coordinator, synthDecoder: synthDecoder, input: input, logger: logger,
 		onClosed: onClosed, lifecycle: lifecycle, ctx: ctx, cancel: cancel,
 		encoder: encoder, done: make(chan struct{}), recorder: recorder,
 	}
@@ -92,7 +93,11 @@ func newSession(
 		}
 	}
 	dispatcher, err := datachannel.New(ctx, logger, func(err error) {
-		logger.Error("data channel dispatcher stopped", "session_id", id, "reason", "data_channel_error", "error", err)
+		if talkMode == "translate" {
+			logger.Error("data channel dispatcher stopped", "session_id", id, "reason", "data_channel_error")
+		} else {
+			logger.Error("data channel dispatcher stopped", "session_id", id, "reason", "data_channel_error", "error", err)
+		}
 		_ = session.Close("data_channel_error")
 	}, datachannel.Options{
 		Recorder: recorder,
@@ -147,8 +152,9 @@ func newSession(
 // sessionOptions は診断素材と任意の観測先を型付きで渡す。ゼロ値は通常会話と破棄用観測先を使う。
 // 素材はSessionが非所有参照し、PCMの内容は変更しない。
 type sessionOptions struct {
-	playback *playback.Material
-	recorder observability.Recorder
+	translation *translate.Bridge
+	playback    *playback.Material
+	recorder    observability.Recorder
 }
 
 func closeCoordinator(coordinator *pipeline.Coordinator) func() error {

@@ -36,7 +36,7 @@ func set(values ...string) map[string]struct{} {
 
 // 各集合はmetric公開契約のlabel種類数を固定する。未知値は記録処理ごとの代替値へ縮退する。
 var (
-	closeReasons     = set("normal", "process_shutdown", "offer_failed", "pre_connect_timeout", "media_readiness_timeout", "duplicate_media", "pipeline_start_error", "codec_error", "media_read_error", "media_write_error", "invalid_data_channel", "data_channel_error", "output_backpressure", "ice_failed", "ice_disconnected_timeout", "restart_timeout", "panic", "unknown")
+	closeReasons     = set("normal", "process_shutdown", "offer_failed", "pre_connect_timeout", "media_readiness_timeout", "duplicate_media", "pipeline_start_error", "codec_error", "media_read_error", "media_write_error", "invalid_data_channel", "data_channel_error", "output_backpressure", "ice_failed", "ice_disconnected_timeout", "restart_timeout", "panic", "unknown", "translator_busy", "translator_unavailable", "engine_error", "protocol_error", "invalid_request", "session_timeout")
 	sessionOutcomes  = set("closed", "failed")
 	endpoints        = set("config", "offer", "candidate", "statuses")
 	statusClasses    = set("2xx", "4xx", "5xx")

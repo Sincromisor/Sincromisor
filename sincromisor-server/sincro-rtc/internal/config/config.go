@@ -29,6 +29,7 @@ const (
 // Load がdirectory、executable path、URLを検証するため、下流packageはfilesystem探索を行わない。
 // TURN URLは初期運用の対象外として起動前に拒否する。
 type Config struct {
+	Translate          TranslateConfig
 	HTTPAddress        string
 	FrontendDir        string
 	STUNURL            string
@@ -61,7 +62,10 @@ type Config struct {
 // processの終了判断はmainに委ねる。
 func Load(args []string) (Config, error) {
 	var cfg Config
-	if err := parseFlags(&cfg, args); err != nil {
+	if err := parseFlags(&cfg, append(translateEnvArgs(args), args...)); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.Translate.validate(); err != nil {
 		return Config{}, err
 	}
 	httpAddress, err := net.ResolveTCPAddr("tcp", cfg.HTTPAddress)

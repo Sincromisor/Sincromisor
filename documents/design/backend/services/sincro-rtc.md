@@ -3,7 +3,7 @@
 ## 要約
 
 - `sincro-rtc`はPionによるWebRTCシグナリングAPIとRTCセッションを提供する通常の入口サービスである。
-- 1セッションの通信資源はRTC層、会話状態はGoパイプライン調停器が所有する。
+- 1セッションの通信資源はRTC層、会話状態はGoパイプライン調停器、翻訳接続と再生順序はRTCセッションが所有する。
 - フロントとの通信は[フロントエンドのRTC契約](../../contracts/frontend-rtc.md)、下流4サービスとの通信は[音声パイプラインWebSocket契約](../../contracts/audio-pipeline-websocket.md)を正本とする。
 
 ## 対象範囲
@@ -32,8 +32,9 @@
 1. 起動処理が設定を検証し、共有UDP4ソケット、観測先、パイプライン生成処理、RTC Manager、Offer登録簿、HTTPサーバーを構築する。
 2. シグナリングがOfferを受理し、RTC ManagerがSessionを作成してAnswerとセッションIDを返す。
 3. 通常モードの受信トラックは入力音声処理を経てPCMとなり、会話パイプラインが下流4サービスへ順に渡す。`echo`は同じ入力処理後に48 kHzへ変換してセッション所有の有界診断バッファへ追加し、既存の送信時計から返却する。`playback`は既定素材を初回Offer時だけ検証・復号して共有し、セッション所有の有限発話キューから繰り返す。どちらもCoordinatorや下流接続は生成しない。
-4. 応答テキストはDataChannel、会話音声はPCM区間の検証・再生バッファ・送信音声処理を経て、全体受信を待たず送信トラックへ戻る。
-5. 終了時は新規Offerを拒否しながらConsul登録、Offer、Session、HTTP待受処理を定めた期限内に終了させる。
+4. `translate` はセッションから `internal/translate` のWebSocketへ直結する。
+5. 応答テキストはDataChannel、会話音声はPCM区間の検証・再生バッファ・送信音声処理を経て、全体受信を待たず送信トラックへ戻る。
+6. 終了時は新規Offerを拒否しながらConsul登録、Offer、Session、HTTP待受処理を定めた期限内に終了させる。
 
 ## 認識要求の結合
 
@@ -55,6 +56,7 @@
     - [フロントエンドのRTC契約](../../contracts/frontend-rtc.md)
 - 下流契約
     - [音声パイプラインWebSocket契約](../../contracts/audio-pipeline-websocket.md)
+    - [音声翻訳WebSocket契約](../../contracts/speech-translator-websocket.md)
 
 ## 設定と配備
 
@@ -66,6 +68,9 @@
     - `SINCRO_RTC_MAX_SESSIONS`
     - `SINCRO_RECOGNIZER_LAYOUT`（設定応答と初回Offerで提供する会話モードを決める）
     - `SINCRO_PION_SERVICE_BIND_HOST`
+    - `--translate-mode` / `SINCRO_TRANSLATE_MODE`（既定 `off`、`auto`、`on`）
+    - `--translator-host` / `SINCRO_TRANSLATOR_HOST`（既定 `127.0.0.1`）
+    - `--translator-port` / `SINCRO_TRANSLATOR_PORT`（既定 `8009`）
 - Docker Compose
     - `compose/sincro-rtc.yml`
 
@@ -117,3 +122,12 @@ Sessionは世代比較とキュー操作を同じ境界で適用し、`output.Pr
 世代更新・接続終了ではこの受信状態と未送信音声・テロップをまとめて破棄する。
 区間の詳細は [音声パイプライン契約](../../contracts/audio-pipeline-websocket.md#合成音声の区間転送)、
 音声時計とテロップは [フロントRTC契約](../../contracts/frontend-rtc.md#返却音声とテロップの同期) を正本とする。
+
+## リアルタイム音声翻訳
+
+[`internal/translate`](../../../../sincromisor-server/sincro-rtc/internal/translate) がConsul探索、初期化とMessagePackイベントの検証、上りPCMの有限FIFOを担当する。
+`text_ch` の確立後にWebSocketへ接続し、入力16 kHz PCMを最大25枠保持する。満杯時は最古の枠を破棄する。
+出力は単一FIFOの受信順で消化し、24 kHz PCMを連続補間して48 kHzへ変換する。
+20 ms枠をRTPへ書き出してから後続テキストを送る。端数は次の音声へ持ち越し、終端だけ無音で埋める。
+話し終え後は新規音声を受け付けず、15秒以内に残余を送出する。接続と担当処理はSession終了時に回収する。
+提供判定と起動設定の詳細は [SpeechTranslatorサービス設計](speech-translator.md#設定と配備) を参照する。

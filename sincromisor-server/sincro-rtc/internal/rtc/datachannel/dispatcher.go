@@ -90,6 +90,8 @@ type Dispatcher struct {
 	wg                sync.WaitGroup
 	closeOnce         sync.Once
 
+	textEnqueued     atomic.Uint64
+	textSent         atomic.Uint64
 	textRejected     atomic.Uint64
 	telopDropped     atomic.Uint64
 	telopSendDropped atomic.Uint64
@@ -231,5 +233,30 @@ func signal(target chan<- struct{}) {
 	select {
 	case target <- struct{}{}:
 	default:
+	}
+}
+
+// WaitTextSent は呼出時までの信頼性付きメッセージがPionへ渡るまで待つ。
+// 世代切替のない翻訳セッションの終端通知に使用し、取消・送信期限で解除する。
+func (d *Dispatcher) WaitTextSent(ctx context.Context) error {
+	target := d.textEnqueued.Load()
+	ctx, cancel := context.WithTimeout(ctx, bufferedAmountTimeout)
+	defer cancel()
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		d.mu.Lock()
+		channel := d.textChannel
+		d.mu.Unlock()
+		if d.textSent.Load() >= target && channel != nil && channel.BufferedAmount() == 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-d.ctx.Done():
+			return d.ctx.Err()
+		case <-ticker.C:
+		}
 	}
 }

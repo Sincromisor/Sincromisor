@@ -1,6 +1,7 @@
 package signaling
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 // offerRequest はinitial/updateの識別fieldについてJSON presenceとtypeをdecode後まで保持する。
 // RawMessageにより、omitemptyのGo zero valueへ潰れるnull/空文字とfield省略を境界で区別する。
 type offerRequest struct {
+	Translate         json.RawMessage `json:"translate"`
 	SDP               string          `json:"sdp"`
 	Type              string          `json:"type"`
 	TalkMode          string          `json:"talk_mode"`
@@ -27,7 +29,14 @@ type offerRequest struct {
 // MaxBytesErrorは呼び出し側が413へ分離できるsentinelを保ち、その他の構文・型エラーは400へ委ねる。
 func decodeJSON(writer http.ResponseWriter, request *http.Request, target any) error {
 	request.Body = http.MaxBytesReader(writer, request.Body, maxRequestBytes)
-	decoder := json.NewDecoder(request.Body)
+	body, err := io.ReadAll(request.Body)
+	if isMaxBytesError(err) {
+		return errRequestBodyTooLarge
+	}
+	if err != nil {
+		return err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		var maxBytesErr *http.MaxBytesError

@@ -125,3 +125,8 @@ func (r *Registry) ObserveInputEvent(event inputmedia.InputEvent) {
 		r.AudioFrame("in", "dropped")
 	}
 }
+
+// TranslateSession は翻訳セッションの開始と終了分類を記録する。
+func (r *Registry) TranslateSession(event, reason string) {
+	r.translateSessions.WithLabelValues(normalize(event, set("started", "closed"), "closed"), normalize(reason, closeReasons, "unknown")).Inc()
+}

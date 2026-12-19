@@ -10,7 +10,8 @@ import (
 // Registry は専用Prometheus registryを所有する。
 // 試験や複数process instance間でcollectorを漏らさないため、大域default registryには登録しない。
 type Registry struct {
-	registry *prometheus.Registry
+	registry          *prometheus.Registry
+	translateSessions *prometheus.CounterVec
 
 	sessionsCreated  prometheus.Counter
 	sessionsActive   prometheus.Gauge
@@ -58,7 +59,8 @@ func NewRegistry() *Registry {
 	r.queueOverflows = counterVec("sincro_rtc_queue_overflows_total", "Queue overflow actions.", "queue", "action")
 	r.dataChannelError = counterVec("sincro_rtc_datachannel_send_errors_total", "DataChannel send errors.", "channel")
 	r.closeDuration = histogramVec("sincro_rtc_session_close_duration_seconds", "Session close duration in seconds.", []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5}, "outcome")
-	r.registry.MustRegister(
+	r.translateSessions = counterVec("sincro_rtc_translate_sessions_total", "Translate session lifecycle events.", "event", "reason")
+	r.registry.MustRegister(r.translateSessions,
 		r.sessionsCreated, r.sessionsActive, r.sessionsClosed, r.signalingCount, r.signalingLatency,
 		r.iceTransitions, r.deadlines, r.audioFrames, r.rtpDrops, r.rtcpFeedback, r.rtcpLoss, r.rtcpRTT,
 		r.pacingLag, r.pacingAborts, r.codecErrors, r.reconnects, r.queueDepth, r.queueOverflows,

@@ -50,6 +50,9 @@ func (d *Dispatcher) run(channel channelWriter, text bool, wake <-chan struct{})
 		if stale {
 			continue
 		}
+		if text && sendErr == nil {
+			d.textSent.Add(1)
+		}
 		if sendErr != nil {
 			if text {
 				d.recorder.DataChannelError("text")

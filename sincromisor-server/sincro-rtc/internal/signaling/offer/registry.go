@@ -4,6 +4,7 @@ package offer
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"sync"
@@ -16,7 +17,7 @@ import (
 const offerSweepInterval = 30 * time.Second
 
 var (
-	// ErrOfferConflict は1つのrequest IDを異なるraw SDP bytesへ再利用したことを表す。
+	// ErrOfferConflict は1つのrequest IDを異なる初回Offerへ再利用したことを表す。
 	ErrOfferConflict = errors.New("offer request id conflicts with cached sdp")
 	// ErrOfferGone は対応Session終了後のtombstoneが有効であることを表す。
 	ErrOfferGone = errors.New("offer session is closed")
@@ -80,26 +81,26 @@ type Creator interface {
 	Create(context.Context, rtc.Offer) (rtc.Answer, error)
 }
 
-// offerEntry は1 request IDのraw SDP hashと、in-flightからcompleted/tombstoneへの状態遷移を保持する。
+// offerEntry は1 request IDの初回Offerの指紋と、in-flightからcompleted/tombstoneへの状態遷移を保持する。
 //
 // doneはownerが成功または失敗を確定したときだけ閉じる。waitersはrequest cancelで個別に減るが、
 // owner lifecycleを変更しない。expiresAtはcompleted/tombstoneだけで意味を持つ。
 type offerEntry struct {
-	requestID string
-	sdpHash   [sha256.Size]byte
-	sessionID string
-	revision  uint64
-	answer    rtc.Answer
-	err       error
-	state     offerState
-	expiresAt time.Time
-	done      chan struct{}
-	waiters   int
+	requestID   string
+	fingerprint [sha256.Size]byte
+	sessionID   string
+	revision    uint64
+	answer      rtc.Answer
+	err         error
+	state       offerState
+	expiresAt   time.Time
+	done        chan struct{}
+	waiters     int
 }
 
 // Registry は初回Offerを同時処理し、成功したAnswerだけをキャッシュする。
 //
-// Frontend UUIDをkeyとしてdecoded SDP bytesそのもののSHA-256を結び付ける。in-flight、
+// Frontend UUIDをkeyとしてSDP・モード・翻訳設定から生成したSHA-256を結び付ける。in-flight、
 // completed、tombstoneは1つのcapacityを共有し、有効entryを新規requestのためにevictしない。
 // ゼロ値は使用できず、Newで生成した値だけが期限回収処理と終了待機を所有する。
 type Registry struct {
@@ -132,7 +133,7 @@ func New(sessions Creator, config Config) (*Registry, error) {
 	return registry, nil
 }
 
-// Resolve はrequestIDと同一SDP bytesへ対応するcandidate収集済みAnswerを返す。
+// Resolve はrequestIDと同一の初回Offerへ対応するcandidate収集済みAnswerを返す。
 //
 // 最初のcallerがresource作成前にin-flight entryを登録し、process所有のworkを開始する。
 // 一致するcallerは同じ結果を待ち、各contextは自身の待機だけを制限する。conflict、tombstone、
@@ -143,12 +144,22 @@ func (r *Registry) Resolve(
 	sdp []byte,
 	offer rtc.Offer,
 ) (rtc.Answer, error) {
-	hash := sha256.Sum256(sdp)
+	// 再送時はSDPと初回設定の一致を要求する。見本の生データは指紋に保持しない。
+	sampleHash := sha256.Sum256(offer.Translate.VoiceSample)
+	fingerprint := struct {
+		SDP       string
+		Mode      string
+		Direction string
+		Preset    string
+		Sample    [32]byte
+	}{string(sdp), offer.TalkMode, offer.Translate.Direction, offer.Translate.VoicePreset, sampleHash}
+	encoded, _ := json.Marshal(fingerprint)
+	hash := sha256.Sum256(encoded)
 	r.mu.Lock()
 	r.removeExpiredLocked(r.config.Clock.Now())
 	entry := r.entries[requestID]
 	if entry != nil {
-		if entry.sdpHash != hash {
+		if entry.fingerprint != hash {
 			r.mu.Unlock()
 			return rtc.Answer{}, ErrOfferConflict
 		}
@@ -161,12 +172,12 @@ func (r *Registry) Resolve(
 		return rtc.Answer{}, ErrOfferCapacity
 	}
 	entry = &offerEntry{
-		requestID: requestID,
-		sdpHash:   hash,
-		revision:  1,
-		state:     offerInFlight,
-		done:      make(chan struct{}),
-		waiters:   1,
+		requestID:   requestID,
+		fingerprint: hash,
+		revision:    1,
+		state:       offerInFlight,
+		done:        make(chan struct{}),
+		waiters:     1,
 	}
 	r.entries[requestID] = entry
 	r.owners.Add(1)

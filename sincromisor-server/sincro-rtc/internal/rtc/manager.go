@@ -13,6 +13,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/media/synthdecode"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/observability"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
 // ManagerConfig は全sessionで共有するdependencyとactive session上限の起動時境界である。
@@ -22,6 +23,7 @@ import (
 // 生成する。SynthDecoderはimmutableな非所有参照として全sessionへ同じpointerを渡すため、
 // 共有dependencyはすべて並行利用可能でなければならない。
 type ManagerConfig struct {
+	Translator      translate.Resolver
 	PipelineFactory pipeline.ClientSetFactory
 	InputObserver   inputmedia.Observer
 	Clock           Clock
@@ -43,6 +45,7 @@ type ManagerConfig struct {
 // Coordinatorはcallerが生成して渡し、builderはPeerConnectionとcodecを内部で生成する。
 // synthDecoderはManagerのprocess-wide参照をコピーせずそのままSessionへ渡す。
 type sessionBuildRequest struct {
+	translation   *translate.Bridge
 	id            string
 	talkMode      string
 	gatherTimeout time.Duration
@@ -117,7 +120,7 @@ func NewManager(stunURL string, config ManagerConfig) (*Manager, error) {
 			manager.config.Logger,
 			request.onClosed,
 			config.API,
-			sessionOptions{playback: request.playback, recorder: request.recorder},
+			sessionOptions{playback: request.playback, recorder: request.recorder, translation: request.translation},
 		)
 	}
 	return manager, nil

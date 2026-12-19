@@ -11,6 +11,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/observability"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/signaling/offer"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
 const (
@@ -49,6 +50,7 @@ type Server struct {
 	sessions       SessionService
 	offers         *offer.Registry
 	frontendDir    string
+	translator     translate.Resolver
 	layout         config.RecognizerLayout
 	iceServers     []iceServerResponse
 	logger         *slog.Logger
@@ -67,6 +69,7 @@ func (s *Server) afterMutation() {
 
 // Options は起動時の配置、状態確認、観測先を渡す。配置のゼロ値は現行の両モードを提供する。
 type Options struct {
+	Translator       translate.Resolver
 	RecognizerLayout config.RecognizerLayout
 	State            *ProcessState
 	Recorder         observability.Recorder
@@ -94,11 +97,13 @@ func New(
 	state.MarkReady()
 	var recorder observability.Recorder
 	var metrics http.Handler
+	var translator translate.Resolver
 	var layout config.RecognizerLayout
 	if len(options) > 0 {
 		if options[0].State != nil {
 			state = options[0].State
 		}
+		translator = options[0].Translator
 		layout = options[0].RecognizerLayout
 		recorder = options[0].Recorder
 		metrics = options[0].Metrics
@@ -109,6 +114,7 @@ func New(
 		frontendDir: frontendDir,
 		iceServers:  iceServers,
 		layout:      layout,
+		translator:  translator,
 		logger:      logger,
 		state:       state,
 		recorder:    recorder,

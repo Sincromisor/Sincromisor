@@ -20,6 +20,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc/network"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/signaling/offer"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
 // discoveryRequestTimeout はConsulの探索待ちが接続や終了処理を長時間妨げないための期限である。
@@ -78,6 +79,7 @@ func runWithBoundaries(
 		return err
 	}
 	sessions, err := rtc.NewManager(cfg.STUNURL, rtc.ManagerConfig{
+		Translator:      translate.Resolver{Config: cfg},
 		PipelineFactory: pipelineFactory,
 		InputObserver:   metrics,
 		Clock:           rtc.SystemClock{},

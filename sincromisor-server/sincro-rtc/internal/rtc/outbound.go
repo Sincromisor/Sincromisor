@@ -17,6 +17,10 @@ import (
 // 世代通知はgenerationLoopだけが受信し、文字と音声も同じapplyGenerationで世代を検査する。
 // 各処理はセッションの中断で停止し、終了処理が完了を待つ。
 func (s *Session) startOutbound() {
+	if s.translation != nil {
+		s.goReserved("translate_clock", func(context.Context) { s.translateClock() })
+		return
+	}
 	s.goReserved("outbound_clock", func(context.Context) { s.outputLoop() })
 	if s.echo {
 		return
