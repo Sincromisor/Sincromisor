@@ -104,6 +104,8 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 | `hybrid`     | NeMoとCPU        | CPU   | NeMo       |
 | `gemma-chat` | CPU補助付きGemma | Gemma | 提供しない |
 
+GPU負荷を抑える構成の選び方として、GPU認識器を使う `current` / `hybrid` では `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、CPU余力があれば `cpu`、最大追従は `gpu`）で発話中のGPU負荷を調整する。`chat` だけCPU認識器へ分離して `sincro` のみGPU認識器を使う場合は `hybrid`、`chat` のみでGPU認識器を起動しない場合は `cpu-chat` を選ぶ。
+
 ルートの`include.path`が各サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
 配置ファイルは`!override`で認識器と専用Consulエージェントのプロファイルを置換する。
 非選択のサービスは内部用`recognizer-disabled`だけに属し、`full`や`backend`から起動・ビルドされない。
@@ -195,7 +197,7 @@ AgentServerは独立したコンテキストの `.dockerignore`を使う。
 
 S3には検証用構成を含めSeaweedFSを使う。MinIOは利用対象から除外し、旧Compose・Docker定義は削除済みである。
 
-GPUサービスの `SINCRO_RECOGNIZER_MODEL` は `parakeet`（配布既定）または `nemo`。同じ値をビルド時と起動時に渡す。推論精度は `SINCRO_RECOGNIZER_PRECISION` で指定し、配布既定は `bf16`（ネイティブBF16対応GPUが必要。非対応環境や品質比較では `fp32` を明示指定）とする。また `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` をコンテナ既定として設定する。
+GPUサービスの `SINCRO_RECOGNIZER_MODEL` は `parakeet`（配布既定）または `nemo`。同じ値をビルド時と起動時に渡す。推論精度は `SINCRO_RECOGNIZER_PRECISION` で指定し、配布既定は `bf16`（ネイティブBF16対応GPUが必要。非対応環境や品質比較では `fp32` を明示指定）とする。発話中の暫定処理は `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、`cpu`、`gpu`）と `SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS`（既定 `600`）で制御する。`cpu` 選択時にオフラインで利用できるよう、`Docker/speech-recognizer-nemo/Dockerfile` にも固定ハッシュのKodamaモデルを `/opt/sincromisor/models/kodama` へ、ライセンスを `sincromisor-server/assets/3rd_party/kodama` へ同梱し、`SINCRO_CPU_RECOGNIZER_MODEL_DIR` から参照する（`cpu` 以外ではロードしない）。また `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` をコンテナ既定として設定する。
 以前の `nue`指定は非互換となり、ビルドでは依存導入前に拒否する。切替と復帰は[利用手順](../../../README.md#gpu音声認識モデルを切り替える)を参照する。
 `service-initializer`はモデルキャッシュの書込み権限とサービス間認証を準備し、
 認識・テキスト処理・AgentServerが正常終了を待つ。

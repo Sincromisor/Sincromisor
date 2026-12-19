@@ -1,0 +1,14 @@
+id: task-261220051117-recognizer-nemo-partial-mode-and-cpu-assist
+title: GPU音声認識の暫定処理モードを柔軟化し発話中のGPU負荷を抑える
+category: backend
+status: done
+depends_on:
+  - task-261220051049-recognizer-nemo-bf16-and-cuda-memory
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-20
+closed_at: 2026-12-20
+legacy_ids: []

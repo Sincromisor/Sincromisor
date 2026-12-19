@@ -3,18 +3,34 @@
 from argparse import ArgumentParser
 from typing import Literal
 
+from pydantic import Field, field_validator
 from sincro_config import SincromisorArgumentParser
 
-# GPU認識サービス全体で共有する推論精度の正本型。
+# GPU認識サービス全体で共有する推論精度・暫定処理モードの正本型。
 type RecognizerPrecision = Literal["bf16", "fp32"]
+type RecognizerPartialMode = Literal["throttled", "cpu", "gpu"]
 
 
 class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
-    """GPUモデルの選択、推論精度、および確定時の辞書設定を保持する。"""
+    """GPUモデルの選択、推論精度、暫定処理モード、確定時の辞書設定を保持する。"""
 
     model: Literal["nemo", "parakeet"] = "parakeet"
     precision: RecognizerPrecision = "bf16"
+    partial_mode: RecognizerPartialMode = "throttled"
+    partial_min_interval_ms: int = Field(default=600, gt=0)
+    cpu_model_dir: str = "/opt/sincromisor/models/kodama"
     host: str
+
+    @field_validator("partial_min_interval_ms", mode="before")
+    @classmethod
+    def _validate_partial_min_interval_ms(cls, value: object) -> int:
+        """暫定推論の最小間隔に真偽値や小数が暗黙変換されるのを防ぎ、正の整数だけを許す。"""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+        raise ValueError("partial_min_interval_ms must be a positive integer")
+
     port: int
     public_bind_host: str
     public_bind_port: int
@@ -46,6 +62,30 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             env_name="SINCRO_RECOGNIZER_PRECISION",
             default="bf16",
             help="GPU推論精度（bf16 / fp32）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--partial-mode",
+            env_name="SINCRO_RECOGNIZER_PARTIAL_MODE",
+            default="throttled",
+            help="暫定認識モード（throttled / cpu / gpu）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--partial-min-interval-ms",
+            env_name="SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS",
+            default=600,
+            help="throttled時のGPU暫定推論の最小間隔（ms、正の整数、既定: 600）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--cpu-model-dir",
+            env_name="SINCRO_CPU_RECOGNIZER_MODEL_DIR",
+            default="/opt/sincromisor/models/kodama",
+            help="cpu暫定モードで使うKodamaモデルディレクトリ",
         )
 
         default_bind_port: int = 8003

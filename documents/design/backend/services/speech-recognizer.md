@@ -31,6 +31,14 @@ Parakeetは固定重みをCPU経由で復元してからGPU上へ配置し、要
 
 GPU認識器（`parakeet` / `nemo`）の推論精度は `SINCRO_RECOGNIZER_PRECISION`（CLI `--precision`）で `bf16`（既定）または `fp32` を選ぶ。`bf16` では特徴量前処理（`preprocessor`）をFP32のまま維持し、`encoder`・`decoder`・`joint` をBF16重みとCUDA autocastで推論する。未対応の値やネイティブBF16非対応環境では暗黙に `fp32` へ戻さず起動エラーとする。コンテナは `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` を既定設定し、10秒以上の長い確定発話や辞書再デコードの終了時に未使用のCUDA予約キャッシュが128 MiB以上ある場合だけ `torch.cuda.empty_cache()` で回収する（暫定発話と通常の短い確定発話ではキャッシュを再利用する）。
 
+GPU認識器の暫定処理（`confirmed=False`）は `SINCRO_RECOGNIZER_PARTIAL_MODE`（CLI `--partial-mode`）で `throttled`（既定）・`cpu`・`gpu` から選ぶ。確定要求（`confirmed=True`）はモードにかかわらず常にGPU認識器と既存の固有名詞補正・再デコードで即時実行し、接続を跨いで暫定状態（前回本文・前回推論時刻・Kodama状態）を共有しない。
+
+- `throttled`（既定）: 直前のGPU暫定推論完了から `SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS`（CLI `--partial-min-interval-ms`、正の整数、既定 `600` ms）以内に実行順が回ってきた未確定要求はGPU推論をスキップし、同じ接続の直前暫定本文（初回は空文）で応答を返す。CPU負荷を増やさずに発話中のGPU推論回数を抑えられる。
+- `cpu`: 未確定要求だけを接続ごとの `speech-recognizer-cpu`（Kodama、CPU実行、辞書補正なし）へ委譲し、発話中のGPU負荷を0にする。確定要求ではCPU状態を解放してから全累積PCMをGPUで確定認識する。`SINCRO_CPU_RECOGNIZER_MODEL_DIR`（CLI `--cpu-model-dir`、既定 `/opt/sincromisor/models/kodama`）の固定ハッシュ資材を起動時に検証し、欠如時は起動エラーとする。`cpu` 以外ではKodamaモデルを読み込まない。
+- `gpu`: 従来どおり全ての未確定要求をGPUで認識する。
+
+環境別の選択指針として、CPU余力がある環境では `SINCRO_RECOGNIZER_PARTIAL_MODE=cpu`、CPUが限られる環境や暫定字幕もGPU品質を保ちたい環境では既定の `throttled`、最大追従が必要な環境では `gpu` を使う。また、会話モード単位でGPU認識器の使用自体を分けたい場合は、[認識器の配置](../../infrastructure/compose.md#認識器の配置)の `SINCRO_RECOGNIZER_LAYOUT=hybrid`（`chat` はCPU、`sincro` はGPU）や `cpu-chat`（`chat` のみCPU）と使い分ける。
+
 ## 差分音声の受信
 
 Goは接続あたり未応答要求を1件とし、応答待ちの間の同一発話の未送信PCMだけを順序どおり結合する。結合要求は末尾の通番・確定状態・`start_at`を持ち、送信済み音声を再送しない。Recognizerは通番の連続性を要求せず、受けた差分を発話ごとに累積するため、従来の個別差分と結合差分の両方を処理できる。確定時の累積PCMと補正条件は同じである。

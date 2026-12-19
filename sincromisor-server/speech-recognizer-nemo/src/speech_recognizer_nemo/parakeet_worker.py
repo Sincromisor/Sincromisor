@@ -31,6 +31,7 @@ from .nemo_decoder import (
     require_cuda_bf16,
     validate_precision,
 )
+from .partial_session import PartialRecognitionConfig
 
 
 class ParakeetDecoder(NemoDecoder):
@@ -107,6 +108,7 @@ class ParakeetWorker(ConfirmedRecognitionWorker):
         nbest_reranking: ProperNounNbestRerankingConfig,
         *,
         precision: RecognizerPrecision = "bf16",
+        partial_config: PartialRecognitionConfig | None = None,
     ) -> None:
         self.logger = logging.getLogger("sincro.ParakeetWorker")
         self.log_conversation = SincromisorLoggerConfig.conversation_enabled()
@@ -115,6 +117,7 @@ class ParakeetWorker(ConfirmedRecognitionWorker):
         self.post_processor = RecognizerPostProcessor(dictionary)
         self.context_biasing_config = context_biasing
         self.nbest_reranking_config = nbest_reranking
+        self.partial_config = partial_config or PartialRecognitionConfig()
 
     def _biasing_phrases(
         self, corrected: RecognizerPostProcessorResult

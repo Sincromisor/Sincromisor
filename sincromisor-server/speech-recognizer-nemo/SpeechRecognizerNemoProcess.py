@@ -26,8 +26,32 @@ if TYPE_CHECKING:
     from sincro_recognizer.recognizer_worker import RecognitionModel
 
 
+def _build_partial_config(args: SpeechRecognizerNemoProcessArgument):
+    """暫定処理モードの設定を構築する。cpuモード時だけKodamaモデルを検証・読込する。"""
+    from pathlib import Path
+
+    from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
+    from speech_recognizer_nemo.partial_session import PartialRecognitionConfig
+
+    create_cpu_session = None
+    if args.partial_mode == "cpu":
+        from speech_recognizer_cpu.worker import CPURecognizer
+
+        # 暫定CPU側では辞書補正を行わず、確定GPU側で一括適用する。
+        cpu_recognizer = CPURecognizer(
+            Path(args.cpu_model_dir), ProperNounDictionary.empty()
+        )
+        create_cpu_session = cpu_recognizer.new_session
+    return PartialRecognitionConfig(
+        mode=args.partial_mode,
+        min_interval_ms=args.partial_min_interval_ms,
+        create_cpu_session=create_cpu_session,
+    )
+
+
 def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel:
     """実行器の推論スレッドで、選択したモデルの重みと辞書だけを準備する。"""
+    partial_config = _build_partial_config(args)
     if args.model == "parakeet":
         from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
         from speech_recognizer_nemo.confirmed_recognition import (
@@ -57,6 +81,7 @@ def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel
                 strategy="malsd_batch",
             ),
             precision=args.precision,
+            partial_config=partial_config,
         )
 
     from speech_recognizer_nemo.SpeechRecognizerNemo import SpeechRecognizerNemoWorker
@@ -69,6 +94,7 @@ def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel
         proper_noun_nbest_enable=args.proper_noun_nbest_enable,
         proper_noun_nbest_beam_size=args.proper_noun_nbest_beam_size,
         precision=args.precision,
+        partial_config=partial_config,
     )
 
 

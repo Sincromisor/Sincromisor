@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from logging import Logger
 from time import perf_counter
 from traceback import clear_frames
-from typing import Any, Self
+from typing import Any
 
 import torch
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
@@ -13,6 +13,7 @@ from sincro_recognizer.recognizer_post_processor import (
     RecognizerPostProcessor,
     RecognizerPostProcessorResult,
 )
+from sincro_recognizer.recognizer_worker import RecognitionSession
 
 from .candidate_ranking import (
     build_candidate_trace,
@@ -21,6 +22,7 @@ from .candidate_ranking import (
     score_nbest_candidates,
 )
 from .nemo_decoder import EncodedAudio, NemoDecoder
+from .partial_session import PartialRecognitionConfig, PartialRecognitionSession
 from .recognition_log import log_recognition
 
 # 長い確定発話や再デコード後に予約キャッシュが居座るのを防ぐための回収しきい値。
@@ -69,13 +71,20 @@ class ConfirmedRecognitionWorker:
     post_processor: RecognizerPostProcessor
     context_biasing_config: ProperNounContextBiasingConfig
     nbest_reranking_config: ProperNounNbestRerankingConfig
+    partial_config: PartialRecognitionConfig = PartialRecognitionConfig()
 
-    def new_session(self) -> Self:
-        """NeMoは要求ごとに全音声を処理するため、接続固有の復号状態を持たない。"""
-        return self
+    def recognize(
+        self, request: SpeechExtractorResult, /
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
+        """共有GPUモデルで一要求を認識・補正する。派生クラスが本文スコア形式を確定する。"""
+        return self._recognize(request)
+
+    def new_session(self) -> RecognitionSession:
+        """接続固有の暫定認識状態（throttled間隔・CPU逐次状態）を持つセッションを返す。"""
+        return PartialRecognitionSession(self, self.partial_config)
 
     def close(self) -> None:
-        """接続固有の状態はない。共有モデルの解放は実行器の終了に委ねる。"""
+        """共有モデルの解放は実行器の終了に委ねる。"""
 
     def _recognize(
         self,
