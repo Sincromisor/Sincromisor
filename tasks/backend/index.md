@@ -2,9 +2,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 57 件）
+## タスク一覧（自動生成 / 全 62 件）
 
-### done（完了） — 57 件
+### open（未完） — 4 件
+
+| タスク                                                                                                                                   | タイトル                                                                   | 判定 | 依存                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
+| [task-261214021435-analyzer-real-dialogue-quality](./task-261214021435-analyzer-real-dialogue-quality/task.md)                           | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | —    | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`      |
+| [task-261214021440-analyzer-adoption-reassessment](./task-261214021440-analyzer-adoption-reassessment/task.md)                           | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | —    | `task-261214021435-analyzer-real-dialogue-quality`, `task-261214021436-analyzer-deployment-and-cost-eval` |
+| [task-261220051117-recognizer-nemo-partial-mode-and-cpu-assist](./task-261220051117-recognizer-nemo-partial-mode-and-cpu-assist/task.md) | GPU音声認識の暫定処理モードを柔軟化し発話中のGPU負荷を抑える               | —    | `task-261220051049-recognizer-nemo-bf16-and-cuda-memory`                                                  |
+| [task-261220051201-recognizer-nemo-idle-cpu-offload](./task-261220051201-recognizer-nemo-idle-cpu-offload/task.md)                       | GPU音声認識のアイドル時CPU退避で待機中VRAM消費を抑える                     | —    | `task-261220051049-recognizer-nemo-bf16-and-cuda-memory`                                                  |
+
+### done（完了） — 58 件
 
 | タスク                                                                                                                           | タイトル                                                                     | 判定    | 依存                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -65,5 +74,6 @@
 | [task-261214021429-mecari-worker-core-and-mmap](./task-261214021429-mecari-worker-core-and-mmap/task.md)                         | Mecariワーカーのweb_demo依存を除去しmmap読込みと並列性を整理する             | ✅ PASS | —                                                                                                                                                     |
 | [task-261214021436-analyzer-deployment-and-cost-eval](./task-261214021436-analyzer-deployment-and-cost-eval/task.md)             | 日本語解析の配置形態と自動準備方式をシステム全体の性能・資源・運用で比較する | ✅ PASS | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`, `task-261214021429-mecari-worker-core-and-mmap` |
 | [task-261214031053-analyzer-normalization-input-boundaries](./task-261214031053-analyzer-normalization-input-boundaries/task.md) | 日本語解析の辞書照合位置と長い数字列の例外を修正する                         | ✅ PASS | `task-261214021428-standard-analyzer-preprocess`                                                                                                      |
+| [task-261220051049-recognizer-nemo-bf16-and-cuda-memory](./task-261220051049-recognizer-nemo-bf16-and-cuda-memory/task.md)       | Parakeet/NeMo音声認識のBF16省VRAM推論とCUDAメモリ回収を導入する              | ✅ PASS | —                                                                                                                                                     |
 
 <!-- AUTOGEN:tasks END -->

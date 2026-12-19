@@ -195,7 +195,7 @@ AgentServerは独立したコンテキストの `.dockerignore`を使う。
 
 S3には検証用構成を含めSeaweedFSを使う。MinIOは利用対象から除外し、旧Compose・Docker定義は削除済みである。
 
-GPUサービスの `SINCRO_RECOGNIZER_MODEL` は `parakeet`（配布既定）または `nemo`。同じ値をビルド時と起動時に渡す。
+GPUサービスの `SINCRO_RECOGNIZER_MODEL` は `parakeet`（配布既定）または `nemo`。同じ値をビルド時と起動時に渡す。推論精度は `SINCRO_RECOGNIZER_PRECISION` で指定し、配布既定は `bf16`（ネイティブBF16対応GPUが必要。非対応環境や品質比較では `fp32` を明示指定）とする。また `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` をコンテナ既定として設定する。
 以前の `nue`指定は非互換となり、ビルドでは依存導入前に拒否する。切替と復帰は[利用手順](../../../README.md#gpu音声認識モデルを切り替える)を参照する。
 `service-initializer`はモデルキャッシュの書込み権限とサービス間認証を準備し、
 認識・テキスト処理・AgentServerが正常終了を待つ。

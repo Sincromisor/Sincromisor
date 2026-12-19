@@ -6,6 +6,7 @@ from time import perf_counter
 from traceback import clear_frames
 from typing import Any, Self
 
+import torch
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
 from sincro_recognizer.recognizer_post_processor import (
@@ -21,6 +22,20 @@ from .candidate_ranking import (
 )
 from .nemo_decoder import EncodedAudio, NemoDecoder
 from .recognition_log import log_recognition
+
+# 長い確定発話や再デコード後に予約キャッシュが居座るのを防ぐための回収しきい値。
+# 通常の短い会話発話（数秒程度）で毎回 empty_cache() の同期負荷を掛けないよう
+# 10秒（16 kHz で 160,000 サンプル）を長発話の区切りとし、同居する LLM や音声翻訳へ
+# 返還する実益がある 128 MiB 以上の未使用予約領域が残っている場合だけ解放する。
+CUDA_CACHE_CLEAR_LONG_AUDIO_SAMPLES = 16000 * 10
+CUDA_CACHE_CLEAR_MIN_UNUSED_RESERVED_BYTES = 128 * 1024 * 1024
+
+
+@dataclass
+class _RedecodeTracker:
+    """単一要求内で文脈補強・N-best再デコードを実行したかを記録する。"""
+
+    executed: bool = False
 
 
 @dataclass(frozen=True)
@@ -70,6 +85,7 @@ class ConfirmedRecognitionWorker:
         start_t = perf_counter()
         # 暫定・確定とも一要求内だけで所有し、保存や次要求へ持ち越さない。
         encoded: EncodedAudio | None = None
+        redecode_tracker = _RedecodeTracker()
         try:
             encoded = self.s2t.encode(spe_result.voice)
             raw_result = self.s2t.decode_with_score(encoded)
@@ -85,6 +101,7 @@ class ConfirmedRecognitionWorker:
                 sr_result=sr_result,
                 encoded=encoded,
                 confirmed=spe_result.confirmed,
+                redecode_tracker=redecode_tracker,
             )
         except BaseException as error:
             # 例外を保持するFutureやログへ、完了した推論フレームのテンソルを残さない。
@@ -93,6 +110,11 @@ class ConfirmedRecognitionWorker:
         finally:
             # 取消時も実行側がここまで回収してから接続資源を閉じる。
             del encoded
+            self._maybe_clear_cuda_cache(
+                confirmed=spe_result.confirmed,
+                voice_size=int(spe_result.voice.size),
+                used_redecode=redecode_tracker.executed,
+            )
         log_recognition(
             self.logger,
             sr_result,
@@ -102,12 +124,44 @@ class ConfirmedRecognitionWorker:
         )
         return sr_result, correction_trace
 
+    def _maybe_clear_cuda_cache(
+        self,
+        *,
+        confirmed: bool,
+        voice_size: int,
+        used_redecode: bool,
+    ) -> None:
+        """長い確定発話や再デコード終了後に、未使用のCUDA予約キャッシュを回収する。
+
+        通常の短い発話や暫定認識ではキャッシュ再利用を優先して呼ばない。
+        `finally`から呼ばれるため、回収処理の失敗で認識結果や元の例外を上書きしないよう
+        警告ログへ記録して継続する。
+        """
+        if not confirmed:
+            return
+        if not used_redecode and voice_size < CUDA_CACHE_CLEAR_LONG_AUDIO_SAMPLES:
+            return
+        try:
+            if not torch.cuda.is_available():
+                return
+            unused_reserved = (
+                torch.cuda.memory_reserved() - torch.cuda.memory_allocated()
+            )
+            if unused_reserved >= CUDA_CACHE_CLEAR_MIN_UNUSED_RESERVED_BYTES:
+                torch.cuda.empty_cache()
+        except Exception:
+            self.logger.warning(
+                "Failed to clear CUDA cache after confirmed recognition.",
+                exc_info=True,
+            )
+
     def __apply_proper_noun_postprocess(
         self,
         *,
         sr_result: SpeechRecognizerResult,
         encoded: EncodedAudio,
         confirmed: bool,
+        redecode_tracker: _RedecodeTracker,
     ) -> dict[str, Any] | None:
         """固有名詞補正と、必要に応じた再デコード系の救済処理を適用する。"""
         if not confirmed or not self.post_processor.enabled:
@@ -129,6 +183,7 @@ class ConfirmedRecognitionWorker:
         biasing_trace = self.__apply_confirmed_context_biasing(
             encoded=encoded,
             post_process_result=post_process_result,
+            redecode_tracker=redecode_tracker,
         )
         if biasing_trace is not None:
             correction_trace["context_biasing"] = biasing_trace
@@ -146,6 +201,7 @@ class ConfirmedRecognitionWorker:
             post_process_result=post_process_result,
             current_result=tuple(sr_result.result),
             current_decode_path=correction_trace["decode_path"],
+            redecode_tracker=redecode_tracker,
         )
         if nbest_trace is not None:
             correction_trace["nbest_reranking"] = nbest_trace
@@ -222,6 +278,7 @@ class ConfirmedRecognitionWorker:
         *,
         encoded: EncodedAudio,
         post_process_result: RecognizerPostProcessorResult,
+        redecode_tracker: _RedecodeTracker,
     ) -> dict[str, Any] | None:
         """辞書語を key phrase に使って再デコードし、曖昧語が解けるか確認する。"""
         if not self.context_biasing_config.enabled:
@@ -248,6 +305,7 @@ class ConfirmedRecognitionWorker:
             }
 
         start_t = perf_counter()
+        redecode_tracker.executed = True
         try:
             biasing_candidates = self.s2t.decode_candidates(
                 encoded,
@@ -322,6 +380,7 @@ class ConfirmedRecognitionWorker:
         post_process_result: RecognizerPostProcessorResult,
         current_result: tuple[tuple[str, float | None], ...],
         current_decode_path: str,
+        redecode_tracker: _RedecodeTracker,
     ) -> dict[str, Any] | None:
         """N-best 候補群を辞書観点で再採点し、baseline より良い候補があれば採用する。"""
         if not self.nbest_reranking_config.enabled:
@@ -350,6 +409,7 @@ class ConfirmedRecognitionWorker:
             }
 
         start_t = perf_counter()
+        redecode_tracker.executed = True
         try:
             nbest_result = self.s2t.decode_candidates(
                 encoded,

@@ -15,6 +15,7 @@ from ..confirmed_recognition import (
     ProperNounContextBiasingConfig,
     ProperNounNbestRerankingConfig,
 )
+from ..nemo_decoder import RecognizerPrecision
 from .SpeechRecognizerNemo import SpeechRecognizerNemo
 
 
@@ -38,11 +39,13 @@ class SpeechRecognizerNemoWorker(ConfirmedRecognitionWorker):
         proper_noun_context_biasing_beam_size: int = 4,
         proper_noun_nbest_enable: bool = False,
         proper_noun_nbest_beam_size: int = 4,
+        *,
+        precision: RecognizerPrecision = "bf16",
     ) -> None:
         # 認識本体と辞書系機能を初期化し、機能ごとの有効/無効をここで確定する。
         self.logger: Logger = logging.getLogger("sincro." + self.__class__.__name__)
         self.log_conversation = SincromisorLoggerConfig.conversation_enabled()
-        self.s2t = SpeechRecognizerNemo()
+        self.s2t = SpeechRecognizerNemo(precision=precision)
         (
             self.proper_noun_dictionary,
             self.proper_noun_dictionary_availability,

@@ -1,8 +1,9 @@
-"""GPU認識器が要求内で使う符号化結果と、一時的なビーム探索の設定を管理する。"""
+"""GPU認識器が要求内で使う符号化結果、推論精度、一時的なビーム探索の設定を管理する。"""
 
+import gc
 from abc import ABC, abstractmethod
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 
 import numpy as np
 import torch
@@ -14,7 +15,83 @@ from nemo.collections.asr.parts.mixins.transcription import (
 )
 from omegaconf import DictConfig, OmegaConf
 
+from .models.SpeechRecognizerNemoProcessArgument import RecognizerPrecision
+
 type EncodedAudio = tuple[torch.Tensor, torch.Tensor]
+
+# TDT/RNNT推論で重みの精度変換対象とする中核モジュール。
+# preprocessorはSTFTやメルフィルタバンクの数値劣化を防ぐためFP32に維持する。
+_PRECISION_TARGET_MODULES = frozenset({"encoder", "decoder", "joint"})
+# Parakeetの未使用CTC系モジュール。TDT専用運用ではGPUへ置かずCPUに留める。
+_UNUSED_CTC_MODULES = frozenset({"ctc_decoder", "ctc_loss", "ctc_wer"})
+
+
+def validate_precision(precision: str) -> RecognizerPrecision:
+    """推論精度指定を検証し、未対応値では暗黙フォールバックせず失敗させる。"""
+    if precision == "bf16":
+        return "bf16"
+    if precision == "fp32":
+        return "fp32"
+    raise ValueError(
+        f"Unsupported recognizer precision: {precision!r}. Expected 'bf16' or 'fp32'."
+    )
+
+
+def require_cuda_bf16() -> None:
+    """BF16推論に必要なCUDA環境とネイティブBF16対応を検証する。
+
+    Raises:
+        RuntimeError: CUDAが利用できない、またはGPUがネイティブBF16非対応の場合。
+    """
+    if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported(
+        including_emulation=False
+    ):
+        raise RuntimeError(
+            "Recognizer precision 'bf16' requires CUDA with native bfloat16 support. "
+            "Set SINCRO_RECOGNIZER_PRECISION=fp32 to use FP32 explicitly."
+        )
+
+
+def apply_decoder_precision(
+    model: EncDecRNNTModel,
+    precision: RecognizerPrecision,
+    *,
+    device: torch.device,
+    offload_ctc: bool = False,
+) -> None:
+    """NeMoモデルを必要な精度とデバイスへ配置し、初期化時の余剰キャッシュを回収する。
+
+    特徴量前処理（`preprocessor`）はFP32のまま維持し、`encoder`・`decoder`・`joint`の
+    重みだけを要求精度へ変換する。`offload_ctc=True`では未使用のCTC系サブモジュールを
+    CPUに留めてVRAM消費を抑える。
+    """
+    validated = validate_precision(precision)
+    if validated == "bf16":
+        if device.type != "cuda":
+            raise RuntimeError(
+                "Recognizer precision 'bf16' requires a CUDA device. "
+                "Set SINCRO_RECOGNIZER_PRECISION=fp32 to run on CPU."
+            )
+        require_cuda_bf16()
+
+    target_dtype = torch.bfloat16 if validated == "bf16" else torch.float32
+    children = list(model.named_children())
+    if children:
+        for name, child in children:
+            if offload_ctc and name in _UNUSED_CTC_MODULES:
+                child.to(device=torch.device("cpu"))
+            elif name == "preprocessor":
+                child.to(device=device, dtype=torch.float32)
+            elif name in _PRECISION_TARGET_MODULES:
+                child.to(device=device, dtype=target_dtype)
+            else:
+                child.to(device=device)
+    else:
+        model.to(device=device, dtype=target_dtype)
+
+    if device.type == "cuda" and torch.cuda.is_available():
+        gc.collect()
+        torch.cuda.empty_cache()
 
 
 class NemoDecoder(ABC):
@@ -22,6 +99,7 @@ class NemoDecoder(ABC):
 
     model: EncDecRNNTModel
     default_decoding_config: DictConfig
+    precision: RecognizerPrecision = "fp32"
 
     @abstractmethod
     def encode(self, audio: np.ndarray) -> EncodedAudio:
@@ -30,6 +108,25 @@ class NemoDecoder(ABC):
     @abstractmethod
     def decode_with_score(self, encoded: EncodedAudio) -> list[tuple[str, float]]:
         """現在の復号設定で仮説を作り、本文と比較用スコアを返す。"""
+
+    def _inference_device(self) -> torch.device:
+        """エンコーダを優先して推論デバイスを返す。
+
+        未使用のCTC層をCPUへ退避している構成でも、推論実行先のGPUデバイスを
+        誤認しないように`encoder`のパラメータから参照する。
+        """
+        encoder = getattr(self.model, "encoder", None)
+        if encoder is not None:
+            param = next(encoder.parameters(), None)
+            if param is not None:
+                return param.device
+        return next(self.model.parameters()).device
+
+    def _autocast_context(self, device: torch.device) -> AbstractContextManager[object]:
+        """BF16指定かつCUDA実行時だけautocastを有効化する。"""
+        if self.precision == "bf16" and device.type == "cuda":
+            return torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16)
+        return nullcontext()
 
     @contextmanager
     def _inference(
@@ -56,11 +153,13 @@ class NemoDecoder(ABC):
             # 採用版のTensor入力経路でdtype・最小長・バッチ化を維持する。
             loader = self.model._transcribe_input_processing(audio, config)  # noqa: SLF001  # reason: 採用NeMoの入力処理を複製しない。
             signal, length, *_ = next(iter(loader))
-            device = next(self.model.parameters()).device
-            return self.model.forward(
-                input_signal=signal.to(device),
-                input_signal_length=length.to(device),
-            )
+            device = self._inference_device()
+            # preprocessor内部はautocast無効でFP32計算され、encoder以降はBF16で実行される。
+            with self._autocast_context(device):
+                return self.model.forward(
+                    input_signal=signal.to(device),
+                    input_signal_length=length.to(device),
+                )
 
     def build_decoding_config(
         self,

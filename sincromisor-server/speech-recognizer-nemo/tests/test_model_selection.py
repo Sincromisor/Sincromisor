@@ -15,17 +15,26 @@ def arguments(monkeypatch: pytest.MonkeyPatch) -> Args:
 
 
 @pytest.mark.parametrize("model", [None, "nemo", "parakeet"])
-def test_selected_worker(monkeypatch: pytest.MonkeyPatch, model: str | None) -> None:
+@pytest.mark.parametrize("precision", [None, "bf16", "fp32"])
+def test_selected_worker(
+    monkeypatch: pytest.MonkeyPatch, model: str | None, precision: str | None
+) -> None:
     if model is None:
         monkeypatch.delenv("SINCRO_RECOGNIZER_MODEL", raising=False)
     else:
         monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", model)
+    if precision is None:
+        monkeypatch.delenv("SINCRO_RECOGNIZER_PRECISION", raising=False)
+    else:
+        monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", precision)
     monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_ENABLE", "true")
     monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_BEAM_SIZE", "3")
     monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_ENABLE", "true")
     monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_BEAM_SIZE", "5")
     args = arguments(monkeypatch)
+    expected_precision = precision or "bf16"
     assert args.model == (model or "parakeet")
+    assert args.precision == expected_precision
     spec = spec_from_file_location(
         "process", Path(__file__).parents[1] / "SpeechRecognizerNemoProcess.py"
     )
@@ -44,6 +53,7 @@ def test_selected_worker(monkeypatch: pytest.MonkeyPatch, model: str | None) -> 
         assert worker is (nemo if model == "nemo" else parakeet).return_value
         if model != "nemo":
             _, _, bias, nbest = parakeet.call_args.args
+            assert parakeet.call_args.kwargs == {"precision": expected_precision}
             assert (bias.enabled, bias.beam_size, bias.strategy) == (
                 True,
                 3,
@@ -54,6 +64,8 @@ def test_selected_worker(monkeypatch: pytest.MonkeyPatch, model: str | None) -> 
                 5,
                 "malsd_batch",
             )
+        else:
+            assert nemo.call_args.kwargs["precision"] == expected_precision
         assert resolve.call_count == (0 if model == "nemo" else 1)
 
 
@@ -61,3 +73,20 @@ def test_unknown_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", "unknown")
     with pytest.raises(ValidationError, match="parakeet"):
         arguments(monkeypatch)
+
+
+@pytest.mark.parametrize("precision", ["", "fp16", "int8", "BF16"])
+def test_unknown_precision(monkeypatch: pytest.MonkeyPatch, precision: str) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", precision)
+    with pytest.raises(ValidationError, match="bf16"):
+        arguments(monkeypatch)
+
+
+def test_precision_cli_overrides_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", "bf16")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["recognizer", "--public-bind-host", "localhost", "--precision", "fp32"],
+    )
+    args = Args.argparse()
+    assert args.precision == "fp32"

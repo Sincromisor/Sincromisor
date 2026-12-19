@@ -56,6 +56,7 @@ def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel
                 beam_size=max(1, args.proper_noun_nbest_beam_size),
                 strategy="malsd_batch",
             ),
+            precision=args.precision,
         )
 
     from speech_recognizer_nemo.SpeechRecognizerNemo import SpeechRecognizerNemoWorker
@@ -67,6 +68,7 @@ def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel
         proper_noun_context_biasing_beam_size=args.proper_noun_context_biasing_beam_size,
         proper_noun_nbest_enable=args.proper_noun_nbest_enable,
         proper_noun_nbest_beam_size=args.proper_noun_nbest_beam_size,
+        precision=args.precision,
     )
 
 

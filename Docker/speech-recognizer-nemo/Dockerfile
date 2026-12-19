@@ -201,11 +201,13 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --group speech-recognizer-nemo
 
-# 依存導入や.venv複製より後ろでモデル設定を反映し、parakeet/nemo間でキャッシュを共有する。
+# 依存導入や.venv複製より後ろでモデル・推論設定を反映し、parakeet/nemo間でキャッシュを共有する。
 RUN --mount=type=bind,from=model-guard,source=/model-validated,target=/run/model-validated \
     test -f /run/model-validated
 ARG SINCRO_RECOGNIZER_MODEL=parakeet
 ENV SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL}
+ENV SINCRO_RECOGNIZER_PRECISION=bf16
+ENV PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server
 

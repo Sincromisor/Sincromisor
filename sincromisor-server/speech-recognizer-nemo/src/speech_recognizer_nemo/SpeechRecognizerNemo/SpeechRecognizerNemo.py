@@ -13,7 +13,14 @@ from reazonspeech.nemo.asr.interface import (
     TranscribeResult,
 )
 
-from ..nemo_decoder import EncodedAudio, NemoDecoder
+from ..nemo_decoder import (
+    EncodedAudio,
+    NemoDecoder,
+    RecognizerPrecision,
+    apply_decoder_precision,
+    require_cuda_bf16,
+    validate_precision,
+)
 
 
 class SpeechRecognizerNemo(NemoDecoder):
@@ -22,10 +29,27 @@ class SpeechRecognizerNemo(NemoDecoder):
     # pkg/nemo-asr/src/decode.pyと同じ
     PAD_SECONDS = 0.5
 
-    def __init__(self) -> None:
-        # モデル本体と既定の decode 設定を初期化しておき、
-        # 後段で一時的に decoding strategy を差し替えられるようにする。
-        self.model = load_model()
+    def __init__(self, *, precision: RecognizerPrecision = "bf16") -> None:
+        """モデル本体を要求精度で読み込み、後段で差し替える既定のdecode設定を保持する。
+
+        `bf16`指定時はモデル読込前にネイティブBF16対応CUDAを検証し、未対応環境で
+        暗黙にFP32へ戻さない。
+        """
+        validated_precision = validate_precision(precision)
+        if validated_precision == "bf16":
+            require_cuda_bf16()
+        device = (
+            torch.device("cuda:0") if torch.cuda.is_available() else torch.device("cpu")
+        )
+        # CPUへ一度読み込んでから必要層だけを要求精度で転送し、起動時のVRAMピークを抑える。
+        self.model = load_model(device="cpu").eval()
+        self.precision = validated_precision
+        apply_decoder_precision(
+            self.model,
+            validated_precision,
+            device=device,
+            offload_ctc=False,
+        )
         self.transcribe_config: TranscribeConfig = TranscribeConfig()
         self.transcribe_config.verbose = False
         self.transcribe_config.raw_hypothesis = True
@@ -47,7 +71,7 @@ class SpeechRecognizerNemo(NemoDecoder):
     @torch.inference_mode()
     def decode(self, encoded: EncodedAudio) -> TranscribeResult:
         """同一音声のエンコード結果を、現在のデコード設定で候補へ変換する。"""
-        with self._inference(encoded[0]):
+        with self._inference(encoded[0]), self._autocast_context(encoded[0].device):
             transcribe_output = self.model.decoding.rnnt_decoder_predictions_tensor(
                 encoded[0],
                 encoded[1],

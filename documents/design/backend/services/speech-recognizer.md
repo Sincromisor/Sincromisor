@@ -26,8 +26,10 @@ NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設�
 - 必要に応じて確定結果に後処理を適用する。
 - 結果をTextProcessorへ渡せるmsgpackモデルとして返す。
 
-Parakeetは固定重みをGPU上に一度復元し、要求ごとの累積PCMをTDTで全文認識する。空文を含め本文のスコアは `nil` とし、辞書補正は確定時だけ適用する。仮説の数値スコアは候補の採否にだけ使う。サービス登録名・保存経路は両モデルで共通である。
+Parakeetは固定重みをCPU経由で復元してからGPU上へ配置し、要求ごとの累積PCMをTDTで全文認識する。TDT専用運用で未使用となるCTCヘッド（`ctc_decoder`等）はCPU上に留めてVRAM消費を抑える。空文を含め本文のスコアは `nil` とし、辞書補正は確定時だけ適用する。仮説の数値スコアは候補の採否にだけ使う。サービス登録名・保存経路は両モデルで共通である。
 通常復号はCUDA Graphを無効にしてGPU上で実行する。採用版のNeMoによるグラフ初期化が、認識後のWebSocket接続の受付に影響するためである。辞書候補の再探索後も同じ設定に戻す。
+
+GPU認識器（`parakeet` / `nemo`）の推論精度は `SINCRO_RECOGNIZER_PRECISION`（CLI `--precision`）で `bf16`（既定）または `fp32` を選ぶ。`bf16` では特徴量前処理（`preprocessor`）をFP32のまま維持し、`encoder`・`decoder`・`joint` をBF16重みとCUDA autocastで推論する。未対応の値やネイティブBF16非対応環境では暗黙に `fp32` へ戻さず起動エラーとする。コンテナは `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` を既定設定し、10秒以上の長い確定発話や辞書再デコードの終了時に未使用のCUDA予約キャッシュが128 MiB以上ある場合だけ `torch.cuda.empty_cache()` で回収する（暫定発話と通常の短い確定発話ではキャッシュを再利用する）。
 
 ## 差分音声の受信
 

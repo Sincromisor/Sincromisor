@@ -27,6 +27,8 @@ services:
             - sincromisor-net
         environment:
             - SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL-parakeet}
+            - SINCRO_RECOGNIZER_PRECISION=${SINCRO_RECOGNIZER_PRECISION-bf16}
+            - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
             - SINCRO_LOG_CONVERSATION_ENABLED=${SINCRO_LOG_CONVERSATION_ENABLED-true}
             - SINCRO_RECOGNIZER_HOST=${SINCRO_RECOGNIZER_HOST}
             - SINCRO_RECOGNIZER_PORT=${SINCRO_RECOGNIZER_PORT}

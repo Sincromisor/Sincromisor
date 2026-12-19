@@ -5,11 +5,15 @@ from typing import Literal
 
 from sincro_config import SincromisorArgumentParser
 
+# GPU認識サービス全体で共有する推論精度の正本型。
+type RecognizerPrecision = Literal["bf16", "fp32"]
+
 
 class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
-    """GPUモデルの選択と、両モデルで利用する確定時の辞書設定を保持する。"""
+    """GPUモデルの選択、推論精度、および確定時の辞書設定を保持する。"""
 
     model: Literal["nemo", "parakeet"] = "parakeet"
+    precision: RecognizerPrecision = "bf16"
     host: str
     port: int
     public_bind_host: str
@@ -34,6 +38,14 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             env_name="SINCRO_RECOGNIZER_MODEL",
             default="parakeet",
             help="GPU音声認識モデル（nemo / parakeet）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--precision",
+            env_name="SINCRO_RECOGNIZER_PRECISION",
+            default="bf16",
+            help="GPU推論精度（bf16 / fp32）",
         )
 
         default_bind_port: int = 8003

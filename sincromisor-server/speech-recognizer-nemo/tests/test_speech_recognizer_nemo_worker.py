@@ -18,7 +18,8 @@ from speech_recognizer_nemo.SpeechRecognizerNemo import (
 
 
 class FakeSpeechRecognizerNemo:
-    def __init__(self) -> None:
+    def __init__(self, *, precision: str = "bf16") -> None:
+        self.precision = precision
         self.encoded_refs = []
         self.decode_refs = []
         self.last_candidates_kwargs: dict[str, object] | None = None
