@@ -4,19 +4,18 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 7 件 / blocked 3 件）
+## 進行中タスク（open 6 件 / blocked 3 件）
 
-### open（未完） — 7 件
+### open（未完） — 6 件
 
-| カテゴリ                                    | タスク                                                                                                                                                  | タイトル                                                                   | 依存状況                                                               |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [backend](./backend/index.md)               | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                                  | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                                     |
-| [backend](./backend/index.md)               | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                                  | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open)              |
-| [backend](./backend/index.md)               | [task-261220051117-recognizer-nemo-partial-mode-and-cpu-assist](./backend/task-261220051117-recognizer-nemo-partial-mode-and-cpu-assist/task.md)        | GPU音声認識の暫定処理モードを柔軟化し発話中のGPU負荷を抑える               | 解決済み（着手可）                                                     |
-| [backend](./backend/index.md)               | [task-261220051201-recognizer-nemo-idle-cpu-offload](./backend/task-261220051201-recognizer-nemo-idle-cpu-offload/task.md)                              | GPU音声認識のアイドル時CPU退避で待機中VRAM消費を抑える                     | 解決済み（着手可）                                                     |
-| [frontend](./frontend/index.md)             | [task-261220051232-frontend-low-gpu-and-mediapipe-delegate](./frontend/task-261220051232-frontend-low-gpu-and-mediapipe-delegate/task.md)               | サーバー同居環境向けにMediaPipeのCPU委譲とVRM省GPU描画設定を追加する       | なし（着手可）                                                         |
-| [infrastructure](./infrastructure/index.md) | [task-261220051056-llama-server-vram-saving-and-offload-config](./infrastructure/task-261220051056-llama-server-vram-saving-and-offload-config/task.md) | llama-serverの省VRAM推論設定とCPUオフロード柔軟化を導入する                | なし（着手可）                                                         |
-| [infrastructure](./infrastructure/index.md) | [task-261220051137-llama-server-idle-vram-sleep](./infrastructure/task-261220051137-llama-server-idle-vram-sleep/task.md)                               | llama-serverのアイドル時VRAM解放の挙動を確認し設定を導入する               | `task-261220051056-llama-server-vram-saving-and-offload-config` (open) |
+| カテゴリ                                    | タスク                                                                                                                                           | タイトル                                                                   | 依存状況                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md)               | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                           | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md)               | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                           | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| [backend](./backend/index.md)               | [task-261220051117-recognizer-nemo-partial-mode-and-cpu-assist](./backend/task-261220051117-recognizer-nemo-partial-mode-and-cpu-assist/task.md) | GPU音声認識の暫定処理モードを柔軟化し発話中のGPU負荷を抑える               | 解決済み（着手可）                                        |
+| [backend](./backend/index.md)               | [task-261220051201-recognizer-nemo-idle-cpu-offload](./backend/task-261220051201-recognizer-nemo-idle-cpu-offload/task.md)                       | GPU音声認識のアイドル時CPU退避で待機中VRAM消費を抑える                     | 解決済み（着手可）                                        |
+| [frontend](./frontend/index.md)             | [task-261220051232-frontend-low-gpu-and-mediapipe-delegate](./frontend/task-261220051232-frontend-low-gpu-and-mediapipe-delegate/task.md)        | サーバー同居環境向けにMediaPipeのCPU委譲とVRM省GPU描画設定を追加する       | なし（着手可）                                            |
+| [infrastructure](./infrastructure/index.md) | [task-261220051137-llama-server-idle-vram-sleep](./infrastructure/task-261220051137-llama-server-idle-vram-sleep/task.md)                        | llama-serverのアイドル時VRAM解放の挙動を確認し設定を導入する               | 解決済み（着手可）                                        |
 
 ### blocked（停止中） — 3 件
 
@@ -44,7 +43,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 70   | 70   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 6    | 6    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 2    | 0      | 58   | 60   |
+| [infrastructure](./infrastructure/index.md)                                 | 1    | 0      | 59   | 60   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |

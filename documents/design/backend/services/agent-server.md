@@ -22,7 +22,7 @@ AgentServer・llama-server・専用Consulエージェントは `restart: unless-
 
 - `SINCRO_AGENT_ADMIN_TOKEN`: 管理者トークン。未指定なら初期化コンテナが生成・保存した値を使う。明示する場合は32文字以上を必須とする。
 - `SINCRO_AGENT_LLM_URL`: `http://llama-server:8080/v1`。
-- `SINCRO_AGENT_LLM_MODEL`: 既定は`gemma-4-E2B-it`。配布構成でE4B/Q14へ変更する際は[本体とAPI別名の対応](../../infrastructure/compose.md#チャット用llm)に従う。
+- `SINCRO_AGENT_LLM_MODEL`: 既定は`gemma-4-E2B-it`。配布構成でE4B/Q14へ変更する際は[本体とAPI別名の対応](../../infrastructure/compose.md#チャット用llm)に従う。接続先 `llama-server` の省VRAM推論設定（Flash Attention・KVキャッシュ `q8_0`・バッチ `512/256`）およびCPUオフロード（`SINCRO_LLAMA_GPU_LAYERS` / `SINCRO_LLAMA_NO_KV_OFFLOAD`）は [チャット用LLM](../../infrastructure/compose.md#チャット用llm) で調整する。
 - `SINCRO_AGENT_DB_URL`: Compose内で `file:/data/mastra.db`に固定する。
 
 既定の `.env`は `full,chat`を選び、`docker compose up`でモデル取得と認証準備を自動実行する。
