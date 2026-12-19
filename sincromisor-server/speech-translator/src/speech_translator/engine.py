@@ -6,7 +6,7 @@ from typing import Literal
 
 from sincro_models import SpeechTranslatorInitializeRequest
 
-from .models.process_argument import EngineName
+from .models.process_argument import EngineName, QuantizationMode
 
 type ModelErrorCode = Literal["model_not_found", "invalid_config", "invalid_model"]
 
@@ -51,7 +51,11 @@ class TranslationEngine(ABC):
         """初期化要求に基づくセッションを作る。失敗時は内部資源を自ら解放する。"""
 
 
-def load_engine(name: EngineName, model_dir: str | None = None) -> TranslationEngine:
+def load_engine(
+    name: EngineName,
+    model_dir: str | None = None,
+    quantization: QuantizationMode = "bf16",
+) -> TranslationEngine:
     """選択したエンジンだけ読み込み、初期化の失敗は呼び出し元へ伝える。"""
     if name == "fake":
         from .fake_engine import FakeEngine
@@ -59,4 +63,4 @@ def load_engine(name: EngineName, model_dir: str | None = None) -> TranslationEn
         return FakeEngine()
     from .livoice_engine import LIVoiceEngine
 
-    return LIVoiceEngine(model_dir)
+    return LIVoiceEngine(model_dir, quantization=quantization)

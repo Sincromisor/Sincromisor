@@ -1,12 +1,12 @@
 """公式 LIVoice の CUDA 推論を排他ワーカーの同期セッション契約に接続する。"""
 
+import gc
 import importlib
 import logging
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Literal, Protocol
 
 import numpy as np
@@ -20,11 +20,237 @@ from .engine import (
     TranslationEngine,
     TranslationSession,
 )
+from .models.process_argument import QuantizationMode
 
 type FloatSamples = NDArray[np.float32]
+type QuantizationScope = Literal["thinker", "all"]
+
+LOGGER = logging.getLogger("sincro.SpeechTranslator")
 
 # 公式リアルタイム推論と同じ WRITE 判定の確率しきい値を全対応方向に適用する。
 WRITE_THRESHOLDS = {"ja2en": 0.2, "en2ja": 0.2, "ja2ja": 0.2, "en2en": 0.2}
+
+# 起動設定で受け付ける weight-only 量子化方式と INT4 カーネルの形状整合単位。
+QUANTIZATION_MODES: tuple[QuantizationMode, ...] = (
+    "bf16",
+    "thinker-int8",
+    "thinker-int4",
+    "int4",
+)
+# PyTorch 標準の _weight_int4pack_mm (TILE_PACKED_TO_4D) が要求する入出力の倍数制約。
+INT4_GROUP_SIZE = 128
+INT4_OUT_FEATURES_ALIGN = 16
+
+
+def validate_quantization(quantization: str) -> QuantizationMode:
+    """量子化指定を検証し、未対応値では暗黙フォールバックせず失敗させる。"""
+    if quantization == "bf16":
+        return "bf16"
+    if quantization == "thinker-int8":
+        return "thinker-int8"
+    if quantization == "thinker-int4":
+        return "thinker-int4"
+    if quantization == "int4":
+        return "int4"
+    raise ValueError(f"Unsupported quantization mode: {quantization}")
+
+
+def _build_quantization_spec(
+    quantization: QuantizationMode,
+) -> tuple[QuantizationScope, object, int] | None:
+    """量子化方式から対象範囲・torchao 設定・入力次元の整合単位を返す。
+
+    `bf16` では `torchao` を読み込まない。量子化指定時に `torchao` が欠如していれば、
+    暗黙に `bf16` へ戻さず `RuntimeError` で起動を失敗させる。
+    """
+    if quantization == "bf16":
+        return None
+    try:
+        quant_mod = importlib.import_module("torchao.quantization")
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            f"LIVoice quantization '{quantization}' requires torchao"
+        ) from exc
+    if quantization == "thinker-int8":
+        return ("thinker", quant_mod.Int8WeightOnlyConfig(), 1)
+    # 既定の PLAIN 形式は追加の mslk 依存を要求するため、PyTorch 標準カーネルで動く
+    # TILE_PACKED_TO_4D と高速変換の TINYGEMM を明示指定する。
+    packing_mod = importlib.import_module(
+        "torchao.quantization.quantize_.workflows.int4.int4_packing_format"
+    )
+    algo_mod = importlib.import_module(
+        "torchao.quantization.quantize_.workflows.int4.int4_choose_qparams_algorithm"
+    )
+    config = quant_mod.Int4WeightOnlyConfig(
+        group_size=INT4_GROUP_SIZE,
+        int4_packing_format=packing_mod.Int4PackingFormat.TILE_PACKED_TO_4D,
+        int4_choose_qparams_algorithm=algo_mod.Int4ChooseQParamsAlgorithm.TINYGEMM,
+    )
+    scope: QuantizationScope = "thinker" if quantization == "thinker-int4" else "all"
+    return (scope, config, INT4_GROUP_SIZE)
+
+
+def _quantization_targets(
+    model: object, scope: QuantizationScope
+) -> list[tuple[str, object]]:
+    """層単位で GPU 転送・量子化する `(名前, モジュール)` 列を返す。
+
+    `scope="thinker"` は `thinker_model.model.layers` のみ、`scope="all"` はさらに
+    `audio_encoder`・`audio_proj`・`talker` 配下の線形層群を対象に含める。
+    `thinker_model.lm_head` は `embed_tokens` と重み共有（`tie_word_embeddings=true`）
+    されているため、独立量子化による共有解除と VRAM 増加を防ぐ目的で両スコープから除外する。
+    """
+    thinker_model = getattr(model, "thinker_model", None)
+    thinker_body = getattr(thinker_model, "model", None)
+    thinker_layers = getattr(thinker_body, "layers", None)
+    if thinker_layers is None or len(thinker_layers) == 0:
+        raise RuntimeError("LIVoice model is missing thinker_model.model.layers")
+    targets: list[tuple[str, object]] = [
+        (f"thinker_model.model.layers.{index}", layer)
+        for index, layer in enumerate(thinker_layers)
+    ]
+    if scope == "thinker":
+        return targets
+
+    audio_encoder = getattr(model, "audio_encoder", None)
+    encoder_body = getattr(audio_encoder, "encoder", None)
+    encoder_layers = getattr(encoder_body, "layers", None)
+    adapter = getattr(audio_encoder, "adapter", None)
+    audio_proj = getattr(model, "audio_proj", None)
+    talker = getattr(model, "talker", None)
+    talker_decoder = getattr(talker, "decoder", None)
+    talker_layers = getattr(talker_decoder, "layers", None)
+    if (
+        encoder_layers is None
+        or len(encoder_layers) == 0
+        or adapter is None
+        or audio_proj is None
+        or talker_layers is None
+        or len(talker_layers) == 0
+    ):
+        raise RuntimeError(
+            "LIVoice model is missing required audio_encoder/audio_proj/talker modules"
+        )
+    targets.extend(
+        (f"audio_encoder.encoder.layers.{index}", layer)
+        for index, layer in enumerate(encoder_layers)
+    )
+    targets.append(("audio_encoder.adapter", adapter))
+    targets.append(("audio_proj", audio_proj))
+    targets.extend(
+        (f"talker.decoder.layers.{index}", layer)
+        for index, layer in enumerate(talker_layers)
+    )
+    for attr in ("thinker_proj", "fusion", "text_proj", "llm_decoder"):
+        submod = getattr(talker, attr, None)
+        if submod is None:
+            raise RuntimeError(f"LIVoice model is missing talker.{attr}")
+        targets.append((f"talker.{attr}", submod))
+    return targets
+
+
+# INT4 (TILE_PACKED_TO_4D) の出力次元 16 倍数制約を満たさない既知の除外層（6565x1024）。
+_INT4_ALLOWED_UNALIGNED_TARGETS = frozenset({"talker.llm_decoder"})
+
+
+def _is_aligned_linear(module: object, linear_type: type, group_align: int) -> bool:
+    """量子化対象の線形層かつ INT4 カーネルの形状制約を満たすかを判定する。"""
+    if not isinstance(module, linear_type):
+        return False
+    if group_align <= 1:
+        return True
+    in_features = getattr(module, "in_features", 0)
+    out_features = getattr(module, "out_features", 0)
+    return (
+        isinstance(in_features, int)
+        and isinstance(out_features, int)
+        and in_features % group_align == 0
+        and out_features % INT4_OUT_FEATURES_ALIGN == 0
+    )
+
+
+class _DeviceMovable(Protocol):
+    def to(self, device: str) -> object: ...
+
+
+def _move_and_quantize_model(
+    model: _DeviceMovable,
+    device: str,
+    quantization: QuantizationMode,
+    *,
+    linear_type: type,
+    sync_and_clear: Callable[[], None],
+    spec: tuple[QuantizationScope, object, int] | None = None,
+    quantize_fn: Callable[..., object] | None = None,
+) -> int:
+    """モデルを GPU へ配置し、指定時は層単位で weight-only 量子化を適用する。
+
+    12 GB 級 GPU で BF16 全展開による起動時 OOM を防ぐため、量子化時は対象層を
+    1 モジュールずつ GPU へ移してから量子化し、最後に残りの非量子化層を転送する。
+    """
+    resolved_spec = spec if spec is not None else _build_quantization_spec(quantization)
+    if resolved_spec is None:
+        model.to(device)
+        sync_and_clear()
+        return 0
+
+    scope, config, group_align = resolved_spec
+    raw_quantize = (
+        quantize_fn
+        if quantize_fn is not None
+        else getattr(importlib.import_module("torchao.quantization"), "quantize_", None)
+    )
+    if raw_quantize is None:
+        raise RuntimeError("torchao.quantization.quantize_ is unavailable")
+    if not callable(raw_quantize):
+        raise TypeError("torchao.quantization.quantize_ must be callable")
+    apply_quant: Callable[..., object] = raw_quantize
+    quantized_count = 0
+
+    for target_name, target in _quantization_targets(model, scope):
+        move = getattr(target, "to", None)
+        if callable(move):
+            move(device)
+        if isinstance(target, linear_type):
+            if _is_aligned_linear(target, linear_type, group_align):
+                apply_quant(
+                    target,
+                    config,
+                    filter_fn=lambda mod, _fqn: isinstance(mod, linear_type),
+                )
+                quantized_count += 1
+            elif target_name not in _INT4_ALLOWED_UNALIGNED_TARGETS:
+                raise RuntimeError(
+                    f"Unexpected unaligned linear target for '{quantization}': {target_name}"
+                )
+            continue
+
+        def make_filter(prefix: str) -> Callable[[object, str], bool]:
+            def filter_fn(module: object, fqn: str) -> bool:
+                nonlocal quantized_count
+                if not isinstance(module, linear_type):
+                    return False
+                if not _is_aligned_linear(module, linear_type, group_align):
+                    full_name = f"{prefix}.{fqn}" if fqn else prefix
+                    if full_name not in _INT4_ALLOWED_UNALIGNED_TARGETS:
+                        raise RuntimeError(
+                            f"Unexpected unaligned linear layer for '{quantization}': {full_name}"
+                        )
+                    return False
+                quantized_count += 1
+                return True
+
+            return filter_fn
+
+        apply_quant(target, config, filter_fn=make_filter(target_name))
+
+    if quantized_count == 0:
+        raise RuntimeError(
+            f"LIVoice quantization '{quantization}' matched zero linear layers"
+        )
+    model.to(device)
+    sync_and_clear()
+    return quantized_count
 
 
 class _ModelConfig(BaseModel):
@@ -194,7 +420,12 @@ class LIVoiceSession(TranslationSession):
 class LIVoiceEngine(TranslationEngine):
     """重みと Silero VAD を共有し、排他ワーカーごとに推論状態を生成する。"""
 
-    def __init__(self, model_dir: str | Path | None) -> None:
+    def __init__(
+        self,
+        model_dir: str | Path | None,
+        quantization: QuantizationMode = "bf16",
+    ) -> None:
+        self._quantization = validate_quantization(quantization)
         directory = validate_model_dir(model_dir)
         # CUDA 依存は選択時だけ読み込む。声コードの遅延 import も保護範囲に含める。
         with _preserve_root_logger():
@@ -224,35 +455,61 @@ class LIVoiceEngine(TranslationEngine):
         self._session_class = importlib.import_module(
             "inference.live_session"
         ).LiveSession
-        args = SimpleNamespace(
-            model_dir=str(directory),
-            device=self._device,
-            dtype="bfloat16",
-            cosyvoice_dir=str(directory / "speech_decoder"),
-            cosyvoice_repo=None,
-            no_vocoder=False,
-            no_speaker=False,
-            source_prompt=True,
-            prompt_tokenizer=str(
-                directory / "speech_decoder" / "speech_tokenizer_v3.onnx"
-            ),
-        )
+        infer_common = importlib.import_module("inference.infer_common")
+        base_model = importlib.import_module("model.base_model")
+        voxtral_compat = importlib.import_module("model.voxtral_compat")
+        infer_s2st = importlib.import_module("inference.infer_s2st")
+        speech_decoder = importlib.import_module("model.speech_decoder")
+
+        def sync_and_clear() -> None:
+            torch.cuda.synchronize(self._device)
+            gc.collect()
+            torch.cuda.empty_cache()
+
         try:
-            (
-                self._model,
-                self._tokenizer,
-                self._ids,
-                processor,
-                self._speaker,
-                _,
-                _,
-                self._prompter,
-            ) = importlib.import_module("inference.infer_common").setup_runtime(
-                args, require_speaker=True
+            model, tokenizer, ids = infer_common.load_model(
+                str(directory), dtype="bfloat16"
             )
+            quantized_layers = _move_and_quantize_model(
+                model,
+                self._device,
+                self._quantization,
+                linear_type=torch.nn.Linear,
+                sync_and_clear=sync_and_clear,
+            )
+            processor = base_model.VoxtralAudioProcessor(
+                voxtral_compat.VoxtralFeatureExtractor.from_pretrained(str(directory))
+            )
+            dec_dir, yaml_path = speech_decoder.resolve_speech_decoder(
+                str(directory), str(directory / "speech_decoder"), None
+            )
+            model.config.talker_config_yaml = yaml_path
+            model.attach_speech_decoder(
+                dec_dir, device=self._device, cosyvoice_repo=None, strict=True
+            )
+            speaker = infer_s2st.CampplusSpeaker(str(Path(dec_dir) / "campplus.onnx"))
+            prompter = infer_s2st.build_source_prompt(
+                True,
+                dec_dir,
+                str(directory / "speech_decoder" / "speech_tokenizer_v3.onnx"),
+            )
+            sync_and_clear()
         except SystemExit as exc:
             raise RuntimeError("LIVoice model initialization failed") from exc
+        self._model = model
+        self._tokenizer = tokenizer
+        self._ids = ids
+        self._speaker = speaker
+        self._prompter = prompter
         self._model.audio_processor = processor
+        LOGGER.info(
+            "LIVoice model ready",
+            extra={
+                "event": "translator_model_ready",
+                "quantization": self._quantization,
+                "quantized_linear_layers": quantized_layers,
+            },
+        )
 
     def _make_session(self, direction: str, audio: list[bytes]) -> _LiveRuntime:
         def on_pcm(samples: FloatSamples) -> None:

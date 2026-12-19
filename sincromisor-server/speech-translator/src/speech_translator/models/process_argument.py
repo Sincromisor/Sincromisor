@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from sincro_config import SincromisorArgumentParser
 
 type EngineName = Literal["livoice", "fake"]
+type QuantizationMode = Literal["bf16", "thinker-int8", "thinker-int4", "int4"]
 
 
 class SpeechTranslatorProcessArgument(SincromisorArgumentParser):
@@ -21,6 +22,7 @@ class SpeechTranslatorProcessArgument(SincromisorArgumentParser):
     log_file: str | None = None
     engine: EngineName = "livoice"
     model_dir: str | None = None
+    quantization: QuantizationMode = "bf16"
     busy_timeout: float = Field(default=3.0, gt=0, allow_inf_nan=False)
 
     @model_validator(mode="after")
@@ -47,6 +49,7 @@ class SpeechTranslatorProcessArgument(SincromisorArgumentParser):
             ("public-bind-port", None, "Consul registration port"),
             ("engine", "livoice", "Translation engine"),
             ("model-dir", None, "Model directory"),
+            ("quantization", "bf16", "CUDA weight-only quantization mode"),
             ("busy-timeout", 3.0, "Session acquisition timeout in seconds"),
         ):
             cls.add_argument(

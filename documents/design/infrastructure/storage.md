@@ -33,7 +33,7 @@ UID 1001にディレクトリの通過、モデルと辞書の読取り、ワー
 
 [音声翻訳サービス](../backend/services/speech-translator.md)は [tencent/LIVoice-Simul-4B](https://huggingface.co/tencent/LIVoice-Simul-4B) の固定リビジョン `a132ea1882f9787da1471b8dc01e9df801d59fed` を使用する。モデルカードの利用条件に同意してから取得する。配布元ライセンスにはEU域内での利用を意図しない旨の条件が含まれるため、利用者が利用条件を確認する。
 
-モデル一式の保存には約15GBの空き容量を確保する。4Bのモデルをbfloat16で保持する重みだけで約8GBのVRAMが必要となり、補助モデル（CosyVoice Flow/HiFT・話者特徴抽出）、Dual Thinker/Talkerの静的キャッシュ、CUDA Graphを含めた実測では単体で約14.8〜14.9 GiB（16 GB級GPUで全体約15.9〜16.0 GiB）を占有する。そのため、16 GB級GPUでは既存のチャット構成（Parakeet＋Gemma 4）との同時常駐は行わず、`translate` 単独での運用または24 GB級以上のGPU・別GPUホストへの分散配置を前提とする。実際の必要VRAMは導入先でモデルのロードと推論を行って確認する。
+モデル一式の保存には約15GBの空き容量を確保する。既定の `bf16` 構成では、本体・補助モデル（CosyVoice Flow/HiFT・話者特徴抽出）・Dual Thinker/Talkerの静的キャッシュ・CUDA Graphを含めて、PyTorch予約VRAMで約14.6 GiB・起動前比の推論ピーク増分で約14.8 GiB（16 GB級GPUで全体約15.9〜16.0 GiB）を占有する。`SINCRO_TRANSLATOR_QUANTIZATION` で weight-only 量子化を有効化すると、`thinker-int8` でPyTorch予約約11.7 GiB（推論ピーク増分約12.1 GiB）、`thinker-int4` でPyTorch予約約9.8 GiB（推論ピーク増分約10.1 GiB、16 GB級GPUでブラウザー描画との併用余力を確保）、`int4` でPyTorch予約約7.8 GiB（推論ピーク増分約8.1 GiB・ロード時ピーク約5.4 GiB、12 GB級GPUでの単独運用目安）まで削減できる。なお `int4` でもチャット構成（Parakeet＋Gemma 4、約9.2 GiB）との合計は約17.3 GiBとなるため、16 GB級GPUでの同時常駐は行わず、`translate` 単独での運用または24 GB級以上のGPU・別GPUホストへの分散配置を前提とする。実際の必要VRAMは導入先でモデルのロードと推論を行って確認する。
 
 既定のホスト側保存先は `volumes/translator-models/`、コンテナ内は `/opt/sincromisor/models/translator` とする。`SINCRO_TRANSLATOR_MODEL_DIR` でホスト側の保存先を変更でき、相対パスは `compose/` 基準で解決する。固定版のモデル一式を事前配置するか、Hugging Faceの利用許可を得たアカウントで取得する。
 

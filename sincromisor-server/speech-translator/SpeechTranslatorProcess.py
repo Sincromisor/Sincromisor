@@ -23,18 +23,20 @@ def main() -> None:
         )
     )
     try:
-        engine = load_engine(args.engine, args.model_dir)
+        engine = load_engine(
+            args.engine, args.model_dir, quantization=args.quantization
+        )
     except ModelValidationError as error:
         logging.getLogger("sincro.SpeechTranslator").error(
             "Translation model validation failed",
             extra={"error_code": error.error_code},
         )
         raise SystemExit(1) from error
-    except RuntimeError as error:
+    except (RuntimeError, ValueError) as error:
         logging.getLogger("sincro.SpeechTranslator").error(
             "Translation engine initialization failed: %s", args.engine
         )
-        raise SystemExit(str(error)) from None
+        raise SystemExit(str(error)) from error
     app = create_app(engine, args.engine, args.busy_timeout)
     if args.consul_agent_host is not None and args.public_bind_host is not None:
         # 共通レポーターはプロセス正常終了時に登録済みIDを解除する。

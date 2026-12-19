@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 3 件）
+## 進行中タスク（open 2 件 / blocked 3 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
-| カテゴリ                                            | タスク                                                                                                                            | タイトル                                                                                 | 依存状況                                                  |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)                       | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)            | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                                 | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)                       | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)            | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する               | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [realtime-translate](./realtime-translate/index.md) | [task-261220035111-livoice-cuda-quantization-impl](./realtime-translate/task-261220035111-livoice-cuda-quantization-impl/task.md) | LIVoice-Simul-4B（CUDA）へ採用した量子化オプションを組み込み設定・Docker・設計を同期する | 解決済み（着手可）                                        |
+| カテゴリ                      | タスク                                                                                                                 | タイトル                                                                   | 依存状況                                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md) | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md) | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
 
 ### blocked（停止中） — 3 件
 
@@ -46,7 +45,7 @@
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
-| [realtime-translate](./realtime-translate/index.md)                         | 1    | 0      | 10   | 11   |
+| [realtime-translate](./realtime-translate/index.md)                         | 0    | 0      | 11   | 11   |
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |

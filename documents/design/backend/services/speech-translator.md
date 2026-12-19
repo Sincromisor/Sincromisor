@@ -44,7 +44,8 @@
     - モデル重みは Git 管理対象に含めず、ホストから読取専用マウントしたモデルディレクトリ（`SINCRO_TRANSLATOR_MODEL_DIR`）より読み込む。
     - 配布元ライセンスには利用規約同意および EU 域内利用を意図しない旨の条件が含まれるため、自動ダウンロードを強制せず、利用者が条件へ同意したうえで事前配置または認証トークン経由で取得する手順とする。
 - **起動時検証**: `config.json` 欠如（`model_not_found`）、設定不正（`invalid_config`）、話者・プロンプト用 ONNX 欠如（`invalid_model`）を起動時に検知し、明確なエラー分類を記録して失敗終了する。
-- **実行要件**: Linux + NVIDIA CUDA、bfloat16 対応 GPU、PyTorch と fla-core の CUDA カーネルを必要とする。ルートの `speech-translator-cuda` 依存グループで導入する。通常の `speech-translator` グループと `full` には CUDA 推論依存を追加しない。
+- **実行要件**: Linux + NVIDIA CUDA、bfloat16 対応 GPU、PyTorch・fla-core・torchao の CUDA 推論環境を必要とする。ルートの `speech-translator-cuda` 依存グループで導入する。通常の `speech-translator` グループと `full` には CUDA 推論依存を追加しない。
+- **weight-only 量子化（オプトイン）**: `SINCRO_TRANSLATOR_QUANTIZATION` / `--quantization` で既定の `bf16` に加えて `thinker-int8`・`thinker-int4`・`int4`（いずれも `torchao` の weight-only 量子化、INT4 は `TILE_PACKED_TO_4D` / `TINYGEMM` / `group_size=128`）を選択できる。`thinker_model.lm_head` は `embed_tokens` と重み共有されているため除外し、12 GB 級 GPU での起動時 OOM を避けるため対象層を 1 モジュールずつ GPU へ移して量子化する。`int4` では形状制約のある `talker.llm_decoder`（6565×1024）のみ自動で `bf16` のまま残す。不正値や `torchao` 欠如時は `bf16` へ暗黙フォールバックせず起動失敗させる。
 - **対応方向**: 初期対応は `ja2en`、`en2ja`、`ja2ja`、`en2en` の 4 方向とし、モデル重みを再読込みせずセッション単位で方向と書き出ししきい値（各 0.2）を切り替える。
 
 ### 声色参照
@@ -69,15 +70,16 @@
 
 設定クラスは [process_argument.py](../../../../sincromisor-server/speech-translator/src/speech_translator/models/process_argument.py) を正本とする。既定の起動範囲 `full,chat` や `SINCRO_RECOGNIZER_LAYOUT` へ波及させず、独立プロファイル `translate` で起動する。
 
-| 項目                 | 既定値 / 契約値                                  | 用途                                             |
-| -------------------- | ------------------------------------------------ | ------------------------------------------------ |
-| Consul サービス名    | `SpeechTranslator`                               | `sincro-rtc` からの探索先                        |
-| 待受ポート           | `8009`（HTTP / WebSocket）                       | 既存サービス（8001〜8008）と競合しない専用ポート |
-| Consul LAN gossip    | `8324`（TCP/UDP）                                | 専用エージェント `consul-agent-translator` 用    |
-| Compose プロファイル | `translate`（独立プロファイル）                  | 任意有効化。`bandog` 必須監視には含めない        |
-| エンジン選択         | `SINCRO_TRANSLATOR_ENGINE`（`livoice` / `fake`） | 本番 CUDA 推論と疑似エンジンの切替               |
-| 排他待機上限         | `SINCRO_TRANSLATOR_BUSY_TIMEOUT`（既定 3.0 秒）  | 先行セッションの後片付け完了を待つ上限           |
-| モデル配置先         | `SINCRO_TRANSLATOR_MODEL_DIR`                    | 事前配置した `LIVoice-Simul-4B` ディレクトリ     |
+| 項目                 | 既定値 / 契約値                                                                           | 用途                                             |
+| -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Consul サービス名    | `SpeechTranslator`                                                                        | `sincro-rtc` からの探索先                        |
+| 待受ポート           | `8009`（HTTP / WebSocket）                                                                | 既存サービス（8001〜8008）と競合しない専用ポート |
+| Consul LAN gossip    | `8324`（TCP/UDP）                                                                         | 専用エージェント `consul-agent-translator` 用    |
+| Compose プロファイル | `translate`（独立プロファイル）                                                           | 任意有効化。`bandog` 必須監視には含めない        |
+| エンジン選択         | `SINCRO_TRANSLATOR_ENGINE`（`livoice` / `fake`）                                          | 本番 CUDA 推論と疑似エンジンの切替               |
+| 量子化方式           | `SINCRO_TRANSLATOR_QUANTIZATION`（既定 `bf16`、`thinker-int8` / `thinker-int4` / `int4`） | CUDA 推論の weight-only 量子化（オプトイン）     |
+| 排他待機上限         | `SINCRO_TRANSLATOR_BUSY_TIMEOUT`（既定 3.0 秒）                                           | 先行セッションの後片付け完了を待つ上限           |
+| モデル配置先         | `SINCRO_TRANSLATOR_MODEL_DIR`                                                             | 事前配置した `LIVoice-Simul-4B` ディレクトリ     |
 
 `sincro-rtc` 側の提供判定設定は `--translate-mode` / `SINCRO_TRANSLATE_MODE`（許容値 `off` / `auto` / `on`、バイナリ既定値 `off`、Compose サンプル既定値 `auto`）とする。
 

@@ -33,6 +33,7 @@ cuda = [
     "einops>=0.8.2",
     "silero-vad>=6.3",
     "fla-core>=0.3.2",
+    "torchao>=0.18.0",
 ]
 
 [tool.pytest.ini_options]

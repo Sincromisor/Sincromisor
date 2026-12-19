@@ -3324,6 +3324,7 @@ cuda = [
     { name = "silero-vad" },
     { name = "soundfile" },
     { name = "torch" },
+    { name = "torchao" },
     { name = "torchaudio" },
     { name = "transformers" },
     { name = "x-transformers" },
@@ -3351,6 +3352,7 @@ requires-dist = [
     { name = "sincro-models", editable = "sincromisor-server/sincro-models" },
     { name = "soundfile", marker = "extra == 'cuda'", specifier = ">=0.14.0" },
     { name = "torch", marker = "extra == 'cuda'", specifier = ">=2.14.1" },
+    { name = "torchao", marker = "extra == 'cuda'", specifier = ">=0.18.0" },
     { name = "torchaudio", marker = "extra == 'cuda'", specifier = ">=2.9.1" },
     { name = "transformers", marker = "extra == 'cuda'", specifier = ">=5.23.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
@@ -3678,6 +3680,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/e1/d8/9afcae118d0058e21906031f19936a5f05d58c9b8225b16838c92b49fd03/torch_einops_utils-0.2.10.tar.gz", hash = "sha256:088cb6c436babc7d1a31f849cb4d0bf98369b09c4d80ba21be2d38485cfa4ebc", size = 56722, upload-time = "2026-11-24T17:38:19.521Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/21/72/f44a042de9a9ff2675d82b2b8cc161e2d6966cb289c5d80113d20d57e325/torch_einops_utils-0.2.10-py3-none-any.whl", hash = "sha256:d4ef59d45c939d044e74b63791eb3534f822ed659da2d35628e34c2a41ddd2b8", size = 37570, upload-time = "2026-11-24T17:38:18.611Z" },
+]
+
+[[package]]
+name = "torchao"
+version = "0.18.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/19/55/ed9ad98f0f09d5a1124d09830043d13a39e63539f9590d2bdb6d71cbc4a4/torchao-0.18.0-cp310-abi3-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:6540b148e40ba81cbd4de86392225a076a1591146e9cebb099b3b234ba9feebe", size = 3372585, upload-time = "2026-08-03T19:43:10.993Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/4d/485477bb8f05bd501016059c6d8abd742f830cb1b24ab7704e086c7cc35a/torchao-0.18.0-py3-none-any.whl", hash = "sha256:5c2b4485341bf28b7fed2c4fc95b9f298e209f41685350f067de85527a05585e", size = 1369798, upload-time = "2026-08-03T19:43:12.649Z" },
 ]
 
 [[package]]
