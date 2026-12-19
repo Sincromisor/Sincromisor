@@ -176,6 +176,10 @@ test("gemma-chatのllama-transcriberも既定のCUDA 13チャネルイメージ�
 
 test("省VRAM推論の既定値とCPUオフロード上書きがllama-server・llama-transcriberへ反映される", () => {
 	const flagValue = (command, flag) => command[command.indexOf(flag) + 1];
+	const cleanEnv = { ...process.env };
+	for (const key of Object.keys(cleanEnv)) {
+		if (key.startsWith("SINCRO_LLAMA_")) delete cleanEnv[key];
+	}
 	const defaultConfig = JSON.parse(
 		execFileSync(
 			"docker",
@@ -190,7 +194,7 @@ test("省VRAM推論の既定値とCPUオフロード上書きがllama-server・l
 			{
 				encoding: "utf8",
 				env: {
-					...process.env,
+					...cleanEnv,
 					COMPOSE_PROFILES: "full,chat",
 					SINCRO_RECOGNIZER_LAYOUT: "gemma-chat",
 				},
@@ -206,6 +210,7 @@ test("省VRAM推論の既定値とCPUオフロード上書きがllama-server・l
 		assert.equal(flagValue(svc.command, "--ubatch-size"), "256");
 		assert.equal(flagValue(svc.command, "--n-gpu-layers"), "99");
 		assert.equal(svc.environment.SINCRO_LLAMA_NO_KV_OFFLOAD, "false");
+		assert.equal(svc.environment.SINCRO_LLAMA_SLEEP_IDLE_SECONDS, "300");
 	}
 	// gemma-chatの転写契約は維持する。
 	const transcriberCmd = defaultConfig.services["llama-transcriber"].command;
@@ -233,6 +238,7 @@ test("省VRAM推論の既定値とCPUオフロード上書きがllama-server・l
 					SINCRO_RECOGNIZER_LAYOUT: "gemma-chat",
 					SINCRO_LLAMA_GPU_LAYERS: "16",
 					SINCRO_LLAMA_NO_KV_OFFLOAD: "true",
+					SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "0",
 					SINCRO_LLAMA_TRANSCRIBER_GPU_LAYERS: "0",
 					SINCRO_LLAMA_TRANSCRIBER_NO_KV_OFFLOAD: "false",
 				},
@@ -243,8 +249,10 @@ test("省VRAM推論の既定値とCPUオフロード上書きがllama-server・l
 	const transcriber = customConfig.services["llama-transcriber"];
 	assert.equal(flagValue(llama.command, "--n-gpu-layers"), "16");
 	assert.equal(llama.environment.SINCRO_LLAMA_NO_KV_OFFLOAD, "true");
+	assert.equal(llama.environment.SINCRO_LLAMA_SLEEP_IDLE_SECONDS, "0");
 	assert.equal(flagValue(transcriber.command, "--n-gpu-layers"), "0");
 	assert.equal(transcriber.environment.SINCRO_LLAMA_NO_KV_OFFLOAD, "false");
+	assert.equal(transcriber.environment.SINCRO_LLAMA_SLEEP_IDLE_SECONDS, "0");
 
 	// 転写専用設定が空欄の場合は共通設定へ追随する。
 	const inheritConfig = JSON.parse(
@@ -309,13 +317,32 @@ test("start-llama.shが不正値を拒否し条件付きフラグを組み立て
 				env: { PATH: process.env.PATH, ...env },
 			});
 
-		// 既定: --no-kv-offload と --no-mmproj-offload は付与されず --no-mmproj が付く。
+		// 既定: --no-kv-offload と --no-mmproj-offload は付与されず --no-mmproj と --sleep-idle-seconds 300 が付く。
 		const okDefault = run({});
 		assert.equal(okDefault.status, 0, okDefault.stderr);
 		const defaultArgs = okDefault.stdout.trim().split("\n");
 		assert(defaultArgs.includes("--no-mmproj"));
 		assert(!defaultArgs.includes("--no-kv-offload"));
 		assert(!defaultArgs.includes("--no-mmproj-offload"));
+		assert.equal(
+			defaultArgs[defaultArgs.indexOf("--sleep-idle-seconds") + 1],
+			"300",
+		);
+
+		// SLEEP_IDLE_SECONDS=0 のときは --sleep-idle-seconds を付与しない。
+		const okNoSleep = run({ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "0" });
+		assert.equal(okNoSleep.status, 0, okNoSleep.stderr);
+		const noSleepArgs = okNoSleep.stdout.trim().split("\n");
+		assert(!noSleepArgs.includes("--sleep-idle-seconds"));
+
+		// 正の秒数を指定した場合はそのまま --sleep-idle-seconds へ渡す。
+		const okCustomSleep = run({ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "60" });
+		assert.equal(okCustomSleep.status, 0, okCustomSleep.stderr);
+		const customSleepArgs = okCustomSleep.stdout.trim().split("\n");
+		assert.equal(
+			customSleepArgs[customSleepArgs.indexOf("--sleep-idle-seconds") + 1],
+			"60",
+		);
 
 		// NO_KV_OFFLOAD=true かつ GPU_LAYERS=0 かつ AUDIO_PROBE=true で両フラグが付く。
 		const okCpuAudio = run({
@@ -353,6 +380,11 @@ test("start-llama.shが不正値を拒否し条件付きフラグを組み立て
 			{ SINCRO_LLAMA_GPU_LAYERS: "999999999999999999999999" },
 			{ SINCRO_LLAMA_NO_KV_OFFLOAD: "yes" },
 			{ SINCRO_LLAMA_NO_KV_OFFLOAD: "" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "-1" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "abc" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "86401" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "999999999999999999999999" },
 			{ SINCRO_LOG_CONVERSATION_ENABLED: "maybe" },
 		]) {
 			const res = run(invalidEnv);

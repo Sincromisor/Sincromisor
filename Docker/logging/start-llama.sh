@@ -63,6 +63,12 @@ case "${SINCRO_LLAMA_NO_KV_OFFLOAD-false}" in
     false) ;;
     *) fail_config "SINCRO_LLAMA_NO_KV_OFFLOAD: expected true or false" ;;
 esac
+sleep_idle_seconds="${SINCRO_LLAMA_SLEEP_IDLE_SECONDS-300}"
+validate_int_range "SINCRO_LLAMA_SLEEP_IDLE_SECONDS" "$sleep_idle_seconds" 0 86400
+# 0 は無効（llama-server 既定の -1 相当）とし、正の秒数だけ --sleep-idle-seconds を渡す。
+if [ "$sleep_idle_seconds" -gt 0 ]; then
+    set -- "$@" --sleep-idle-seconds "$sleep_idle_seconds"
+fi
 
 # 音声入力には本体と対応する固定投影器を使い、文字入力では自動検出を止める。
 . /model-assets.sh
