@@ -6,6 +6,7 @@ requires-python = ">=3.14,<3.15"
 dependencies = [
     "anyio>=4.16.0",
     "fastapi>=0.163.1",
+    "numpy>=2.5.4",
     "pydantic>=2.14.3",
     "setproctitle>=1.3.8",
     "sincro-config",
@@ -14,12 +15,50 @@ dependencies = [
     "websockets>=17.4",
 ]
 
+[project.optional-dependencies]
+cuda = [
+    "torch>=2.14.1",
+    "torchaudio>=2.9.1",
+    "transformers>=5.23.0",
+    "numpy>=2.5.4",
+    "soundfile>=0.14.0",
+    "librosa>=1.0.1",
+    "onnxruntime>=1.32.0",
+    "huggingface-hub>=2.4.0",
+    "HyperPyYAML>=1.2.3",
+    "x-transformers>=2.33.1",
+    "conformer>=0.3.2",
+    "diffusers>=0.43.0",
+    "omegaconf>=2.3.0",
+    "einops>=0.8.2",
+    "silero-vad>=6.3",
+    "fla-core>=0.3.2",
+]
+
+[tool.pytest.ini_options]
+markers = ["model: CUDA と実モデルを必要とするスモークテスト"]
+
 [tool.uv.sources]
 sincro-config = { workspace = true }
 sincro-models = { workspace = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/speech_translator"]
+packages = [
+    "src/speech_translator",
+    "vendor/livoice/data",
+    "vendor/livoice/inference",
+    "vendor/livoice/model",
+]
+
+# 公式の YAML とコードは cosyvoice / matcha をトップレベル名で参照する。
+# wheel と editable インストールの双方から同じ名前で読み込めるようにする。
+dev-mode-dirs = ["src", "vendor/livoice", "vendor/livoice/model/third_party"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"vendor/livoice/model/third_party/cosyvoice" = "cosyvoice"
+"vendor/livoice/model/third_party/matcha" = "matcha"
+"vendor/livoice/LICENSE" = "speech_translator/licenses/LIVoice-LICENSE"
+"vendor/livoice/THIRD_PARTY_LICENSES.md" = "speech_translator/licenses/THIRD_PARTY_LICENSES.md"
 
 [build-system]
 requires = ["hatchling"]

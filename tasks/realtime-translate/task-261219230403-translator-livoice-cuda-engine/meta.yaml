@@ -1,0 +1,14 @@
+id: task-261219230403-translator-livoice-cuda-engine
+title: speech-translator に LIVoice-Simul-4B（CUDA）エンジンと声色参照機能を実装する
+category: realtime-translate
+status: done
+depends_on:
+  - task-261219230358-translator-service-skeleton
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-19
+closed_at: 2026-12-19
+legacy_ids: []

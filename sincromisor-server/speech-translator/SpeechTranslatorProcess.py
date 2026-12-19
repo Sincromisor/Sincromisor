@@ -7,7 +7,7 @@ import uvicorn
 from setproctitle import setproctitle
 from sincro_config import ServiceDiscoveryReporter, SincromisorLoggerConfig
 from speech_translator.app import create_app
-from speech_translator.engine import load_engine
+from speech_translator.engine import ModelValidationError, load_engine
 from speech_translator.models.process_argument import SpeechTranslatorProcessArgument
 
 
@@ -24,6 +24,12 @@ def main() -> None:
     )
     try:
         engine = load_engine(args.engine, args.model_dir)
+    except ModelValidationError as error:
+        logging.getLogger("sincro.SpeechTranslator").error(
+            "Translation model validation failed",
+            extra={"error_code": error.error_code},
+        )
+        raise SystemExit(1) from error
     except RuntimeError as error:
         logging.getLogger("sincro.SpeechTranslator").error(
             "Translation engine initialization failed: %s", args.engine

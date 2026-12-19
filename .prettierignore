@@ -3,3 +3,4 @@
 **/coverage
 **/.pytest_cache
 **/.playwright-cli
+sincromisor-server/speech-translator/vendor/**

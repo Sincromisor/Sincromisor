@@ -2,10 +2,21 @@
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from typing import Literal
 
 from sincro_models import SpeechTranslatorInitializeRequest
 
 from .models.process_argument import EngineName
+
+type ModelErrorCode = Literal["model_not_found", "invalid_config", "invalid_model"]
+
+
+class ModelValidationError(RuntimeError):
+    """モデル配置または設定の不備を起動時のエラー分類とともに通知する。"""
+
+    def __init__(self, error_code: ModelErrorCode) -> None:
+        super().__init__(error_code)
+        self.error_code: ModelErrorCode = error_code
 
 
 @dataclass(frozen=True)
@@ -41,9 +52,11 @@ class TranslationEngine(ABC):
 
 
 def load_engine(name: EngineName, model_dir: str | None = None) -> TranslationEngine:
-    """選択したエンジンだけ読み込み、未実装の本番エンジンは起動時に拒否する。"""
+    """選択したエンジンだけ読み込み、初期化の失敗は呼び出し元へ伝える。"""
     if name == "fake":
         from .fake_engine import FakeEngine
 
         return FakeEngine()
-    raise RuntimeError("LIVoice engine is not implemented")
+    from .livoice_engine import LIVoiceEngine
+
+    return LIVoiceEngine(model_dir)

@@ -37,13 +37,15 @@
 
 ### 本番エンジン（`livoice`）とモデル配布条件
 
-- **採用実装**: 公式リポジトリ [Tencent/LIVoice-Simul](https://github.com/Tencent/LIVoice-Simul)（2026-12-19 参照）の固定コミットから推論に必要な最小範囲を隔離配置し、公式の `LICENSE` および `THIRD_PARTY_LICENSES.md`（CosyVoice / Matcha-TTS を含む）を保持する。
-- **採用モデル**: Hugging Face [tencent/LIVoice-Simul-4B](https://huggingface.co/tencent/LIVoice-Simul-4B)（2026-12-19 参照）の固定リビジョンを使用する。
+- **採用実装**: 公式リポジトリ [Tencent/LIVoice-Simul](https://github.com/Tencent/LIVoice-Simul) の固定コミット `3744e42bc8dee275a18905ac76632b5a3c290d4e` から推論に必要な最小範囲を隔離配置し、公式の `LICENSE` および `THIRD_PARTY_LICENSES.md`（CosyVoice / Matcha-TTS を含む）を保持する。パッケージ配置に合わせて上流の実行時 `sys.path` 変更を除去し、CosyVoice / Matcha-TTS も同梱パッケージとして導入する。
+- **採用モデル**: Hugging Face [tencent/LIVoice-Simul-4B](https://huggingface.co/tencent/LIVoice-Simul-4B) の固定リビジョン `a132ea1882f9787da1471b8dc01e9df801d59fed` を使用する。
 - **利用条件と配置方針**:
+    - 推論コードは Apache-2.0、CosyVoice は Apache-2.0、Matcha-TTS は MIT。モデル重みはモデルカードの利用条件に従う。
     - モデル重みは Git 管理対象に含めず、ホストから読取専用マウントしたモデルディレクトリ（`SINCRO_TRANSLATOR_MODEL_DIR`）より読み込む。
     - 配布元ライセンスには利用規約同意および EU 域内利用を意図しない旨の条件が含まれるため、自動ダウンロードを強制せず、利用者が条件へ同意したうえで事前配置または認証トークン経由で取得する手順とする。
 - **起動時検証**: `config.json` 欠如（`model_not_found`）、設定不正（`invalid_config`）、話者・プロンプト用 ONNX 欠如（`invalid_model`）を起動時に検知し、明確なエラー分類を記録して失敗終了する。
-- **対応方向**: 初期対応は `ja2en`、`en2ja`、`ja2ja`、`en2en` の 4 方向とし、モデル重みを再読込みせずセッション単位で方向と書き出ししきい値を切り替える。
+- **実行要件**: Linux + NVIDIA CUDA、bfloat16 対応 GPU、PyTorch と fla-core の CUDA カーネルを必要とする。ルートの `speech-translator-cuda` 依存グループで導入する。通常の `speech-translator` グループと `full` には CUDA 推論依存を追加しない。
+- **対応方向**: 初期対応は `ja2en`、`en2ja`、`ja2ja`、`en2en` の 4 方向とし、モデル重みを再読込みせずセッション単位で方向と書き出ししきい値（各 0.2）を切り替える。
 
 ### 声色参照
 
@@ -52,7 +54,7 @@
 | `nil`（未指定）             | `RollingSourceReference` | 話者の直近入力音声から声色を逐次追従する（自分の声）                                                                                    |
 | 1〜10 秒 PCM 指定           | `FixedReference`         | 見本全体から話者特徴を抽出し、20 ms 刻みで二乗和最大の最大 2 秒区間（2 秒未満は全体）からプロンプトを生成してセッション終了まで固定する |
 
-`fake` は声色見本の通信形式のみ検証する。現在は `livoice` の実推論が未実装のため、選択時は起動に失敗する。
+`fake` は声色見本の通信形式のみ検証する。
 
 固定見本の特徴抽出はセッション開始時に 1 回だけ実行し、不正な見本を会話開始前に検出する。
 
