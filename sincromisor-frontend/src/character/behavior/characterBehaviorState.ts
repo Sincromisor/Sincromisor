@@ -1,5 +1,6 @@
 // reason: structure-threshold-exception 行動モードと追跡状態を所有する既存クラスで、モード切替と時計の破棄を原子的に行う。
 import type { Detection } from "@mediapipe/tasks-vision";
+import type { AudioLipSyncFrame } from "../../features/audio/audioLipSync/audioLipSyncFrame";
 import { TalkManager, type TalkManagerEvent } from "../../features/conversation/talk/talkManager";
 import type { CharacterGaze } from "../../features/gaze/characterGaze/characterGaze";
 import type { SincroFaceMotionSnapshot } from "../../features/gaze/faceTracking/sincroFaceMotionSnapshot";
@@ -71,6 +72,12 @@ export class CharacterBehaviorState {
     private static instance: CharacterBehaviorState;
     /** 実行時だけの入力時計。保存用スナップショットには複製しない。 */
     readonly motionClock = new SincroMotionClock();
+    private audioLipSyncReader?: () => AudioLipSyncFrame;
+    /** 翻訳音声の解析結果を描画更新時に読み取る。接続終了時はundefinedで解除する。 */
+    setAudioLipSyncReader(reader: (() => AudioLipSyncFrame) | undefined): void {
+        this.audioLipSyncReader = reader;
+    }
+
     private talkMode: CharacterTalkMode = "chat";
     private talkModeChangedAtMs = performance.now();
     private previousState: CharacterInteractionState = "idle";
@@ -206,7 +213,7 @@ export class CharacterBehaviorState {
         this.sincroMotionPipeline = undefined;
 
         // mode切替直後は古い入力状態を残さない。trackerの実停止/起動はApp層が担当する。
-        if (nextMode === "sincro") {
+        if (nextMode !== "chat") {
             this.setGazeTrackingEnabled(false, nowMs);
         } else {
             this.setFaceMotionTrackingEnabled(false, nowMs);
@@ -297,6 +304,8 @@ export class CharacterBehaviorState {
             faceMotion: this.faceMotion,
             poseMotion: this.poseMotion,
             sincroMotionPipeline: this.sincroMotionPipeline,
+            audioLipSyncFrame:
+                this.talkMode === "translate" ? this.audioLipSyncReader?.() : undefined,
             aiSpeech: this.aiSpeech,
             errorMessage: this.errorMessage,
         });
@@ -383,6 +392,8 @@ export class CharacterBehaviorState {
         return deriveCharacterInteractionState({
             talkMode: this.talkMode,
             errorMessage: this.errorMessage,
+            audioLipSyncFrame:
+                this.talkMode === "translate" ? this.audioLipSyncReader?.() : undefined,
             aiSpeech: this.aiSpeech,
             vad: this.vad,
             gaze: this.gaze,
@@ -402,7 +413,7 @@ export class CharacterBehaviorState {
     }
 
     private normalizeTalkMode(mode: string): CharacterTalkMode {
-        return mode === "sincro" ? "sincro" : "chat";
+        return mode === "sincro" || mode === "translate" ? mode : "chat";
     }
 
     private refreshGazeStaleness(nowMs: number): void {

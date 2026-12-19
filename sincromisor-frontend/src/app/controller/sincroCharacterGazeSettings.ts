@@ -64,3 +64,8 @@ export function resetSincroMotionForGazeSettingsChanges(
         reset();
     }
 }
+
+/** カメラ入力を顔・姿勢同期に使う会話モードを判定する。 */
+export function usesSincroTracking(talkMode: string): boolean {
+    return talkMode === "sincro" || talkMode === "translate";
+}

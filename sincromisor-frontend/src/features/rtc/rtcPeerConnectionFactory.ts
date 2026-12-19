@@ -7,6 +7,7 @@ import type { SincroRTCConfig } from "./sincroRtcConfigManager";
 
 type RtcPeerConnectionFactoryParams = {
     audioTrack: MediaStreamTrack;
+    onRemoteAudioTrack?: Parameters<typeof setupRtcRemoteTrackHandlers>[0]["onRemoteAudioTrack"];
     logger: Parameters<typeof setupRtcPeerConnectionEvents>[0]["logger"] &
         Parameters<typeof setupRtcRemoteTrackHandlers>[0]["logger"] &
         Parameters<typeof createRtcDataChannels>[0]["logger"];

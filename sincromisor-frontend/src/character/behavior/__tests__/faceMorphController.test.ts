@@ -359,3 +359,40 @@ function cameraMouth(): SincroFaceRetargetFrame {
         },
     };
 }
+
+it("翻訳時はカメラの口形より受信音声を優先し無音時に閉口する", () => {
+    const { controller, values } = createController();
+    const snapshot = createSnapshot(1000, createDefaultBehaviorAiSpeechSnapshot(), "translate");
+    expect(snapshot.motionPolicy.allowFaceRetarget).toBe(true);
+    controller.update(
+        {
+            ...snapshot,
+            audioLipSyncFrame: { aa: 0.8, ih: 0.1, ou: 0, ee: 0, oh: 0, volume: 1, speaking: true },
+        },
+        cameraMouth(),
+    );
+    expect(values.get("aa")).toBe(0.8);
+    expect(values.get("ee")).toBe(0);
+    controller.update(snapshot, cameraMouth());
+    expect(values.get("aa")).toBe(0);
+    expect(values.get("ee")).toBe(0);
+});
+
+it("chatとsincroでは音声解析値が既存のモーラ口形を上書きしない", () => {
+    for (const mode of ["chat", "sincro"]) {
+        const { controller, values } = createController();
+        const speech = {
+            ...createDefaultBehaviorAiSpeechSnapshot(),
+            isSpeaking: true,
+            currentMoraId: 1,
+            currentVowel: "A",
+            currentLengthSeconds: 0.1,
+        };
+        const frame = { aa: 0, ih: 1, ou: 0, ee: 0, oh: 0, volume: 1, speaking: true };
+        const talkMode = mode === "chat" ? "chat" : "sincro";
+        controller.update({ ...createSnapshot(0, speech, talkMode), audioLipSyncFrame: frame });
+        controller.update({ ...createSnapshot(50, speech, talkMode), audioLipSyncFrame: frame });
+        expect(values.get("aa")).toBeGreaterThan(0);
+        expect(values.get("ih")).toBe(0);
+    }
+});

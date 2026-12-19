@@ -147,3 +147,7 @@
 - `documents/design/frontend/character/tracking.md`
 - `documents/design/contracts/frontend-rtc.md`
 - `documents/design/archive/legacy-flat/frontend_character.md`
+
+## 翻訳モード
+
+`translate` は受信した翻訳音声で口形を駆動し、カメラ有効時は `sincro` と同様の顔・姿勢追従を行う。口形は wLipSync による母音推定を優先し、無音や解析停止時は閉口する。解析と再生は48 kHzの音声コンテキストで分岐し、再生側を約60 ms遅延させる。

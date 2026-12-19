@@ -74,6 +74,10 @@ export class RTCTalkClient {
             SincroRTCConfigManager,
             "getConfig"
         > = rtcConfigManager,
+        private readonly onRemoteAudioTrack?: Parameters<
+            typeof createRtcPeerConnectionBundle
+        >[0]["onRemoteAudioTrack"],
+        private readonly onRemoteAudioEnd?: () => void,
     ) {
         this.audioTrack = audioTrack;
         this.sincroConfig = sincroConfig;
@@ -509,8 +513,14 @@ export class RTCTalkClient {
     /** 接続世代の中断通知を全ブラウザー購読へ渡し、停止・置換時に一括解除する。 */
     private createBundle(): RtcPeerConnectionBundle {
         const generation = this.bundleGeneration;
+        if (this.onRemoteAudioEnd) {
+            this.generationAbortController.signal.addEventListener("abort", this.onRemoteAudioEnd, {
+                once: true,
+            });
+        }
         return createRtcPeerConnectionBundle({
             audioTrack: this.audioTrack,
+            onRemoteAudioTrack: this.onRemoteAudioTrack,
             logger: this.logger,
             onConnectionStateChange: (state) => this.onConnectionState(generation, state),
             onIceConnectionStateChange: (state) => this.onIceConnectionState(generation, state),

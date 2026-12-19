@@ -1,3 +1,4 @@
+import type { AudioLipSyncFrame } from "../../features/audio/audioLipSync/audioLipSyncFrame";
 import type { SincroFaceMotionSnapshot } from "../../features/gaze/faceTracking/sincroFaceMotionSnapshot";
 import type { SincroPoseMotionSnapshot } from "../../features/gaze/poseTracking/sincroPoseMotionSnapshot";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
@@ -12,7 +13,7 @@ export type CharacterInteractionState =
     | "face_lost"
     | "error_or_disconnected";
 
-export type CharacterTalkMode = "chat" | "sincro";
+export type CharacterTalkMode = "chat" | "sincro" | "translate";
 
 export type CharacterMotionPrimaryInput = "gaze" | "faceMotion";
 
@@ -98,6 +99,7 @@ export type CharacterBehaviorSnapshot = {
     faceMotion: SincroFaceMotionSnapshot;
     poseMotion: SincroPoseMotionSnapshot;
     sincroMotionPipeline?: SincroMotionPipelineState;
+    audioLipSyncFrame?: AudioLipSyncFrame;
     aiSpeech: CharacterBehaviorAiSpeechSnapshot;
     errorMessage?: string;
 };

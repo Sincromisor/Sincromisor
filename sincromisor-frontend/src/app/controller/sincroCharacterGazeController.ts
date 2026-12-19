@@ -22,6 +22,7 @@ import {
     type GazeSettingsSnapshot,
     readGazeSettingsSnapshot,
     resetSincroMotionForGazeSettingsChanges,
+    usesSincroTracking,
 } from "./sincroCharacterGazeSettings";
 import { SincroCharacterMotionEventSink } from "./sincroCharacterMotionEventSink";
 
@@ -230,7 +231,7 @@ export class SincroCharacterGazeController {
                 );
             });
 
-            if (this.settingsModel.getSetting("talkMode") === "sincro") {
+            if (usesSincroTracking(this.settingsModel.getSetting("talkMode"))) {
                 await this.startSincroFaceTracking(nextVideoTrack, refreshToken, onTrackingStopped);
             } else {
                 await this.startCharacterGazeTracking(
@@ -284,7 +285,7 @@ export class SincroCharacterGazeController {
                 // 設定変更後も動作が追従するよう、毎フレーム時点の設定を参照する。
                 const gazeEnabled =
                     this.settingsModel.getSetting("enableCharacterGaze") &&
-                    this.settingsModel.getSetting("talkMode") !== "sincro";
+                    !usesSincroTracking(this.settingsModel.getSetting("talkMode"));
                 // ここが Gaze 状態の主更新点。DebugConsole購読経由で React 側にも値が流れる。
                 if (gazeEnabled) {
                     this.debugConsoleManager.updateFaceXLog(characterGaze.targetX());
