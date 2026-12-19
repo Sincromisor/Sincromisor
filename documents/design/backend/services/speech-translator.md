@@ -52,6 +52,8 @@
 | `nil`（未指定）             | `RollingSourceReference` | 話者の直近入力音声から声色を逐次追従する（自分の声）                                                                                    |
 | 1〜10 秒 PCM 指定           | `FixedReference`         | 見本全体から話者特徴を抽出し、20 ms 刻みで二乗和最大の最大 2 秒区間（2 秒未満は全体）からプロンプトを生成してセッション終了まで固定する |
 
+`fake` は声色見本の通信形式のみ検証する。現在は `livoice` の実推論が未実装のため、選択時は起動に失敗する。
+
 固定見本の特徴抽出はセッション開始時に 1 回だけ実行し、不正な見本を会話開始前に検出する。
 
 ## インターフェース
@@ -63,7 +65,7 @@
 
 ## 設定と配備
 
-設定クラスの実装は後続タスクで `sincromisor-server/speech-translator/` に配置し、同ファイルを正本とする。既定の起動範囲 `full,chat` や `SINCRO_RECOGNIZER_LAYOUT` へ波及させず、独立プロファイル `translate` で起動する。
+設定クラスは [process_argument.py](../../../../sincromisor-server/speech-translator/src/speech_translator/models/process_argument.py) を正本とする。既定の起動範囲 `full,chat` や `SINCRO_RECOGNIZER_LAYOUT` へ波及させず、独立プロファイル `translate` で起動する。
 
 | 項目                 | 既定値 / 契約値                                  | 用途                                             |
 | -------------------- | ------------------------------------------------ | ------------------------------------------------ |
@@ -72,6 +74,7 @@
 | Consul LAN gossip    | `8324`（TCP/UDP）                                | 専用エージェント `consul-agent-translator` 用    |
 | Compose プロファイル | `translate`（独立プロファイル）                  | 任意有効化。`bandog` 必須監視には含めない        |
 | エンジン選択         | `SINCRO_TRANSLATOR_ENGINE`（`livoice` / `fake`） | 本番 CUDA 推論と疑似エンジンの切替               |
+| 排他待機上限         | `SINCRO_TRANSLATOR_BUSY_TIMEOUT`（既定 3.0 秒）  | 先行セッションの後片付け完了を待つ上限           |
 | モデル配置先         | `SINCRO_TRANSLATOR_MODEL_DIR`                    | 事前配置した `LIVoice-Simul-4B` ディレクトリ     |
 
 `sincro-rtc` 側の提供判定設定は `--translate-mode` / `SINCRO_TRANSLATE_MODE`（許容値 `off` / `auto` / `on`、バイナリ既定値 `off`、Compose サンプル既定値 `auto`）とする。

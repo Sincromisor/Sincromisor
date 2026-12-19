@@ -146,7 +146,7 @@
 ## 互換性確認用の固定データ
 
 - 既存の [音声パイプラインのWebSocket契約](audio-pipeline-websocket.md#互換性確認用の固定データ) と同じ方針で、`sincro-models` の実シリアライズ結果から固定データを生成し、`--check` によるバイト単位の再現性検査と Go 側の復号・符号化テストで互換性を検証する。
-- 対象は `SpeechTranslatorInitializeRequest`（見本あり・見本なし）、`SpeechTranslatorControlRequest`（`finish`）、`SpeechTranslatorEvent`（`ready` / `text` / `audio` / `late` / `done` / `error`）とする。固定データは手編集しない。
+- 対象は `SpeechTranslatorInitializeRequest`（見本あり・見本なし）、`SpeechTranslatorControlRequest`（`finish`）、`SpeechTranslatorEvent`（`ready` / `text` / `audio` / `late` / `done` / `error`）とする。固定データは手編集しない。生成スクリプトは [generate_fixtures.py](../../../sincromisor-server/sincro-rtc/internal/translate/protocol/testdata/generate_fixtures.py) に置く。
 
 ## 確認項目
 

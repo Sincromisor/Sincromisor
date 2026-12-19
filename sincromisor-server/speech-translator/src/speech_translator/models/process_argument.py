@@ -1,0 +1,58 @@
+"""音声翻訳プロセスのCLI引数と環境変数を検証する。"""
+
+from argparse import ArgumentParser
+from typing import Literal, Self
+
+from pydantic import Field, model_validator
+from sincro_config import SincromisorArgumentParser
+
+type EngineName = Literal["livoice", "fake"]
+
+
+class SpeechTranslatorProcessArgument(SincromisorArgumentParser):
+    """待受先とエンジン設定を保持し、Consul未指定での単体起動を許す。"""
+
+    host: str = "127.0.0.1"
+    port: int = Field(default=8009, gt=0, le=65535)
+    public_bind_host: str | None = None
+    public_bind_port: int | None = Field(default=None, gt=0, le=65535)
+    consul_agent_host: str | None = None
+    consul_agent_port: int | None = Field(default=8500, gt=0, le=65535)
+    log_file: str | None = None
+    engine: EngineName = "livoice"
+    model_dir: str | None = None
+    busy_timeout: float = Field(default=3.0, gt=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def validate_hosts(self) -> Self:
+        """Consulを利用する場合は登録先ホストも必須とする。"""
+        if not self.host.strip():
+            raise ValueError("Invalid bind host")
+        if self.consul_agent_host is not None and (
+            self.consul_agent_port is None
+            or not self.consul_agent_host.strip()
+            or not (self.public_bind_host or "").strip()
+        ):
+            raise ValueError("Consul registration requires agent and public bind hosts")
+        return self
+
+    @classmethod
+    def set_args(cls, parser: ArgumentParser) -> None:
+        """共通設定と翻訳固有の起動設定を登録する。"""
+        super().set_args(parser)
+        for name, default, help_text in (
+            ("host", "127.0.0.1", "Bind host"),
+            ("port", 8009, "Bind port"),
+            ("public-bind-host", None, "Consul registration host"),
+            ("public-bind-port", None, "Consul registration port"),
+            ("engine", "livoice", "Translation engine"),
+            ("model-dir", None, "Model directory"),
+            ("busy-timeout", 3.0, "Session acquisition timeout in seconds"),
+        ):
+            cls.add_argument(
+                parser,
+                f"--{name}",
+                f"SINCRO_TRANSLATOR_{name.upper().replace('-', '_')}",
+                help_text,
+                default,
+            )

@@ -15,6 +15,7 @@ requires-python = ">=3.14,<3.15"
 endpoint-evaluation = ["mediapipe>=1.2.3"]
 
 dev = [
+    "httpx2>=2.16.0",
     "pytest>=9.2.0",
     "redis>=8.1.0",
     "ruff>=0.17.5",
@@ -39,6 +40,8 @@ speech-extractor = [
 japanese-analyzer = [
     "japanese-analyzer",
 ]
+
+speech-translator = ["speech-translator"]
 
 speech-recognizer-cpu = ["speech-recognizer-cpu"]
 speech-recognizer-gemma = ["speech-recognizer-gemma"]
@@ -96,6 +99,7 @@ members = [
     "sincromisor-server/voice-synthesizer",
     "sincromisor-server/text-processor",
     "sincromisor-server/japanese-analyzer",
+    "sincromisor-server/speech-translator",
 ]
 
 [tool.uv.sources]
@@ -109,6 +113,7 @@ speech-recognizer-nemo = { workspace = true }
 voice-synthesizer = { workspace = true }
 text-processor = { workspace = true }
 japanese-analyzer = { workspace = true }
+speech-translator = { workspace = true }
 
 [tool.ty.src]
 include = [

@@ -4,17 +4,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 10 件 / blocked 3 件）
+## 進行中タスク（open 9 件 / blocked 3 件）
 
-### open（未完） — 10 件
+### open（未完） — 9 件
 
 | カテゴリ                                            | タスク                                                                                                                                | タイトル                                                                                     | 依存状況                                                                                                          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | [backend](./backend/index.md)                       | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                                     | 解決済み（着手可）                                                                                                |
 | [backend](./backend/index.md)                       | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する                   | `task-261214021435-analyzer-real-dialogue-quality` (open)                                                         |
-| [realtime-translate](./realtime-translate/index.md) | [task-261219230358-translator-service-skeleton](./realtime-translate/task-261219230358-translator-service-skeleton/task.md)           | speech-translator サービスの骨格・WebSocket契約・疑似エンジンを実装する                      | 解決済み（着手可）                                                                                                |
-| [realtime-translate](./realtime-translate/index.md) | [task-261219230403-translator-livoice-cuda-engine](./realtime-translate/task-261219230403-translator-livoice-cuda-engine/task.md)     | speech-translator に LIVoice-Simul-4B（CUDA）エンジンと声色参照機能を実装する                | `task-261219230358-translator-service-skeleton` (open)                                                            |
-| [realtime-translate](./realtime-translate/index.md) | [task-261219230408-sincro-rtc-translate-bridge](./realtime-translate/task-261219230408-sincro-rtc-translate-bridge/task.md)           | sincro-rtc に translate モードのセッション経路と音声・テロップ同期出力を実装する             | `task-261219230358-translator-service-skeleton` (open)                                                            |
+| [realtime-translate](./realtime-translate/index.md) | [task-261219230403-translator-livoice-cuda-engine](./realtime-translate/task-261219230403-translator-livoice-cuda-engine/task.md)     | speech-translator に LIVoice-Simul-4B（CUDA）エンジンと声色参照機能を実装する                | 解決済み（着手可）                                                                                                |
+| [realtime-translate](./realtime-translate/index.md) | [task-261219230408-sincro-rtc-translate-bridge](./realtime-translate/task-261219230408-sincro-rtc-translate-bridge/task.md)           | sincro-rtc に translate モードのセッション経路と音声・テロップ同期出力を実装する             | 解決済み（着手可）                                                                                                |
 | [realtime-translate](./realtime-translate/index.md) | [task-261219230414-frontend-audio-lipsync](./realtime-translate/task-261219230414-frontend-audio-lipsync/task.md)                     | 受信音声トラック駆動のリアルタイム口形同期（wLipSync）をキャラクター層へ追加する             | 解決済み（着手可）                                                                                                |
 | [realtime-translate](./realtime-translate/index.md) | [task-261219230419-frontend-translate-voice-and-rtc](./realtime-translate/task-261219230419-frontend-translate-voice-and-rtc/task.md) | フロントエンドに声色見本生成・プリセット音声と translate RTC契約を実装する                   | 解決済み（着手可）                                                                                                |
 | [realtime-translate](./realtime-translate/index.md) | [task-261219230428-frontend-translate-ui-and-telop](./realtime-translate/task-261219230428-frontend-translate-ui-and-telop/task.md)   | トップページ・設定UI・翻訳テロップ表示に translate 体験を追加する                            | `task-261219230414-frontend-audio-lipsync` (open), `task-261219230419-frontend-translate-voice-and-rtc` (open)    |
@@ -53,7 +52,7 @@
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
-| [realtime-translate](./realtime-translate/index.md)                         | 8    | 0      | 1    | 9    |
+| [realtime-translate](./realtime-translate/index.md)                         | 7    | 0      | 2    | 9    |
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |

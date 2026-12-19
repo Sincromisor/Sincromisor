@@ -13,6 +13,7 @@ _SERVICES = {
     "SpeechRecognizer",
     "SpeechRecognizerCPU",
     "SpeechRecognizerGemma",
+    "SpeechTranslator",
     "TextProcessor",
     "VoiceSynthesizer",
 }
