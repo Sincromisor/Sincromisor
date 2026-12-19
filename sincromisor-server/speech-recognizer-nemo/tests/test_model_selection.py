@@ -138,6 +138,42 @@ def test_invalid_partial_min_interval_ms_rejected(
         arguments(monkeypatch)
 
 
+@pytest.mark.parametrize("raw_seconds", ["0", "5", "300"])
+def test_idle_offload_seconds_env_accepted(
+    monkeypatch: pytest.MonkeyPatch, raw_seconds: str
+) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS", raw_seconds)
+    args = arguments(monkeypatch)
+    assert args.idle_offload_seconds == int(raw_seconds)
+
+
+@pytest.mark.parametrize("raw_seconds", ["", "-1", "abc", "1.5", "false"])
+def test_invalid_idle_offload_seconds_rejected(
+    monkeypatch: pytest.MonkeyPatch, raw_seconds: str
+) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS", raw_seconds)
+    with pytest.raises(ValidationError):
+        arguments(monkeypatch)
+
+
+def test_idle_offload_seconds_cli_overrides_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS", "300")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "recognizer",
+            "--public-bind-host",
+            "localhost",
+            "--idle-offload-seconds",
+            "0",
+        ],
+    )
+    args = Args.argparse()
+    assert args.idle_offload_seconds == 0
+
+
 def test_partial_cli_overrides_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MODE", "throttled")
     monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS", "600")

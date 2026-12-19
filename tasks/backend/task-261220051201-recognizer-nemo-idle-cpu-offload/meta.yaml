@@ -1,0 +1,14 @@
+id: task-261220051201-recognizer-nemo-idle-cpu-offload
+title: GPU音声認識のアイドル時CPU退避で待機中VRAM消費を抑える
+category: backend
+status: done
+depends_on:
+  - task-261220051049-recognizer-nemo-bf16-and-cuda-memory
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-20
+closed_at: 2026-12-20
+legacy_ids: []

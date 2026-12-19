@@ -44,6 +44,9 @@ class SpeechRecognizerNemo(NemoDecoder):
         # CPUへ一度読み込んでから必要層だけを要求精度で転送し、起動時のVRAMピークを抑える。
         self.model = load_model(device="cpu").eval()
         self.precision = validated_precision
+        self.offload_ctc = False
+        self.cuda_device = device if device.type == "cuda" else None
+        self._offloaded_to_cpu = False
         apply_decoder_precision(
             self.model,
             validated_precision,

@@ -39,6 +39,8 @@ GPU認識器の暫定処理（`confirmed=False`）は `SINCRO_RECOGNIZER_PARTIAL
 
 環境別の選択指針として、CPU余力がある環境では `SINCRO_RECOGNIZER_PARTIAL_MODE=cpu`、CPUが限られる環境や暫定字幕もGPU品質を保ちたい環境では既定の `throttled`、最大追従が必要な環境では `gpu` を使う。また、会話モード単位でGPU認識器の使用自体を分けたい場合は、[認識器の配置](../../infrastructure/compose.md#認識器の配置)の `SINCRO_RECOGNIZER_LAYOUT=hybrid`（`chat` はCPU、`sincro` はGPU）や `cpu-chat`（`chat` のみCPU）と使い分ける。
 
+GPU認識器の待機中VRAM消費を抑えるため、`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS`（CLI `--idle-offload-seconds`、非負整数、既定 `300` 秒、`0` で無効）でアイドル時のCPU退避を制御する。起動完了または最後の認識完了から設定秒数のあいだ実行中・待機中の要求がない場合だけ、共有の単一推論スレッド上でモデル重みを精度を維持したままホストメモリ（CPU RAM）へ移し `torch.cuda.empty_cache()` を実行する。退避中も `/api/v1/SpeechRecognizer/statuses` はHTTP 200を返し続け、Consul登録を維持する。次のGPU認識要求が到着すると推論前に元の精度・デバイス配置（`preprocessor` はFP32、Parakeet未使用CTCはCPU維持）でCUDAへ自動復帰させ、退避・復帰の所要時間を本文・音声を含まない `recognizer_model_offload` イベントで記録する。なお、PyTorchプロセスのCUDAコンテキスト自体（数百MiB）は残存し、ホストRAMへモデル重み分（BF16のParakeetで約1.2 GiB）を保持するトレードオフがあるため、ホストRAMが厳しい環境や初回復帰遅延を避けたい環境では `0` を指定して常駐維持する。
+
 ## 差分音声の受信
 
 Goは接続あたり未応答要求を1件とし、応答待ちの間の同一発話の未送信PCMだけを順序どおり結合する。結合要求は末尾の通番・確定状態・`start_at`を持ち、送信済み音声を再送しない。Recognizerは通番の連続性を要求せず、受けた差分を発話ごとに累積するため、従来の個別差分と結合差分の両方を処理できる。確定時の累積PCMと補正条件は同じである。

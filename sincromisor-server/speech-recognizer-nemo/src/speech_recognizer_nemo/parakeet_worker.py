@@ -55,10 +55,13 @@ class ParakeetDecoder(NemoDecoder):
         ).eval()
         self.model = model
         self.precision = validated_precision
+        self.offload_ctc = True
+        self.cuda_device = torch.device("cuda:0")
+        self._offloaded_to_cpu = False
         apply_decoder_precision(
             model,
             validated_precision,
-            device=torch.device("cuda:0"),
+            device=self.cuda_device,
             offload_ctc=True,
         )
         if (

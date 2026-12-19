@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 6 件 / blocked 3 件）
+## 進行中タスク（open 5 件 / blocked 3 件）
 
-### open（未完） — 6 件
+### open（未完） — 5 件
 
 | カテゴリ                                            | タスク                                                                                                                                     | タイトル                                                                   | 依存状況                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------- |
 | [backend](./backend/index.md)                       | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                     | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
 | [backend](./backend/index.md)                       | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                     | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [backend](./backend/index.md)                       | [task-261220051201-recognizer-nemo-idle-cpu-offload](./backend/task-261220051201-recognizer-nemo-idle-cpu-offload/task.md)                 | GPU音声認識のアイドル時CPU退避で待機中VRAM消費を抑える                     | 解決済み（着手可）                                        |
 | [backend](./backend/index.md)                       | [task-261220055522-recognizer-parakeet-torchao-quantization](./backend/task-261220055522-recognizer-parakeet-torchao-quantization/task.md) | Parakeetのtorchao重み量子化を比較評価し省VRAM精度オプションを組み込む      | 解決済み（着手可）                                        |
 | [infrastructure](./infrastructure/index.md)         | [task-261220055543-gemma-chat-shared-llama-server](./infrastructure/task-261220055543-gemma-chat-shared-llama-server/task.md)              | gemma-chatとchatのllama-server共有構成を導入しGemma二重常駐を解消する      | 解決済み（着手可）                                        |
 | [realtime-translate](./realtime-translate/index.md) | [task-261220055500-speech-translator-idle-cpu-offload](./realtime-translate/task-261220055500-speech-translator-idle-cpu-offload/task.md)  | speech-translatorのアイドル時CPU退避で待機中VRAM消費を抑える               | なし（着手可）                                            |
@@ -29,7 +28,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 4    | 0      | 59   | 63   |
+| [backend](./backend/index.md)                                               | 3    | 0      | 60   | 63   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |

@@ -153,6 +153,12 @@ class SpeechRecognizerNemoProcess:
                 secret_key=self.__args.s3_secret_key,
             )
 
+        def offload_idle_worker(worker: RecognitionModel) -> None:
+            """無通信が続いた共有GPUモデルを単一推論スレッド上でCPUへ退避する。"""
+            offload = getattr(worker, "offload_to_cpu", None)
+            if callable(offload):
+                offload()
+
         storage = RecognitionStorage(
             RecognitionStorageWriter(self.__args.voice_log_dir, create_s3)
         )
@@ -160,6 +166,8 @@ class SpeechRecognizerNemoProcess:
             speech_recognizer = RecognizerExecution(
                 partial(create_worker, self.__args),
                 storage=storage,
+                idle_timeout_seconds=self.__args.idle_offload_seconds,
+                on_idle=offload_idle_worker,
             )
         except BaseException:
             storage.close()

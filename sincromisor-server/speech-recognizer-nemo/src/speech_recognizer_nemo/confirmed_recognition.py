@@ -86,6 +86,71 @@ class ConfirmedRecognitionWorker:
     def close(self) -> None:
         """共有モデルの解放は実行器の終了に委ねる。"""
 
+    def offload_to_cpu(self) -> bool:
+        """アイドル時に共有GPUモデルをCPUへ退避し、所要時間を構造化ログへ記録する。"""
+        offload = getattr(self.s2t, "offload_to_cpu", None)
+        if offload is None:
+            return False
+        started = perf_counter()
+        try:
+            offloaded = bool(offload())
+        except Exception:
+            self.logger.warning(
+                {
+                    "event": "recognizer_model_offload",
+                    "action": "offload_to_cpu",
+                    "precision": getattr(self.s2t, "precision", "unknown"),
+                    "duration_ms": (perf_counter() - started) * 1000,
+                    "outcome": "failed",
+                },
+                exc_info=True,
+            )
+            raise
+        if offloaded:
+            self.logger.info(
+                {
+                    "event": "recognizer_model_offload",
+                    "action": "offload_to_cpu",
+                    "precision": getattr(self.s2t, "precision", "unknown"),
+                    "duration_ms": (perf_counter() - started) * 1000,
+                    "outcome": "success",
+                }
+            )
+        return offloaded
+
+    def _ensure_model_on_cuda(self) -> bool:
+        """CPU退避中のモデルを推論前にCUDAへ復帰し、所要時間を構造化ログへ記録する。"""
+        ensure = getattr(self.s2t, "ensure_on_cuda", None)
+        if ensure is None:
+            return False
+        started = perf_counter()
+        try:
+            restored = bool(ensure())
+        except BaseException as error:
+            clear_frames(error.__traceback__)
+            self.logger.warning(
+                {
+                    "event": "recognizer_model_offload",
+                    "action": "restore_to_cuda",
+                    "precision": getattr(self.s2t, "precision", "unknown"),
+                    "duration_ms": (perf_counter() - started) * 1000,
+                    "outcome": "failed",
+                },
+                exc_info=True,
+            )
+            raise
+        if restored:
+            self.logger.info(
+                {
+                    "event": "recognizer_model_offload",
+                    "action": "restore_to_cuda",
+                    "precision": getattr(self.s2t, "precision", "unknown"),
+                    "duration_ms": (perf_counter() - started) * 1000,
+                    "outcome": "success",
+                }
+            )
+        return restored
+
     def _recognize(
         self,
         spe_result: SpeechExtractorResult,
@@ -96,6 +161,7 @@ class ConfirmedRecognitionWorker:
         encoded: EncodedAudio | None = None
         redecode_tracker = _RedecodeTracker()
         try:
+            self._ensure_model_on_cuda()
             encoded = self.s2t.encode(spe_result.voice)
             raw_result = self.s2t.decode_with_score(encoded)
             sr_result = SpeechRecognizerResult(

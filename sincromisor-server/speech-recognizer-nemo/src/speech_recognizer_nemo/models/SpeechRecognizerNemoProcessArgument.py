@@ -18,6 +18,7 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
     precision: RecognizerPrecision = "bf16"
     partial_mode: RecognizerPartialMode = "throttled"
     partial_min_interval_ms: int = Field(default=600, gt=0)
+    idle_offload_seconds: int = Field(default=300, ge=0)
     cpu_model_dir: str = "/opt/sincromisor/models/kodama"
     host: str
 
@@ -30,6 +31,16 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
         if isinstance(value, str) and value.isdigit():
             return int(value)
         raise ValueError("partial_min_interval_ms must be a positive integer")
+
+    @field_validator("idle_offload_seconds", mode="before")
+    @classmethod
+    def _validate_idle_offload_seconds(cls, value: object) -> int:
+        """アイドル退避秒数に真偽値・小数・負数が混ざるのを防ぎ、非負整数だけを許す。"""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+        raise ValueError("idle_offload_seconds must be a non-negative integer")
 
     port: int
     public_bind_host: str
@@ -78,6 +89,14 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             env_name="SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS",
             default=600,
             help="throttled時のGPU暫定推論の最小間隔（ms、正の整数、既定: 600）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--idle-offload-seconds",
+            env_name="SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS",
+            default=300,
+            help="無通信時にGPUモデルをCPUへ退避するまでの秒数（0で無効、非負整数、既定: 300）",
         )
 
         cls.add_argument(

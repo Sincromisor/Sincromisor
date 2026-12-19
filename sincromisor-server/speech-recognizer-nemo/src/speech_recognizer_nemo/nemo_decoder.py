@@ -1,9 +1,11 @@
 """GPU認識器が要求内で使う符号化結果、推論精度、一時的なビーム探索の設定を管理する。"""
 
 import gc
+import logging
 from abc import ABC, abstractmethod
 from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+from traceback import clear_frames
 
 import numpy as np
 import torch
@@ -58,6 +60,7 @@ def apply_decoder_precision(
     *,
     device: torch.device,
     offload_ctc: bool = False,
+    clear_cache: bool = True,
 ) -> None:
     """NeMoモデルを必要な精度とデバイスへ配置し、初期化時の余剰キャッシュを回収する。
 
@@ -89,7 +92,7 @@ def apply_decoder_precision(
     else:
         model.to(device=device, dtype=target_dtype)
 
-    if device.type == "cuda" and torch.cuda.is_available():
+    if clear_cache and device.type == "cuda" and torch.cuda.is_available():
         gc.collect()
         torch.cuda.empty_cache()
 
@@ -100,6 +103,108 @@ class NemoDecoder(ABC):
     model: EncDecRNNTModel
     default_decoding_config: DictConfig
     precision: RecognizerPrecision = "fp32"
+    offload_ctc: bool = False
+    cuda_device: torch.device | None = None
+    _offloaded_to_cpu: bool = False
+
+    @property
+    def is_offloaded_to_cpu(self) -> bool:
+        """モデル重みが現在CPUへ退避中かどうかを返す。"""
+        return self._offloaded_to_cpu
+
+    def offload_to_cpu(self) -> bool:
+        """CUDA上のモデル重みを精度を維持したままCPUへ退避し、VRAMキャッシュを解放する。
+
+        BF16重みをそのままCPUへ移すことでホストRAM消費も抑え、復帰時の再変換コストを避ける。
+        転送開始時点で退避状態へ倒すことで、途中失敗しても次回要求の ensure_on_cuda() が
+        全サブモジュールを整合したCUDA配置へ修復できるようにする。
+        既にCPU退避済み、またはCPU専用ロード時は何もせず False を返す。
+        """
+        if self.cuda_device is None or self._offloaded_to_cpu:
+            return False
+        if self._inference_device().type != "cuda":
+            self._offloaded_to_cpu = True
+            return False
+        # 転送開始時点で要復帰状態にし、途中失敗後のデバイス不一致放置を防ぐ。
+        self._offloaded_to_cpu = True
+        try:
+            children = list(self.model.named_children())
+            if children:
+                for _name, child in children:
+                    child.to(device=torch.device("cpu"))
+            else:
+                self.model.to(device=torch.device("cpu"))
+        except BaseException as error:
+            clear_frames(error.__traceback__)
+            raise
+        finally:
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        return True
+
+    def ensure_on_cuda(self) -> bool:
+        """CPUへ退避中のモデルを元の精度・デバイス配置でCUDAへ復帰させる。
+
+        復帰途中で失敗した場合は例外トレースバックの参照を解放したうえで、
+        残存GPU重みを各サブモジュール単位で可能な限りCPUへ戻しキャッシュを解放する。
+        """
+        if self.cuda_device is None or not self._offloaded_to_cpu:
+            return False
+        try:
+            # 復帰遅延を抑えるため、復帰直後の empty_cache はスキップする。
+            apply_decoder_precision(
+                self.model,
+                self.precision,
+                device=self.cuda_device,
+                offload_ctc=self.offload_ctc,
+                clear_cache=False,
+            )
+            # 復号器がデバイス依存状態（CUDA Graph等）を保持していても復帰後に再構築する。
+            default_decoding = getattr(self, "default_decoding_config", None)
+            change_decoding = getattr(self.model, "change_decoding_strategy", None)
+            if default_decoding is not None and callable(change_decoding):
+                change_decoding(OmegaConf.create(default_decoding), verbose=False)
+            self._offloaded_to_cpu = False
+            return True
+        except BaseException as error:
+            # 失敗したフレームがGPUテンソルを握り続けないよう先に参照を解放する。
+            clear_frames(error.__traceback__)
+            self._rollback_to_cpu_best_effort()
+            self._offloaded_to_cpu = True
+            raise
+
+    def _rollback_to_cpu_best_effort(self) -> None:
+        """CUDA復帰失敗時に、一部モジュールが失敗しても残りのCPU回収とキャッシュ解放を継続する。"""
+        logger = logging.getLogger(__name__)
+        children = list(self.model.named_children())
+        if children:
+            for name, child in children:
+                try:
+                    child.to(device=torch.device("cpu"))
+                except Exception:
+                    logger.warning(
+                        "Failed to roll back submodule %s to CPU after CUDA restore failure.",
+                        name,
+                        exc_info=True,
+                    )
+        else:
+            try:
+                self.model.to(device=torch.device("cpu"))
+            except Exception:
+                logger.warning(
+                    "Failed to roll back model to CPU after CUDA restore failure.",
+                    exc_info=True,
+                )
+        gc.collect()
+        try:
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            logger.warning(
+                "Failed to clear CUDA cache after restore rollback.",
+                exc_info=True,
+            )
 
     @abstractmethod
     def encode(self, audio: np.ndarray) -> EncodedAudio:
