@@ -37,7 +37,7 @@
 
 ### 本番エンジン（`livoice`）とモデル配布条件
 
-- **採用実装**: 公式リポジトリ [Tencent/LIVoice-Simul](https://github.com/Tencent/LIVoice-Simul) の固定コミット `3744e42bc8dee275a18905ac76632b5a3c290d4e` から推論に必要な最小範囲を隔離配置し、公式の `LICENSE` および `THIRD_PARTY_LICENSES.md`（CosyVoice / Matcha-TTS を含む）を保持する。パッケージ配置に合わせて上流の実行時 `sys.path` 変更を除去し、CosyVoice / Matcha-TTS も同梱パッケージとして導入する。
+- **採用実装**: 公式リポジトリ [Tencent/LIVoice-Simul](https://github.com/Tencent/LIVoice-Simul) の固定コミット `3744e42bc8dee275a18905ac76632b5a3c290d4e` から推論に必要な最小範囲を隔離配置し、公式の `LICENSE` および `THIRD_PARTY_LICENSES.md`（CosyVoice / Matcha-TTS を含む）を保持する。パッケージ配置に合わせて上流の実行時 `sys.path` 変更を除去し、CosyVoice / Matcha-TTS も同梱パッケージとして導入する。また、`transformers 5.x` の版差による `Qwen3Model` / `Qwen3NextAttention` のキャッシュ引数名（`cache` / `past_key_values`）の違いを初期化時のシグネチャ判定で吸収する。
 - **採用モデル**: Hugging Face [tencent/LIVoice-Simul-4B](https://huggingface.co/tencent/LIVoice-Simul-4B) の固定リビジョン `a132ea1882f9787da1471b8dc01e9df801d59fed` を使用する。
 - **利用条件と配置方針**:
     - 推論コードは Apache-2.0、CosyVoice は Apache-2.0、Matcha-TTS は MIT。モデル重みはモデルカードの利用条件に従う。

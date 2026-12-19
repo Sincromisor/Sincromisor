@@ -4,7 +4,7 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 2 件 / blocked 4 件）
+## 進行中タスク（open 2 件 / blocked 3 件）
 
 ### open（未完） — 2 件
 
@@ -13,14 +13,13 @@
 | [backend](./backend/index.md) | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
 | [backend](./backend/index.md) | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
 
-### blocked（停止中） — 4 件
+### blocked（停止中） — 3 件
 
-| カテゴリ                                                      | タスク                                                                                                                                                                 | タイトル                                                                                     | 停止理由・依存                                                                                                                                                          |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [character-sincro-motion](./character-sincro-motion/index.md) | [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./character-sincro-motion/task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得                                                   | M1 MacBook Air実機の内蔵カメラによる120秒収録環境待ち                                                                                                                   |
-| [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する                                        | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち                                                                                                            |
-| [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する                                                     | 利用許可済みの日本語実音声録音と事前注釈の準備待ち                                                                                                                      |
-| [realtime-translate](./realtime-translate/index.md)           | [task-261219230441-translate-e2e-verification](./realtime-translate/task-261219230441-translate-e2e-verification/task.md)                                              | translate モードの結合検証（疑似エンジンおよび実モデルによる翻訳・声色・テロップ・口形確認） | gatedモデル tencent/LIVoice-Simul-4B（a132ea188）が volumes/translator-models に未配置のためCUDA実機疎通待ち（疑似エンジンE2E・Chromium無音修正・README同期は完了済み） |
+| カテゴリ                                                      | タスク                                                                                                                                                                 | タイトル                                              | 停止理由・依存                                               |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
+| [character-sincro-motion](./character-sincro-motion/index.md) | [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./character-sincro-motion/task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得            | M1 MacBook Air実機の内蔵カメラによる120秒収録環境待ち        |
+| [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
+| [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 891 件）
 
@@ -46,7 +45,7 @@
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
-| [realtime-translate](./realtime-translate/index.md)                         | 0    | 1      | 8    | 9    |
+| [realtime-translate](./realtime-translate/index.md)                         | 0    | 0      | 9    | 9    |
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |

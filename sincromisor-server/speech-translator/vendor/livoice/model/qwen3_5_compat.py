@@ -31,6 +31,7 @@ transformers 主版本号的常量；若环境装有 `fla` / `causal-conv1d`，�
 对应加速核，否则回退到纯 torch 实现（功能等价，更慢）。
 """
 import importlib
+import inspect
 
 import torch
 import torch.nn.functional as F
@@ -236,6 +237,14 @@ class Qwen3_5CompatDecoderLayer(GradientCheckpointingLayer):   # pylint: disable
             self.linear_attn = Qwen3_5GatedDeltaNet(config, layer_idx)
         else:
             self.self_attn = _qn.Qwen3NextAttention(config, layer_idx)
+            # transformers 5.x の版によって forward のキャッシュ引数名が cache / past_key_values の
+            # どちらにもなり得るため、初期化時に実シグネチャから 1 回だけ判定する。
+            self._cache_kw = (
+                'cache'
+                if _TRANSFORMERS_MAJOR >= 5
+                and 'cache' in inspect.signature(self.self_attn.forward).parameters
+                else 'past_key_values'
+            )
         self.mlp = _qn.Qwen3NextMLP(config, intermediate_size=config.intermediate_size)
         self.input_layernorm = _qn.Qwen3NextRMSNorm(config.hidden_size, eps=config.rms_norm_eps)
         self.post_attention_layernorm = _qn.Qwen3NextRMSNorm(config.hidden_size, eps=config.rms_norm_eps)
@@ -249,9 +258,9 @@ class Qwen3_5CompatDecoderLayer(GradientCheckpointingLayer):   # pylint: disable
         if self.layer_type == 'linear_attention':
             hidden_states = self.linear_attn(hidden_states, attention_mask=linear_attn_mask, cache=past_key_values)
         else:
-            cache_kw = {'cache': past_key_values} if _TRANSFORMERS_MAJOR >= 5 else {'past_key_values': past_key_values}
             hidden_states, _ = self.self_attn(hidden_states=hidden_states, attention_mask=attention_mask,
-                                              position_embeddings=position_embeddings, **cache_kw, **kwargs)
+                                              position_embeddings=position_embeddings,
+                                              **{self._cache_kw: past_key_values}, **kwargs)
         hidden_states = residual + hidden_states
         residual = hidden_states
         hidden_states = residual + self.mlp(self.post_attention_layernorm(hidden_states))

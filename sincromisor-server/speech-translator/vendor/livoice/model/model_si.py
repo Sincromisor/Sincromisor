@@ -188,6 +188,13 @@ class TalkerDecodeGraph:
         self.graph, self.out, self.pos = None, None, 0
         self.on_advance = None
         self.visible_start = torch.zeros((), dtype=torch.long, device=weight.device)
+        # transformers 5.x の版によって forward のキャッシュ引数名が cache / past_key_values の
+        # どちらにもなり得るため、初期化時に実シグネチャから 1 回だけ判定する。
+        self._cache_kw = (
+            'cache'
+            if 'cache' in inspect.signature(self.decoder.forward).parameters
+            else 'past_key_values'
+        )
 
     def reset(self):
         with torch.inference_mode():           # 缓存张量是在 inference_mode 里懒建的，原地清零也要在里面
@@ -216,7 +223,7 @@ class TalkerDecodeGraph:
 
         if _TRANSFORMERS_MAJOR >= 5:
             self.cache.write_slots = write_slots
-            return self.decoder(inputs_embeds=x, cache=self.cache, use_cache=True,
+            return self.decoder(inputs_embeds=x, **{self._cache_kw: self.cache}, use_cache=True,
                                 attention_mask=mask, position_ids=cache_position[None]).last_hidden_state
         return self.decoder(inputs_embeds=x, past_key_values=self.cache, use_cache=True,
                             attention_mask=mask, position_ids=cache_position[None],
