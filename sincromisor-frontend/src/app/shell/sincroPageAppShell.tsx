@@ -18,6 +18,7 @@ import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnoun
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
 import { useSystemIconUrl } from "../../features/conversation/chat/react/useChatSnapshot";
+import { TranslateStatus } from "../../features/conversation/talk/translateStatus";
 import { SincroTelopView } from "../../features/conversation/telop/react/sincroTelopView";
 import { DebugConsole } from "../../features/debug/react/debugConsole";
 import { RightToolMenu } from "../../features/debug/react/rightToolMenu";
@@ -134,6 +135,7 @@ function SincroShellHeader() {
                     </div>
                 )}
                 <div id="sincroHeaderBox__toolChrome">
+                    <TranslateStatus />
                     <div id="sincroDebugMenuRoot">
                         <RightToolMenu />
                     </div>

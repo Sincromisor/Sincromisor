@@ -44,6 +44,7 @@ export type SincroAppControllerRuntimeBundle = {
 export function createSincroAppRuntimeBundle(params: {
     emitEvent: (event: SincroAppEvent) => void;
     stopRTC: () => void;
+    endExperience: () => void;
     calibrationController: InitialSincroCalibrationController;
     state: SincroAppStateBridge;
 }): SincroAppControllerRuntimeBundle {
@@ -51,6 +52,7 @@ export function createSincroAppRuntimeBundle(params: {
     const poseSettings = new SincroPoseSettingsModel();
     const coreController = new SincroController({
         emitEvent: params.emitEvent,
+        endExperience: params.endExperience,
         settingsModel,
         calibrationController: params.calibrationController,
     });
@@ -135,7 +137,10 @@ export function createSincroAppRuntimeBundle(params: {
             },
             subscribe: (listener) => poseSettings.subscribe(listener),
         },
-        rtcBridge: { stop: params.stopRTC },
+        rtcBridge: {
+            stop: params.stopRTC,
+            finishTranslation: () => coreController.finishTranslation(),
+        },
         stateBridge: params.state,
     };
 }

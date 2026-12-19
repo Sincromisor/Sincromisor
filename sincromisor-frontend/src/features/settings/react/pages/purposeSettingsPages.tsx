@@ -28,6 +28,7 @@ import {
     TitleTextField,
     VideoInputDeviceField,
 } from "../fields/settingsFields";
+import { TranslateSettingsFields } from "../fields/translateSettingsFields";
 import { WindowEnvironmentFields } from "../fields/windowEnvironmentFields";
 import { SettingsButton, SettingsHint, SettingsSelect } from "../primitives/settingsPrimitives";
 import { useSettingsDeviceRefresh } from "../sections/settingsDeviceRefresh";
@@ -152,11 +153,16 @@ function ConversationSceneField({ state }: { state: PurposeSettingsState }) {
 /** 内部のchat/sincro値を保ったまま、利用者向けの体験名と説明を表示する。 */
 export function ExperienceSettingsFields({ state }: { state: PurposeSettingsState }) {
     return (
-        <TalkModeField
-            settings={state.settings}
-            uiState={state.settingsUiState}
-            onTalkModeChange={state.changeTalkMode}
-        />
+        <>
+            <TalkModeField
+                settings={state.settings}
+                uiState={state.settingsUiState}
+                onTalkModeChange={state.changeTalkMode}
+            />
+            {state.settings.talkMode === "translate" && (
+                <TranslateSettingsFields settings={state.settings} apply={state.applySettings} />
+            )}
+        </>
     );
 }
 

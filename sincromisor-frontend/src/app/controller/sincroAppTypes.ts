@@ -9,6 +9,10 @@ import type { DialogPopEvent } from "../../features/dialog/model/popMessageServi
 import type { CameraQualityScore } from "../../features/gaze/trackingRuntime/cameraQualityScore";
 import type { MediaUsageState } from "../../features/media/userMedia/userMediaAcquisition";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
+import type {
+    TranslateDirection,
+    TranslateVoicePreset,
+} from "../../features/translate/translateTypes";
 import type { AppSettingsUiHints, AppSettingsUiState } from "../settings/sincroAppSettingsPolicy";
 import type { SincroAudioInputState } from "./sincroAudioInputState";
 import type { SincroRtcStartState } from "./sincroRtcSessionController";
@@ -38,6 +42,10 @@ export type SincroAppStartHooks = {
 export type SincroAppSettingsSnapshot = WindowSettings & {
     titleText: string;
     talkMode: string;
+    /** 翻訳接続の入出力言語。次回接続時のOfferへ反映する。 */
+    translateDirection: TranslateDirection;
+    /** 声色見本の選択。見本音声自体は専用保存領域に保持する。 */
+    translateVoicePreset: TranslateVoicePreset;
     audioInputDeviceId: string | undefined;
     videoInputDeviceId: string | undefined;
     enableCharacter: boolean;

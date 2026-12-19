@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
     createDefaultSincroAppSettingsSnapshot,
     createDefaultSincroAppSettingsUiState,
 } from "../../../../../app/settings/sincroAppSettingsDefaults";
+import { rtcConfigManager } from "../../../../rtc/sincroRtcConfigManager";
 import { TalkModeField } from "../textSettingsFields";
 
 it("体験の選択欄は音声診断だけに固有情報を関連付ける", () => {
@@ -24,5 +25,24 @@ it("体験の選択欄は音声診断だけに固有情報を関連付ける", (
         expect(html).toContain("<summary>音声診断");
         if (talkMode === "echo") expect(html).toContain("自動ミュート無効");
         if (talkMode === "playback") expect(html).toContain("VOICEVOX:ずんだもん");
+    }
+});
+
+it("未提供の翻訳を選択済みでも理由を表示して他の体験へ変更できる", () => {
+    const modes = vi.spyOn(rtcConfigManager, "getModes").mockReturnValue(["chat"]);
+    try {
+        const html = renderToStaticMarkup(
+            <TalkModeField
+                settings={{ ...createDefaultSincroAppSettingsSnapshot(), talkMode: "translate" }}
+                uiState={createDefaultSincroAppSettingsUiState()}
+                onTalkModeChange={() => {}}
+            />,
+        );
+        expect(html).toContain("この配置では「リアルタイム音声翻訳」を利用できません。");
+        expect(html).toMatch(
+            /<input[^>]*disabled[^>]*value="translate"|<input[^>]*value="translate"[^>]*disabled/,
+        );
+    } finally {
+        modes.mockRestore();
     }
 });

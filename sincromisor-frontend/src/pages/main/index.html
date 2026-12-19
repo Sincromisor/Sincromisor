@@ -46,6 +46,12 @@
                                 <span><strong>キャラクターになる</strong></span>
                                 <span class="radio-mark" aria-hidden="true"></span>
                             </label>
+                            <label class="mode-choice">
+                                <input type="radio" name="talkMode" value="translate" />
+                                <span class="mode-icon" aria-hidden="true">↔</span>
+                                <span><strong>リアルタイム音声翻訳</strong></span>
+                                <span class="radio-mark" aria-hidden="true"></span>
+                            </label>
                             <details class="mode-diagnostics">
                                 <summary>音声診断<span></span></summary>
                                 <label class="mode-choice">
@@ -75,7 +81,7 @@
                     </div>
                     <div class="message-card" aria-live="polite" aria-atomic="true">
                         <span class="message-avatar" aria-hidden="true">✳</span>
-                        <div><p class="chat-copy">おかえり。今日はどんな一日だった？</p><p class="sincro-copy">今度は、わたしがあなたの声になるね。</p></div>
+                        <div><p class="chat-copy">おかえり。今日はどんな一日だった？</p><p class="sincro-copy">今度は、わたしがあなたの声になるね。</p><p class="translate-copy">Hello! How are you today?</p></div>
                     </div>
                     <div class="voice-card" aria-hidden="true"><span class="voice-symbol">♩</span><span class="waveform"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
                     <span class="visual-spark" aria-hidden="true">✳</span>
@@ -93,6 +99,7 @@
                 <div class="experience-grid">
                     <article class="experience-card talk-card"><div class="chat-art" aria-hidden="true"><span>ねえ、ちょっと聞いて。</span><span>うん、聞かせて。<b>✳</b></span></div><h3>いつもの話が、特別になる。</h3><p>うれしかったこと、ふと思いついたこと。<br />好きなキャラクターと、声で気ままにおしゃべり。</p><a class="text-link" href="#main" data-choose="chat">キャラクターと話す <span aria-hidden="true">↗</span></a></article>
                     <article class="experience-card become-card"><div class="sync-art" aria-hidden="true"><span class="human-outline">☺</span><span class="sync-connection">↔</span><span class="avatar-crop"></span></div><h3>「なりたい」を、日常に。</h3><p>あなたの声と動きが、キャラクターの表現に。<br />お気に入りの姿で、もうひとつの自分を楽しもう。</p><button class="text-link" type="button" data-choose="sincro">キャラクターになる <span aria-hidden="true">↗</span></button></article>
+                    <article class="experience-card"><h3>リアルタイム音声翻訳</h3><p>話した言葉を翻訳し、キャラクターの声とテロップで届けます。</p><a class="text-link" href="/simple-vrm/?talkMode=translate">リアルタイム音声翻訳 <span aria-hidden="true">↗</span></a></article>
                 </div>
             </section>
 

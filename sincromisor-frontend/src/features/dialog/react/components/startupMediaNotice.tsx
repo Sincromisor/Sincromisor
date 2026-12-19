@@ -11,9 +11,11 @@ export function StartupMediaNotice({ settings }: { settings: SincroAppSettingsSn
             </p>
             <ul>
                 <li>
-                    {recognizesSpeech
-                        ? "音声を認識・応答・音声合成に使います。認識音声と認識結果を接続先に保存します。"
-                        : "音声診断は認識・応答生成を使いません。折り返しでは送った入力を返し、サンプル再生では入力を再生に使いません。"}
+                    {settings.talkMode === "translate"
+                        ? "音声を翻訳に使います。自分の声以外は声色見本（先頭10秒以内）も送信します。誤訳が生じる場合があります。"
+                        : recognizesSpeech
+                          ? "音声を認識・応答・音声合成に使います。認識音声と認識結果を接続先に保存します。"
+                          : "音声診断は認識・応答生成を使いません。折り返しでは送った入力を返し、サンプル再生では入力を再生に使いません。"}
                     {settings.talkMode === "chat" ? "会話履歴もサーバーに保存します。" : ""}
                 </li>
                 <li>

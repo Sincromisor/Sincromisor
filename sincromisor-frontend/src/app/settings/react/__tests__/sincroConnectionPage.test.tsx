@@ -47,6 +47,7 @@ it("未提供モードでは再試行を無効にし、提供対象を選び直�
                     panelState={{ ...props, settings: { ...defaultSincroPanelSettings, talkMode } }}
                 />,
             );
+        expect(render("translate")).toMatch(/<button[^>]*disabled[^>]*>接続を再試行<\/button>/);
         expect(render("sincro")).toMatch(/<button[^>]*disabled[^>]*>接続を再試行<\/button>/);
         expect(render("chat")).toMatch(/<button(?![^>]*disabled)[^>]*>接続を再試行<\/button>/);
     } finally {

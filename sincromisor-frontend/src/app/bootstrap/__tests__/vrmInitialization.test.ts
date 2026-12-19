@@ -30,6 +30,7 @@ vi.mock("../../../features/dialog/model/dialogNotificationService", () => ({
 vi.mock("../../controller/sincroController", () => ({
     SincroController: class {
         restoreAudioTuning() {}
+        prepareTranslation() {}
         releaseTrackingSubscriptions() {}
         start() {
             coreStart();
@@ -81,6 +82,7 @@ it("実際の3ページ入口で設定確定後に手動・OBS開始し、再開
             "simple",
             "simple-chat",
             "simple-echo",
+            "simple-translate",
             "simple-invalid",
             "360",
             "lookingGlass",
@@ -103,7 +105,7 @@ it("実際の3ページ入口で設定確定後に手動・OBS開始し、再開
                     }),
                 },
                 location: {
-                    search: `?talkMode=${page === "simple-echo" ? "echo" : page === "simple-chat" ? "chat" : page === "simple-invalid" ? "invalid" : "sincro"}`,
+                    search: `?talkMode=${page === "simple-translate" ? "translate" : page === "simple-echo" ? "echo" : page === "simple-chat" ? "chat" : page === "simple-invalid" ? "invalid" : "sincro"}`,
                 },
                 ...(obs ? { obsstudio: {} } : {}),
             });
@@ -147,9 +149,11 @@ it("実際の3ページ入口で設定確定後に手動・OBS開始し、再開
                               talkMode:
                                   page === "simple-echo"
                                       ? "echo"
-                                      : page === "simple-chat"
-                                        ? "chat"
-                                        : "sincro",
+                                      : page === "simple-translate"
+                                        ? "translate"
+                                        : page === "simple-chat"
+                                          ? "chat"
+                                          : "sincro",
                           }
                         : {}),
                 });

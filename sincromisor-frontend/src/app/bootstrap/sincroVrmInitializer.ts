@@ -11,6 +11,7 @@ import { UserMediaManager } from "../../features/media/userMedia/userMediaManage
 import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
 import { rtcConfigManager } from "../../features/rtc/sincroRtcConfigManager";
 import { SincroAppController, type SincroAppSettingsSnapshot } from "../controller";
+import { assertCustomVoiceAvailable } from "../controller/translateSession";
 import type { SincroSettingsPage } from "../settings/sincroAppSettingsPersistence";
 import { applySincroSceneRuntimeSettings } from "./sincroVrmSceneSettingsSync";
 import { SincroVrmThumbnailController } from "./sincroVrmThumbnailController";
@@ -148,7 +149,8 @@ export class SincroVRMInitializer {
             );
             if (reason) throw new Error(reason);
         }
-        if (!this.appController.dialog.isCharacterEnabled()) return;
+        await assertCustomVoiceAvailable(this.appController.getSettingsSnapshot());
+        if (signal.aborted || !this.appController.dialog.isCharacterEnabled()) return;
         const url = this.appController.dialog.getSelectedVrmUrl();
         this.appController.dialog.setVrmModelStatus("選択したモデルを読み込んでいます");
         if (signal.aborted) return;

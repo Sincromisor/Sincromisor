@@ -53,6 +53,8 @@ export type SincroAppDebugBridge = {
 
 /** アプリが管理する状態遷移を経由してRTCを停止する窓口。 */
 export type SincroAppRtcBridge = {
+    /** 残りの翻訳を受け取ってから終了する。 */
+    finishTranslation: () => void;
     stop: () => void;
 };
 

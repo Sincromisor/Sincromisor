@@ -129,6 +129,9 @@ export class SincroAppController {
         const runtime = createSincroAppRuntimeBundle({
             emitEvent: (event) => this.emitEvent(event),
             stopRTC: () => this.stopRTC(),
+            endExperience: () => {
+                if (!this.released) this.endExperience();
+            },
             calibrationController: this.calibration.controller,
             state: {
                 getSettingsSnapshot: () => this.getSettingsSnapshot(),

@@ -3,14 +3,17 @@ import { AudioLipSyncController } from "../../features/audio/audioLipSync/audioL
 import { attachRemoteAudioLipSync } from "../../features/audio/audioLipSync/remoteAudioLipSyncAdapter";
 import type { TalkManager } from "../../features/conversation/talk/talkManager";
 import type { DebugConsoleManager } from "../../features/debug/model/debugConsoleManager";
-import { unavailableTalkModeReason } from "../../features/rtc/rtcBoundarySchema";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import { RTCTalkClient } from "../../features/rtc/rtcTalkClient";
 import type {
     SincroRTCConfig,
     SincroRTCConfigManager,
 } from "../../features/rtc/sincroRtcConfigManager";
+import type { TranslateOfferSettings } from "../../features/translate/translateTypes";
 import { frontendLogger } from "../../shared/logging/appLogger";
+import { prepareRtcConnection, RtcPreparationError } from "./rtcConnectionPreparation";
+import type { SincroAppSettingsSnapshot } from "./sincroAppTypes";
+import { TranslateSession } from "./translateSession";
 
 /** RTCクライアント生成前の開始状態。PeerConnectionの通信状態からは判定できない。 */
 export type SincroRtcStartState =
@@ -32,6 +35,7 @@ export class SincroRtcSessionController {
     private rtcc?: RTCTalkClient;
     private audioLipSync?: AudioLipSyncController;
     private generation = 0;
+    private readonly translation = new TranslateSession();
     /** 設定待機中・設定失敗後に保持する、音声入力側の送信用トラックへの参照。 */
     private pendingAudioTrack?: MediaStreamTrack;
     private startState: SincroRtcStartState = { status: "idle" };
@@ -47,6 +51,11 @@ export class SincroRtcSessionController {
         >,
         rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">,
         private readonly onStartState: (state: SincroRtcStartState) => void = () => {},
+        private readonly getSettings: () => Pick<
+            SincroAppSettingsSnapshot,
+            "translateDirection" | "translateVoicePreset"
+        > = () => ({ translateDirection: "ja2en", translateVoicePreset: "self" }),
+        private readonly endTranslation: () => void = () => {},
     ) {
         this.debugConsoleManager = debugConsoleManager;
         this.talkManager = talkManager;
@@ -54,44 +63,55 @@ export class SincroRtcSessionController {
         this.characterBehaviorState = CharacterBehaviorState.getManager();
     }
 
+    /** 利用者操作中に音声コンテキストを準備する。 */
+    prepareTranslation(signal?: AbortSignal): void {
+        this.audioLipSync ??= new AudioLipSyncController();
+        const controller = this.audioLipSync;
+        signal?.addEventListener(
+            "abort",
+            () => {
+                if (this.audioLipSync === controller) this.releaseAudioLipSync();
+            },
+            { once: true },
+        );
+        this.characterBehaviorState.setAudioLipSyncReader(() => controller.readFrame());
+        void controller.prepare();
+    }
+
+    /** 残りの訳文を受け取る終了要求を送信する。 */
+    finishTranslation(): void {
+        this.translation.finish();
+    }
+
     /** 設定取得と音声入力の準備を合わせ、停止済みの開始要求は接続を生成せず破棄する。 */
     async start(audioTrack: MediaStreamTrack, talkMode: string): Promise<void> {
         const generation = ++this.generation;
         this.rtcc?.stop();
         this.rtcc = undefined;
-        this.releaseAudioLipSync();
-        if (talkMode === "translate") {
-            const controller = new AudioLipSyncController();
-            this.audioLipSync = controller;
-            this.characterBehaviorState.setAudioLipSyncReader(() => controller.readFrame());
-            void controller.prepare();
-        }
+        this.translation.clear();
+        if (talkMode === "translate") this.prepareTranslation();
+        else this.releaseAudioLipSync();
         this.pendingAudioTrack = audioTrack;
         this.activeTalkMode = talkMode;
         this.notifyStart({ status: "loading" });
         if (generation !== this.generation) return;
-        let config: SincroRTCConfig;
         try {
-            config = await this.rtcConfigManager.getConfig();
+            const prepared = await prepareRtcConnection(
+                () => this.rtcConfigManager.getConfig(),
+                talkMode,
+                this.getSettings(),
+            );
+            if (generation !== this.generation) return;
+            const track = this.pendingAudioTrack;
+            if (!track) return;
+            this.connect(prepared.config, track, talkMode, prepared.translate);
         } catch (error) {
             if (generation !== this.generation) return;
-            frontendLogger.error("Failed to fetch RTC config for connection.", { error });
-            this.failStart("RTCの接続設定を取得できませんでした。接続を開始し直してください。");
-            return;
-        }
-        if (generation !== this.generation) return;
-        const track = this.pendingAudioTrack;
-        const reason = unavailableTalkModeReason(config.conversationModes, talkMode);
-        if (reason) {
-            this.failStart(reason);
-            return;
-        }
-        if (track === undefined) return;
-        try {
-            this.connect(config, track, talkMode);
-        } catch (error) {
-            if (generation !== this.generation) return;
-            this.failClientInitialization(error);
+            if (error instanceof RtcPreparationError) {
+                // 例外の原因に音声見本が含まれる可能性があるため、固定文言で準備失敗を通知する。
+                frontendLogger.error("RTC connection preparation failed.");
+                this.failStart(error.reason);
+            } else this.failClientInitialization(error);
             return;
         }
         if (generation !== this.generation) return;
@@ -138,7 +158,12 @@ export class SincroRtcSessionController {
     }
 
     /** 設定確定後に受信通知とミュートを配線し、交渉を開始する。 */
-    private connect(config: SincroRTCConfig, audioTrack: MediaStreamTrack, talkMode: string): void {
+    private connect(
+        config: SincroRTCConfig,
+        audioTrack: MediaStreamTrack,
+        talkMode: string,
+        translate?: TranslateOfferSettings,
+    ): void {
         // フロント側の入力音量を可視化できるよう、ローカルトラックをデバッグへ渡す。
         this.debugConsoleManager.setLocalAudioTrack(audioTrack);
         this.activeTalkMode = talkMode;
@@ -157,6 +182,7 @@ export class SincroRtcSessionController {
             this.rtcConfigManager,
             controller && ((track, signal) => attachRemoteAudioLipSync(controller, track, signal)),
             controller && (() => void controller.dispose()),
+            translate,
         );
         rtcc.replacementFailedCallback = (reason, track) => {
             if (this.rtcc !== rtcc) return;
@@ -166,7 +192,10 @@ export class SincroRtcSessionController {
             this.failStart(reason);
         };
         this.bindSessionChannels(rtcc, talkMode);
-        rtcc.sessionResetCallback = () => this.bindSessionChannels(rtcc, talkMode);
+        rtcc.sessionResetCallback = () => {
+            if (translate) this.translation.bind(rtcc, this.endTranslation);
+            this.bindSessionChannels(rtcc, talkMode);
+        };
         rtcc.rtcHealthCallback = (message) => {
             if (message === undefined) {
                 this.characterBehaviorState.clearErrorSource("rtc");
@@ -174,6 +203,7 @@ export class SincroRtcSessionController {
             }
             this.characterBehaviorState.setErrorSource("rtc", message);
         };
+        if (translate) this.translation.bind(rtcc, this.endTranslation);
         this.rtcc = rtcc;
         this.applyMute();
         void rtcc.start();
@@ -189,6 +219,8 @@ export class SincroRtcSessionController {
     /** 設定待機中の開始要求を失効させ、取得側が所有するトラックを保持して生成済み接続を停止する。 */
     stop(): void {
         ++this.generation;
+        this.translation.clear();
+        if (this.activeTalkMode === "translate") this.talkManager.beginSession();
         this.releaseAudioLipSync();
         this.pendingAudioTrack = undefined;
         this.rtcc?.stop();

@@ -8,6 +8,7 @@ export function initializeSimpleVrmPage(roots: SincroVRMRoots): void {
         roots,
         talkMode === "chat" ||
             talkMode === "sincro" ||
+            talkMode === "translate" ||
             talkMode === "echo" ||
             talkMode === "playback"
             ? { talkMode }

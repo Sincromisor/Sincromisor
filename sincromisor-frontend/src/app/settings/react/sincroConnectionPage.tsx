@@ -6,6 +6,7 @@ import {
     createStartupOptionHint,
     createTalkModeReconnectHint,
 } from "../../../features/settings/react/sections/settingsConnectionText";
+import { useTranslateVoiceAvailability } from "../../../features/translate/useTranslateVoiceAvailability";
 import { useSincroExperienceState } from "../../react/useSincroExperienceState";
 import type { SincroControlPanelPageProps } from "./sincroControlPanelTypes";
 
@@ -78,12 +79,17 @@ function ConnectionActionButtons({ panelState }: ConnectionPageProps) {
     const modes = useConversationModes();
     const unavailable =
         Array.isArray(modes) && unavailableTalkModeReason(modes, panelState.settings.talkMode);
+    const voiceAvailable = useTranslateVoiceAvailability(
+        panelState.settings.talkMode === "translate" &&
+            panelState.settings.translateVoicePreset === "custom",
+    );
     const inputFailed = panelState.connectionState.value === "input_failed";
     const rtcStartFailed = panelState.connectionState.value === "rtc_start_failed";
     const alreadyStarting =
         panelState.lifecycleState === "starting" || panelState.lifecycleState === "running";
     return (
         <div className="settingsPrimitiveButtonRow">
+            {!voiceAvailable && <p role="status">声色見本を登録してください。</p>}
             <SettingsButton
                 type="button"
                 tone="primary"
@@ -91,6 +97,7 @@ function ConnectionActionButtons({ panelState }: ConnectionPageProps) {
                 disabled={
                     !panelState.hasActiveController ||
                     !!unavailable ||
+                    !voiceAvailable ||
                     (alreadyStarting && !inputFailed && !rtcStartFailed)
                 }
             >
