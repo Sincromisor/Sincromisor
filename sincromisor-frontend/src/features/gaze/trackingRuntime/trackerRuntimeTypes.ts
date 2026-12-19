@@ -6,6 +6,7 @@ import type { SincroFaceMotionSnapshot } from "../faceTracking/sincroFaceMotionS
 import type { SincroGestureMotionSnapshot } from "../gestureTracking/sincroGestureMotionSnapshot";
 import type { SincroHandMotionSnapshot } from "../handTracking/sincroHandMotionSnapshot";
 import type { SincroPoseMotionSnapshot } from "../poseTracking/sincroPoseMotionSnapshot";
+import type { MediaPipeDelegatePreference } from "./mediaPipeDelegate";
 import type { TrackerRuntimeMediaPipeRawResult } from "./mediaPipeRawResultSerializer";
 import type { SincroTrackerWorkerStats } from "./sincroTrackerWorkerTypes";
 import type {
@@ -60,6 +61,7 @@ export type TrackerRuntimePoseOptions = {
     enabled?: boolean;
     targetInferenceFps?: number;
     ignorePerformanceFallback?: boolean;
+    delegatePreference?: MediaPipeDelegatePreference;
     performanceProfileId?: TrackerRuntimePerformanceProfileId;
     performanceProfile?: TrackerRuntimePerformanceProfile;
     hand?: {
@@ -107,6 +109,7 @@ export type TrackerRuntimeMutableState = {
     mainThreadFallbackReason?: string;
     ignorePosePerformanceFallback: boolean;
     comfortableIdleActive: boolean;
+    delegatePreference: MediaPipeDelegatePreference;
 };
 
 export function createTrackerRuntimeMutableState(): TrackerRuntimeMutableState {
@@ -137,5 +140,6 @@ export function createTrackerRuntimeMutableState(): TrackerRuntimeMutableState {
         degradationState: "full",
         ignorePosePerformanceFallback: false,
         comfortableIdleActive: false,
+        delegatePreference: "auto",
     };
 }

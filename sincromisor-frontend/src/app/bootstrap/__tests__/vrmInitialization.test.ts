@@ -56,6 +56,7 @@ vi.mock("../../../character/scene/vrmScene", () => ({
             poseSettings(config);
         }
         setConversationScene() {}
+        setRenderQualityMode() {}
         setCharacterVisible(visible: boolean) {
             characterVisible(visible);
         }

@@ -1,8 +1,11 @@
+import { useId } from "react";
 import { sincroAppNumericSettingConstraints } from "../../../../app/settings/sincroAppSettingsDefaults";
+import { normalizeVrmRenderQualityPreset } from "../../../../character/scene/vrmAdaptiveQualityTiers";
 import {
     SettingsFieldStack,
     SettingsHint,
     SettingsRange,
+    SettingsSelect,
     SettingsToggle,
     SettingsToggleGrid,
 } from "../primitives/settingsPrimitives";
@@ -25,6 +28,8 @@ export function CharacterDisplayToggles({
     gridDensity = "regular",
     toggleDensity = "regular",
 }: CharacterDisplayTogglesProps) {
+    const qualityId = useId();
+    const qualityHintId = useId();
     return (
         <SettingsFieldStack>
             <SettingsToggleGrid density={gridDensity}>
@@ -37,6 +42,32 @@ export function CharacterDisplayToggles({
                     onChange={(checked) => onApplySettings({ enableCharacter: checked })}
                 />
             </SettingsToggleGrid>
+            <div className="settingsPrimitiveFieldStack">
+                <label htmlFor={qualityId}>3D 描画負荷</label>
+                <SettingsSelect
+                    id={qualityId}
+                    aria-describedby={qualityHintId}
+                    disabled={!settings.enableCharacter}
+                    value={settings.vrmQualityMode}
+                    onChange={(event) =>
+                        onApplySettings({
+                            vrmQualityMode: normalizeVrmRenderQualityPreset(
+                                event.currentTarget.value,
+                            ),
+                        })
+                    }
+                >
+                    <option value="auto">自動（標準・負荷に応じて調整）</option>
+                    <option value="low-gpu">
+                        省 GPU（30 fps 上限・低解像度・影と一部輪郭を省略）
+                    </option>
+                </SettingsSelect>
+                <SettingsHint id={qualityHintId}>
+                    {settings.enableCharacter
+                        ? "変更はすぐ反映します。OBS 出力では常に標準品質を維持し、VR・Looking Glass 提示中は 30 fps 制限を適用しません。"
+                        : "3Dキャラクター表示をオンにすると選択できます。"}
+                </SettingsHint>
+            </div>
             <SettingsRange
                 label="会話中の上半身の動き"
                 disabledReason="3Dキャラクター表示をオンにすると調整できます。"

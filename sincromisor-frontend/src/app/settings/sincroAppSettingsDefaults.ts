@@ -28,6 +28,8 @@ export type SincroAppSettingKey =
     | "enableCharacterGaze"
     | "enableSincroPoseTracking"
     | "forceSincroPoseTracking"
+    | "mediaPipeDelegate"
+    | "vrmQualityMode"
     | "enableAutoMute"
     | "enableNoiseSuppression"
     | "enableEchoCancellation"
@@ -87,6 +89,8 @@ export const defaultSincroAppSettings: SincroAppSettings = {
     enableCharacterGaze: true,
     enableSincroPoseTracking: true,
     forceSincroPoseTracking: false,
+    mediaPipeDelegate: "auto",
+    vrmQualityMode: "auto",
     enableAutoMute: false,
     enableNoiseSuppression: true,
     enableEchoCancellation: true,
@@ -177,6 +181,8 @@ export const defaultSincroAppSettingsDisabledState: Record<SincroAppSettingKey, 
     enableCharacterGaze: true,
     enableSincroPoseTracking: false,
     forceSincroPoseTracking: false,
+    mediaPipeDelegate: false,
+    vrmQualityMode: false,
     enableAutoMute: true,
     enableNoiseSuppression: false,
     enableEchoCancellation: false,

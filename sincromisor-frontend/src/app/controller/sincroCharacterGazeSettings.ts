@@ -7,6 +7,7 @@ export type GazeSettingsSnapshot = Pick<
     | "enableCharacterGaze"
     | "enableSincroPoseTracking"
     | "forceSincroPoseTracking"
+    | "mediaPipeDelegate"
     | "videoInputDeviceId"
     | "talkMode"
 >;
@@ -18,6 +19,7 @@ export type GazeSettingsChanges = {
     talkModeChanged: boolean;
     poseTrackingChanged: boolean;
     forcePoseTrackingChanged: boolean;
+    mediaPipeDelegateChanged: boolean;
 };
 
 /** 通知時点の設定を複製し、追跡処理へ渡す前の差分判定に使う。 */
@@ -47,6 +49,8 @@ export function compareGazeSettings(
             forceAll ||
             prev === undefined ||
             prev.forceSincroPoseTracking !== next.forceSincroPoseTracking,
+        mediaPipeDelegateChanged:
+            forceAll || prev === undefined || prev.mediaPipeDelegate !== next.mediaPipeDelegate,
     };
 }
 

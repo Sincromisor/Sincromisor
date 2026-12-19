@@ -2,6 +2,7 @@ import type { Camera, Scene } from "three";
 import { Vector3 } from "three";
 import type { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import type { VrmContactShadow } from "./vrmContactShadow";
+import { VrmFrameRateLimiter } from "./vrmFrameRateLimit";
 import type { VrmIndoorSceneEffects } from "./vrmIndoorSceneEffects";
 import type { VrmSceneQualityCoordinator } from "./vrmSceneQualityCoordinator";
 import type { RenderableSceneRenderer } from "./vrmSceneRendererLifecycle";
@@ -133,7 +134,10 @@ export function startOrPauseSceneLoop(params: {
     scene: Scene;
     camera: Camera;
     vrmCharacterManager: Pick<VRMCharacterManager, "characterPosition">;
-    quality?: Pick<VrmSceneQualityCoordinator, "isAutoEvaluating" | "onAnimationFrame">;
+    quality?: Pick<
+        VrmSceneQualityCoordinator,
+        "isAutoEvaluating" | "onAnimationFrame" | "getTargetMaxFps"
+    >;
     isCurrent: () => boolean;
     renderFrame: (onFrameStart?: (frameStartMs: number) => void) => void;
 }): { pausedForHidden: boolean; registration?: Promise<void> } {
@@ -141,17 +145,26 @@ export function startOrPauseSceneLoop(params: {
         pauseHiddenSceneRenderer(params.renderer, params.scene, params.camera);
         return { pausedForHidden: true };
     }
+    const frameRateLimiter = new VrmFrameRateLimiter();
     const registration = startRendererAnimationLoop(
         params.renderer,
-        () => {
+        (frameTimeMs) => {
             if (!params.isCurrent()) return;
+            const isPresentingXr = Boolean(params.renderer.xr?.isPresenting);
+            // XR 提示中・Looking Glass・OBS 固定時は FPS 制限を適用しない。
+            const targetMaxFps =
+                isPresentingXr || params.xrMode ? undefined : params.quality?.getTargetMaxFps?.();
+            const sampleNowMs =
+                typeof frameTimeMs === "number" && Number.isFinite(frameTimeMs)
+                    ? frameTimeMs
+                    : performance.now();
+            if (!frameRateLimiter.shouldRender(sampleNowMs, targetMaxFps)) {
+                return;
+            }
             const onFrameStart =
-                !params.renderer.xr?.isPresenting && params.quality?.isAutoEvaluating()
+                !isPresentingXr && params.quality?.isAutoEvaluating()
                     ? (frameStartMs: number) =>
-                          params.quality?.onAnimationFrame(
-                              frameStartMs,
-                              Boolean(params.renderer.xr?.isPresenting),
-                          )
+                          params.quality?.onAnimationFrame(frameStartMs, isPresentingXr)
                     : undefined;
             params.renderFrame(onFrameStart);
         },

@@ -1,3 +1,5 @@
+import { normalizeVrmRenderQualityPreset } from "../../character/scene/vrmAdaptiveQualityTiers";
+import { normalizeMediaPipeDelegatePreference } from "../../features/gaze/trackingRuntime/mediaPipeDelegate";
 import type {
     SincroAppSettingsUiHints,
     SincroAppSettingsUiState,
@@ -62,6 +64,14 @@ export class SincroAppSettingsModel {
         // 視線を先に確定し、更新後の依存条件で自動ミュートを受け付ける。
         // 入力の列挙順や直前の操作可否に結果を依存させない。
         const normalized = { ...partial };
+        if (partial.mediaPipeDelegate !== undefined) {
+            normalized.mediaPipeDelegate = normalizeMediaPipeDelegatePreference(
+                partial.mediaPipeDelegate,
+            );
+        }
+        if (partial.vrmQualityMode !== undefined) {
+            normalized.vrmQualityMode = normalizeVrmRenderQualityPreset(partial.vrmQualityMode);
+        }
         for (const key of [
             "characterMotionScale",
             "sincroPoseRetargetScale",

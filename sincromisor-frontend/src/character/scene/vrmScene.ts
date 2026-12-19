@@ -5,6 +5,7 @@ import type { SincroPoseRetargetConfig } from "../retargeting/sincroPoseRetarget
 import type { CharacterMotionTuning } from "../vrmCharacter/characterMotionConfig";
 import type { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import type { ConversationSceneId, resolveConversationScene } from "./conversationScenes";
+import type { VrmRenderQualityPreset } from "./vrmAdaptiveQualityTiers";
 import type { VRMCamera } from "./vrmCamera";
 import type { VrmContactShadow } from "./vrmContactShadow";
 import { applySceneConversationSetting, type VrmIndoorSceneEffects } from "./vrmIndoorSceneEffects";
@@ -92,7 +93,6 @@ export class VRMScene {
             },
         });
     }
-
     /** 描画器の初期化成功と初回モデルの読込完了の両方を待つ。 */
     get ready(): Promise<void> {
         return this.lifecycle.ready;
@@ -136,7 +136,6 @@ export class VRMScene {
         this.renderer = undefined;
         this.lifecycle.dispose(renderer, () => this.onDispose());
     }
-
     private finalizeRenderer(
         renderer: RenderableSceneRenderer,
         backend: VrmRenderBackendKind,
@@ -155,7 +154,6 @@ export class VRMScene {
             onRendererReady: (adopted) => this.onRendererReady(adopted),
         });
     }
-
     private beginRenderLoop(): Promise<void> {
         if (this.disposed || !this.renderer) return Promise.resolve();
         const activeRenderer = this.renderer;
@@ -203,6 +201,10 @@ export class VRMScene {
     /** 3D 内部解像度のスケール（0.5〜1.0）を設定し、リサイズ・XR終了後も維持する。OBSでは固定扱い。 */
     setRenderResolutionScale(scale: number): void {
         this.updateResolutionScale(scale, true);
+    }
+    /** 利用者設定の描画品質プリセット（`"auto"` / `"low-gpu"`）を反映する。変化がなければ維持する。 */
+    setRenderQualityMode(mode: VrmRenderQualityPreset): void {
+        this.lifecycle?.quality.applySettingsQualityPreset(mode);
     }
     private updateResolutionScale(scale: number, manual: boolean): void {
         applySceneResolutionScale(
@@ -291,8 +293,7 @@ export class VRMScene {
     /** 再生・単発描画では入口で確定したミリ秒時刻をそのまま渡す。休止中や未開始時は内部 rAF を残さない。 */
     renderOnce(nowMs: number = performance.now()): void {
         this.renderFrame(nowMs);
-        if ((this.pausedForHidden || !this.startRequested) && this.renderer) {
+        if ((this.pausedForHidden || !this.startRequested) && this.renderer)
             stopRendererAnimationLoop(this.renderer);
-        }
     }
 }

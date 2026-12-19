@@ -1,12 +1,14 @@
 import type { LookingGlassRuntimeConfig } from "../../character/lookingGlass/lookingGlassRuntimeConfig";
 import type { LookingGlassStateEventDetail } from "../../character/lookingGlass/lookingGlassWebXrState";
 import type { ConversationSceneId } from "../../character/scene/conversationScenes";
+import type { VrmRenderQualityPreset } from "../../character/scene/vrmAdaptiveQualityTiers";
 import type { WindowSettings } from "../../character/scene/windowEnvironment";
 import type { ChatMessageViewRecord } from "../../features/conversation/chat/model/chatMessageService";
 import type { TelopTextSegment } from "../../features/conversation/talk/talkManager";
 import type { DialogUiState, DialogVrmUiState } from "../../features/dialog/model/dialogManager";
 import type { DialogPopEvent } from "../../features/dialog/model/popMessageService";
 import type { CameraQualityScore } from "../../features/gaze/trackingRuntime/cameraQualityScore";
+import type { MediaPipeDelegatePreference } from "../../features/gaze/trackingRuntime/mediaPipeDelegate";
 import type { MediaUsageState } from "../../features/media/userMedia/userMediaAcquisition";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import type {
@@ -55,6 +57,10 @@ export type SincroAppSettingsSnapshot = WindowSettings & {
     enableCharacterGaze: boolean;
     enableSincroPoseTracking: boolean;
     forceSincroPoseTracking: boolean;
+    /** MediaPipe トラッカー群の推論委譲先。サーバー同居時は `"cpu"` で GPU 競合を回避する。 */
+    mediaPipeDelegate: MediaPipeDelegatePreference;
+    /** VRM 描画品質プリセット。`"low-gpu"` は 30 fps 上限・低解像度・輪郭/影省略を適用する。 */
+    vrmQualityMode: VrmRenderQualityPreset;
     enableAutoMute: boolean;
     enableNoiseSuppression: boolean;
     enableEchoCancellation: boolean;

@@ -4,6 +4,7 @@ import type { InitialSincroCalibrationController } from "../../character/calibra
 import type { ChatMessageService } from "../../features/conversation/chat/model/chatMessageService";
 import type { DebugConsoleManager } from "../../features/debug/model/debugConsoleManager";
 import { CharacterGaze } from "../../features/gaze/characterGaze/characterGaze";
+import type { MediaPipeDelegatePreference } from "../../features/gaze/trackingRuntime/mediaPipeDelegate";
 import { TrackerRuntime } from "../../features/gaze/trackingRuntime/trackerRuntime";
 import type { MediaUsageState } from "../../features/media/userMedia/userMediaAcquisition";
 import { VideoInputManager } from "../../features/media/userMedia/videoInputManager";
@@ -45,6 +46,7 @@ export class SincroCharacterGazeController {
     private onTrackingStopped: (reason: string) => void = () => {};
     private onMuteChange: ((mute: boolean) => void) | undefined;
     private visionInitPromise: Promise<void> | undefined;
+    private visionInitDelegate: MediaPipeDelegatePreference | undefined;
     private hasStarted = false;
     private gazeSettingsSnapshot: GazeSettingsSnapshot | undefined;
     private pendingCameraRefreshToken = 0;
@@ -126,6 +128,13 @@ export class SincroCharacterGazeController {
         if (changes.videoDeviceChanged) {
             this.videoInputManager.setVideoInputDeviceId(next.videoInputDeviceId);
         }
+        if (changes.mediaPipeDelegateChanged && !forceAll) {
+            // 委譲先変更時は休止中のモデルも含めて旧 delegate の MediaPipe リソースを確実に解放する。
+            CharacterGaze.getManager().disposeVision();
+            this.visionInitPromise = undefined;
+            this.visionInitDelegate = undefined;
+            this.trackerRuntime.disposeTrackers();
+        }
         this.gazeSettingsSnapshot = next;
         resetSincroMotionForGazeSettingsChanges(changes, () =>
             this.motionEventSink.resetObserveOnlyPipeline(),
@@ -146,7 +155,8 @@ export class SincroCharacterGazeController {
             changes.videoDeviceChanged ||
             changes.talkModeChanged ||
             changes.poseTrackingChanged ||
-            changes.forcePoseTrackingChanged
+            changes.forcePoseTrackingChanged ||
+            changes.mediaPipeDelegateChanged
         ) {
             this.scheduleCameraRefresh();
         }
@@ -275,7 +285,8 @@ export class SincroCharacterGazeController {
         this.motionEventSink.resetObserveOnlyPipeline();
         this.characterBehaviorState.setFaceMotionTrackingEnabled(false);
         this.characterBehaviorState.setPoseMotionTrackingEnabled(false);
-        await this.ensureVisionInitialized(characterGaze);
+        const delegatePreference = this.settingsModel.getSetting("mediaPipeDelegate");
+        await this.ensureVisionInitialized(characterGaze, delegatePreference);
         if (!this.isCurrentTracking(refreshToken)) return;
         frontendLogger.info("Starting CharacterGaze tracking.");
         const started = await characterGaze.initCamera(
@@ -369,6 +380,7 @@ export class SincroCharacterGazeController {
                 enabled: poseTrackingEnabled,
                 targetInferenceFps: SINCRO_POSE_TARGET_INFERENCE_FPS,
                 ignorePerformanceFallback: forcePoseTracking,
+                delegatePreference: this.settingsModel.getSetting("mediaPipeDelegate"),
                 // Hand / Gesture / Face ROI は production sincro の observe-only 入力であり、Pose が無効なら起動しない。
                 hand: { enabled: observeOptionalPosePassEnabled },
                 gesture: { enabled: observeOptionalPosePassEnabled },
@@ -395,15 +407,27 @@ export class SincroCharacterGazeController {
         );
     }
 
-    private ensureVisionInitialized(characterGaze: CharacterGaze): Promise<void> {
-        if (characterGaze.modelIsLoaded()) {
+    private ensureVisionInitialized(
+        characterGaze: CharacterGaze,
+        delegatePreference: MediaPipeDelegatePreference,
+    ): Promise<void> {
+        if (characterGaze.modelIsLoaded(delegatePreference)) {
             return Promise.resolve();
         }
-        if (this.visionInitPromise === undefined) {
-            this.visionInitPromise = characterGaze.initVision().catch((error) => {
-                this.visionInitPromise = undefined;
-                throw error;
-            });
+        if (
+            this.visionInitPromise === undefined ||
+            this.visionInitDelegate !== delegatePreference
+        ) {
+            const previous = this.visionInitPromise ?? Promise.resolve();
+            this.visionInitDelegate = delegatePreference;
+            this.visionInitPromise = previous
+                .catch(() => undefined)
+                .then(() => characterGaze.initVision(delegatePreference))
+                .catch((error) => {
+                    this.visionInitPromise = undefined;
+                    this.visionInitDelegate = undefined;
+                    throw error;
+                });
         }
         return this.visionInitPromise;
     }

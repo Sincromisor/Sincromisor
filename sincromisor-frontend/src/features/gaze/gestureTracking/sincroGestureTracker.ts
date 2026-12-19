@@ -1,6 +1,10 @@
 import { GestureRecognizer } from "@mediapipe/tasks-vision";
 import type { SincroHandMotionSnapshot } from "../handTracking/sincroHandMotionSnapshot";
 import {
+    type MediaPipeDelegatePreference,
+    MediaPipeModelSlot,
+} from "../trackingRuntime/mediaPipeDelegate";
+import {
     serializeGestureRecognizerResult,
     type TrackerRuntimeMediaPipeRawResult,
 } from "../trackingRuntime/mediaPipeRawResultSerializer";
@@ -37,8 +41,7 @@ export type SincroGestureTrackerOptions = {
  * Hand 未検出は例外で runtime 全体を止めず lost snapshot と warning に変換する。
  */
 export class SincroGestureTracker {
-    private gestureRecognizer?: SincroGestureRecognizerLike;
-    private initPromise?: Promise<void>;
+    private readonly recognizerSlot: MediaPipeModelSlot<SincroGestureRecognizerLike>;
     private lastInferenceEndedAtMs?: number;
     private lastRawResult?: TrackerRuntimeMediaPipeRawResult["gesture"];
     private snapshot: SincroGestureMotionSnapshot = createSincroGestureFallbackSnapshot({
@@ -46,8 +49,8 @@ export class SincroGestureTracker {
     });
 
     constructor(options: SincroGestureTrackerOptions = {}) {
+        this.recognizerSlot = new MediaPipeModelSlot(options.gestureRecognizer);
         if (options.gestureRecognizer) {
-            this.gestureRecognizer = options.gestureRecognizer;
             this.snapshot = createSincroGestureFallbackSnapshot({
                 trackingEnabled: true,
                 nowMs: performance.now(),
@@ -55,26 +58,45 @@ export class SincroGestureTracker {
         }
     }
 
-    async initVision(): Promise<void> {
-        if (this.gestureRecognizer) {
-            return;
-        }
-        if (!this.initPromise) {
-            this.initPromise = this.createGestureRecognizer().catch((error) => {
-                this.initPromise = undefined;
+    /**
+     * GestureRecognizerを要求delegateで初期化する。
+     * 委譲先切替や `dispose()` と並行した旧世代初期化は完了時に自動 close して破棄する。
+     */
+    async initVision(delegatePreference: MediaPipeDelegatePreference = "auto"): Promise<void> {
+        await this.recognizerSlot.init(
+            delegatePreference,
+            async (delegate) => {
+                const vision = await loadMediaPipeVisionFileset();
+                return GestureRecognizer.createFromOptions(vision, {
+                    baseOptions: {
+                        modelAssetPath: GESTURE_RECOGNIZER_MODEL_PATH,
+                        delegate,
+                    },
+                    runningMode: "VIDEO",
+                    numHands: 2,
+                    minHandDetectionConfidence: 0.5,
+                    minHandPresenceConfidence: 0.5,
+                    minTrackingConfidence: 0.5,
+                });
+            },
+            () => {
+                this.snapshot = createSincroGestureFallbackSnapshot({
+                    trackingEnabled: true,
+                    nowMs: performance.now(),
+                });
+            },
+            (error) => {
                 this.snapshot = createSincroGestureFallbackSnapshot({
                     reason: error instanceof Error ? error.message : String(error),
                     nowMs: performance.now(),
                     warnings: ["model_not_loaded"],
                 });
-                throw error;
-            });
-        }
-        await this.initPromise;
+            },
+        );
     }
 
     modelIsLoaded(): boolean {
-        return this.gestureRecognizer !== undefined;
+        return this.recognizerSlot.isLoaded();
     }
 
     detect(
@@ -93,7 +115,7 @@ export class SincroGestureTracker {
             this.lastRawResult = undefined;
             return this.getSnapshot();
         }
-        if (!this.gestureRecognizer) {
+        if (!this.recognizerSlot.current) {
             this.snapshot = createSincroGestureFallbackSnapshot({
                 reason: "GestureRecognizer model is not loaded.",
                 nowMs: timestampMs,
@@ -104,7 +126,7 @@ export class SincroGestureTracker {
         }
         try {
             const detection = runSincroGestureRecognizer({
-                gestureRecognizer: this.gestureRecognizer,
+                gestureRecognizer: this.recognizerSlot.current,
                 videoFrame,
                 timestampMs,
             });
@@ -166,34 +188,10 @@ export class SincroGestureTracker {
         return this.getSnapshot();
     }
 
+    /** 保持中のGestureRecognizerを解放し、進行中の初期化も無効化する。 */
     dispose(): void {
-        this.gestureRecognizer?.close();
-        this.gestureRecognizer = undefined;
-        this.initPromise = undefined;
+        this.recognizerSlot.dispose();
         this.stop("GestureRecognizer disposed.");
-    }
-
-    private async createGestureRecognizer(): Promise<void> {
-        const vision = await loadMediaPipeVisionFileset();
-        this.gestureRecognizer = await GestureRecognizer.createFromOptions(vision, {
-            baseOptions: {
-                modelAssetPath: GESTURE_RECOGNIZER_MODEL_PATH,
-                delegate: this.selectGestureRecognizerDelegate(),
-            },
-            runningMode: "VIDEO",
-            numHands: 2,
-            minHandDetectionConfidence: 0.5,
-            minHandPresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
-        });
-        this.snapshot = createSincroGestureFallbackSnapshot({
-            trackingEnabled: true,
-            nowMs: performance.now(),
-        });
-    }
-
-    private selectGestureRecognizerDelegate(): "CPU" | "GPU" {
-        return navigator.userAgent.toLowerCase().includes("firefox") ? "CPU" : "GPU";
     }
 }
 

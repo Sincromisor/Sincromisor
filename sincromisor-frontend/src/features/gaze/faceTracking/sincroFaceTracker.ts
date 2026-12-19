@@ -1,23 +1,25 @@
-import { FaceLandmarker } from "@mediapipe/tasks-vision";
 import type { SincroPoseMotionSnapshot } from "../poseTracking/sincroPoseMotionSnapshot";
+import {
+    type MediaPipeDelegatePreference,
+    MediaPipeModelSlot,
+} from "../trackingRuntime/mediaPipeDelegate";
 import {
     serializeFaceLandmarkerResult,
     type TrackerRuntimeMediaPipeRawResult,
 } from "../trackingRuntime/mediaPipeRawResultSerializer";
-import { loadMediaPipeVisionFileset } from "../trackingRuntime/mediaPipeVisionFileset";
 import {
     calculateRoiConsistency,
     createFaceRoiFromPose,
 } from "../trackingRuntime/roiTracking/roiCoordinateMapping";
 import type { SincroRoiObservation } from "../trackingRuntime/roiTracking/roiTrackingTypes";
-import {
-    cloneSincroRoiObservation,
-    DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT,
-    type SincroFaceMotionSnapshot,
-} from "./sincroFaceMotionSnapshot";
+import type { SincroFaceMotionSnapshot } from "./sincroFaceMotionSnapshot";
 import { createDefaultRoiCropFrame, type SincroFaceRoiCropFactory } from "./sincroFaceRoiCropFrame";
 import {
+    buildFaceRoiFallbackParams,
     calculateFaceInferenceFps,
+    cloneFaceMotionSnapshot,
+    createInitialFaceMotionSnapshot,
+    createSincroFaceLandmarker,
     estimateFaceCenterInFullFrame,
     faceRoiIsUsable,
     runSincroFaceLandmarker,
@@ -29,7 +31,6 @@ import {
     normalizeSincroFaceLandmarkerResult,
 } from "./sincroFaceTrackerNormalizer";
 
-const FACE_LANDMARKER_MODEL_PATH = "/3rd_party/face_landmarker.task";
 const ROI_MISSING_WARNING = "roi_missing";
 
 /** 将来のROI推論設定を互換性を保って追加するための予約領域。 */
@@ -50,64 +51,65 @@ export type SincroFaceTrackerOptions = {
  * 同一フレームの追加推論ではMediaPipe用時刻だけを補正し、スナップショットの時刻は映像時刻を維持する。
  */
 export class SincroFaceTracker {
-    private faceLandmarker?: SincroFaceLandmarkerLike;
-    private initPromise?: Promise<void>;
+    private readonly landmarkerSlot: MediaPipeModelSlot<SincroFaceLandmarkerLike>;
     private lastMediaPipeTimestampMs?: number;
     private lastFullFrameInferenceEndedAtMs?: number;
     private lastRoiInferenceEndedAtMs?: number;
     private lastRawResult?: TrackerRuntimeMediaPipeRawResult["face"];
-    private snapshot: SincroFaceMotionSnapshot = {
-        ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT,
-        headPose: { ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.headPose },
-        blendshapes: { ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.blendshapes },
-        warnings: [...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.warnings],
-    };
+    private snapshot: SincroFaceMotionSnapshot = createInitialFaceMotionSnapshot();
     private readonly createCropFrame: SincroFaceRoiCropFactory;
 
     /** 指定された実装、または遅延初期化する本番用FaceLandmarkerで追跡器を作る。 */
     constructor(options: SincroFaceTrackerOptions = {}) {
         this.createCropFrame = options.createCropFrame ?? createDefaultRoiCropFrame;
+        this.landmarkerSlot = new MediaPipeModelSlot(options.faceLandmarker);
         if (options.faceLandmarker) {
-            this.faceLandmarker = options.faceLandmarker;
-            this.snapshot = {
-                ...this.snapshot,
-                trackingEnabled: true,
-            };
+            this.snapshot = { ...this.snapshot, trackingEnabled: true };
         }
     }
 
-    /** FaceLandmarkerを一度だけ初期化し、失敗時は次回呼び出しで再試行可能にする。 */
-    async initVision(): Promise<void> {
-        if (this.faceLandmarker) {
-            return;
-        }
-        if (!this.initPromise) {
-            this.initPromise = this.createFaceLandmarker().catch((error) => {
-                this.initPromise = undefined;
+    /**
+     * FaceLandmarkerを要求delegateで初期化する。
+     * 委譲先切替や `dispose()` と並行した旧世代初期化は完了時に自動 close して破棄する。
+     */
+    async initVision(delegatePreference: MediaPipeDelegatePreference = "auto"): Promise<void> {
+        await this.landmarkerSlot.init(
+            delegatePreference,
+            (delegate) => createSincroFaceLandmarker(delegate),
+            () => {
+                this.lastMediaPipeTimestampMs = undefined;
+                this.snapshot = createInitialFaceMotionSnapshot({
+                    trackingEnabled: true,
+                    lastUpdatedAtMs: performance.now(),
+                });
+            },
+            () => {
                 this.snapshot = createSincroFaceFallbackSnapshot(
                     "FaceLandmarker の初期化に失敗しました。",
                     performance.now(),
                 );
-                throw error;
-            });
-        }
-        await this.initPromise;
+            },
+        );
     }
 
     /** 推論可能なFaceLandmarkerがあるかを返す。 */
     modelIsLoaded(): boolean {
-        return this.faceLandmarker !== undefined;
+        return this.landmarkerSlot.isLoaded();
+    }
+    /** 最新の全画面推論結果を、記録可能なMediaPipe形式で返す。 */
+    getLastRawResult(): TrackerRuntimeMediaPipeRawResult["face"] | undefined {
+        return this.lastRawResult;
+    }
+    /** 呼び出し側で変更しても内部状態へ影響しない現在のスナップショットを返す。 */
+    getSnapshot(): SincroFaceMotionSnapshot {
+        return cloneFaceMotionSnapshot(this.snapshot);
     }
 
     /** 全画面の顔推論を実行し、入力された映像時刻を持つスナップショットを返す。 */
     detect(videoFrame: TexImageSource, timestampMs: number): SincroFaceMotionSnapshot {
-        if (!this.faceLandmarker) {
-            this.snapshot = createSincroFaceFallbackSnapshot(
-                "FaceLandmarker model is not loaded.",
-                timestampMs,
-            );
+        if (!this.landmarkerSlot.current) {
             this.lastRawResult = undefined;
-            return this.snapshot;
+            return this.failNotLoaded(timestampMs);
         }
 
         const inference = this.runFaceLandmarker(videoFrame, timestampMs);
@@ -128,11 +130,6 @@ export class SincroFaceTracker {
         return this.snapshot;
     }
 
-    /** 最新の全画面推論結果を、記録可能なMediaPipe形式で返す。 */
-    getLastRawResult(): TrackerRuntimeMediaPipeRawResult["face"] | undefined {
-        return this.lastRawResult;
-    }
-
     /** Pose由来の顔領域を試し、検出できない場合は同一フレームの全画面推論へ切り替える。 */
     detectWithRoi(
         videoFrame: TexImageSource,
@@ -141,19 +138,11 @@ export class SincroFaceTracker {
         options: SincroFaceDetectWithRoiOptions = {},
     ): SincroFaceMotionSnapshot {
         void options;
-        if (!this.faceLandmarker) {
-            this.snapshot = createSincroFaceFallbackSnapshot(
-                "FaceLandmarker model is not loaded.",
-                timestampMs,
-            );
-            return this.snapshot;
-        }
-
+        if (!this.landmarkerSlot.current) return this.failNotLoaded(timestampMs);
         const roi = createFaceRoiFromPose({ pose: poseSnapshot });
         if (!faceRoiIsUsable(roi)) {
             return this.detectFullFrameFallback(videoFrame, timestampMs, roi, roi.warnings);
         }
-
         const cropFrame = this.createCropFrame({ videoFrame, roi });
         if (cropFrame === undefined) {
             return this.detectFullFrameFallback(videoFrame, timestampMs, roi, [
@@ -161,7 +150,6 @@ export class SincroFaceTracker {
                 ROI_MISSING_WARNING,
             ]);
         }
-
         const roiDetection = this.runFaceLandmarker(cropFrame, timestampMs);
         if (roiDetection.result.faceLandmarks.length === 0) {
             return this.detectFullFrameFallback(
@@ -172,7 +160,6 @@ export class SincroFaceTracker {
                 roiDetection.inferenceTimeMs,
             );
         }
-
         const consistency = calculateRoiConsistency({
             expected: roi.referencePoint,
             observed: estimateFaceCenterInFullFrame(roi.rect, roiDetection.result),
@@ -187,7 +174,6 @@ export class SincroFaceTracker {
                 roiDetection.inferenceTimeMs,
             );
         }
-
         const inferenceFps = calculateFaceInferenceFps({
             lastInferenceEndedAtMs: this.lastRoiInferenceEndedAtMs,
             inferenceEndedAtMs: roiDetection.inferenceEndedAtMs,
@@ -205,77 +191,26 @@ export class SincroFaceTracker {
         return this.snapshot;
     }
 
-    /** 呼び出し側で変更しても内部状態へ影響しない現在のスナップショットを返す。 */
-    getSnapshot(): SincroFaceMotionSnapshot {
-        return {
-            ...this.snapshot,
-            headPose: { ...this.snapshot.headPose },
-            blendshapes: { ...this.snapshot.blendshapes },
-            roi: cloneSincroRoiObservation(this.snapshot.roi),
-            warnings: [...this.snapshot.warnings],
-        };
-    }
-
-    /**
-     * 公開する追跡状態を停止状態へ戻す。
-     *
-     * モデルは再利用されるため、MediaPipe用時刻は保持してカメラ再開時の巻き戻りを防ぐ。
-     */
+    /** 公開する追跡状態を停止状態へ戻す。MediaPipe用時刻は保持して再開時の巻き戻りを防ぐ。 */
     stop(
         reason: string | undefined = undefined,
         nowMs: number = performance.now(),
     ): SincroFaceMotionSnapshot {
-        this.snapshot = {
-            ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT,
-            headPose: { ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.headPose },
-            blendshapes: { ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.blendshapes },
-            warnings: [...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.warnings],
+        this.snapshot = createInitialFaceMotionSnapshot({
             fallbackReason: reason,
             lastUpdatedAtMs: nowMs,
-        };
+        });
         this.lastFullFrameInferenceEndedAtMs = undefined;
         this.lastRoiInferenceEndedAtMs = undefined;
         this.lastRawResult = undefined;
         return this.getSnapshot();
     }
 
-    /** FaceLandmarkerを解放し、モデルに属する推論時刻と公開状態を初期化する。 */
+    /** FaceLandmarkerを解放し、進行中の初期化の無効化と推論時刻・公開状態の初期化を行う。 */
     dispose(): void {
-        this.faceLandmarker?.close();
-        this.faceLandmarker = undefined;
-        this.initPromise = undefined;
+        this.landmarkerSlot.dispose();
         this.lastMediaPipeTimestampMs = undefined;
         this.stop("FaceLandmarker disposed.");
-    }
-
-    private async createFaceLandmarker(): Promise<void> {
-        const vision = await loadMediaPipeVisionFileset();
-        this.faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
-            baseOptions: {
-                modelAssetPath: FACE_LANDMARKER_MODEL_PATH,
-                delegate: this.selectFaceLandmarkerDelegate(),
-            },
-            runningMode: "VIDEO",
-            numFaces: 1,
-            minFaceDetectionConfidence: 0.5,
-            minFacePresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
-            outputFaceBlendshapes: true,
-            outputFacialTransformationMatrixes: true,
-        });
-        this.lastMediaPipeTimestampMs = undefined;
-        this.snapshot = {
-            ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT,
-            headPose: { ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.headPose },
-            blendshapes: { ...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.blendshapes },
-            warnings: [...DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT.warnings],
-            trackingEnabled: true,
-            lastUpdatedAtMs: performance.now(),
-        };
-    }
-
-    private selectFaceLandmarkerDelegate(): "CPU" | "GPU" {
-        return navigator.userAgent.toLowerCase().includes("firefox") ? "CPU" : "GPU";
     }
 
     private detectFullFrameFallback(
@@ -285,36 +220,27 @@ export class SincroFaceTracker {
         warnings: string[],
         previousInferenceTimeMs = 0,
     ): SincroFaceMotionSnapshot {
-        if (!this.faceLandmarker) {
-            this.snapshot = createSincroFaceFallbackSnapshot(
-                "FaceLandmarker model is not loaded.",
-                timestampMs,
-            );
-            return this.snapshot;
-        }
+        if (!this.landmarkerSlot.current) return this.failNotLoaded(timestampMs);
 
         const fallback = this.runFaceLandmarker(videoFrame, timestampMs);
-        const inferenceEndedAtMs = fallback.inferenceEndedAtMs;
-        const inferenceFps = calculateFaceInferenceFps({
-            lastInferenceEndedAtMs: this.lastRoiInferenceEndedAtMs,
-            inferenceEndedAtMs,
-        });
-        this.lastRoiInferenceEndedAtMs = inferenceEndedAtMs;
-        this.snapshot = normalizeSincroFaceLandmarkerResult({
+        const params = buildFaceRoiFallbackParams({
             result: fallback.result,
-            inferenceTimeMs: previousInferenceTimeMs + fallback.inferenceTimeMs,
-            inferenceFps,
-            nowMs: timestampMs,
-            source: "full-frame-fallback",
+            inferenceTimeMs: fallback.inferenceTimeMs,
+            previousInferenceTimeMs,
+            lastRoiInferenceEndedAtMs: this.lastRoiInferenceEndedAtMs,
+            inferenceEndedAtMs: fallback.inferenceEndedAtMs,
+            timestampMs,
             roi,
-            warnings: uniqueFaceWarnings(warnings),
+            warnings,
         });
+        this.lastRoiInferenceEndedAtMs = fallback.inferenceEndedAtMs;
+        this.snapshot = normalizeSincroFaceLandmarkerResult(params);
         return this.snapshot;
     }
 
     private runFaceLandmarker(videoFrame: TexImageSource, timestampMs: number) {
         return runSincroFaceLandmarker({
-            faceLandmarker: this.faceLandmarker,
+            faceLandmarker: this.landmarkerSlot.current,
             videoFrame,
             timestampMs: this.nextMediaPipeTimestampMs(timestampMs),
         });
@@ -333,5 +259,13 @@ export class SincroFaceTracker {
                 : Math.max(timestampMs, this.lastMediaPipeTimestampMs + 1);
         this.lastMediaPipeTimestampMs = nextTimestampMs;
         return nextTimestampMs;
+    }
+
+    private failNotLoaded(timestampMs: number): SincroFaceMotionSnapshot {
+        this.snapshot = createSincroFaceFallbackSnapshot(
+            "FaceLandmarker model is not loaded.",
+            timestampMs,
+        );
+        return this.snapshot;
     }
 }

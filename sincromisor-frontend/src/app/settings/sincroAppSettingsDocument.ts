@@ -2,7 +2,9 @@
 
 import { z } from "zod";
 import { savedSceneId, sceneFromTransparency } from "../../character/scene/conversationScenes";
+import { VRM_RENDER_QUALITY_PRESETS } from "../../character/scene/vrmAdaptiveQualityTiers";
 import { windowQualityModes, windowWeatherTypes } from "../../character/scene/windowEnvironment";
+import { MEDIA_PIPE_DELEGATE_PREFERENCES } from "../../features/gaze/trackingRuntime/mediaPipeDelegate";
 import { DEFAULT_FILTER_PROFILE } from "../../features/media/userMedia/userMediaAudioProfiles";
 import {
     translateDirectionSchema,
@@ -48,6 +50,8 @@ export const settingsSchema = z.object({
     enableCharacterGaze: flag,
     enableSincroPoseTracking: flag,
     forceSincroPoseTracking: flag,
+    mediaPipeDelegate: z.enum(MEDIA_PIPE_DELEGATE_PREFERENCES).optional().catch(undefined),
+    vrmQualityMode: z.enum(VRM_RENDER_QUALITY_PRESETS).optional().catch(undefined),
     enableAutoMute: flag,
     enableNoiseSuppression: flag,
     enableEchoCancellation: flag,

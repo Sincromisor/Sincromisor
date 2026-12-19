@@ -4,6 +4,7 @@ import {
     type VrmQualityMode,
     type VrmQualitySnapshot,
 } from "./vrmAdaptiveQuality";
+import type { VrmRenderQualityPreset } from "./vrmAdaptiveQualityTiers";
 import type { VrmIndoorSceneEffects } from "./vrmIndoorSceneEffects";
 import { VrmOutlineQualityController } from "./vrmOutlineQuality";
 import type { VrmRenderMetricsCollector } from "./vrmRenderMetrics";
@@ -44,6 +45,7 @@ export class VrmSceneQualityCoordinator {
     private readonly policy: VrmAdaptiveQualityPolicy;
     private readonly outlines = new VrmOutlineQualityController();
     private manualResolutionScale?: number;
+    private lastAppliedSettingsPreset?: VrmRenderQualityPreset;
     private cleanupVisibilityListener?: () => void;
 
     constructor(
@@ -67,7 +69,7 @@ export class VrmSceneQualityCoordinator {
         }
     }
 
-    /** 現在の品質段階・実効解像度スケール・輪郭省略数・落ち影許可状態を返す。 */
+    /** 現在の品質段階・実効解像度スケール・輪郭省略数・落ち影許可状態・FPS上限を返す。 */
     getSnapshot(): VrmQualitySnapshot {
         const profile = this.policy.getEffectiveProfile();
         return {
@@ -78,7 +80,14 @@ export class VrmSceneQualityCoordinator {
             omitSecondaryOutlines: profile.omitSecondaryOutlines,
             omittedOutlineCount: this.outlines.getOmittedOutlineCount(),
             allowUpperBodyShadows: profile.allowUpperBodyShadows,
+            maxFps: this.getTargetMaxFps(),
         };
+    }
+
+    /** 継続描画ループに適用すべきフレームレート上限を返す。OBS固定時は常に無制限（undefined）。 */
+    getTargetMaxFps(): number | undefined {
+        if (this.policy.isObsLocked()) return undefined;
+        return this.policy.getEffectiveProfile().maxFps;
     }
 
     /** OBS ブラウザーソースまたは OBS 透過シーンにより品質・解像度が固定されているかを返す。 */
@@ -104,11 +113,25 @@ export class VrmSceneQualityCoordinator {
         this.policy.resetEvaluation();
     }
 
-    /** 試験・比較用途で品質モード（`"auto"` または固定段階）を切り替える。 */
+    /** 品質モード（`"auto"` / `"low-gpu"` / 試験固定段階）を切り替える。同値指定時は判定履歴を維持する。 */
     setQualityMode(mode: VrmQualityMode): void {
+        if (this.policy.getMode() === mode && this.manualResolutionScale === undefined) {
+            return;
+        }
         this.manualResolutionScale = undefined;
         this.policy.setMode(mode);
         this.applyCurrentProfile();
+    }
+
+    /**
+     * 利用者設定の品質プリセット（`"auto"` / `"low-gpu"`）を反映する。
+     * 前回適用した設定値と同じ場合は何もしないことで、他設定の通知や窓辺時計更新による
+     * 自動品質判定リセットおよび開発用固定指定の上書きを防ぐ。
+     */
+    applySettingsQualityPreset(preset: VrmRenderQualityPreset): void {
+        if (this.lastAppliedSettingsPreset === preset) return;
+        this.lastAppliedSettingsPreset = preset;
+        this.setQualityMode(preset);
     }
 
     /** 会話シーンの切り替えに追従し、OBS 透過シーン時は `full` 固定へ移し、常にウォームアップをやり直す。 */
