@@ -17,6 +17,8 @@
     - フロントエンドと `sincro-rtc`のWebRTCシグナリング、ICE再起動・再試行、DataChannel契約
 - [音声パイプラインのWebSocket](contracts/audio-pipeline-websocket.md)
     - Goパイプライン調停器と下流音声処理サービス間のWebSocket / msgpack契約
+- [音声翻訳のWebSocket](contracts/speech-translator-websocket.md)
+    - `sincro-rtc` と `speech-translator` 間のリアルタイム音声翻訳 WebSocket / msgpack契約
 - [固有名詞辞書](contracts/proper-noun-dictionary.md)
     - SpeechRecognizer固有名詞補強で使うCSV辞書仕様
 
@@ -62,6 +64,8 @@
 - [JapaneseAnalyzer](backend/services/japanese-analyzer.md)
     - 日本語テキストからVOICEVOX向けクエリを生成する内部APIと標準解析契約
     - [Mecari実行環境](backend/services/japanese-analyzer-mecari.md): `google/mecari` の固定版取得・ビルド、常駐ワーカー呼出し契約、モデル更新手順
+- [SpeechTranslator](backend/services/speech-translator.md)
+    - リアルタイム音声翻訳（`translate`）専用サービス、推論エンジン境界、声色参照、配備方針
 
 ## インフラ
 
