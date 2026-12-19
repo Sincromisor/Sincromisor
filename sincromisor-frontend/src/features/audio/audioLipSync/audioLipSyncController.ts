@@ -9,6 +9,11 @@ export class AudioLipSyncController {
     private analyzer?: WLipSyncAudioNode;
     private delay?: DelayNode;
     private gain?: GainNode;
+    /**
+     * Chromium系ブラウザーではリモートWebRTC音声トラックをミュート済みのaudio要素へ
+     * 接続しないとMediaStreamAudioSourceNodeへ無音しか流れないため、専用シンクを保持する。
+     */
+    private sinkAudio?: HTMLAudioElement;
     private trackEvents?: AbortController;
     private pageEvents?: AbortController;
     private volume = 1;
@@ -71,7 +76,9 @@ export class AudioLipSyncController {
                 return false;
             }
             this.analyzer = analyzer;
-            this.source = context.createMediaStreamSource(new MediaStream([track]));
+            const stream = new MediaStream([track]);
+            this.attachChromiumWebRtcAudioSink(stream);
+            this.source = context.createMediaStreamSource(stream);
             this.delay = context.createDelay();
             this.delay.delayTime.value = 0.06;
             this.gain = context.createGain();
@@ -122,6 +129,7 @@ export class AudioLipSyncController {
         this.analyzer?.port.close();
         this.delay?.disconnect();
         this.gain?.disconnect();
+        this.releaseChromiumWebRtcAudioSink();
         this.source = undefined;
         this.analyzer = undefined;
         this.delay = undefined;
@@ -137,5 +145,35 @@ export class AudioLipSyncController {
 
     private updateGain(): void {
         if (this.gain) this.gain.gain.value = this.muted ? 0 : this.volume;
+    }
+
+    /** ChromiumのWebRTC→WebAudio無音不具合を避けるため、消音audio要素でデコードを駆動する。 */
+    private attachChromiumWebRtcAudioSink(stream: MediaStream): void {
+        if (typeof Audio === "undefined") return;
+        try {
+            const sink = new Audio();
+            sink.muted = true;
+            sink.autoplay = true;
+            sink.srcObject = stream;
+            this.sinkAudio = sink;
+            void sink.play().catch((error: unknown) => {
+                frontendLogger.warn("Muted WebRTC audio sink play failed.", { error });
+            });
+        } catch (error) {
+            frontendLogger.warn("Muted WebRTC audio sink setup failed.", { error });
+        }
+    }
+
+    /** 専用シンクを停止し、受信ストリーム参照を解放する。 */
+    private releaseChromiumWebRtcAudioSink(): void {
+        const sink = this.sinkAudio;
+        this.sinkAudio = undefined;
+        if (!sink) return;
+        try {
+            sink.pause();
+            sink.srcObject = new MediaStream();
+        } catch (error) {
+            frontendLogger.warn("Muted WebRTC audio sink release failed.", { error });
+        }
     }
 }

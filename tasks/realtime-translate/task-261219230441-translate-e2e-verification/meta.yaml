@@ -1,0 +1,18 @@
+id: task-261219230441-translate-e2e-verification
+title: translate モードの結合検証（疑似エンジンおよび実モデルによる翻訳・声色・テロップ・口形確認）
+category: realtime-translate
+status: blocked
+blocked_reason: gatedモデル tencent/LIVoice-Simul-4B（a132ea188）が
+  volumes/translator-models
+  に未配置のためCUDA実機疎通待ち（疑似エンジンE2E・Chromium無音修正・README同期は完了済み）
+depends_on:
+  - task-261219230428-frontend-translate-ui-and-telop
+  - task-261219230434-compose-translate-profile
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-19
+closed_at: null
+legacy_ids: []

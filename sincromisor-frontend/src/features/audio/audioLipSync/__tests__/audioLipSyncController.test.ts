@@ -131,3 +131,31 @@ it("解析ノード初期化失敗時も閉口してコンテキストを解放�
     expect(mock.context.close).toHaveBeenCalled();
     expect(controller.readFrame().speaking).toBe(false);
 });
+
+it("Chromium向け消音audioシンクを接続し解放時に停止する", async () => {
+    const play = vi.fn(async () => {});
+    const pause = vi.fn();
+    const created: Array<{ muted: boolean; autoplay: boolean; srcObject: unknown }> = [];
+    vi.stubGlobal(
+        "Audio",
+        class {
+            muted = false;
+            autoplay = false;
+            srcObject: unknown = undefined;
+            play = play;
+            pause = pause;
+            constructor() {
+                created.push(this);
+            }
+        },
+    );
+    const controller = new AudioLipSyncController();
+    expect(await controller.attachTrack(makeTrack())).toBe(true);
+    expect(created).toHaveLength(1);
+    expect(created[0].muted).toBe(true);
+    expect(created[0].autoplay).toBe(true);
+    expect(created[0].srcObject).toBeInstanceOf(MediaStream);
+    expect(play).toHaveBeenCalledTimes(1);
+    await controller.dispose();
+    expect(pause).toHaveBeenCalledTimes(1);
+});
