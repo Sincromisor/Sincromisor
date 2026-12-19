@@ -29,7 +29,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.5 --chown=${SINCRO_USER_ID}:${SINCRO_USER_
     /uv /uvx ${SINCRO_USER_DIR}/.local/bin/
 
 COPY --chown=1001:1001 pyproject.toml uv.lock .python-version README.md ./
-# ロックに含まれる全メンバーの宣言を先に配置し、依存の導入層を再利用する。
+# ロックに含まれる全メンバー（speech-translatorを含む）の宣言を先に配置し、依存の導入層を再利用する。
 COPY --parents --chown=1001:1001 sincromisor-server/*/pyproject.toml sincromisor-server/*/README.md sincromisor-server/*/.python-version ./
 
 # ロックの整合性を検証し、外部依存だけを導入する。

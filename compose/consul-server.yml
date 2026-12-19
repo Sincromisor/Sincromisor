@@ -4,6 +4,7 @@ services:
         profiles:
             - full
             - analyzer
+            - translate
             - backend
             - external
         image: hashicorp/consul:2.1.0

@@ -29,6 +29,24 @@ UID 1001にディレクトリの通過、モデルと辞書の読取り、ワー
 既定の `SINCRO_ANALYZER_MECARI_WORKER` は `/opt/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL` は `/opt/mecari/mecari_prons_pitch.bin`。
 資材はGitとイメージに含めず再作成時も再利用する。辞書を読めない場合は空辞書で続行するため、状態応答の版に辞書の指紋があることも確認する。
 
+## 音声翻訳モデル
+
+[音声翻訳サービス](../backend/services/speech-translator.md)は [tencent/LIVoice-Simul-4B](https://huggingface.co/tencent/LIVoice-Simul-4B) の固定リビジョン `a132ea1882f9787da1471b8dc01e9df801d59fed` を使用する。モデルカードの利用条件に同意してから取得する。配布元ライセンスにはEU域内での利用を意図しない旨の条件が含まれるため、利用者が利用条件を確認する。
+
+モデル一式の保存には約15GBの空き容量を確保する。4Bのモデルをbfloat16で保持する重みだけで約8GBのVRAMが必要となるため、補助モデル、推論用の作業領域、同時稼働する他サービスの分も追加で確保する。実際の必要VRAMは導入先でモデルのロードと推論を行って確認する。
+
+既定のホスト側保存先は `volumes/translator-models/`、コンテナ内は `/opt/sincromisor/models/translator` とする。`SINCRO_TRANSLATOR_MODEL_DIR` でホスト側の保存先を変更でき、相対パスは `compose/` 基準で解決する。固定版のモデル一式を事前配置するか、Hugging Faceの利用許可を得たアカウントで取得する。
+
+Hugging Face CLIを使って取得する場合はリポジトリのルートで次を実行する。ログイン時に取得許可のある読取用トークンを入力する。
+
+```sh
+uvx --from huggingface-hub hf auth login
+uvx --from huggingface-hub hf download tencent/LIVoice-Simul-4B --revision a132ea1882f9787da1471b8dc01e9df801d59fed --local-dir volumes/translator-models
+```
+
+配置先の直下に `config.json` とモデル資材一式があることを確認し、コンテナのUID 1001に各ディレクトリの通過とファイルの読取りを許可する。重みや認証トークンはGit・イメージへ含めない。
+起動時の自動取得は行わず、モデルが欠損している場合は起動を失敗させる。配置後は [起動確認](compose.md#任意の音声翻訳)を行う。
+
 ## CPU認識器のモデル
 
 CPU認識器はKodamaの固定資材をイメージ内の`/opt/sincromisor/models/kodama`へ配置する。

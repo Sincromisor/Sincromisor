@@ -27,6 +27,8 @@ services:
                 "${SINCRO_PION_INTERFACE}",
                 "--recognizer-layout",
                 "${SINCRO_RECOGNIZER_LAYOUT:-current}",
+                "--translate-mode",
+                "${SINCRO_TRANSLATE_MODE:-auto}",
                 "--max-sessions",
                 "${SINCRO_RTC_MAX_SESSIONS}",
                 "--consul-agent-host",

@@ -1,0 +1,74 @@
+services:
+    speech-translator:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles: [translate]
+        build:
+            context: ..
+            dockerfile: ./Docker/speech-translator/Dockerfile
+            args:
+                SINCRO_TRANSLATOR_UV_GROUP: ${SINCRO_TRANSLATOR_UV_GROUP:-speech-translator-cuda}
+        image: ${SINCRO_REGISTRY_NAME}/speech-translator:latest
+        pull_policy: build
+        restart: unless-stopped
+        # Uvicornの終了処理でConsul登録を解除する。
+        stop_signal: SIGINT
+        networks: [sincromisor-net]
+        volumes:
+            - ${SINCRO_TRANSLATOR_MODEL_DIR:-../volumes/translator-models}:/opt/sincromisor/models/translator:ro
+        environment:
+            SINCRO_TRANSLATOR_HOST: ${SINCRO_TRANSLATOR_HOST:-0.0.0.0}
+            SINCRO_TRANSLATOR_PORT: ${SINCRO_TRANSLATOR_PORT:-8009}
+            SINCRO_TRANSLATOR_PUBLIC_BIND_HOST: ${SINCRO_TRANSLATOR_PUBLIC_BIND_HOST:-speech-translator}
+            SINCRO_TRANSLATOR_PUBLIC_BIND_PORT: ${SINCRO_TRANSLATOR_PUBLIC_BIND_PORT:-8009}
+            SINCRO_TRANSLATOR_ENGINE: ${SINCRO_TRANSLATOR_ENGINE:-livoice}
+            SINCRO_TRANSLATOR_MODEL_DIR: /opt/sincromisor/models/translator
+            SINCRO_TRANSLATOR_BUSY_TIMEOUT: ${SINCRO_TRANSLATOR_BUSY_TIMEOUT:-3.0}
+            SINCRO_CONSUL_AGENT_HOST: consul-agent-translator
+            SINCRO_CONSUL_AGENT_PORT: 8500
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: all
+                          capabilities: [gpu]
+        depends_on:
+            consul-agent-translator:
+                condition: service_healthy
+        healthcheck:
+            test:
+                - CMD-SHELL
+                - >-
+                    test "$$(curl -fsS -o /dev/null -w '%{http_code}' http://127.0.0.1:$${SINCRO_TRANSLATOR_PORT}/api/v1/SpeechTranslator/statuses)" = 200
+            start_period: 180s
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+    consul-agent-translator:
+        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        profiles: [translate]
+        image: hashicorp/consul:2.1.0
+        command:
+            [
+                "agent",
+                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
+                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
+                "-serf-lan-port=8324",
+                "-client=0.0.0.0",
+            ]
+        volumes:
+            - consul-agent-translator-data:/consul/data
+        networks: [sincromisor-net]
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD", "consul", "members"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+volumes:
+    consul-agent-translator-data:
+
+networks:
+    sincromisor-net:

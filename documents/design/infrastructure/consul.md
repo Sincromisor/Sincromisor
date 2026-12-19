@@ -64,6 +64,27 @@ docker compose --profile analyzer exec consul-agent-synthesizer wget -qO- 'http:
 
 解析要求ごとに `SincroVoiceVox` の正常な登録を引き直す。VOICEVOX再作成後の新IPが正常になれば次の要求から利用できる。候補がない間はエラーを返し、固定先への再試行は行わない。
 
+## 音声翻訳の登録と探索
+
+[任意の音声翻訳](compose.md#任意の音声翻訳)は `consul-agent-translator:8500` を使い、`SpeechTranslator` として登録する。
+待受先は既定で `0.0.0.0:8009`、登録先は `SINCRO_TRANSLATOR_PUBLIC_BIND_HOST` / `SINCRO_TRANSLATOR_PUBLIC_BIND_PORT`（既定 `speech-translator:8009`）で指定する。
+`/api/v1/SpeechTranslator/statuses` の死活確認を行い、RTCは `passing=true` で利用可能な候補を探索する。詳細は[音声翻訳サービスの設計](../backend/services/speech-translator.md#設定と配備)を参照する。
+
+リポジトリのルートで次を実行し、正常な登録と接続先を確認する。
+
+```sh
+docker compose --profile translate exec consul-agent-translator wget -qO- 'http://127.0.0.1:8500/v1/health/service/SpeechTranslator?passing=true'
+```
+
+停止時はSIGINTで終了処理を通して登録を解除する。専用エージェントを稼働させたまま翻訳サービスを停止し、登録自体が消えたこと（空配列）を確認する。
+
+```sh
+docker compose --profile translate stop speech-translator
+docker compose --profile translate exec consul-agent-translator wget -qO- 'http://127.0.0.1:8500/v1/health/service/SpeechTranslator'
+```
+
+翻訳サービスは任意追加のため、bandogの必須監視には含めない。
+
 ## フロントの再起動時の登録
 
 フロントの起動スクリプトは `frontend-template.json`を原本として保持し、
@@ -133,6 +154,7 @@ docker compose restart bandog
 | 中央ログ      | TCP/UDP 8321 |
 | CPU音声認識   | TCP/UDP 8322 |
 | Gemma音声認識 | TCP/UDP 8323 |
+| 音声翻訳      | TCP/UDP 8324 |
 
 各エージェントは `SINCRO_CONSUL_SERVER_HOST:8301`へ参加する。DNSの8600と参加先8301は同じサーバーを指す。
 RTCのHTTP 8500はComposeネットワーク内の `sincro-rtc`だけが使い、ホストへ公開しない。

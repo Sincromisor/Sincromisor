@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
 | カテゴリ                                            | タスク                                                                                                                    | タイトル                                                                                     | 依存状況                                                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | [backend](./backend/index.md)                       | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)    | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                                     | 解決済み（着手可）                                        |
 | [backend](./backend/index.md)                       | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)    | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する                   | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [realtime-translate](./realtime-translate/index.md) | [task-261219230434-compose-translate-profile](./realtime-translate/task-261219230434-compose-translate-profile/task.md)   | speech-translator の Dockerfile・Compose translate プロファイルとモデル配置手順を整備する    | 解決済み（着手可）                                        |
-| [realtime-translate](./realtime-translate/index.md) | [task-261219230441-translate-e2e-verification](./realtime-translate/task-261219230441-translate-e2e-verification/task.md) | translate モードの結合検証（疑似エンジンおよび実モデルによる翻訳・声色・テロップ・口形確認） | `task-261219230434-compose-translate-profile` (open)      |
+| [realtime-translate](./realtime-translate/index.md) | [task-261219230441-translate-e2e-verification](./realtime-translate/task-261219230441-translate-e2e-verification/task.md) | translate モードの結合検証（疑似エンジンおよび実モデルによる翻訳・声色・テロップ・口形確認） | 解決済み（着手可）                                        |
 
 ### blocked（停止中） — 3 件
 
@@ -47,7 +46,7 @@
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
-| [realtime-translate](./realtime-translate/index.md)                         | 2    | 0      | 7    | 9    |
+| [realtime-translate](./realtime-translate/index.md)                         | 1    | 0      | 8    | 9    |
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |

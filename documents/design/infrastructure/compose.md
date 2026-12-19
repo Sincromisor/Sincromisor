@@ -69,6 +69,30 @@ docker compose --profile analyzer up -d --no-deps --build --force-recreate --wai
 会話の終了を待ち、`docker compose up -d --no-deps --build --wait voice-synthesizer` で反映する。解析は任意なので起動依存に含めない。
 解析だけを外すときは取得先を `direct` に戻し同様に反映する。続いて `docker compose --profile analyzer stop japanese-analyzer` で[登録解除](consul.md#日本語解析の登録と探索)を確認し、プロファイルから `analyzer` を外す。
 
+## 任意の音声翻訳
+
+[音声翻訳サービス](../backend/services/speech-translator.md)は独立した `translate` プロファイルで起動する。既定の `full,chat` と `backend` には含めない。会話と併用する場合は `.env` の `COMPOSE_PROFILES` に `,translate` を追記する。
+単独で選ぶ場合の起動対象は翻訳サービス、専用Consulエージェント、Consulサーバーである。bandogの必須監視対象にも含めない。
+
+実推論では [モデルを事前配置](storage.md#音声翻訳モデル)し、Linux、CUDA 13対応のNVIDIAドライバーとContainer Toolkit、bfloat16対応GPUを用意する。GPUメモリーの目安は保存領域の説明を参照し、既存の認識器・LLMとの同時稼働分を確保する。
+コンテナは `speech-translator-cuda` 依存グループでビルドし、既定の `SINCRO_TRANSLATOR_ENGINE=livoice` で起動する。モデルは読み取り専用でマウントする。
+
+リポジトリのルートで起動対象と準備完了を確認する。
+
+```sh
+COMPOSE_PROFILES=translate docker compose config --quiet
+COMPOSE_PROFILES=translate docker compose config --services
+COMPOSE_PROFILES=translate docker compose up -d --wait
+docker compose --profile translate exec speech-translator curl -fsS http://127.0.0.1:8009/api/v1/SpeechTranslator/statuses
+```
+
+死活確認の起動猶予は180秒とする。HTTP 200と [Consulの正常登録](consul.md#音声翻訳の登録と探索)を確認する。
+`sincro-rtc` の `SINCRO_TRANSLATE_MODE` は既定の `auto` で正常な翻訳サービスを探索し、利用できる場合に翻訳モードを提供する。明示的に無効化する場合は `off`、常に提供する場合は `on` を指定してRTCを再作成する。
+
+疑似エンジンでの軽量検証は `SINCRO_TRANSLATOR_ENGINE=fake` とビルド引数 `SINCRO_TRANSLATOR_UV_GROUP=speech-translator` を使用する。モデルは不要だが、配布ComposeはGPUを予約するためGPU対応の実行環境を使う。実推論へ切り替えるときは両設定を既定値へ戻して再ビルド・再作成する。
+
+分散配置では `compose/distributed.yml` を重ね、翻訳サービスの登録先をホストの管理IPv4（`SINCRO_TRANSLATOR_PUBLIC_BIND_HOST`）と公開ポート8009に設定する。専用Consulエージェントは [8324のLAN gossip](consul.md#複数ホストの接続設定)を利用する。
+
 ## 認識器の配置
 
 `SINCRO_RECOGNIZER_LAYOUT`を起動対象、Goの新規・再接続先、提供する会話モード、bandogの監視対象に共通で使う。未指定時は`current`とする。
@@ -210,10 +234,10 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 
 追加ファイルはルートの `compose.yml`に重ねる。各サービスの既存プロファイルと依存関係を引き継ぐ。
 
-| 追加ファイル              | ホストへの公開                                                     | 用途                                                         |
-| ------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------ |
-| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8005、8300、TCP/UDP 8301・8311〜8321、TCP 9428 | 別ホストのRTCから下流APIへ接続し、Consulメンバー間で通信する |
-| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                         | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API           |
+| 追加ファイル              | ホストへの公開                                                       | 用途                                                         |
+| ------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8007・8009・8300・9428、TCP/UDP 8301・8311〜8324 | 別ホストのRTCから下流APIへ接続し、Consulメンバー間で通信する |
+| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                           | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API           |
 
 追加ファイルは選択されたサービスの公開先を変更し、起動範囲自体は増やさない。
 `SINCRO_CONSUL_PUBLISH_HOST`は管理IPv4として必須で、未設定・空欄を拒否する。
