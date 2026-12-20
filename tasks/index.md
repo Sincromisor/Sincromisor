@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
 | カテゴリ                                    | タスク                                                                                                                        | タイトル                                                                   | 依存状況                                                  |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
 | [backend](./backend/index.md)               | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)        | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
 | [backend](./backend/index.md)               | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)        | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [frontend](./frontend/index.md)             | [task-261220142325-frontend-vrm-idle-variable-fps](./frontend/task-261220142325-frontend-vrm-idle-variable-fps/task.md)       | VRM描画の静止待機時に可変フレームレートでGPU負荷を抑える                   | なし（着手可）                                            |
 | [infrastructure](./infrastructure/index.md) | [task-261220055543-gemma-chat-shared-llama-server](./infrastructure/task-261220055543-gemma-chat-shared-llama-server/task.md) | gemma-chatとchatのllama-server共有構成を導入しGemma二重常駐を解消する      | 解決済み（着手可）                                        |
 
 ### blocked（停止中） — 3 件
@@ -35,7 +34,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 47   | 47   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 1    | 0      | 126  | 128  |
+| [frontend](./frontend/index.md)                                             | 0    | 0      | 127  | 128  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 70   | 70   |

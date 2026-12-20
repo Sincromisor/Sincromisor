@@ -8,12 +8,12 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] 静止待機判定と可変フレームレート上限を算出する独立モジュールを追加し、視覚活動が一定時間（既定 3000 ms）途絶えたときに実効フレームレート上限を待機レート（15 fps）へ下げる。
-- [ ] 発話（リップシンク）・表情変化・トラッキング更新・カメラ操作・ポインター/ホイール入力・表示復帰などのイベントで、次のフレームから即座に通常フレームレート上限（`auto` は無制限、`low-gpu` は 30 fps）へ復帰する。
-- [ ] OBS 品質固定（`isObsLocked()`）、XR 表示（`isPresentingXr` / `xrMode`）、Looking Glass 表示時には静止ダウンスロットルを適用しない。
-- [ ] 静止待機中の 15 fps 間引きが `VrmAdaptiveQualityPolicy` によって「GPU のフレーム落ち」と誤認されないよう、品質自動調整の計測と安全に分離する。
-- [ ] 変更対象ファイルがすべて 300 物理行以内（`tasks:check:frontend-structure` 通過）であり、Vitest 単体テスト・Biome・TypeScript 型検査・ビルドが通る。
-- [ ] [overview.md](../../../documents/design/frontend/character/overview.md) に静止待機時の可変フレームレート制御を追記する。
+- [x] 静止待機判定と可変フレームレート上限を算出する独立モジュールを追加し、視覚活動が一定時間（既定 3000 ms）途絶えたときに実効フレームレート上限を待機レート（15 fps）へ下げる。
+- [x] 発話（リップシンク）・表情変化・トラッキング更新・カメラ操作・ポインター/ホイール入力・表示復帰などのイベントで、次のフレームから即座に通常フレームレート上限（`auto` は無制限、`low-gpu` は 30 fps）へ復帰する。
+- [x] OBS 品質固定（`isObsLocked()`）、XR 表示（`isPresentingXr` / `xrMode`）、Looking Glass 表示時には静止ダウンスロットルを適用しない。
+- [x] 静止待機中の 15 fps 間引きが `VrmAdaptiveQualityPolicy` によって「GPU のフレーム落ち」と誤認されないよう、品質自動調整の計測と安全に分離する。
+- [x] 変更対象ファイルがすべて 300 物理行以内（`tasks:check:frontend-structure` 通過）であり、Vitest 単体テスト・Biome・TypeScript 型検査・ビルドが通る。
+- [x] [overview.md](../../../documents/design/frontend/character/overview.md) に静止待機時の可変フレームレート制御を追記する。
 
 ## 設計判断
 
@@ -49,3 +49,15 @@
 ## ドキュメント同期の要否
 
 要。VRM 描画のフレームレート制御仕様が拡張されるため、[overview.md](../../../documents/design/frontend/character/overview.md) を同期する。
+
+## 検証結果
+
+- Biome (`biome check`): 変更・新規 4 ファイルすべてエラー 0・警告 0。
+- `npm run typecheck`: PASS。
+- `npm run build`（Vite 本番ビルド）: PASS。
+- `npm run tasks:check:frontend-structure`: `strict=3, warnings=0, failures=0`（変更対象の本番ファイルはすべて 300 物理行以内）。
+- Vitest:
+    - 全テスト（`npm run test`）: 192 files passed / 1052 tests passed（2 files / 3 tests skipped）。
+    - 新規単体テスト（`vrmIdleFrameRateController.test.ts`）: 8 passed（3000 ms 猶予後の 15 fps 降下、発話・翻訳リップシンク・VAD・表情・顔/姿勢トラッキング・累積視線移動・カメラ移動・ドラッグ/ホイール操作による即時復帰、単なるマウスホバー無視、OBS 固定・XR 提示・登録済み Looking Glass セッション・`motion-debug` 等の除外、短時間/長時間待機からの復帰時に `VrmAdaptiveQualityPolicy` が誤降格せず明示リセットされることを確認）。
+- Codex 差分レビュー: P1 なし。P2 指摘 3 件（`isPresentingXr` と登録済み Looking Glass セッションへの遷移テスト、1 秒未満の短時間待機からの明示 `resetEvaluation()` 検証、しきい値定数の採用理由コメント追記）をすべて反映して再検証済み。
+- コメント点検: PASS。

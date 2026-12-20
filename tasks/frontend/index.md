@@ -4,13 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 128 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                                         | タイトル                                                 | 判定 | 依存 |
-| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---- | ---- |
-| [task-261220142325-frontend-vrm-idle-variable-fps](./task-261220142325-frontend-vrm-idle-variable-fps/task.md) | VRM描画の静止待機時に可変フレームレートでGPU負荷を抑える | —    | —    |
-
-### done（完了） — 126 件
+### done（完了） — 127 件
 
 | タスク                                                                                                                           | タイトル                                                                  | 判定    | 依存                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -140,6 +134,7 @@
 | [task-261213004402-vrm-adaptive-quality-control](./task-261213004402-vrm-adaptive-quality-control/task.md)                       | 輪郭線・落ち影・解像度の品質制御で画質と描画性能を両立する                | ✅ PASS | `task-261213004347-vrm-render-metrics-baseline`, `task-261213004354-vrm-render-resolution-and-idle`                                                                     |
 | [task-261213234559-looking-glass-quilt-view](./task-261213234559-looking-glass-quilt-view/task.md)                               | Looking Glassのキルトの行順と顔の向き、視差を両画面で補正する             | ✅ PASS | `task-261213002028-vrm-webgpu-lkg-device`                                                                                                                               |
 | [task-261220051232-frontend-low-gpu-and-mediapipe-delegate](./task-261220051232-frontend-low-gpu-and-mediapipe-delegate/task.md) | サーバー同居環境向けにMediaPipeのCPU委譲とVRM省GPU描画設定を追加する      | ✅ PASS | —                                                                                                                                                                       |
+| [task-261220142325-frontend-vrm-idle-variable-fps](./task-261220142325-frontend-vrm-idle-variable-fps/task.md)                   | VRM描画の静止待機時に可変フレームレートでGPU負荷を抑える                  | ✅ PASS | —                                                                                                                                                                       |
 
 ### superseded（廃止） — 1 件
 
