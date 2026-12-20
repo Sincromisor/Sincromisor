@@ -25,11 +25,18 @@ dev = [
 ]
 
 full = [
+    "sincro-recognizer",
     "speech-extractor",
     "speech-recognizer-nemo",
     "speech-recognizer-cpu",
+    "speech-translator",
+    "japanese-analyzer",
     "text-processor",
     "voice-synthesizer",
+]
+
+sincro-recognizer = [
+    "sincro-recognizer",
 ]
 
 speech-extractor = [

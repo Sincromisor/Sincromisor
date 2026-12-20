@@ -8,9 +8,9 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `speech-recognizer-nemo/tests/` にある `sincro-recognizer` 専用の単体テスト 7 ファイルと必要なフィクスチャを `sincromisor-server/sincro-recognizer/tests/` へ移設する。
-- [ ] ルート `pyproject.toml` に `sincro-recognizer` 依存グループを追加し、`full` グループに不足しているワークスペースメンバー（`sincro-recognizer`・`speech-translator`・`japanese-analyzer`）を揃える。
-- [ ] `uv run --group dev --group sincro-recognizer pytest sincromisor-server/sincro-recognizer/tests` と `uv run --group dev --group speech-recognizer-nemo pytest sincromisor-server/speech-recognizer-nemo/tests`、`ruff`、`ty`、`npm run tasks:check:structure` がすべて通過する。
+- [x] `speech-recognizer-nemo/tests/` にある `sincro-recognizer` 専用の単体テスト 7 ファイルと必要なフィクスチャを `sincromisor-server/sincro-recognizer/tests/` へ移設する。
+- [x] ルート `pyproject.toml` に `sincro-recognizer` 依存グループを追加し、`full` グループに不足しているワークスペースメンバー（`sincro-recognizer`・`speech-translator`・`japanese-analyzer`）を揃える。
+- [x] `uv run --group dev --group sincro-recognizer pytest sincromisor-server/sincro-recognizer/tests` と `uv run --group dev --group speech-recognizer-nemo pytest sincromisor-server/speech-recognizer-nemo/tests`、`ruff`、`ty`、`npm run tasks:check:structure` がすべて通過する。
 
 ## 設計判断
 
@@ -29,11 +29,13 @@
 
 ## テスト
 
-- `uv run --group dev --group sincro-recognizer pytest sincromisor-server/sincro-recognizer/tests`
-- `uv run --group dev --group speech-recognizer-nemo pytest sincromisor-server/speech-recognizer-nemo/tests`
-- `uv run --group dev ruff check sincromisor-server/sincro-recognizer/tests`
-- `uv run --group dev --group sincro-recognizer ty check sincromisor-server/sincro-recognizer/src`
-- `npm run tasks:check:structure`
+- `uv lock --offline`: PASS
+- `uv run --offline --group dev --group sincro-recognizer pytest sincromisor-server/sincro-recognizer/tests`: PASS（64 passed in 1.67s）
+- `uv run --offline --group dev --group speech-recognizer-nemo pytest sincromisor-server/speech-recognizer-nemo/tests`: PASS（98 passed in 19.24s）
+- `uv run --offline --group dev ruff check` / `ruff format --check`（`sincro-recognizer/src`・`tests`）: PASS
+- `uv run --offline --group dev --group sincro-recognizer ty check sincromisor-server/sincro-recognizer/src`: PASS
+- `npm run tasks:check:structure`: PASS（`failures=0`）
+- コメント点検: PASS（本番コード変更なし・テスト移設と依存設定更新のみ）
 
 ## ドキュメント同期の要否
 

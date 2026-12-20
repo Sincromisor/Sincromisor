@@ -3002,14 +3002,20 @@ endpoint-evaluation = [
     { name = "mediapipe" },
 ]
 full = [
+    { name = "japanese-analyzer" },
+    { name = "sincro-recognizer" },
     { name = "speech-extractor" },
     { name = "speech-recognizer-cpu" },
     { name = "speech-recognizer-nemo" },
+    { name = "speech-translator" },
     { name = "text-processor" },
     { name = "voice-synthesizer" },
 ]
 japanese-analyzer = [
     { name = "japanese-analyzer" },
+]
+sincro-recognizer = [
+    { name = "sincro-recognizer" },
 ]
 speech-extractor = [
     { name = "speech-extractor" },
@@ -3047,13 +3053,17 @@ dev = [
 ]
 endpoint-evaluation = [{ name = "mediapipe", specifier = ">=1.2.3" }]
 full = [
+    { name = "japanese-analyzer", editable = "sincromisor-server/japanese-analyzer" },
+    { name = "sincro-recognizer", editable = "sincromisor-server/sincro-recognizer" },
     { name = "speech-extractor", editable = "sincromisor-server/speech-extractor" },
     { name = "speech-recognizer-cpu", editable = "sincromisor-server/speech-recognizer-cpu" },
     { name = "speech-recognizer-nemo", editable = "sincromisor-server/speech-recognizer-nemo" },
+    { name = "speech-translator", editable = "sincromisor-server/speech-translator" },
     { name = "text-processor", editable = "sincromisor-server/text-processor" },
     { name = "voice-synthesizer", editable = "sincromisor-server/voice-synthesizer" },
 ]
 japanese-analyzer = [{ name = "japanese-analyzer", editable = "sincromisor-server/japanese-analyzer" }]
+sincro-recognizer = [{ name = "sincro-recognizer", editable = "sincromisor-server/sincro-recognizer" }]
 speech-extractor = [{ name = "speech-extractor", editable = "sincromisor-server/speech-extractor" }]
 speech-recognizer-cpu = [{ name = "speech-recognizer-cpu", editable = "sincromisor-server/speech-recognizer-cpu" }]
 speech-recognizer-nemo = [{ name = "speech-recognizer-nemo", editable = "sincromisor-server/speech-recognizer-nemo" }]

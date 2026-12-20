@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
-| カテゴリ                                                | タスク                                                                                                                                                            | タイトル                                                                      | 依存状況                                                  |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)                           | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                                            | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                      | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)                           | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                                            | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する    | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [backend](./backend/index.md)                           | [task-261220202937-colocate-sincro-recognizer-tests-and-groups](./backend/task-261220202937-colocate-sincro-recognizer-tests-and-groups/task.md)                  | sincro-recognizerの単体テストを自パッケージ配下へ移設し依存グループを整備する | なし（着手可）                                            |
-| [frontend-maintenance](./frontend-maintenance/index.md) | [task-261220202938-rename-face-tracker-helpers-by-responsibility](./frontend-maintenance/task-261220202938-rename-face-tracker-helpers-by-responsibility/task.md) | sincroFaceTrackerHelpersを責務別モジュールへ整理する                          | なし（着手可）                                            |
+| カテゴリ                                                | タスク                                                                                                                                                            | タイトル                                                                   | 依存状況                                                  |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md)                           | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                                            | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md)                           | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                                            | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| [frontend-maintenance](./frontend-maintenance/index.md) | [task-261220202938-rename-face-tracker-helpers-by-responsibility](./frontend-maintenance/task-261220202938-rename-face-tracker-helpers-by-responsibility/task.md) | sincroFaceTrackerHelpersを責務別モジュールへ整理する                       | なし（着手可）                                            |
 
 ### blocked（停止中） — 3 件
 
@@ -27,7 +26,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 3    | 0      | 65   | 68   |
+| [backend](./backend/index.md)                                               | 2    | 0      | 66   | 68   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 12   | 12   |
