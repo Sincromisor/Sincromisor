@@ -40,19 +40,17 @@ func newManagedLifecycleSession(
 	if err != nil {
 		t.Fatalf("NewCoordinator() error = %v", err)
 	}
-	session, err := newSession(
-		"lifecycle-session",
-		"chat",
-		webrtc.Configuration{},
-		0,
-		coordinator,
-		testSynthDecoder(t),
-		testInputObserver(),
-		clock,
-		testLogger(),
-		manager.remove,
-		nil,
-	)
+	session, err := newSession(sessionBuildParams{
+		id:            "lifecycle-session",
+		talkMode:      "chat",
+		configuration: webrtc.Configuration{},
+		coordinator:   coordinator,
+		synthDecoder:  testSynthDecoder(t),
+		inputObserver: testInputObserver(),
+		clock:         clock,
+		logger:        testLogger(),
+		onClosed:      manager.remove,
+	})
 	if err != nil {
 		t.Fatalf("newSession() error = %v", err)
 	}

@@ -108,20 +108,20 @@ func NewManager(stunURL string, config ManagerConfig) (*Manager, error) {
 		maxSessions:   config.MaxSessions,
 	}
 	manager.buildSession = func(request sessionBuildRequest) (*Session, error) {
-		return newSession(
-			request.id,
-			request.talkMode,
-			manager.configuration,
-			request.gatherTimeout,
-			request.coordinator,
-			request.synthDecoder,
-			manager.config.InputObserver,
-			manager.config.Clock,
-			manager.config.Logger,
-			request.onClosed,
-			config.API,
-			sessionOptions{playback: request.playback, recorder: request.recorder, translation: request.translation},
-		)
+		return newSession(sessionBuildParams{
+			id:            request.id,
+			talkMode:      request.talkMode,
+			configuration: manager.configuration,
+			gatherTimeout: request.gatherTimeout,
+			coordinator:   request.coordinator,
+			synthDecoder:  request.synthDecoder,
+			inputObserver: manager.config.InputObserver,
+			clock:         manager.config.Clock,
+			logger:        manager.config.Logger,
+			onClosed:      request.onClosed,
+			api:           config.API,
+			options:       sessionOptions{playback: request.playback, recorder: request.recorder, translation: request.translation},
+		})
 	}
 	return manager, nil
 }

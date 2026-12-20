@@ -97,19 +97,17 @@ func TestCodecErrorClosesSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCoordinator() error = %v", err)
 	}
-	session, err := newSession(
-		"codec-error-session",
-		"chat",
-		webrtc.Configuration{},
-		0,
-		coordinator,
-		testSynthDecoder(t),
-		testInputObserver(),
-		SystemClock{},
-		testLogger(),
-		func(sessionID string) { closed <- sessionID },
-		nil,
-	)
+	session, err := newSession(sessionBuildParams{
+		id:            "codec-error-session",
+		talkMode:      "chat",
+		configuration: webrtc.Configuration{},
+		coordinator:   coordinator,
+		synthDecoder:  testSynthDecoder(t),
+		inputObserver: testInputObserver(),
+		clock:         SystemClock{},
+		logger:        testLogger(),
+		onClosed:      func(sessionID string) { closed <- sessionID },
+	})
 	if err != nil {
 		t.Fatalf("newSession() error = %v", err)
 	}

@@ -13,11 +13,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `internal/translate` に型付きエラーを導入し、`bridge.go` および `internal/rtc/translate.go` の `err.Error()` 文字列比較によるエラー分岐を `errors.As` / `errors.Is` へ置換する。
-- [ ] `Bridge.Run` をハンドシェイクと受信ループへ分割し、`translateClock` のイベント適用抽出と定数化を行う。
-- [ ] `internal/rtc/session_build.go` の `newSession` 引数を構造体へ集約し、失敗時のロールバック解放を重複のない共通解放処理へ整理する。
-- [ ] `internal/signaling/http_offer.go` のエラー応答変換と初期検証を補助関数へ分離し、`gpu_coordinator.go` の `baseCtx` フィールドに `// reason:` コメントを明記する。
-- [ ] `sincromisor-server/sincro-rtc` で `gofmt`・`go vet ./...`・`go test -race ./...` がすべて通過する。
+- [x] `internal/translate` に型付きエラーを導入し、`bridge.go` および `internal/rtc/translate.go` の `err.Error()` 文字列比較によるエラー分岐を `errors.As` / `errors.Is` へ置換する。
+- [x] `Bridge.Run` をハンドシェイクと受信ループへ分割し、`translateClock` のイベント適用抽出と定数化を行う。
+- [x] `internal/rtc/session_build.go` の `newSession` 引数を構造体へ集約し、失敗時のロールバック解放を重複のない共通解放処理へ整理する。
+- [x] `internal/signaling/http_offer.go` のエラー応答変換と初期検証を補助関数へ分離し、`gpu_coordinator.go` の `baseCtx` フィールドに `// reason:` コメントを明記する。
+- [x] `sincromisor-server/sincro-rtc` で `gofmt`・`go vet ./...`・`go test -race ./...` がすべて通過する。
 
 ## 設計判断
 
@@ -36,9 +36,10 @@
 
 ## テスト
 
-- `cd sincromisor-server/sincro-rtc && test -z "$(gofmt -l .)"`
-- `cd sincromisor-server/sincro-rtc && go vet ./...`
-- `cd sincromisor-server/sincro-rtc && go test -race ./...`
+- `cd sincromisor-server/sincro-rtc && test -z "$(gofmt -l .)"`: PASS
+- `cd sincromisor-server/sincro-rtc && go vet ./...`: PASS
+- `cd sincromisor-server/sincro-rtc && go test -race ./...`（ホストネットワークが必要な `internal/rtc`・`cmd/sincro-rtc` を含め全パッケージ通過）: PASS
+- コメント点検: PASS（`errors.go` の公開型・定数コメント、`gpu_coordinator.go` の `baseCtx` への `// reason:` 付記、ロールバック解放の意図コメントを確認）
 
 ## ドキュメント同期の要否
 

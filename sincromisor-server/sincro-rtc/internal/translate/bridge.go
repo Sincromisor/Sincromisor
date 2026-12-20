@@ -11,6 +11,19 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate/protocol"
 )
 
+const (
+	bridgeInputCapacity   = 25
+	bridgeEventCapacity   = 64
+	bridgeDialTimeout     = 5 * time.Second
+	bridgeWriteTimeout    = 5 * time.Second
+	bridgeReadyTimeout    = 10 * time.Second
+	bridgeMaxReadBytes    = 512 << 10
+	bridgeMaxPCMBytes     = 65536
+	bridgeInputSampleRate = 16000
+	bridgeInputBytes      = 2
+	bridgeInputChannels   = 1
+)
+
 // Bridge はセッション所有の入力FIFOと下流イベントを管理する。
 // 入力は20ms枠25件、出力は64イベントを上限とする。出力が満杯なら順序を保てないためセッションを終了する。
 // Runの終了時に書込担当を取り消して待ち合わせる。
@@ -28,7 +41,15 @@ type Bridge struct {
 
 // NewBridge は接続せず有限キューを準備する。
 func NewBridge(resolver Resolver, id string, settings Settings) *Bridge {
-	return &Bridge{resolver: resolver, id: id, settings: settings, input: make(chan []byte, 25), finish: make(chan struct{}), finishSent: make(chan struct{}), events: make(chan protocol.SpeechTranslatorEvent, 64)}
+	return &Bridge{
+		resolver:   resolver,
+		id:         id,
+		settings:   settings,
+		input:      make(chan []byte, bridgeInputCapacity),
+		finish:     make(chan struct{}),
+		finishSent: make(chan struct{}),
+		events:     make(chan protocol.SpeechTranslatorEvent, bridgeEventCapacity),
+	}
 }
 
 // Submit は新しいPCMを保持し、満杯時は最古の枠を破棄する。
@@ -67,71 +88,120 @@ func (b *Bridge) FinishSent() <-chan struct{} { return b.finishSent }
 func (b *Bridge) Events() <-chan protocol.SpeechTranslatorEvent { return b.events }
 
 func write(ctx context.Context, conn *websocket.Conn, kind websocket.MessageType, data []byte) error {
-	deadline, cancel := context.WithTimeout(ctx, 5*time.Second)
+	deadline, cancel := context.WithTimeout(ctx, bridgeWriteTimeout)
 	defer cancel()
 	err := conn.Write(deadline, kind, data)
 	if errors.Is(deadline.Err(), context.DeadlineExceeded) {
-		return errors.New("session_timeout")
+		return newError(CodeSessionTimeout, err)
 	}
 	return err
 }
 
 // Run は初期化、入出力通信、終端を管理し固定エラー分類を返す。
 func (b *Bridge) Run(ctx context.Context, status func(protocol.SpeechTranslatorEvent) error) error {
+	conn, initialSequence, err := b.dialAndHandshake(ctx, status)
+	if err != nil {
+		return err
+	}
+	workerCtx, stop := context.WithCancel(ctx)
+	writerDone, writeFailure := b.startWriter(workerCtx, stop, conn)
+	defer func() {
+		stop()
+		_ = conn.CloseNow()
+		<-writerDone
+	}()
+	return b.receiveLoop(workerCtx, conn, initialSequence, writeFailure, status)
+}
+
+func (b *Bridge) dialAndHandshake(
+	ctx context.Context,
+	status func(protocol.SpeechTranslatorEvent) error,
+) (*websocket.Conn, int64, error) {
 	url, err := b.resolver.Resolve(ctx)
 	if err != nil {
-		return errors.New("translator_unavailable")
+		return nil, 0, newError(CodeTranslatorUnavailable, err)
 	}
-	dialCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	dialCtx, cancel := context.WithTimeout(ctx, bridgeDialTimeout)
 	conn, _, err := websocket.Dial(dialCtx, url, nil)
 	cancel()
 	if err != nil {
-		return errors.New("translator_unavailable")
+		return nil, 0, newError(CodeTranslatorUnavailable, err)
 	}
-	defer conn.CloseNow()
-	conn.SetReadLimit(512 << 10)
-	init := protocol.SpeechTranslatorInitializeRequest{SessionID: b.id, Direction: b.settings.Direction, InputSamplingRate: 16000, InputSampleBytes: 2, InputChannels: 1, VoiceSample: b.settings.VoiceSample}
+	conn.SetReadLimit(bridgeMaxReadBytes)
+	if err := b.sendInitialize(ctx, conn); err != nil {
+		_ = conn.CloseNow()
+		return nil, 0, err
+	}
+	event, err := b.readReadyEvent(ctx, conn)
+	if err != nil {
+		_ = conn.CloseNow()
+		return nil, 0, err
+	}
+	if err := status(event); err != nil {
+		_ = conn.CloseNow()
+		return nil, 0, err
+	}
+	return conn, event.Sequence, nil
+}
+
+func (b *Bridge) sendInitialize(ctx context.Context, conn *websocket.Conn) error {
+	init := protocol.SpeechTranslatorInitializeRequest{
+		SessionID:         b.id,
+		Direction:         b.settings.Direction,
+		InputSamplingRate: bridgeInputSampleRate,
+		InputSampleBytes:  bridgeInputBytes,
+		InputChannels:     bridgeInputChannels,
+		VoiceSample:       b.settings.VoiceSample,
+	}
 	if init.VoiceSample != nil {
-		rate := int64(16000)
+		rate := int64(bridgeInputSampleRate)
 		init.VoiceSampleSamplingRate = &rate
 	}
 	data, err := protocol.EncodeInitialize(init)
 	if err != nil {
-		return errors.New("protocol_error")
+		return newError(CodeProtocolError, err)
 	}
-	if err = write(ctx, conn, websocket.MessageBinary, data); err != nil {
-		return writeError(err, "translator_unavailable")
+	if err := write(ctx, conn, websocket.MessageBinary, data); err != nil {
+		return writeError(err, CodeTranslatorUnavailable)
 	}
-	readyCtx, stopReady := context.WithTimeout(ctx, 10*time.Second)
+	return nil
+}
+
+func (b *Bridge) readReadyEvent(ctx context.Context, conn *websocket.Conn) (protocol.SpeechTranslatorEvent, error) {
+	readyCtx, stopReady := context.WithTimeout(ctx, bridgeReadyTimeout)
 	kind, data, err := conn.Read(readyCtx)
 	stopReady()
 	if errors.Is(err, websocket.ErrMessageTooBig) {
-		return errors.New("protocol_error")
+		return protocol.SpeechTranslatorEvent{}, newError(CodeProtocolError, err)
 	}
 	if err != nil {
-		return errors.New("translator_unavailable")
+		return protocol.SpeechTranslatorEvent{}, newError(CodeTranslatorUnavailable, err)
 	}
 	event, err := protocol.DecodeEvent(data)
 	if err != nil || kind != websocket.MessageBinary || event.Sequence != 1 {
-		return errors.New("protocol_error")
+		return protocol.SpeechTranslatorEvent{}, newError(CodeProtocolError, err)
 	}
 	if event.EventType == "error" {
-		return errors.New(*event.ErrorCode)
+		return protocol.SpeechTranslatorEvent{}, newError(*event.ErrorCode, nil)
 	}
 	if event.EventType != "ready" {
-		return errors.New("protocol_error")
+		return protocol.SpeechTranslatorEvent{}, newError(CodeProtocolError, nil)
 	}
-	if err = status(event); err != nil {
-		return err
-	}
-	workerCtx, stop := context.WithCancel(ctx)
+	return event, nil
+}
+
+func (b *Bridge) startWriter(
+	workerCtx context.Context,
+	stop context.CancelFunc,
+	conn *websocket.Conn,
+) (<-chan struct{}, <-chan error) {
 	writerDone := make(chan struct{})
 	writeFailure := make(chan error, 1)
 	go func() {
 		defer close(writerDone)
 		defer func() {
 			if recover() != nil {
-				writeFailure <- errors.New("engine_error")
+				writeFailure <- newError(CodeEngineError, nil)
 				stop()
 			}
 		}()
@@ -140,50 +210,66 @@ func (b *Bridge) Run(ctx context.Context, status func(protocol.SpeechTranslatorE
 			stop()
 		}
 	}()
-	defer func() { stop(); conn.CloseNow(); <-writerDone }()
-	sequence := event.Sequence
+	return writerDone, writeFailure
+}
+
+func (b *Bridge) receiveLoop(
+	workerCtx context.Context,
+	conn *websocket.Conn,
+	sequence int64,
+	writeFailure <-chan error,
+	status func(protocol.SpeechTranslatorEvent) error,
+) error {
 	for {
-		kind, data, err = conn.Read(workerCtx)
+		kind, data, err := conn.Read(workerCtx)
 		if errors.Is(err, websocket.ErrMessageTooBig) {
-			return errors.New("protocol_error")
+			return newError(CodeProtocolError, err)
 		}
 		if err != nil {
 			select {
 			case failure := <-writeFailure:
 				return failure
 			default:
-				return errors.New("engine_error")
+				return newError(CodeEngineError, err)
 			}
 		}
-		event, err = protocol.DecodeEvent(data)
+		event, err := protocol.DecodeEvent(data)
 		if err != nil || kind != websocket.MessageBinary || event.Sequence <= sequence {
-			return errors.New("protocol_error")
+			return newError(CodeProtocolError, err)
 		}
 		sequence = event.Sequence
-		switch event.EventType {
-		case "error":
-			return errors.New(*event.ErrorCode)
-		case "late":
-			if err = status(event); err != nil {
-				return err
-			}
-		case "audio", "text", "done":
-			select {
-			case b.events <- event:
-			case <-workerCtx.Done():
-				return errors.New("engine_error")
-			default:
-				// 有限FIFO満杯時は順序を壊さず、送信詰まりとして終了する。
-				return errors.New("session_timeout")
-			}
-			if event.EventType == "done" {
-				return nil
-			}
-		default:
-			return errors.New("protocol_error")
+		done, err := b.dispatchEvent(workerCtx, event, status)
+		if err != nil || done {
+			return err
 		}
 	}
 }
+
+func (b *Bridge) dispatchEvent(
+	workerCtx context.Context,
+	event protocol.SpeechTranslatorEvent,
+	status func(protocol.SpeechTranslatorEvent) error,
+) (bool, error) {
+	switch event.EventType {
+	case "error":
+		return false, newError(*event.ErrorCode, nil)
+	case "late":
+		return false, status(event)
+	case "audio", "text", "done":
+		select {
+		case b.events <- event:
+		case <-workerCtx.Done():
+			return false, newError(CodeEngineError, workerCtx.Err())
+		default:
+			// 有限FIFO満杯時は順序を壊さず、送信詰まりとして終了する。
+			return false, newError(CodeSessionTimeout, nil)
+		}
+		return event.EventType == "done", nil
+	default:
+		return false, newError(CodeProtocolError, nil)
+	}
+}
+
 func (b *Bridge) send(ctx context.Context, conn *websocket.Conn) error {
 	for {
 		select {
@@ -197,11 +283,11 @@ func (b *Bridge) send(ctx context.Context, conn *websocket.Conn) error {
 		case <-b.finish:
 			return b.writeFinish(ctx, conn)
 		case pcm := <-b.input:
-			if len(pcm) == 0 || len(pcm)%2 != 0 || len(pcm) > 65536 {
-				return errors.New("protocol_error")
+			if len(pcm) == 0 || len(pcm)%2 != 0 || len(pcm) > bridgeMaxPCMBytes {
+				return newError(CodeProtocolError, nil)
 			}
 			if err := write(ctx, conn, websocket.MessageBinary, pcm); err != nil {
-				return writeError(err, "engine_error")
+				return writeError(err, CodeEngineError)
 			}
 		}
 	}
@@ -210,15 +296,15 @@ func (b *Bridge) send(ctx context.Context, conn *websocket.Conn) error {
 func (b *Bridge) writeFinish(ctx context.Context, conn *websocket.Conn) error {
 	data, _ := protocol.EncodeControl(protocol.SpeechTranslatorControlRequest{Type: "finish"})
 	if err := write(ctx, conn, websocket.MessageText, data); err != nil {
-		return writeError(err, "engine_error")
+		return writeError(err, CodeEngineError)
 	}
 	close(b.finishSent)
 	return nil
 }
 
-func writeError(err error, fallback string) error {
-	if err.Error() == "session_timeout" {
+func writeError(err error, fallbackCode string) error {
+	if IsCode(err, CodeSessionTimeout) {
 		return err
 	}
-	return errors.New(fallback)
+	return newError(fallbackCode, err)
 }

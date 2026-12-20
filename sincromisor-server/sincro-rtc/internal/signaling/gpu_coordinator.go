@@ -65,6 +65,7 @@ type GPUCoordinator struct {
 	timeout    time.Duration
 	logger     *slog.Logger
 
+	// reason: Offer応答後に独立実行する非同期GPUヒント要求をClose時に一括中断するルートコンテキスト / 解消条件: 起動時に生成した専用ワーカーへ移管した場合
 	baseCtx context.Context
 	cancel  context.CancelFunc
 	sem     chan struct{}
