@@ -1,0 +1,13 @@
+id: task-261220202937-colocate-sincro-recognizer-tests-and-groups
+title: sincro-recognizerの単体テストを自パッケージ配下へ移設し依存グループを整備する
+category: backend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []
