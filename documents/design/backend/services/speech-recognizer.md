@@ -33,8 +33,8 @@ GPU認識器（`parakeet` / `nemo`）の推論精度は `SINCRO_RECOGNIZER_PRECI
 
 GPU認識器の暫定処理（`confirmed=False`）は `SINCRO_RECOGNIZER_PARTIAL_MODE`（CLI `--partial-mode`）で `throttled`（既定）・`cpu`・`gpu` から選ぶ。確定要求（`confirmed=True`）はモードにかかわらず常にGPU認識器と既存の固有名詞補正・再デコードで即時実行し、接続を跨いで暫定状態（前回本文・前回推論時刻・Kodama状態）を共有しない。
 
-- `throttled`（既定）: 直前のGPU暫定推論完了から `SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS`（CLI `--partial-min-interval-ms`、正の整数、既定 `600` ms）以内に実行順が回ってきた未確定要求はGPU推論をスキップし、同じ接続の直前暫定本文（初回は空文）で応答を返す。CPU負荷を増やさずに発話中のGPU推論回数を抑えられる。
-- `cpu`: 未確定要求だけを接続ごとの `speech-recognizer-cpu`（Kodama、CPU実行、辞書補正なし）へ委譲し、発話中のGPU負荷を0にする。確定要求ではCPU状態を解放してから全累積PCMをGPUで確定認識する。`SINCRO_CPU_RECOGNIZER_MODEL_DIR`（CLI `--cpu-model-dir`、既定 `/opt/sincromisor/models/kodama`）の固定ハッシュ資材を起動時に検証し、欠如時は起動エラーとする。`cpu` 以外ではKodamaモデルを読み込まない。
+- `throttled`（既定）: 直前のGPU暫定推論完了から実効間隔以内に実行順が回ってきた未確定要求はGPU推論をスキップし、同じ接続の直前暫定本文（初回は空文）で応答を返す。実効間隔は `SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS`（CLI `--partial-min-interval-ms`、正の整数、既定 `600` ms）を基準に累積音声長に応じて段階拡張する（5秒未満は1.0倍、5秒以上15秒未満は1.5倍、15秒以上は2.5倍）。短発話の体感応答性を保ちながら長発話のGPU推論回数と活性VRAM負荷を抑えられる。
+- `cpu`: 未確定要求だけを接続ごとの `speech-recognizer-cpu`（Kodama、CPU実行、辞書補正なし）へ委譲し、発話中のGPU負荷を0にする。アイドル時CPU退避（`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS > 0`）を併用している場合は、発話の1回目のCPU暫定字幕を返し終えた直後に共有GPUモデルが退避中であれば単一推論スレッドへ先読みGPU復帰を1発話につき1回だけ非同期予約し、確定到着前の復帰待ちを抑える（先読み後に無通信が続けばアイドルタイマーを再武装して再退避する）。確定要求ではCPU状態を解放してから全累積PCMをGPUで確定認識する。`SINCRO_CPU_RECOGNIZER_MODEL_DIR`（CLI `--cpu-model-dir`、既定 `/opt/sincromisor/models/kodama`）の固定ハッシュ資材を起動時に検証し、欠如時は起動エラーとする。`cpu` 以外ではKodamaモデルを読み込まない。
 - `gpu`: 従来どおり全ての未確定要求をGPUで認識する。
 
 環境別の選択指針として、CPU余力がある環境では `SINCRO_RECOGNIZER_PARTIAL_MODE=cpu`、CPUが限られる環境や暫定字幕もGPU品質を保ちたい環境では既定の `throttled`、最大追従が必要な環境では `gpu` を使う。また、会話モード単位でGPU認識器の使用自体を分けたい場合は、[認識器の配置](../../infrastructure/compose.md#認識器の配置)の `SINCRO_RECOGNIZER_LAYOUT=hybrid`（`chat` はCPU、`sincro` はGPU）や `cpu-chat`（`chat` のみCPU）と使い分ける。

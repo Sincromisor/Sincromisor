@@ -1,5 +1,6 @@
 """接続単位で暫定認識の実行方針（throttled / cpu / gpu）を調停し、確定時は必ずGPUで認識する。"""
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from time import perf_counter
@@ -12,6 +13,13 @@ from sincro_recognizer.recognizer_worker import RecognitionSession
 from .models.SpeechRecognizerNemoProcessArgument import RecognizerPartialMode
 
 DEFAULT_PARTIAL_MIN_INTERVAL_MS = 600
+PARTIAL_SAMPLE_RATE = 16000
+# 長発話で累積PCM全体のGPU再推論が過密にならないよう、累積音声長に応じて実効間隔を段階拡張する。
+# 5秒未満の短い会話発話はmin_interval_msを維持し、長発話だけGPU負荷と活性VRAMを抑える。
+PARTIAL_DYNAMIC_THROTTLE_TIERS: tuple[tuple[float, float], ...] = (
+    (15.0, 2.5),
+    (5.0, 1.5),
+)
 
 
 class _GpuRecognizer(Protocol):
@@ -24,11 +32,16 @@ class _GpuRecognizer(Protocol):
 
 @dataclass(frozen=True)
 class PartialRecognitionConfig:
-    """接続ごとの暫定処理モードと、必要時のみ使うCPU暫定セッション生成関数を束ねる。"""
+    """接続ごとの暫定処理モード、CPU暫定セッション生成関数、先読みフックを束ねる。
+
+    `on_cpu_partial_start` は `mode == "cpu"` で初回暫定認識を返却する直前に
+    単一推論スレッド上で呼ばれるため、非ブロッキングな予約処理だけを渡す。
+    """
 
     mode: RecognizerPartialMode = "throttled"
     min_interval_ms: int = DEFAULT_PARTIAL_MIN_INTERVAL_MS
     create_cpu_session: Callable[[], RecognitionSession] | None = None
+    on_cpu_partial_start: Callable[[], None] | None = None
 
     def __post_init__(self) -> None:
         if self.min_interval_ms <= 0:
@@ -60,6 +73,8 @@ class PartialRecognitionSession:
         self._last_partial_result: list[tuple[str, float | None]] | None = None
         self._active_speech_id: int | None = None
         self._cpu_session: RecognitionSession | None = None
+        self._prewarm_triggered_for_speech = False
+        self._prewarm_hook_failed = False
         self._closed = False
 
     def recognize(
@@ -93,12 +108,23 @@ class PartialRecognitionSession:
         self._reset_utterance_state()
         self._closed = True
 
+    def _effective_partial_interval_seconds(
+        self, request: SpeechExtractorResult
+    ) -> float:
+        """累積音声長（16 kHz PCM）に応じてthrottledモードの実効暫定間隔を返す。"""
+        base_sec = self._config.min_interval_ms / 1000.0
+        audio_seconds = int(request.voice.size) / PARTIAL_SAMPLE_RATE
+        for threshold_seconds, multiplier in PARTIAL_DYNAMIC_THROTTLE_TIERS:
+            if audio_seconds >= threshold_seconds:
+                return base_sec * multiplier
+        return base_sec
+
     def _recognize_throttled_partial(
         self, request: SpeechExtractorResult
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
-        """最小間隔内の暫定要求はGPUを呼ばず直前本文（初回は空文）で応答を返す。"""
+        """実効間隔内の暫定要求はGPUを呼ばず直前本文（初回は空文）で応答を返す。"""
         now = self._clock()
-        min_interval_sec = self._config.min_interval_ms / 1000.0
+        min_interval_sec = self._effective_partial_interval_seconds(request)
         if (
             self._last_gpu_partial_at is not None
             and (now - self._last_gpu_partial_at) < min_interval_sec
@@ -142,6 +168,25 @@ class PartialRecognitionSession:
                     raise RuntimeError("CPU partial recognizer is not configured")
                 self._cpu_session = create_session()
             result, _trace = self._cpu_session.recognize(request)
+            needs_prewarm = not self._prewarm_triggered_for_speech or bool(
+                getattr(self._worker, "is_offloaded_to_cpu", False)
+            )
+            if (
+                needs_prewarm
+                and not self._prewarm_hook_failed
+                and self._config.on_cpu_partial_start is not None
+            ):
+                # 1回目のCPU暫定字幕を算出し終えた直後（および発話中の無音で再退避された場合）
+                # にGPU先読み復帰を予約し、初回字幕を遅らせずに確定到着前の復帰待ちを解消する。
+                self._prewarm_triggered_for_speech = True
+                try:
+                    self._config.on_cpu_partial_start()
+                except Exception:
+                    self._prewarm_hook_failed = True
+                    logging.getLogger(__name__).warning(
+                        "CPU partial prewarm hook failed.",
+                        exc_info=True,
+                    )
             return result, None
         except BaseException as error:
             clear_frames(error.__traceback__)
@@ -160,3 +205,5 @@ class PartialRecognitionSession:
         self._last_gpu_partial_at = None
         self._last_partial_result = None
         self._active_speech_id = None
+        self._prewarm_triggered_for_speech = False
+        self._prewarm_hook_failed = False

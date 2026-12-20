@@ -86,6 +86,15 @@ class ConfirmedRecognitionWorker:
     def close(self) -> None:
         """共有モデルの解放は実行器の終了に委ねる。"""
 
+    @property
+    def is_offloaded_to_cpu(self) -> bool:
+        """共有GPUモデルが現在CPUへ退避中かを返す。"""
+        return bool(getattr(self.s2t, "is_offloaded_to_cpu", False))
+
+    def prewarm_on_cuda(self) -> bool:
+        """CPU退避中の共有GPUモデルを推論前に先読みでCUDAへ復帰させる。"""
+        return self._ensure_model_on_cuda()
+
     def offload_to_cpu(self) -> bool:
         """アイドル時に共有GPUモデルをCPUへ退避し、所要時間を構造化ログへ記録する。"""
         offload = getattr(self.s2t, "offload_to_cpu", None)

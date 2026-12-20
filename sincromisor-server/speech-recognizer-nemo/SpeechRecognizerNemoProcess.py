@@ -2,6 +2,7 @@
 
 import logging
 import logging.config
+from collections.abc import Callable
 from functools import partial
 from logging import Logger
 from typing import TYPE_CHECKING
@@ -26,7 +27,11 @@ if TYPE_CHECKING:
     from sincro_recognizer.recognizer_worker import RecognitionModel
 
 
-def _build_partial_config(args: SpeechRecognizerNemoProcessArgument):
+def _build_partial_config(
+    args: SpeechRecognizerNemoProcessArgument,
+    *,
+    on_cpu_partial_start: Callable[[], None] | None = None,
+):
     """暫定処理モードの設定を構築する。cpuモード時だけKodamaモデルを検証・読込する。"""
     from pathlib import Path
 
@@ -46,12 +51,21 @@ def _build_partial_config(args: SpeechRecognizerNemoProcessArgument):
         mode=args.partial_mode,
         min_interval_ms=args.partial_min_interval_ms,
         create_cpu_session=create_cpu_session,
+        on_cpu_partial_start=on_cpu_partial_start
+        if args.partial_mode == "cpu"
+        else None,
     )
 
 
-def create_worker(args: SpeechRecognizerNemoProcessArgument) -> RecognitionModel:
+def create_worker(
+    args: SpeechRecognizerNemoProcessArgument,
+    *,
+    on_cpu_partial_start: Callable[[], None] | None = None,
+) -> RecognitionModel:
     """実行器の推論スレッドで、選択したモデルの重みと辞書だけを準備する。"""
-    partial_config = _build_partial_config(args)
+    partial_config = _build_partial_config(
+        args, on_cpu_partial_start=on_cpu_partial_start
+    )
     if args.model == "parakeet":
         from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
         from speech_recognizer_nemo.confirmed_recognition import (
@@ -159,16 +173,42 @@ class SpeechRecognizerNemoProcess:
             if callable(offload):
                 offload()
 
+        def prewarm_worker(worker: RecognitionModel) -> None:
+            """CPU退避中の共有GPUモデルを単一推論スレッド上でCUDAへ先読み復帰する。"""
+            prewarm = getattr(worker, "prewarm_on_cuda", None)
+            if callable(prewarm):
+                prewarm()
+
+        execution_ref: list[RecognizerExecution] = []
+
+        def trigger_gpu_prewarm_on_cpu_partial() -> None:
+            """CPU暫定認識開始時にGPUモデルが退避中なら非同期で先読み復帰を予約する。"""
+            if not execution_ref:
+                return
+            execution = execution_ref[0]
+            if getattr(execution.worker, "is_offloaded_to_cpu", False):
+                execution.schedule_prewarm()
+
         storage = RecognitionStorage(
             RecognitionStorageWriter(self.__args.voice_log_dir, create_s3)
         )
         try:
             speech_recognizer = RecognizerExecution(
-                partial(create_worker, self.__args),
+                partial(
+                    create_worker,
+                    self.__args,
+                    on_cpu_partial_start=(
+                        trigger_gpu_prewarm_on_cpu_partial
+                        if self.__args.idle_offload_seconds > 0
+                        else None
+                    ),
+                ),
                 storage=storage,
                 idle_timeout_seconds=self.__args.idle_offload_seconds,
                 on_idle=offload_idle_worker,
+                on_prewarm=prewarm_worker,
             )
+            execution_ref.append(speech_recognizer)
         except BaseException:
             storage.close()
             raise

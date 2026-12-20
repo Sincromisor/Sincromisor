@@ -26,7 +26,8 @@ class RecognizerExecution:
         max_pending: int = 32,
         *,
         idle_timeout_seconds: float | None = None,
-        on_idle: Callable[[RecognitionModel], None] | None = None,
+        on_idle: Callable[[RecognitionModel], object] | None = None,
+        on_prewarm: Callable[[RecognitionModel], object] | None = None,
     ) -> None:
         """実行中と待機中を合計32件まで受け入れ、共有モデルと待機音声の増加を抑える。"""
         if max_pending <= 0:
@@ -43,11 +44,15 @@ class RecognizerExecution:
             else None
         )
         self._on_idle = on_idle
+        self._on_prewarm = on_prewarm
         self._idle_lock = Lock()
+        # 以下のタイマー・世代・実行中・先読み状態はすべて self._idle_lock で保護する。
         self._idle_timer: Timer | None = None
         self._idle_timers: set[Timer] = set()
         self._idle_generation = 0
         self._in_flight = 0
+        self._prewarm_pending = False
+        self._prewarm_running = False
         self._closing = False
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="asr")
         try:
@@ -65,6 +70,38 @@ class RecognizerExecution:
         if self.worker is None:
             raise RuntimeError("Recognizer is closed.")
         return self.worker.new_session()
+
+    def schedule_prewarm(self) -> bool:
+        """共有モデルの先読み復帰を単一推論スレッドへ非同期投入する。
+
+        Returns:
+            先読みジョブを新規に投入できた場合は True。終了中、未設定、または
+            先読みが待機中・実行中の場合は重複投入を抑止して False を返す。
+
+        投入時点でアイドルタイマーを解除し、復帰完了後は無通信のままGPU常駐し続けないよう
+        アイドルタイマーを再武装する。単一スレッド直列実行のため、先読み実行中に届いた
+        後続要求は復帰完了まで待機する。
+        """
+        with self._idle_lock:
+            if (
+                self._closing
+                or self.worker is None
+                or self._on_prewarm is None
+                or self._prewarm_pending
+                or self._prewarm_running
+            ):
+                return False
+            self._idle_generation += 1
+            self._cancel_idle_timer_locked()
+            self._prewarm_pending = True
+            try:
+                self.executor.submit(self.__run_prewarm)
+            except RuntimeError:
+                self._prewarm_pending = False
+                if self._in_flight == 0:
+                    self._arm_idle_timer_locked()
+                return False
+            return True
 
     async def recognize(
         self,
@@ -203,6 +240,8 @@ class RecognizerExecution:
         if (
             self._closing
             or self._in_flight > 0
+            or self._prewarm_pending
+            or self._prewarm_running
             or self._idle_timeout_seconds is None
             or self._on_idle is None
         ):
@@ -237,6 +276,8 @@ class RecognizerExecution:
             if (
                 self._closing
                 or self._in_flight > 0
+                or self._prewarm_pending
+                or self._prewarm_running
                 or generation != self._idle_generation
             ):
                 return
@@ -246,6 +287,32 @@ class RecognizerExecution:
             except RuntimeError:
                 return
 
+    def __run_prewarm(self) -> None:
+        """単一推論スレッド上で先読み復帰を実行し、完了後にアイドルタイマーを再武装する。"""
+        with self._idle_lock:
+            self._prewarm_pending = False
+            if self._closing or self.worker is None or self._on_prewarm is None:
+                return
+            self._prewarm_running = True
+            worker = self.worker
+            callback = self._on_prewarm
+        try:
+            callback(worker)
+        except Exception:
+            logging.getLogger("sincro.RecognizerExecution").warning(
+                "Recognizer prewarm callback failed.",
+                exc_info=True,
+            )
+        finally:
+            with self._idle_lock:
+                self._prewarm_running = False
+                if (
+                    not self._closing
+                    and self._in_flight == 0
+                    and not self._prewarm_pending
+                ):
+                    self._arm_idle_timer_locked()
+
     def __run_idle_offload(self, generation: int) -> None:
         """単一推論スレッド上で世代を再検証し、無通信継続時だけ退避コールバックを呼ぶ。"""
         # イベントループ側の要求受付を転送完了まで止めないよう、状態検査だけでロックを解放する。
@@ -254,6 +321,8 @@ class RecognizerExecution:
             if (
                 self._closing
                 or self._in_flight > 0
+                or self._prewarm_pending
+                or self._prewarm_running
                 or generation != self._idle_generation
                 or self.worker is None
                 or self._on_idle is None

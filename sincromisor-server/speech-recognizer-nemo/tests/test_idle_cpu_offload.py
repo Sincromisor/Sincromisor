@@ -292,6 +292,11 @@ class _StubDecoder:
         self.restore_threads: list[int] = []
         self.encode_threads: list[int] = []
         self.offload_event = Event()
+        self.restore_event = Event()
+
+    @property
+    def is_offloaded_to_cpu(self) -> bool:
+        return self.offloaded
 
     def offload_to_cpu(self) -> bool:
         if self.offloaded:
@@ -306,6 +311,7 @@ class _StubDecoder:
             return False
         self.offloaded = False
         self.restore_threads.append(threading.get_ident())
+        self.restore_event.set()
         return True
 
     def encode(self, audio: np.ndarray):
@@ -559,5 +565,223 @@ def test_repeated_requests_do_not_accumulate_cancelled_timers() -> None:
         finally:
             execution.close()
         assert len(execution._idle_timers) == 0  # noqa: SLF001  # reason: close後のタイマー参照解放を検証する。
+
+    asyncio.run(run())
+
+
+class _SimpleCpuSession:
+    def recognize(self, request: SpeechExtractorResult):
+        from sincro_models import SpeechRecognizerResult
+
+        return (
+            SpeechRecognizerResult(
+                session_id=request.session_id,
+                speech_id=request.speech_id,
+                sequence_id=request.sequence_id,
+                start_at=request.start_at,
+                confirmed=False,
+                result=[(f"cpu-partial-{request.sequence_id}", None)],
+            ),
+            None,
+        )
+
+    def close(self) -> None:
+        pass
+
+
+def test_cpu_partial_prewarms_offloaded_gpu_and_rearms_idle_timer() -> None:
+    s2t = _StubDecoder()
+    worker_thread_id: list[int] = []
+    execution_ref: list[RecognizerExecution] = []
+
+    def trigger_prewarm() -> None:
+        if execution_ref and getattr(
+            execution_ref[0].worker, "is_offloaded_to_cpu", False
+        ):
+            execution_ref[0].schedule_prewarm()
+
+    def create_worker() -> _StubWorker:
+        worker_thread_id.append(threading.get_ident())
+        worker = _StubWorker(s2t)
+        worker.partial_config = PartialRecognitionConfig(
+            mode="cpu",
+            create_cpu_session=_SimpleCpuSession,
+            on_cpu_partial_start=trigger_prewarm,
+        )
+        return worker
+
+    async def run() -> None:
+        execution = RecognizerExecution(
+            create_worker,
+            idle_timeout_seconds=0.1,
+            on_idle=lambda w: (
+                w.offload_to_cpu() if isinstance(w, _StubWorker) else None
+            ),
+            on_prewarm=lambda w: (
+                w.prewarm_on_cuda() if isinstance(w, _StubWorker) else None
+            ),
+        )
+        execution_ref.append(execution)
+        try:
+            # 起動後のアイドルでCPUへ退避される
+            assert await asyncio.to_thread(s2t.offload_event.wait, 2.0)
+            assert s2t.offloaded is True
+
+            # 1回目のCPU暫定はGPU未復帰のまま高速に返却され、直後に非同期先読み復帰が走る
+            s2t.restore_event.clear()
+            session = execution.new_session()
+            partial_res = await execution.recognize(
+                session, make_request(sequence_id=1, confirmed=False)
+            )
+            assert partial_res.result == [("cpu-partial-1", None)]
+
+            assert await asyncio.to_thread(s2t.restore_event.wait, 2.0)
+            assert s2t.offloaded is False
+            assert s2t.restore_threads == worker_thread_id
+
+            # 確定到着時には既にGPU復帰済みなので追加のrestoreなしで即時認識する
+            final_res = await execution.recognize(
+                session, make_request(sequence_id=2, confirmed=True)
+            )
+            assert final_res.result == [("テスト応答", None)]
+            assert len(s2t.restore_threads) == 1
+            session.close()
+
+            # 再度アイドルで退避 -> 先読み復帰だけで発話が来ない場合も再退避されること
+            s2t.offload_event.clear()
+            assert await asyncio.to_thread(s2t.offload_event.wait, 2.0)
+            assert s2t.offloaded is True
+
+            s2t.restore_event.clear()
+            s2t.offload_event.clear()
+            assert execution.schedule_prewarm() is True
+            assert await asyncio.to_thread(s2t.restore_event.wait, 2.0)
+            assert s2t.offloaded is False
+            assert await asyncio.to_thread(s2t.offload_event.wait, 2.0)
+            assert s2t.offloaded is True
+        finally:
+            execution.close()
+
+    asyncio.run(run())
+
+
+def test_schedule_prewarm_deduplicates_and_respects_close() -> None:
+    s2t = _StubDecoder()
+    started = Event()
+    release = Event()
+
+    orig_ensure = s2t.ensure_on_cuda
+
+    def blocking_ensure() -> bool:
+        started.set()
+        release.wait(timeout=5.0)
+        return orig_ensure()
+
+    s2t.ensure_on_cuda = blocking_ensure
+
+    execution = RecognizerExecution(
+        lambda: _StubWorker(s2t),
+        idle_timeout_seconds=0.05,
+        on_idle=lambda w: w.offload_to_cpu() if isinstance(w, _StubWorker) else None,
+        on_prewarm=lambda w: (
+            w.prewarm_on_cuda() if isinstance(w, _StubWorker) else None
+        ),
+    )
+    assert s2t.offload_event.wait(2.0)
+    assert execution.schedule_prewarm() is True
+    assert started.wait(2.0)
+    # 実行中の重複投入はFalseで抑止される
+    assert execution.schedule_prewarm() is False
+
+    close_done = Event()
+
+    def do_close() -> None:
+        execution.close()
+        close_done.set()
+
+    closer = threading.Thread(target=do_close)
+    closer.start()
+    time.sleep(0.05)
+    assert not close_done.is_set()
+    release.set()
+    closer.join(timeout=5.0)
+    assert close_done.is_set()
+    assert execution.schedule_prewarm() is False
+
+
+def test_first_cpu_partial_returns_before_blocked_prewarm_and_failed_prewarm_rearms_idle() -> (
+    None
+):
+    s2t = _StubDecoder()
+    prewarm_started = Event()
+    prewarm_release = Event()
+    fail_once = [True]
+
+    orig_ensure = s2t.ensure_on_cuda
+
+    def controlled_ensure() -> bool:
+        prewarm_started.set()
+        prewarm_release.wait(timeout=5.0)
+        if fail_once[0]:
+            fail_once[0] = False
+            raise RuntimeError("transient CUDA restore failure")
+        return orig_ensure()
+
+    s2t.ensure_on_cuda = controlled_ensure
+    execution_ref: list[RecognizerExecution] = []
+
+    def trigger_prewarm() -> None:
+        if execution_ref and getattr(
+            execution_ref[0].worker, "is_offloaded_to_cpu", False
+        ):
+            execution_ref[0].schedule_prewarm()
+
+    def create_worker() -> _StubWorker:
+        worker = _StubWorker(s2t)
+        worker.partial_config = PartialRecognitionConfig(
+            mode="cpu",
+            create_cpu_session=_SimpleCpuSession,
+            on_cpu_partial_start=trigger_prewarm,
+        )
+        return worker
+
+    async def run() -> None:
+        execution = RecognizerExecution(
+            create_worker,
+            idle_timeout_seconds=0.08,
+            on_idle=lambda w: (
+                w.offload_to_cpu() if isinstance(w, _StubWorker) else None
+            ),
+            on_prewarm=lambda w: (
+                w.prewarm_on_cuda() if isinstance(w, _StubWorker) else None
+            ),
+        )
+        execution_ref.append(execution)
+        try:
+            assert await asyncio.to_thread(s2t.offload_event.wait, 2.0)
+            session = execution.new_session()
+            # 1回目のCPU暫定はGPU先読み復帰が完了する前でもブロックされずに返却される
+            first = await execution.recognize(
+                session, make_request(sequence_id=1, confirmed=False)
+            )
+            assert first.result == [("cpu-partial-1", None)]
+            assert await asyncio.to_thread(prewarm_started.wait, 2.0)
+            assert s2t.offloaded is True
+
+            # 先読み失敗後もロックやタイマーが壊れず、次回先読みと再退避が正常動作する
+            prewarm_release.set()
+            await asyncio.sleep(0.05)
+            assert s2t.offloaded is True
+
+            s2t.restore_event.clear()
+            s2t.offload_event.clear()
+            assert execution.schedule_prewarm() is True
+            assert await asyncio.to_thread(s2t.restore_event.wait, 2.0)
+            assert s2t.offloaded is False
+            assert await asyncio.to_thread(s2t.offload_event.wait, 2.0)
+            assert s2t.offloaded is True
+            session.close()
+        finally:
+            execution.close()
 
     asyncio.run(run())

@@ -1,0 +1,13 @@
+id: task-261220142325-frontend-vrm-idle-variable-fps
+title: VRM描画の静止待機時に可変フレームレートでGPU負荷を抑える
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []

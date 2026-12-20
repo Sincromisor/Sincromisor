@@ -1,0 +1,14 @@
+id: task-261220142332-rtc-downstream-gpu-prewarm-and-offload
+title: sincro-rtcの接続・モード切替に連動した下流GPU先読み復帰と協調退避を導入する
+category: sincro-rtc
+status: open
+depends_on:
+  - task-261220142324-recognizer-nemo-dynamic-throttle-and-cpu-prewarm
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []

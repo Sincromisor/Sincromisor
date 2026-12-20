@@ -311,6 +311,113 @@ def test_sessions_do_not_share_partial_state_across_connections() -> None:
     assert r1_cached.result == [("gpu-partial-1", None)]
 
 
+def test_throttled_mode_scales_interval_dynamically_by_utterance_duration() -> None:
+    now = [0.0]
+    gpu = FakeGpuWorker()
+    session = PartialRecognitionSession(
+        gpu,
+        PartialRecognitionConfig(mode="throttled", min_interval_ms=600),
+        clock=lambda: now[0],
+    )
+
+    # 5秒未満: 既定の600ms間隔を維持
+    session.recognize(make_request(sequence_id=1, samples=16000 * 2, confirmed=False))
+    assert len(gpu.calls) == 1
+    now[0] = 0.6
+    session.recognize(make_request(sequence_id=2, samples=16000 * 4, confirmed=False))
+    assert len(gpu.calls) == 2
+
+    # 5秒ちょうど: 1.5倍（900ms）へ拡張
+    now[0] = 1.3  # +700ms -> 間引き
+    r_mid_skip, _ = session.recognize(
+        make_request(sequence_id=3, samples=16000 * 5, confirmed=False)
+    )
+    assert r_mid_skip.result == [("gpu-partial-2", None)]
+    assert len(gpu.calls) == 2
+
+    now[0] = 1.5  # +900ms -> 実行
+    r_mid_run, _ = session.recognize(
+        make_request(sequence_id=4, samples=16000 * 5, confirmed=False)
+    )
+    assert r_mid_run.result == [("gpu-partial-4", None)]
+    assert len(gpu.calls) == 3
+
+    # 15秒ちょうど: 2.5倍（1500ms）へ拡張
+    now[0] = 2.7  # +1200ms -> 間引き
+    r_long_skip, _ = session.recognize(
+        make_request(sequence_id=5, samples=16000 * 15, confirmed=False)
+    )
+    assert r_long_skip.result == [("gpu-partial-4", None)]
+    assert len(gpu.calls) == 3
+
+    now[0] = 3.0  # +1500ms -> 実行
+    r_long_run, _ = session.recognize(
+        make_request(sequence_id=6, samples=16000 * 15, confirmed=False)
+    )
+    assert r_long_run.result == [("gpu-partial-6", None)]
+    assert len(gpu.calls) == 4
+
+    # 確定要求は長発話の間引き間隔内でも必ず即時GPU実行する
+    now[0] = 3.1
+    r_final, _ = session.recognize(
+        make_request(sequence_id=7, samples=16000 * 20, confirmed=True)
+    )
+    assert r_final.result == [("gpu-final-7", None)]
+    assert len(gpu.calls) == 5
+
+
+def test_cpu_mode_triggers_prewarm_hook_once_per_utterance_and_ignores_hook_errors() -> (
+    None
+):
+    events: list[str] = []
+    gpu = FakeGpuWorker(events)
+    prewarm_calls = 0
+
+    def on_cpu_partial_start() -> None:
+        nonlocal prewarm_calls
+        prewarm_calls += 1
+        events.append(f"prewarm:{prewarm_calls}")
+        if prewarm_calls == 2:
+            raise RuntimeError("prewarm hook boom")
+
+    created: list[FakeCpuSession] = []
+
+    def create_cpu_session() -> FakeCpuSession:
+        session = FakeCpuSession(f"c{len(created) + 1}", events)
+        created.append(session)
+        return session
+
+    session = PartialRecognitionSession(
+        gpu,
+        PartialRecognitionConfig(
+            mode="cpu",
+            create_cpu_session=create_cpu_session,
+            on_cpu_partial_start=on_cpu_partial_start,
+        ),
+    )
+
+    # 同一発話の1回目だけ呼ばれ、2回目以降は再発火しない
+    session.recognize(make_request(speech_id=1, sequence_id=1, confirmed=False))
+    session.recognize(make_request(speech_id=1, sequence_id=2, confirmed=False))
+    assert prewarm_calls == 1
+
+    # 確定後の次発話では再発火し、フック例外でもCPU暫定字幕は正常返却される
+    session.recognize(make_request(speech_id=1, sequence_id=3, confirmed=True))
+    p_next, _ = session.recognize(
+        make_request(speech_id=2, sequence_id=4, confirmed=False)
+    )
+    assert p_next.result == [("cpu-c2-4", None)]
+    assert prewarm_calls == 2
+    # 同一発話内でフック失敗後も重複呼び出ししない
+    session.recognize(make_request(speech_id=2, sequence_id=5, confirmed=False))
+    assert prewarm_calls == 2
+
+    # 発話ID切替でもリセットされて再発火する
+    session.recognize(make_request(speech_id=3, sequence_id=6, confirmed=False))
+    assert prewarm_calls == 3
+    session.close()
+
+
 def test_execution_cancellation_waits_for_inflight_cpu_partial_before_close() -> None:
     events: list[str] = []
     started = Event()
