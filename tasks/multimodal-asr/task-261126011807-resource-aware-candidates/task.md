@@ -6,7 +6,7 @@ NeMo＋E4Bが動いたことだけでは、CPU認識器やGemmaのマルチモ�
 
 ## 変更範囲
 
-[認識器単体の結果](../task-261124000346-compare-asr-engines/task.md)、[既存の同時稼働結果](../task-261124002926-asr-llm-memory/task.md)、[共通音声と実行資材](../../../utils/asr-comparison/README.md)を再利用する。モデルの候補表と、後続へ渡す比較条件を本タスクに記録する。モデルの実測・製品統合・配布設定変更は後続が担当する。
+[認識器単体の結果](../task-261124000346-compare-asr-engines/task.md)、[既存の同時稼働結果](../task-261124002926-asr-llm-memory/task.md)、共通音声と実行資材（旧 `utils/asr-comparison/README.md`）を再利用する。モデルの候補表と、後続へ渡す比較条件を本タスクに記録する。モデルの実測・製品統合・配布設定変更は後続が担当する。
 
 ## 完了条件
 

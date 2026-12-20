@@ -2,16 +2,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 65 件）
+## タスク一覧（自動生成 / 全 67 件）
 
-### open（未完） — 2 件
+### open（未完） — 3 件
 
-| タスク                                                                                                         | タイトル                                                                   | 判定 | 依存                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
-| [task-261214021435-analyzer-real-dialogue-quality](./task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | —    | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`      |
-| [task-261214021440-analyzer-adoption-reassessment](./task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | —    | `task-261214021435-analyzer-real-dialogue-quality`, `task-261214021436-analyzer-deployment-and-cost-eval` |
+| タスク                                                                                                             | タイトル                                                                   | 判定 | 依存                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
+| [task-261214021435-analyzer-real-dialogue-quality](./task-261214021435-analyzer-real-dialogue-quality/task.md)     | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | —    | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`      |
+| [task-261214021440-analyzer-adoption-reassessment](./task-261214021440-analyzer-adoption-reassessment/task.md)     | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | —    | `task-261214021435-analyzer-real-dialogue-quality`, `task-261214021436-analyzer-deployment-and-cost-eval` |
+| [task-261220192334-remove-reazonspeech-model-option](./task-261220192334-remove-reazonspeech-model-option/task.md) | GPU音声認識からReazonSpeech選択を撤去しParakeetへ一本化する                | —    | —                                                                                                         |
 
-### done（完了） — 63 件
+### done（完了） — 64 件
 
 | タスク                                                                                                                                             | タイトル                                                                     | 判定    | 依存                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -78,5 +79,6 @@
 | [task-261220055522-recognizer-parakeet-torchao-quantization](./task-261220055522-recognizer-parakeet-torchao-quantization/task.md)                 | Parakeetのtorchao重み量子化を比較評価し省VRAM精度オプションを組み込む        | ✅ PASS | `task-261220051049-recognizer-nemo-bf16-and-cuda-memory`                                                                                              |
 | [task-261220142324-recognizer-nemo-dynamic-throttle-and-cpu-prewarm](./task-261220142324-recognizer-nemo-dynamic-throttle-and-cpu-prewarm/task.md) | GPU音声認識の動的スロットルとCPU暫定併用時の先読みGPU復帰を導入する          | ✅ PASS | —                                                                                                                                                     |
 | [task-261220182339-refactor-recognizer-offload-and-precision](./task-261220182339-refactor-recognizer-offload-and-precision/task.md)               | 音声認識の確定再デコード・精度量子化・アイドル退避スケジューラの責務分離     | ✅ PASS | —                                                                                                                                                     |
+| [task-261220192338-remove-asr-comparison-tools](./task-261220192338-remove-asr-comparison-tools/task.md)                                           | 音声認識の比較検証ツールutils/asr-comparisonと関連プローブを撤去する         | ✅ PASS | —                                                                                                                                                     |
 
 <!-- AUTOGEN:tasks END -->

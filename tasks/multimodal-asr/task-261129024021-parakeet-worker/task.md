@@ -2,7 +2,7 @@
 
 ## 目的
 
-[比較用のTDT復号処理](../../../utils/asr-comparison/parakeet_trial.py)を製品の[認識ワーカーの契約](../../../sincromisor-server/sincro-recognizer/src/sincro_recognizer/recognizer_worker.py)に合わせる。検証済みのローカル `.nemo` を受け取る形で実装し、[資材の準備](../task-261129024020-parakeet-model-cache/task.md)と並行して着手できる。
+比較用のTDT復号処理（旧 `utils/asr-comparison/parakeet_trial.py`）を製品の[認識ワーカーの契約](../../../sincromisor-server/sincro-recognizer/src/sincro_recognizer/recognizer_worker.py)に合わせる。検証済みのローカル `.nemo` を受け取る形で実装し、[資材の準備](../task-261129024020-parakeet-model-cache/task.md)と並行して着手できる。
 
 ## 変更範囲と完了条件
 
