@@ -8,15 +8,16 @@ import type { SincroHandTracker } from "../handTracking/sincroHandTracker";
 import type { SincroPoseTracker } from "../poseTracking/sincroPoseTracker";
 import type { MediaPipeDelegatePreference } from "./mediaPipeDelegate";
 import { createTrackerRuntimeMediaPipeRawResult } from "./mediaPipeRawResultSerializer";
+import { installMediaPipeWorkerImportShim } from "./mediaPipeWorkerWasmShim";
 import {
     buildWorkerLoadingMessage,
-    buildWorkerStoppedMessage,
     detectWorkerGesturePass,
     detectWorkerHandPass,
     formatWorkerErrorDetail,
-    installMediaPipeWorkerImportShim,
     loadWorkerTrackers,
-} from "./sincroTrackerWorkerHelpers";
+    type WorkerTrackerInitOptions,
+} from "./sincroTrackerWorkerPasses";
+import { buildWorkerStoppedMessage } from "./sincroTrackerWorkerStoppedSnapshots";
 import type {
     SincroTrackerWorkerDetectMessage,
     SincroTrackerWorkerInputMessage,
@@ -47,40 +48,31 @@ let latestPose: ReturnType<SincroPoseTracker["detect"]> | undefined;
 function post(message: SincroTrackerWorkerOutputMessage): void {
     self.postMessage(message);
 }
+
 function postStatus(status: SincroTrackerWorkerStatus, message = "", loadTimeMs?: number): void {
     post({ type: "status", status, message, loadTimeMs });
 }
 
 async function initializeOptionalPasses(
-    poseEnabled: boolean,
-    handEnabled: boolean,
-    gestureEnabled: boolean,
-    faceRoiEnabled: boolean,
+    options: WorkerTrackerInitOptions,
     delegatePreference: MediaPipeDelegatePreference,
 ): Promise<void> {
-    if ((poseEnabled || faceRoiEnabled || handEnabled || gestureEnabled) && !poseInitialized)
-        await initializePose(delegatePreference);
-    if (handEnabled && !handInitialized) await initializeHand(delegatePreference);
-    if (gestureEnabled && !gestureInitialized) await initializeGesture(delegatePreference);
+    const needsPose =
+        options.poseEnabled ||
+        options.faceRoiEnabled ||
+        options.handEnabled ||
+        options.gestureEnabled;
+    if (needsPose && !poseInitialized) await initializePose(delegatePreference);
+    if (options.handEnabled && !handInitialized) await initializeHand(delegatePreference);
+    if (options.gestureEnabled && !gestureInitialized) await initializeGesture(delegatePreference);
 }
 
-async function initialize(
-    poseEnabled: boolean,
-    handEnabled: boolean,
-    gestureEnabled: boolean,
-    faceRoiEnabled: boolean,
-    delegatePreference: MediaPipeDelegatePreference = activeDelegatePreference,
-): Promise<void> {
+async function initialize(options: WorkerTrackerInitOptions): Promise<void> {
+    const delegatePreference = options.delegatePreference ?? activeDelegatePreference;
     await ensureTrackers();
     if (initializing && delegatePreference === activeDelegatePreference) {
         await initializing;
-        await initializeOptionalPasses(
-            poseEnabled,
-            handEnabled,
-            gestureEnabled,
-            faceRoiEnabled,
-            delegatePreference,
-        );
+        await initializeOptionalPasses(options, delegatePreference);
         return;
     }
     if (initializing && delegatePreference !== activeDelegatePreference) {
@@ -90,23 +82,14 @@ async function initialize(
     }
     activeDelegatePreference = delegatePreference;
     const startedAtMs = performance.now();
-    postStatus(
-        "loading",
-        buildWorkerLoadingMessage(poseEnabled, handEnabled, gestureEnabled, faceRoiEnabled),
-    );
+    postStatus("loading", buildWorkerLoadingMessage(options));
     const currentFaceTracker = faceTracker;
     if (!currentFaceTracker) {
         throw new Error("SincroFaceTracker is not loaded.");
     }
     initializing = (async () => {
         await currentFaceTracker.initVision(delegatePreference);
-        await initializeOptionalPasses(
-            poseEnabled,
-            handEnabled,
-            gestureEnabled,
-            faceRoiEnabled,
-            delegatePreference,
-        );
+        await initializeOptionalPasses(options, delegatePreference);
     })();
     try {
         await initializing;
@@ -183,12 +166,12 @@ async function detect(message: SincroTrackerWorkerDetectMessage): Promise<void> 
     try {
         const measured = await measureWorkerTrackerFrame({
             initialize: () =>
-                initialize(
-                    message.poseEnabled,
-                    message.handEnabled,
-                    message.gestureEnabled,
-                    message.faceRoiEnabled,
-                ),
+                initialize({
+                    poseEnabled: message.poseEnabled,
+                    handEnabled: message.handEnabled,
+                    gestureEnabled: message.gestureEnabled,
+                    faceRoiEnabled: message.faceRoiEnabled,
+                }),
             detect: () => detectInitializedFrame(message),
         });
         const { face, faceRoi, pose, hand, gesture, mediapipe } = measured.result;
@@ -259,13 +242,13 @@ self.onmessage = (event: MessageEvent<SincroTrackerWorkerInputMessage>) => {
     const data = event.data;
     if (!data?.type) return;
     if (data.type === "init") {
-        initialize(
-            data.poseEnabled,
-            data.handEnabled,
-            data.gestureEnabled,
-            data.faceRoiEnabled,
-            data.delegatePreference ?? "auto",
-        ).catch((error) => {
+        initialize({
+            poseEnabled: data.poseEnabled,
+            handEnabled: data.handEnabled,
+            gestureEnabled: data.gestureEnabled,
+            faceRoiEnabled: data.faceRoiEnabled,
+            delegatePreference: data.delegatePreference ?? "auto",
+        }).catch((error) => {
             post({ type: "error", message: formatWorkerErrorDetail(error) });
         });
         return;

@@ -12,11 +12,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `vrmCharacterManager.ts` から毎フレームの姿勢合成・ボーン適用を専用モジュールへ抽出し、`update()` を60行未満・`vrmCharacterManager.ts` を300行以下にして `structure-threshold-exception` を解消する。
-- [ ] `vrmSceneFrameExecution.ts` の責務混在（シーングラフ構築・描画器ライフサイクル配線・フレーム実行）を分離し、`setupVrmSceneLifecycle` 相当の戻り値型を明示して100行超の単一関数を解消する。
-- [ ] `vrmIdleFrameRateController.ts` の理由なし型アサーションを安全な型ガードへ置き換える。
-- [ ] `sincroTracker.worker.ts` の位置引数5個を設定オブジェクトへ集約し、`sincroTrackerWorkerHelpers.ts` を責務名のファイル群へ分割・改名して削除する。
-- [ ] フロントエンドの Biome 検査・型検査・対象 Vitest スイート・`tasks:check:frontend-structure` がすべて通過する。
+- [x] `vrmCharacterManager.ts` から毎フレームの姿勢合成・ボーン適用を専用モジュールへ抽出し、`update()` を60行未満・`vrmCharacterManager.ts` を300行以下にして `structure-threshold-exception` を解消する。
+- [x] `vrmSceneFrameExecution.ts` の責務混在（シーングラフ構築・描画器ライフサイクル配線・フレーム実行）を分離し、`setupVrmSceneLifecycle` 相当の戻り値型を明示して100行超の単一関数を解消する。
+- [x] `vrmIdleFrameRateController.ts` の理由なし型アサーションを安全な型ガードへ置き換える。
+- [x] `sincroTracker.worker.ts` の位置引数5個を設定オブジェクトへ集約し、`sincroTrackerWorkerHelpers.ts` を責務名のファイル群へ分割・改名して削除する。
+- [x] フロントエンドの Biome 検査・型検査・対象 Vitest スイート・`tasks:check:frontend-structure` がすべて通過する。
 
 ## 設計判断
 
@@ -36,10 +36,11 @@
 
 ## テスト
 
-- `npm --prefix sincromisor-frontend run typecheck`
-- `npx --prefix sincromisor-frontend biome check`（変更ファイル対象）
-- `npm --prefix sincromisor-frontend run test --`（`character/vrmCharacter`・`character/scene`・`features/gaze/trackingRuntime`・`pages/motionDebug` の関連テスト）
-- `npm run tasks:check:frontend-structure`
+- `cd sincromisor-frontend && npx biome check`（対象 12 ファイル）: PASS（エラー・警告 0）
+- `npm --prefix sincromisor-frontend run typecheck`: PASS
+- `npm --prefix sincromisor-frontend run test -- src/character/vrmCharacter src/character/scene src/features/gaze/trackingRuntime src/pages/motionDebug`: PASS（50 test files / 248 tests）
+- `npm run tasks:check:frontend-structure`: PASS（`strict=12, warnings=0, failures=0`、`vrmCharacterManager.ts` の `structure-threshold-exception` を解消）
+- コメント点検: PASS（新設・変更モジュールの冒頭役割・公開型 JSDoc・所有権境界コメントを確認）
 
 ## ドキュメント同期の要否
 

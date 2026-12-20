@@ -270,8 +270,7 @@ export function attachIdleActivityListeners(
         return () => {};
     }
     const handlePointerMove = (event: Event) => {
-        const pointer = event as Partial<PointerEvent>;
-        if (pointer.pointerType === "mouse" && pointer.buttons === 0) return;
+        if (isIdleMouseHoverMove(event)) return;
         onActivity();
     };
     const passive: AddEventListenerOptions = { passive: true };
@@ -287,4 +286,13 @@ export function attachIdleActivityListeners(
         target.removeEventListener("touchstart", onActivity);
         target.removeEventListener("touchmove", onActivity);
     };
+}
+
+function isIdleMouseHoverMove(event: Event): boolean {
+    return (
+        "pointerType" in event &&
+        "buttons" in event &&
+        event.pointerType === "mouse" &&
+        event.buttons === 0
+    );
 }

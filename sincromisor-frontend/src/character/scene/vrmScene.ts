@@ -13,16 +13,14 @@ import type { VRMLight } from "./vrmLight";
 import { VrmRenderMetricsCollector, type VrmRenderMetricsController } from "./vrmRenderMetrics";
 import type { VrmRenderBackendKind } from "./vrmRenderMetricsStats";
 import { applySceneResolutionScale, resolveSceneEffectivePixelRatio } from "./vrmRenderResolution";
-import {
-    createVrmSceneGraph,
-    executeVrmSceneFrame,
-    setupVrmSceneLifecycle,
-} from "./vrmSceneFrameExecution";
+import { executeVrmSceneFrame } from "./vrmSceneFrameExecution";
+import { createVrmSceneGraph } from "./vrmSceneGraphBuilder";
 import {
     applyCharacterVisibilityState,
     startOrPauseSceneLoop,
     stopRendererAnimationLoop,
 } from "./vrmSceneIdlePause";
+import { setupVrmSceneLifecycle, type VrmSceneLifecycleHandle } from "./vrmSceneLifecycleWiring";
 import {
     type RenderableSceneRenderer,
     resizeVrmRenderer,
@@ -50,7 +48,7 @@ export class VRMScene {
     protected readonly vrmLight: VRMLight;
     private readonly xrMode: boolean;
     private readonly renderMetrics = new VrmRenderMetricsCollector();
-    private readonly lifecycle: ReturnType<typeof setupVrmSceneLifecycle>;
+    private readonly lifecycle: VrmSceneLifecycleHandle;
     private detectedBackend: VrmRenderBackendKind = "unknown";
     private startRequested = false;
     private characterVisible = true;
