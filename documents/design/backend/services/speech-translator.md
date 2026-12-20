@@ -66,6 +66,10 @@
 - `GET /api/v1/SpeechTranslator/statuses`:
     - 準備完了時（HTTP `200`）: `{"worker_type": "SpeechTranslator", "ready": true, "engine": "livoice", "busy": false}`
     - 未準備・起動失敗時（HTTP `503`）: `{"worker_type": "SpeechTranslator", "ready": false, "engine": "livoice", "busy": false, "error_code": "..."}`
+- `POST /api/v1/SpeechTranslator/prewarm`:
+    - 退避中エンジンの先読み復帰（`ensure_ready()`）を非同期予約し、完了後にアイドルタイマーを再武装する（`status`: `accepted` / `busy` / `noop`）。
+- `POST /api/v1/SpeechTranslator/offload`:
+    - 非稼働かつ `idle_offload_seconds > 0` のときだけ即時 CPU 退避を非同期予約する（稼働中・保守中は中断せず `busy`、退避無効時は `noop`）。
 
 ## 設定と配備
 

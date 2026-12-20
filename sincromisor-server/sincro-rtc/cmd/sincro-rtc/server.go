@@ -38,6 +38,27 @@ func serve(
 	if registry, ok := recorder.(*observability.Registry); ok {
 		metricsHandler = registry.Handler()
 	}
+	translatorResolver := translate.Resolver{Config: cfg}
+	var recognizerResolver discovery.Resolver
+	consulURL := ""
+	if cfg.ConsulAgentHost != "" {
+		consulURL = "http://" + net.JoinHostPort(cfg.ConsulAgentHost, fmt.Sprint(cfg.ConsulAgentPort))
+	}
+	if resolver, resolverErr := discovery.NewResolver(discovery.ResolverConfig{
+		ConsulBaseURL:  consulURL,
+		FallbackHost:   cfg.FallbackHost,
+		FallbackPort:   uint16(cfg.FallbackPort),
+		RequestTimeout: discoveryRequestTimeout,
+	}, nil, nil); resolverErr == nil {
+		recognizerResolver = resolver
+	}
+	gpuCoordinator := signaling.NewGPUCoordinator(signaling.GPUCoordinatorConfig{
+		Layout:     cfg.RecognizerLayout,
+		Recognizer: recognizerResolver,
+		Translator: translatorResolver,
+		Logger:     logger,
+	})
+	defer gpuCoordinator.Cancel()
 	handler := signaling.New(
 		sessions,
 		offers,
@@ -45,9 +66,11 @@ func serve(
 		cfg.STUNURL,
 		logger,
 		signaling.Options{
-			Translator:       translate.Resolver{Config: cfg},
-			RecognizerLayout: cfg.RecognizerLayout, State: processState,
-			Recorder: recorder, Metrics: metricsHandler,
+			Translator:       translatorResolver,
+			RecognizerLayout: cfg.RecognizerLayout,
+			GPUNotifier:      gpuCoordinator,
+			State:            processState,
+			Recorder:         recorder, Metrics: metricsHandler,
 		},
 	).Handler()
 	server := &http.Server{
@@ -118,10 +141,16 @@ func serve(
 			logRegistration(logger, "deregister", outcome, err)
 			return err
 		},
-		CancelProcess: cancelProcess,
-		WaitOffers:    offers.Wait,
+		CancelProcess: func() {
+			cancelProcess()
+			gpuCoordinator.Cancel()
+		},
+		WaitOffers: offers.Wait,
 		CloseSessions: func(ctx context.Context, reason string) error {
-			return sessions.CloseAll(ctx, reason)
+			return errors.Join(
+				sessions.CloseAll(ctx, reason),
+				gpuCoordinator.Close(ctx),
+			)
 		},
 		ShutdownHTTP:        server.Shutdown,
 		WaitAdmissionWindow: waitAdmissionWindow,

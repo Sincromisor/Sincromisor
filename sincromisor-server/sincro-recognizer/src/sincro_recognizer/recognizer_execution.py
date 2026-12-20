@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import BoundedSemaphore, Lock, Timer, current_thread
 from time import perf_counter
 from traceback import clear_frames
+from typing import Literal
 
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 
@@ -53,6 +54,8 @@ class RecognizerExecution:
         self._in_flight = 0
         self._prewarm_pending = False
         self._prewarm_running = False
+        self._offload_pending = False
+        self._offload_running = False
         self._closing = False
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="asr")
         try:
@@ -102,6 +105,47 @@ class RecognizerExecution:
                     self._arm_idle_timer_locked()
                 return False
             return True
+
+    def cancel_pending_offload(self) -> None:
+        """新規WebSocket接続の受理時に、未開始の即時退避ジョブを無効化する。"""
+        with self._idle_lock:
+            if self._offload_pending:
+                self._idle_generation += 1
+
+    def schedule_idle_offload_now(self) -> Literal["accepted", "busy", "noop"]:
+        """推論・先読み非稼働時だけ即時CPU退避を単一推論スレッドへ投入する安全なヒント入口。
+
+        アクティブ推論または先読み復帰が進行中の場合は中断せず ``"busy"`` を返す。
+        退避設定が無効（``idle_timeout_seconds`` 未設定または ``on_idle`` 未設定）、
+        終了中、または退避ジョブが既に待機・実行中の場合は ``"noop"`` を返す。
+        WebSocket接続数の確認は呼び出し元（HTTP境界）が行う。
+        """
+        with self._idle_lock:
+            if (
+                self._closing
+                or self.worker is None
+                or self._on_idle is None
+                or self._idle_timeout_seconds is None
+                or self._offload_pending
+                or self._offload_running
+            ):
+                return "noop"
+            if (
+                self._in_flight > 0
+                or self._prewarm_pending
+                or self._prewarm_running
+            ):
+                return "busy"
+            self._idle_generation += 1
+            generation = self._idle_generation
+            self._cancel_idle_timer_locked()
+            self._offload_pending = True
+            try:
+                self.executor.submit(self.__run_idle_offload, generation)
+            except RuntimeError:
+                self._offload_pending = False
+                return "noop"
+            return "accepted"
 
     async def recognize(
         self,
@@ -278,13 +322,17 @@ class RecognizerExecution:
                 or self._in_flight > 0
                 or self._prewarm_pending
                 or self._prewarm_running
+                or self._offload_pending
+                or self._offload_running
                 or generation != self._idle_generation
             ):
                 return
             self._idle_timer = None
+            self._offload_pending = True
             try:
                 self.executor.submit(self.__run_idle_offload, generation)
             except RuntimeError:
+                self._offload_pending = False
                 return
 
     def __run_prewarm(self) -> None:
@@ -318,6 +366,7 @@ class RecognizerExecution:
         # イベントループ側の要求受付を転送完了まで止めないよう、状態検査だけでロックを解放する。
         # 万一この直後に要求が来ても単一推論スレッドが退避→復帰→推論を直列化する。
         with self._idle_lock:
+            self._offload_pending = False
             if (
                 self._closing
                 or self._in_flight > 0
@@ -328,6 +377,7 @@ class RecognizerExecution:
                 or self._on_idle is None
             ):
                 return
+            self._offload_running = True
             worker = self.worker
             callback = self._on_idle
         try:
@@ -337,3 +387,6 @@ class RecognizerExecution:
                 "Recognizer idle callback failed.",
                 exc_info=True,
             )
+        finally:
+            with self._idle_lock:
+                self._offload_running = False

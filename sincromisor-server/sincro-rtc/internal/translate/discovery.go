@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -82,4 +83,22 @@ func (r Resolver) Resolve(ctx context.Context) (string, error) {
 }
 func endpoint(host string, port int) string {
 	return "ws://" + net.JoinHostPort(strings.Trim(host, "[]"), fmt.Sprint(port)) + "/api/v1/SpeechTranslator/translate"
+}
+
+// ResolveHTTPOrigin は正常な翻訳インスタンスのHTTPオリジン（http://host:port）を返す。
+// 内部の先読み復帰・協調退避ヒント送信でWebSocket探索と同じ設定・Consul経路を再利用する。
+func (r Resolver) ResolveHTTPOrigin(ctx context.Context) (string, error) {
+	wsURL, err := r.Resolve(ctx)
+	if err != nil {
+		return "", err
+	}
+	parsed, err := url.Parse(wsURL)
+	if err != nil || parsed.Host == "" {
+		return "", errors.New("translator_unavailable")
+	}
+	scheme := "http"
+	if parsed.Scheme == "wss" {
+		scheme = "https"
+	}
+	return scheme + "://" + parsed.Host, nil
 }

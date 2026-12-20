@@ -246,6 +246,24 @@ def create_app(
             "busy": worker.busy,
         }
 
+    @app.post("/api/v1/SpeechTranslator/prewarm")
+    async def prewarm() -> dict[str, str]:
+        """退避中エンジンの先読み復帰を非同期予約する。稼働中・保守中はbusyを返す。"""
+        return {
+            "worker_type": "SpeechTranslator",
+            "action": "prewarm",
+            "status": worker.schedule_prewarm(),
+        }
+
+    @app.post("/api/v1/SpeechTranslator/offload")
+    async def offload() -> dict[str, str]:
+        """非稼働時だけ即時CPU退避を非同期予約する。退避無効時はnoop、稼働中はbusyを返す。"""
+        return {
+            "worker_type": "SpeechTranslator",
+            "action": "offload",
+            "status": worker.schedule_offload(),
+        }
+
     @app.websocket("/api/v1/SpeechTranslator/translate")
     async def translate(websocket: WebSocket) -> None:
         await websocket.accept()

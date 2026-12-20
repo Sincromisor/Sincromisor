@@ -142,5 +142,9 @@ func (s *Server) handleOffer(writer http.ResponseWriter, request *http.Request) 
 			"stage", "session_replacement",
 		)
 	}
+	if s.gpuNotifier != nil {
+		// Offer応答を待たせず、選択モードに応じた下流GPU先読み復帰と協調退避を非同期通知する。
+		s.gpuNotifier.NotifyOfferAccepted(payload.TalkMode)
+	}
 	writeJSON(writer, http.StatusOK, answer)
 }

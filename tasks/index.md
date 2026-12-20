@@ -4,17 +4,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 5 件 / blocked 3 件）
+## 進行中タスク（open 4 件 / blocked 3 件）
 
-### open（未完） — 5 件
+### open（未完） — 4 件
 
-| カテゴリ                                    | タスク                                                                                                                                    | タイトル                                                                    | 依存状況                                                  |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)               | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                    | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                    | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)               | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                    | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する  | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [frontend](./frontend/index.md)             | [task-261220142325-frontend-vrm-idle-variable-fps](./frontend/task-261220142325-frontend-vrm-idle-variable-fps/task.md)                   | VRM描画の静止待機時に可変フレームレートでGPU負荷を抑える                    | なし（着手可）                                            |
-| [infrastructure](./infrastructure/index.md) | [task-261220055543-gemma-chat-shared-llama-server](./infrastructure/task-261220055543-gemma-chat-shared-llama-server/task.md)             | gemma-chatとchatのllama-server共有構成を導入しGemma二重常駐を解消する       | 解決済み（着手可）                                        |
-| [sincro-rtc](./sincro-rtc/index.md)         | [task-261220142332-rtc-downstream-gpu-prewarm-and-offload](./sincro-rtc/task-261220142332-rtc-downstream-gpu-prewarm-and-offload/task.md) | sincro-rtcの接続・モード切替に連動した下流GPU先読み復帰と協調退避を導入する | 解決済み（着手可）                                        |
+| カテゴリ                                    | タスク                                                                                                                        | タイトル                                                                   | 依存状況                                                  |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md)               | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)        | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md)               | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)        | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| [frontend](./frontend/index.md)             | [task-261220142325-frontend-vrm-idle-variable-fps](./frontend/task-261220142325-frontend-vrm-idle-variable-fps/task.md)       | VRM描画の静止待機時に可変フレームレートでGPU負荷を抑える                   | なし（着手可）                                            |
+| [infrastructure](./infrastructure/index.md) | [task-261220055543-gemma-chat-shared-llama-server](./infrastructure/task-261220055543-gemma-chat-shared-llama-server/task.md) | gemma-chatとchatのllama-server共有構成を導入しGemma二重常駐を解消する      | 解決済み（着手可）                                        |
 
 ### blocked（停止中） — 3 件
 
@@ -52,7 +51,7 @@
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 9    | 9    |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
-| [sincro-rtc](./sincro-rtc/index.md)                                         | 1    | 0      | 70   | 77   |
+| [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 71   | 77   |
 | [task-management](./task-management/index.md)                               | 0    | 0      | 46   | 46   |
 
 <!-- AUTOGEN:tasks END -->

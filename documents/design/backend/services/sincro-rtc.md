@@ -30,7 +30,7 @@
 ## 代表的な処理の流れ
 
 1. 起動処理が設定を検証し、共有UDP4ソケット、観測先、パイプライン生成処理、RTC Manager、Offer登録簿、HTTPサーバーを構築する。
-2. シグナリングがOfferを受理し、RTC ManagerがSessionを作成してAnswerとセッションIDを返す。
+2. シグナリングがOfferを受理し、RTC ManagerがSessionを作成してAnswerとセッションIDを返す。初期Offerの受理直後、`internal/signaling` の `GPUCoordinator` が `talk_mode` と認識器配置に応じて下流GPUサービスへ非同期・短タイムアウト（2秒）・ベストエフォートで先読み復帰（`POST .../prewarm`）と協調退避（`POST .../offload`）のヒントを送る（`chat`/`sincro` ではGPU `SpeechRecognizer` へ `prewarm` かつ `SpeechTranslator` へ `offload`、`translate` では `SpeechTranslator` へ `prewarm` かつ GPU `SpeechRecognizer` へ `offload`、`echo`/`playback` は送信しない）。ヒント送信はOffer応答やWebRTC接続を待たせず、終了時は進行中の通知を中断・回収する。
 3. 通常モードの受信トラックは入力音声処理を経てPCMとなり、会話パイプラインが下流4サービスへ順に渡す。`echo`は同じ入力処理後に48 kHzへ変換してセッション所有の有界診断バッファへ追加し、既存の送信時計から返却する。`playback`は既定素材を初回Offer時だけ検証・復号して共有し、セッション所有の有限発話キューから繰り返す。どちらもCoordinatorや下流接続は生成しない。
 4. `translate` はセッションから `internal/translate` のWebSocketへ直結する。
 5. 応答テキストはDataChannel、会話音声はPCM区間の検証・再生バッファ・送信音声処理を経て、全体受信を待たず送信トラックへ戻る。

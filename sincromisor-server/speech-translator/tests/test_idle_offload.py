@@ -402,3 +402,113 @@ def test_helper_functions_handle_missing_optional_attrs() -> None:
     plain = SimpleNamespace()
     assert _clear_cuda_graph_caches(plain) == []
     _move_speech_decoder(plain, "cpu")
+
+
+def test_http_prewarm_and_offload_endpoints_manage_state_and_respect_busy() -> None:
+    engine = _StubOffloadEngine()
+    app = create_app(engine, engine_name="fake", idle_offload_seconds=60.0)
+    with TestClient(app) as client:
+        # 非稼働時は即時退避を受理する
+        resp_offload = client.post("/api/v1/SpeechTranslator/offload")
+        assert resp_offload.status_code == 200
+        assert resp_offload.json() == {
+            "worker_type": "SpeechTranslator",
+            "action": "offload",
+            "status": "accepted",
+        }
+        assert engine.offload_done.wait(2.0)
+        assert engine.offloaded is True
+
+        # 退避中にprewarmを受け付けると復帰する
+        resp_prewarm = client.post("/api/v1/SpeechTranslator/prewarm")
+        assert resp_prewarm.status_code == 200
+        assert resp_prewarm.json() == {
+            "worker_type": "SpeechTranslator",
+            "action": "prewarm",
+            "status": "accepted",
+        }
+        deadline = time.perf_counter() + 2.0
+        while engine.offloaded and time.perf_counter() < deadline:
+            time.sleep(0.01)
+        assert engine.offloaded is False
+
+        # WebSocket翻訳セッション稼働中はoffload・prewarmともbusyを返し中断しない
+        with client.websocket_connect(PATH) as ws:
+            ws.send_bytes(REQUEST.to_msgpack())
+            ready = SpeechTranslatorEvent.from_msgpack(ws.receive_bytes())
+            assert ready.event_type == "ready"
+            assert client.post("/api/v1/SpeechTranslator/offload").json() == {
+                "worker_type": "SpeechTranslator",
+                "action": "offload",
+                "status": "busy",
+            }
+            assert client.post("/api/v1/SpeechTranslator/prewarm").json() == {
+                "worker_type": "SpeechTranslator",
+                "action": "prewarm",
+                "status": "busy",
+            }
+            assert engine.offloaded is False
+
+
+def test_http_offload_returns_noop_when_idle_offload_disabled_and_prewarm_rearms_idle() -> (
+    None
+):
+    engine_disabled = _StubOffloadEngine()
+    app_disabled = create_app(engine_disabled, engine_name="fake", idle_offload_seconds=0)
+    with TestClient(app_disabled) as client:
+        assert client.post("/api/v1/SpeechTranslator/offload").json() == {
+            "worker_type": "SpeechTranslator",
+            "action": "offload",
+            "status": "noop",
+        }
+        assert engine_disabled.offloaded is False
+
+    # prewarm完了後に無通信が続けば再びアイドル退避されること
+    engine_rearm = _StubOffloadEngine()
+    app_rearm = create_app(engine_rearm, engine_name="fake", idle_offload_seconds=0.08)
+    with TestClient(app_rearm) as client:
+        assert engine_rearm.offload_done.wait(2.0)
+        assert engine_rearm.offloaded is True
+
+        engine_rearm.offload_done.clear()
+        assert client.post("/api/v1/SpeechTranslator/prewarm").json()["status"] == "accepted"
+        assert engine_rearm.offload_done.wait(2.0)
+        assert engine_rearm.offloaded is True
+        assert "restore" in engine_rearm.events
+
+
+def test_session_waits_for_slow_prewarm_beyond_busy_timeout() -> None:
+    prewarm_started = Event()
+    prewarm_release = Event()
+
+    class _SlowPrewarmEngine(_StubOffloadEngine):
+        def ensure_ready(self) -> bool:
+            if not self.offloaded:
+                return False
+            prewarm_started.set()
+            prewarm_release.wait(timeout=5.0)
+            return super().ensure_ready()
+
+    async def run() -> None:
+        engine = _SlowPrewarmEngine()
+        engine.offloaded = True
+        worker = TranslatorWorker(engine, busy_timeout=0.05, idle_offload_seconds=60.0)
+        worker.start()
+        try:
+            assert worker.schedule_prewarm() == "accepted"
+            assert await asyncio.to_thread(prewarm_started.wait, 2.0)
+
+            async def open_and_close() -> None:
+                async with worker.session(REQUEST):
+                    assert engine.offloaded is False
+
+            # 先読み復帰が busy_timeout(0.05s) を超えても、利用者セッションを translator_busy にしない
+            session_task = asyncio.create_task(open_and_close())
+            await asyncio.sleep(0.12)
+            assert not session_task.done()
+            prewarm_release.set()
+            await session_task
+        finally:
+            await worker.aclose()
+
+    asyncio.run(run())

@@ -785,3 +785,111 @@ def test_first_cpu_partial_returns_before_blocked_prewarm_and_failed_prewarm_rea
             execution.close()
 
     asyncio.run(run())
+
+
+def test_http_prewarm_and_offload_endpoints_respect_active_sessions_and_idle_config() -> (
+    None
+):
+    s2t = _StubDecoder()
+    execution = RecognizerExecution(
+        lambda: _StubWorker(s2t),
+        idle_timeout_seconds=60.0,
+        on_idle=lambda w: w.offload_to_cpu() if isinstance(w, _StubWorker) else None,
+        on_prewarm=lambda w: (
+            w.prewarm_on_cuda() if isinstance(w, _StubWorker) else None
+        ),
+    )
+    try:
+        app = create_recognizer_app(execution, "SpeechRecognizer")
+        client = TestClient(app)
+
+        # 接続0件・非稼働時はPOST /offloadで即時退避が受理される
+        resp_offload = client.post("/api/v1/SpeechRecognizer/offload")
+        assert resp_offload.status_code == 200
+        assert resp_offload.json() == {
+            "worker_type": "SpeechRecognizer",
+            "action": "offload",
+            "status": "accepted",
+        }
+        assert s2t.offload_event.wait(2.0)
+        assert s2t.offloaded is True
+
+        # 退避状態からPOST /prewarmで復帰が受理される
+        s2t.restore_event.clear()
+        resp_prewarm = client.post("/api/v1/SpeechRecognizer/prewarm")
+        assert resp_prewarm.status_code == 200
+        assert resp_prewarm.json() == {
+            "worker_type": "SpeechRecognizer",
+            "action": "prewarm",
+            "status": "accepted",
+        }
+        assert s2t.restore_event.wait(2.0)
+        assert s2t.offloaded is False
+
+        # WebSocket接続中はPOST /offloadがbusyを返し退避しない
+        s2t.offload_event.clear()
+        with client.websocket_connect("/api/v1/SpeechRecognizer/recognize"):
+            resp_busy = client.post("/api/v1/SpeechRecognizer/offload")
+            assert resp_busy.status_code == 200
+            assert resp_busy.json() == {
+                "worker_type": "SpeechRecognizer",
+                "action": "offload",
+                "status": "busy",
+            }
+            assert s2t.offloaded is False
+    finally:
+        execution.close()
+
+
+def test_http_offload_returns_noop_when_idle_offload_disabled_or_unsupported() -> None:
+    s2t = _StubDecoder()
+    execution = RecognizerExecution(
+        lambda: _StubWorker(s2t),
+        idle_timeout_seconds=0,
+        on_idle=lambda w: w.offload_to_cpu() if isinstance(w, _StubWorker) else None,
+    )
+    try:
+        app = create_recognizer_app(execution, "SpeechRecognizerCPU")
+        client = TestClient(app)
+        assert client.post("/api/v1/SpeechRecognizerCPU/offload").json() == {
+            "worker_type": "SpeechRecognizerCPU",
+            "action": "offload",
+            "status": "noop",
+        }
+        assert client.post("/api/v1/SpeechRecognizerCPU/prewarm").json() == {
+            "worker_type": "SpeechRecognizerCPU",
+            "action": "prewarm",
+            "status": "noop",
+        }
+        assert s2t.offloaded is False
+    finally:
+        execution.close()
+
+
+def test_schedule_idle_offload_now_deduplicates_while_running() -> None:
+    s2t = _StubDecoder()
+    started = Event()
+    release = Event()
+    orig_offload = s2t.offload_to_cpu
+
+    def blocking_offload() -> bool:
+        started.set()
+        release.wait(timeout=5.0)
+        return orig_offload()
+
+    s2t.offload_to_cpu = blocking_offload
+
+    execution = RecognizerExecution(
+        lambda: _StubWorker(s2t),
+        idle_timeout_seconds=60.0,
+        on_idle=lambda w: w.offload_to_cpu() if isinstance(w, _StubWorker) else None,
+    )
+    try:
+        assert execution.schedule_idle_offload_now() == "accepted"
+        assert started.wait(2.0)
+        # 実行中の重複投入はキューを肥大させず noop を返す
+        assert execution.schedule_idle_offload_now() == "noop"
+        release.set()
+        assert s2t.offload_event.wait(2.0)
+    finally:
+        execution.close()

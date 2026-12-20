@@ -23,6 +23,34 @@ def create_recognizer_app(execution: RecognitionExecution, worker_type: str) -> 
         """監視へ処理種別と現在の接続数だけを返す。"""
         return JSONResponse({"worker_type": worker_type, "sessions": sessions})
 
+    @app.post(f"/api/v1/{worker_type}/prewarm")
+    async def prewarm() -> JSONResponse:
+        """退避中GPUモデルの非同期先読み復帰を予約する。非対応サービスではnoopを返す。"""
+        schedule_prewarm = getattr(execution, "schedule_prewarm", None)
+        if not callable(schedule_prewarm):
+            status = "noop"
+        else:
+            status = "accepted" if bool(schedule_prewarm()) else "noop"
+        return JSONResponse(
+            {"worker_type": worker_type, "action": "prewarm", "status": status}
+        )
+
+    @app.post(f"/api/v1/{worker_type}/offload")
+    async def offload() -> JSONResponse:
+        """接続数0かつ非稼働時だけ即時CPU退避を予約する。使用中は中断せずbusyを返す。"""
+        if sessions > 0:
+            return JSONResponse(
+                {"worker_type": worker_type, "action": "offload", "status": "busy"}
+            )
+        schedule_offload = getattr(execution, "schedule_idle_offload_now", None)
+        if not callable(schedule_offload):
+            status = "noop"
+        else:
+            status = str(schedule_offload())
+        return JSONResponse(
+            {"worker_type": worker_type, "action": "offload", "status": status}
+        )
+
     @app.websocket("/api/v1/SpeechRecognizer/recognize")
     async def websocket_chat_endpoint(ws: WebSocket) -> None:
         """接続単位の診断と後始末を所有し、要求処理の主原因を保持する。"""
@@ -31,6 +59,10 @@ def create_recognizer_app(execution: RecognitionExecution, worker_type: str) -> 
         diagnostic = WebSocketDiagnostics(logger)
         diagnostic.start()
         sessions += 1
+        # 直前にPOST /offloadで投入された未開始の退避ジョブがあれば、接続開始時点で無効化する。
+        cancel_offload = getattr(execution, "cancel_pending_offload", None)
+        if callable(cancel_offload):
+            cancel_offload()
         try:
             with diagnostic.operation("accept"):
                 await ws.accept()
