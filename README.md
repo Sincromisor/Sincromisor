@@ -1,4 +1,4 @@
-# Sincromisor
+# ![Sincromisor](sincromisor-frontend/public/logo.svg)
 
 Webブラウザーで、かわいいキャラクターになっておしゃべりしたり、キャラクターと会話したりできます。
 
@@ -47,16 +47,13 @@ cp examples/compose.env .env
 docker compose up
 ```
 
-Linuxホストでは[journalの保存と読み取りの設定](documents/guides/logging.md#起動前にjournalを準備する)を行ってください。
-ログの原本を読み取れない場合、ログ収集の監視結果は異常となります。
-
 同梱の設定で会話に必要なサービスが起動します。
 初回はコンテナイメージのビルドと会話・音声認識用モデルのダウンロードを自動で行います。
 保存先とサービス間の接続設定も自動で準備され、次回からは保存済みのモデルを再利用します。
 
 ## ログを検索する
 
-通常の起動時には、VictoriaLogsと各ホストのログ収集も起動します。
+標準構成では、Sincromisorの各サービスのログを自動で収集し、VictoriaLogsに保存します。
 ログは[ローカルのログ検索画面](http://127.0.0.1:9428/select/vmui/)で検索できます。
 
 対話本文と音声生成の詳細は、既定で記録されます。

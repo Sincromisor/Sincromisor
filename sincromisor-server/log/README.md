@@ -1,6 +1,6 @@
 # サーバーのログを探す
 
-標準のCompose構成では、コンテナの標準出力・標準エラーをホストのjournalに記録し、VictoriaLogsで検索する。会話の不調を調べるには、[ログの準備と検索](../../documents/guides/logging.md)にあるサービス名やセッションIDを使った検索例を参照する。
+標準のCompose構成では、コンテナの標準出力・標準エラーをホストのjournalに記録し、VictoriaLogsで検索する。会話の不調を調べるには、[ログの検索と保存](../../documents/guides/logging.md)にあるサービス名やセッションIDを使った検索例を参照する。
 
 ## 音声認識結果をファイルで確認する
 

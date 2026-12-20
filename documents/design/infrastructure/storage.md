@@ -146,7 +146,7 @@ UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を�
 
 中央の保存・公開先・Consul登録は[ログの保存と検索](logging.md)を参照する。
 
-`victoria-logs-data`は中央保存、`vector-data`は送信待ち・確定cursor・原本消失marker・Vectorの収集状態、`observer-data`は配送の前回観測を保持する。Dockerログ原本はホストの永続journalであり、Composeのボリュームではない。各ホストの管理者がjournal容量・空き容量・レート制限を管理する。原本とバッファを同時に失う物理故障には別ホスト保管が必要になる。
+`victoria-logs-data`は中央保存、`vector-data`は送信待ち・確定cursor・原本消失marker・Vectorの収集状態、`observer-data`は配送の前回観測を保持する。Dockerログの原本はホストのjournalにあり、保存方式・容量・レート制限はホストの設定に従う。[原本からの回収範囲](logging.md#原本バッファ復旧)は、再起動やローテーション後に残る記録で決まる。原本とバッファを同時に失う物理故障には別ホスト保管が必要になる。
 
 中央の整合バックアップは停止中に採取する。操作と隔離復元の確認は[ログ利用ガイド](../../guides/logging.md#バックアップと復元確認)を参照する。バックアップ後の受理済みログをVectorが必ず再送する保証はなく、中央のみの故障でもその区間を失い得る。
 

@@ -30,6 +30,16 @@
 | `motion-debug`          | `src/pages/motionDebug/index.html`         | `/motion-debug/`          | 実験用 | Pose動作の変換 / IK調整 | `frontend/character/motion.md`, `frontend/character/tracking.md` |
 | `pose-landmarker-spike` | `src/pages/poseLandmarkerSpike/index.html` | `/pose-landmarker-spike/` | 実験用 | MediaPipe Pose性能検証  | `frontend/character/tracking.md`                                 |
 
+## ロゴとファビコン
+
+トップページのヘッダー・フッターと[README](../../../README.md)の先頭見出しでは、[ロゴマーク](../../../sincromisor-frontend/public/favicon.svg)とロゴタイプ「アーチ」を横に並べた[共通のSVG](../../../sincromisor-frontend/public/logo.svg)を使う。代替テキストは「Sincromisor」とする。
+
+採用した字形は[原案](../../images/logotype-concepts/05-arch.svg)の線幅を15に太くし、線端の丸みを抑えている。共通のSVGでは文字の線と線端に同じ `currentColor` を使う。暗い配色では文字を明るくし、背景が明るいトップページでは常に墨色で表示する。マークを変更したときは共通のSVGにも反映する。
+
+白黒で使う場合は、頬紅を省いた[モノクロ版のSVG](../../../sincromisor-frontend/public/favicon-mono.svg)を利用できる。
+
+全ページのファビコンにはロゴマークだけを使う。マークの変更時は、従来のパスから取得するブラウザー向けに [favicon.ico](../../../sincromisor-frontend/public/favicon.ico) も更新する。SVGから描画した16、32、48、64、128、256pxの透過PNGを一つのICOに収める。
+
 ## 開発時の起動とビルド
 
 画面を編集するときは、リポジトリのルートから次を実行する。Viteの `/` でトップページ、`/simple-vrm/` で会話ページを確認できる。

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>Sincromisor 黒いリボンのボーターハット</title>
+  <g fill="#fff" stroke="#fff" stroke-linejoin="round">
+    <path stroke-width="5" d="M16 100C13 91 14 79 16 68C20 45 39 32 68 32C98 32 112 48 116 72L120 98Q122 109 109 109H95C80 124 50 124 34 109H28Q19 109 16 100Z"/>
+    <g transform="rotate(-12 58 39)" stroke-width="10.5">
+      <path d="M21 39L23 18Q23 13 29 13H89Q95 13 95 18L97 39Z"/>
+      <path d="M13 38Q59 34 105 38C119 39 119 53 106 52Q59 46 12 52C0 53 0 39 13 38Z"/>
+    </g>
+  </g>
+  <path fill="#51342f"
+    d="M16 100C13 91 14 79 16 68C20 45 39 32 68 32C98 32 112 48 116 72L120 98Q122 109 109 109H95C80 124 50 124 34 109H28Q19 109 16 100Z"/>
+  <path fill="#ffe2cc"
+    d="M32 82Q32 66 43 58Q50 73 68 77Q63 71 62 65Q78 74 96 70L98 83C100 102 84 113 65 113C45 113 32 102 32 83Z"/>
+  <path stroke="#51342f" stroke-width="8" stroke-linecap="round" d="M48 80v7M82 80v7"/>
+  <path fill="none" stroke="#51342f" stroke-width="5" stroke-linecap="round" d="M59 96Q65 102 71 96"/>
+  <path stroke="#f78d81" stroke-width="5.5" stroke-linecap="round" d="M40 95h4M86 95h4"/>
+  <g transform="rotate(-12 58 39)">
+    <path fill="#eeeeee" stroke="#51342f" stroke-width="5.5" stroke-linejoin="round"
+      d="M21 39L23 18Q23 13 29 13H89Q95 13 95 18L97 39Z"/>
+    <path fill="#453938" d="M22 25H97L98 40H22Z"/>
+    <path fill="#eeeeee" stroke="#51342f" stroke-width="5.5"
+      d="M13 38Q59 34 105 38C119 39 119 53 106 52Q59 46 12 52C0 53 0 39 13 38Z"/>
+    <path fill="#453938" stroke="#dedede" stroke-width="3.6" stroke-linejoin="round"
+      d="M30 23C18 13 12 13 12 26C12 38 18 38 30 30C42 38 48 38 48 26C48 13 42 13 30 23Z"/>
+  </g>
+</svg>

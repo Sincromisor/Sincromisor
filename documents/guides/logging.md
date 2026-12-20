@@ -1,28 +1,12 @@
-# ログの準備と検索
+# ログの検索と保存
 
 ## 目的と前提
 
-サーバーを管理する人が、ログを準備し、会話の不調を調べ、必要な記録を保存するためのガイドである。
-通常の `full,chat` 構成では中央保存と各ホストの収集が起動する。以下のComposeコマンドは、対象サーバーのリポジトリルートで実行する。
+サーバーを管理する人が、会話の不調を調べ、必要な記録を保存するためのガイドである。
+通常の `full,chat` 構成では、同じComposeプロジェクトのコンテナが標準出力・標準エラーに書いたログを自動で収集する。ホストOSやDockerデーモンの監視は対象外である。
+以下のComposeコマンドは、対象サーバーのリポジトリルートで実行する。
 分散配置では、そのホストで使っている `.env`・Composeファイル・プロファイルを維持する。
 設定の定義は [設定例](../../examples/compose.env) と [ログ配置](../../compose/logging.yml)、収集の仕組みは [ログ基盤設計](../design/infrastructure/logging.md) を参照する。
-
-## 起動前にjournalを準備する
-
-Linuxの各収集ホストで、管理者がsystemd-journaldの永続保存を有効にする。これはSincromisorだけでなくホスト全体のログ保存に影響する。
-既存の設定とディスク空き容量を確認し、`/etc/systemd/journald.conf.d/sincromisor.conf` の `[Journal]` に `Storage=persistent` を設定する。
-`SystemMaxUse` と `RuntimeMaxUse` は、そのホストの容量と必要な保存期間に合わせて決める。既存の保存条件を無断で置き換えない。
-設定後、同じホストの端末で管理者権限を使って反映する。
-
-```sh
-sudo systemctl restart systemd-journald
-sudo journalctl --flush
-sudo journalctl --disk-usage
-```
-
-収集は `/var/log/journal` と `/run/log/journal` を読み取る。保存場所が異なる場合は、ルート `.env` の `SINCRO_LOG_JOURNAL_DIR` と `SINCRO_LOG_RUNTIME_JOURNAL_DIR` を合わせる。
-収集コンテナはrootで読み取るが、利用者名前空間などで拒否される場合は管理者がjournal読取グループやACLで必要な読取権限だけを与える。原本全体の所有者やモードを変更しない。
-初回はこの準備の後にREADMEの起動操作へ進む。起動済みでマウント先を変更した場合は `docker compose up -d --no-deps vector` で再作成する。
 
 ## 検索画面を開く
 
@@ -133,7 +117,10 @@ docker compose logs --tail 100 vector log-observer log-router
 journalctl --merge --since '1 hour ago' COM_DOCKER_COMPOSE_PROJECT='example-project'
 ```
 
-最後のコマンドは `example-project` を実際の値に置き換えて実行する。業務コンテナの原本が続いていればVectorの読取権限、journalとバッファの空き容量、転送先のConsul登録を調べる。ホストやjournal自体が停止した時間帯はOSの状態を確認する。中央ホストでは `docker compose ps victoria-logs` と検索画面のURL・保持期間を確認する。
+最後のコマンドは `example-project` を実際の値に置き換えて実行する。コンテナのログがjournalに残っていれば、Vectorの読み取り権限、バッファの空き容量、転送先のConsul登録を調べる。中央ホストでは `docker compose ps victoria-logs` と検索画面のURL・保持期間を確認する。
+
+Vectorは既定で `/var/log/journal` と `/run/log/journal` を読み取る。保存場所が異なる場合は、ルート `.env` の `SINCRO_LOG_JOURNAL_DIR` と `SINCRO_LOG_RUNTIME_JOURNAL_DIR` を実際のパスに合わせ、`docker compose up -d --no-deps vector` で反映する。
+Vectorが原本を読めないとログ収集は異常になる。会話サービスの起動はログ収集の正常性に依存しない。
 
 中央を参照できる場合は、まず次の検索で異常を探す。以前の `level=info` の異常も同じ条件で見つかる。
 
@@ -167,6 +154,7 @@ _time:1h | stats by (service, event, level) count() as rows
 
 中央が停止している間は、各ホストのjournalとVectorの送信待ち領域がログを保持する。
 中央と収集サービスの復旧後、残っている原本を確定済みの読取位置から自動回収する。停止中の時刻で検索し、回収できた範囲を確認する。
+ホストがjournalをメモリー上だけに保存している場合、ホストの再起動で失われた未収集のログは回収できない。
 journalの容量制限・レート制限、Dockerの非同期バッファ満杯、原本の消失による欠落は回収できず、再送による重複もあり得る。
 
 `logging_loss_unknown`、`logging_discarded`、`logging_recovery`、`logging_delivery` を検索し、欠落の可能性と配送の回復を調べる。

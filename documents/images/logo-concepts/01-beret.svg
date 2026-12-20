@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>Sincromisor 白いベレー</title>
+  <path fill="#fffaf1" stroke="#51342f" stroke-width="6.5" stroke-linejoin="round"
+    d="M19 73C-5 66 10 33 39 17C56 8 71 7 85 12C103 12 114 28 105 45Z"/>
+  <path fill="#51342f" d="M25 50L30 30L47 38Z"/>
+  <path fill="#51342f"
+    d="M17 103C11 96 11 82 15 67C21 43 45 29 70 29C97 29 112 46 116 70L120 97Q122 108 109 108H95C80 123 50 123 34 108H28Q21 108 17 103Z"/>
+  <path fill="#ffe2cc"
+    d="M32 78Q32 66 43 58Q51 52 54 47Q62 62 86 65Q79 58 79 53Q86 60 96 63L98 82C100 101 84 112 65 112C45 112 32 101 32 83Z"/>
+  <path stroke="#51342f" stroke-width="8" stroke-linecap="round" d="M48 77v8M82 77v8"/>
+  <path fill="none" stroke="#51342f" stroke-width="5" stroke-linecap="round" d="M59 94Q65 100 71 94"/>
+  <path stroke="#f78d81" stroke-width="5.5" stroke-linecap="round" d="M40 93h5M85 93h5"/>
+</svg>
