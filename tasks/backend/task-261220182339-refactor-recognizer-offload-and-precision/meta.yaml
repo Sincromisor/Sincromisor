@@ -1,0 +1,13 @@
+id: task-261220182339-refactor-recognizer-offload-and-precision
+title: 音声認識の確定再デコード・精度量子化・アイドル退避スケジューラの責務分離
+category: backend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []

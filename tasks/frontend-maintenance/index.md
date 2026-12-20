@@ -28,7 +28,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 70 件）
+## タスク一覧（自動生成 / 全 72 件）
+
+### open（未完） — 2 件
+
+| タスク                                                                                                                             | タイトル                                                                      | 判定 | 依存 |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---- | ---- |
+| [task-261220182402-refactor-frontend-vrm-and-tracker-worker](./task-261220182402-refactor-frontend-vrm-and-tracker-worker/task.md) | VRMキャラクター更新・描画ライフサイクル・トラッカーWorkerの責務分割を整理する | —    | —    |
+| [task-261220182404-refactor-motion-debug-replay-runtime](./task-261220182404-refactor-motion-debug-replay-runtime/task.md)         | motionDebugReplayRuntimeの正規化・派生状態・再生制御の責務分離                | —    | —    |
 
 ### done（完了） — 70 件
 

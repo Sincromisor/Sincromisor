@@ -1,0 +1,13 @@
+id: task-261220182338-refactor-speech-translator-structure
+title: speech-translatorのエンジン・ワーカー・ストリーム処理の責務分割と重複解消
+category: realtime-translate
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []

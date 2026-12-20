@@ -1,0 +1,13 @@
+id: task-261220182340-refactor-rtc-translate-and-session-build
+title: sincro-rtcの翻訳ブリッジとセッション生成のエラー分類・関数分割を整理する
+category: sincro-rtc
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []
