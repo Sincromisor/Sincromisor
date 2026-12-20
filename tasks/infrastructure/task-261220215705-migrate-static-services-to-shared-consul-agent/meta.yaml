@@ -1,0 +1,14 @@
+id: task-261220215705-migrate-static-services-to-shared-consul-agent
+title: 静的登録のchat・ログ基盤を共有consul-agentへ統合する
+category: infrastructure
+status: open
+depends_on:
+  - task-261220215659-migrate-dynamic-services-to-shared-consul-agent
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []

@@ -1,0 +1,14 @@
+id: task-261220215710-sync-docs-for-shared-consul-agent
+title: 共有consul-agent構成へ設計文書・運用ガイド・既定値を同期する
+category: infrastructure
+status: open
+depends_on:
+  - task-261220215705-migrate-static-services-to-shared-consul-agent
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-20
+closed_at: null
+legacy_ids: []

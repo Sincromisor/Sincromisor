@@ -4,14 +4,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 2 件 / blocked 3 件）
+## 進行中タスク（open 5 件 / blocked 3 件）
 
-### open（未完） — 2 件
+### open（未完） — 5 件
 
-| カテゴリ                      | タスク                                                                                                                 | タイトル                                                                   | 依存状況                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md) | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
-| [backend](./backend/index.md) | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| カテゴリ                                    | タスク                                                                                                                                                          | タイトル                                                                   | 依存状況                                                                   |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [backend](./backend/index.md)               | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                                          | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                                         |
+| [backend](./backend/index.md)               | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                                          | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open)                  |
+| [infrastructure](./infrastructure/index.md) | [task-261220215659-migrate-dynamic-services-to-shared-consul-agent](./infrastructure/task-261220215659-migrate-dynamic-services-to-shared-consul-agent/task.md) | 動的登録サービス群を共有consul-agentへ統合する                             | 解決済み（着手可）                                                         |
+| [infrastructure](./infrastructure/index.md) | [task-261220215705-migrate-static-services-to-shared-consul-agent](./infrastructure/task-261220215705-migrate-static-services-to-shared-consul-agent/task.md)   | 静的登録のchat・ログ基盤を共有consul-agentへ統合する                       | `task-261220215659-migrate-dynamic-services-to-shared-consul-agent` (open) |
+| [infrastructure](./infrastructure/index.md) | [task-261220215710-sync-docs-for-shared-consul-agent](./infrastructure/task-261220215710-sync-docs-for-shared-consul-agent/task.md)                             | 共有consul-agent構成へ設計文書・運用ガイド・既定値を同期する               | `task-261220215705-migrate-static-services-to-shared-consul-agent` (open)  |
 
 ### blocked（停止中） — 3 件
 
@@ -21,7 +24,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 26 カテゴリ / 全 917 件）
+## カテゴリ別集計（全 26 カテゴリ / 全 921 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -39,7 +42,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 6    | 6    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 62   | 62   |
+| [infrastructure](./infrastructure/index.md)                                 | 3    | 0      | 63   | 66   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |

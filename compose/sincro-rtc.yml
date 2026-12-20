@@ -32,7 +32,7 @@ services:
                 "--max-sessions",
                 "${SINCRO_RTC_MAX_SESSIONS}",
                 "--consul-agent-host",
-                "consul-agent-rtc",
+                "consul-agent",
                 "--consul-agent-port",
                 "8500",
                 "--service-bind-host",
@@ -43,7 +43,7 @@ services:
         networks:
             - sincromisor-net
         depends_on:
-            consul-agent-rtc:
+            consul-agent:
                 condition: service_healthy
         deploy:
             restart_policy:
@@ -62,37 +62,6 @@ services:
             interval: 10s
             timeout: 5s
             retries: 15
-
-    consul-agent-rtc:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
-        profiles:
-            - full
-            - rtc
-        image: hashicorp/consul:2.1.0
-        command:
-            [
-                "agent",
-                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
-                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
-                "-serf-lan-port=8311",
-                "-client=0.0.0.0",
-            ]
-        volumes:
-            - consul-agent-rtc-data:/consul/data
-        networks:
-            - sincromisor-net
-        deploy:
-            restart_policy:
-                condition: any
-                delay: 10s
-        healthcheck:
-            test: ["CMD", "consul", "members"]
-            interval: 10s
-            timeout: 5s
-            retries: 5
-
-volumes:
-    consul-agent-rtc-data:
 
 networks:
     sincromisor-net:

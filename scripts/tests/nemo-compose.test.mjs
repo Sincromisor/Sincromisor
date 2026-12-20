@@ -32,6 +32,7 @@ test("frontendはログ収集を同梱し、full・backendはモデル初期化�
 		const services = config.services;
 		if (profile === "frontend") {
 			assert.deepEqual(Object.keys(services).sort(), [
+				"consul-agent",
 				"consul-agent-frontend",
 				"consul-agent-logging",
 				"log-observer",

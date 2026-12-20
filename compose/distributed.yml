@@ -30,7 +30,7 @@ services:
     voice-synthesizer:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8005:8005/tcp
-    consul-agent-rtc:
+    consul-agent:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/tcp
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/udp

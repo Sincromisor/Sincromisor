@@ -20,6 +20,7 @@ include:
     - compose/japanese-analyzer.yml
     - compose/speech-translator.yml
     - compose/consul-server.yml
+    - compose/consul-agent.yml
     - compose/logging.yml
     - compose/log-collector.yml
     - compose/s3.yml
