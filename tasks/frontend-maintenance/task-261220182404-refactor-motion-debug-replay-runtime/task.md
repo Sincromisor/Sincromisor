@@ -12,11 +12,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] raw MediaPipe 結果の正規化関数群を純粋モジュール（`motionDebugReplayRawNormalizer.ts`）へ分離する。
-- [ ] ライブ・リプレイ共有の派生レイヤー状態と再計算を専用ストア（`motionDebugDerivedLayerStore.ts`）へ分離し、`MotionDebugApp` と `MotionDebugReplayRuntime` の双方から参照する。
-- [ ] `motionDebugApp.ts` と `motionDebugReplayRuntime.ts` 間で重複する NDJSON 組み立てを共通化する。
-- [ ] `motionDebugReplayRuntime.ts` を300行以下に収め、`structure-threshold-exception` を解消する。
-- [ ] フロントエンドの Biome 検査・型検査・`pages/motionDebug` 関連 Vitest スイート・`tasks:check:frontend-structure` がすべて通過する。
+- [x] raw MediaPipe 結果の正規化関数群を純粋モジュール（`motionDebugReplayRawNormalizer.ts`）へ分離する。
+- [x] ライブ・リプレイ共有の派生レイヤー状態と再計算を専用ストア（`motionDebugDerivedLayerStore.ts`）へ分離し、`MotionDebugApp` と `MotionDebugReplayRuntime` の双方から参照する。
+- [x] `motionDebugApp.ts` と `motionDebugReplayRuntime.ts` 間で重複する NDJSON 組み立てを共通化する。
+- [x] `motionDebugReplayRuntime.ts` を300行以下に収め、`structure-threshold-exception` を解消する。
+- [x] フロントエンドの Biome 検査・型検査・`pages/motionDebug` 関連 Vitest スイート・`tasks:check:frontend-structure` がすべて通過する。
 
 ## 設計判断
 
@@ -35,10 +35,12 @@
 
 ## テスト
 
-- `npm --prefix sincromisor-frontend run typecheck`
-- `npx --prefix sincromisor-frontend biome check`（変更ファイル対象）
-- `npm --prefix sincromisor-frontend run test -- src/pages/motionDebug`
-- `npm run tasks:check:frontend-structure`
+- `cd sincromisor-frontend && npx biome check`（対象 6 ファイル）: PASS（エラー・警告 0）
+- `npm --prefix sincromisor-frontend run typecheck`: PASS
+- `npm --prefix sincromisor-frontend run test -- src/pages/motionDebug`: PASS（13 test files / 70 tests）
+- `npm --prefix sincromisor-frontend run build`: PASS（Vite MPA ビルド通過）
+- `npm run tasks:check:frontend-structure`: PASS（`motionDebugReplayRuntime.ts` が 671→292 行となり `structure-threshold-exception` を解消）
+- コメント点検: PASS（新設 2 モジュールと `motionDebugReplayTimer.ts`・`motionDebugReplayRuntime.ts` の責務境界コメントを確認）
 
 ## ドキュメント同期の要否
 

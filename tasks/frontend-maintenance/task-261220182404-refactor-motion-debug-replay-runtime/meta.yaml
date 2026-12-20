@@ -1,13 +1,13 @@
 id: task-261220182404-refactor-motion-debug-replay-runtime
 title: motionDebugReplayRuntimeの正規化・派生状態・再生制御の責務分離
 category: frontend-maintenance
-status: open
+status: done
 depends_on: []
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-12-20
-closed_at: null
+closed_at: 2026-12-20
 legacy_ids: []
