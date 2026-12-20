@@ -89,10 +89,10 @@ describe("mediaPipeDelegate", () => {
         const createdDelegates: string[] = [];
 
         vi.resetModules();
-        vi.doMock("../../faceTracking/sincroFaceTrackerHelpers", async (importOriginal) => {
+        vi.doMock("../../faceTracking/sincroFaceLandmarkerRuntime", async (importOriginal) => {
             const actual =
                 await importOriginal<
-                    typeof import("../../faceTracking/sincroFaceTrackerHelpers")
+                    typeof import("../../faceTracking/sincroFaceLandmarkerRuntime")
                 >();
             return {
                 ...actual,
@@ -119,6 +119,6 @@ describe("mediaPipeDelegate", () => {
 
         tracker.dispose();
         expect(closeSecond).toHaveBeenCalledTimes(1);
-        vi.doUnmock("../../faceTracking/sincroFaceTrackerHelpers");
+        vi.doUnmock("../../faceTracking/sincroFaceLandmarkerRuntime");
     });
 });

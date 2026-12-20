@@ -1,12 +1,9 @@
+/**
+ * MediaPipe `FaceLandmarker` の生成・同期推論・推論 FPS 計算と顔スナップショット複製を担う。
+ */
 import { FaceLandmarker, type FaceLandmarkerResult } from "@mediapipe/tasks-vision";
 import type { MediaPipeDelegate } from "../trackingRuntime/mediaPipeDelegate";
 import { loadMediaPipeVisionFileset } from "../trackingRuntime/mediaPipeVisionFileset";
-import { mapCropPointToFullFrame } from "../trackingRuntime/roiTracking/roiCoordinateMapping";
-import type {
-    SincroRoiObservation,
-    SincroRoiPoint,
-    SincroRoiRect,
-} from "../trackingRuntime/roiTracking/roiTrackingTypes";
 import {
     cloneSincroRoiObservation,
     DEFAULT_SINCRO_FACE_MOTION_SNAPSHOT,
@@ -15,9 +12,17 @@ import {
 
 const FACE_LANDMARKER_MODEL_PATH = "/3rd_party/face_landmarker.task";
 
+/** `SincroFaceTracker` が推論と破棄のみに依存する FaceLandmarker 境界。 */
 export type SincroFaceLandmarkerLike = {
     detectForVideo(videoFrame: TexImageSource, timestampMs: number): FaceLandmarkerResult;
     close(): void;
+};
+
+/** 1 回の顔推論結果と所要時間・終了時刻の組。 */
+export type SincroFaceLandmarkerInference = {
+    result: FaceLandmarkerResult;
+    inferenceTimeMs: number;
+    inferenceEndedAtMs: number;
 };
 
 /** 初期値および停止・初期化後の顔スナップショットを複製生成する。 */
@@ -66,12 +71,7 @@ export async function createSincroFaceLandmarker(
     });
 }
 
-export type SincroFaceLandmarkerInference = {
-    result: FaceLandmarkerResult;
-    inferenceTimeMs: number;
-    inferenceEndedAtMs: number;
-};
-
+/** 読込済み FaceLandmarker で 1 フレームを同期推論し所要時間を計測する。 */
 export function runSincroFaceLandmarker(input: {
     faceLandmarker: SincroFaceLandmarkerLike | undefined;
     videoFrame: TexImageSource;
@@ -90,6 +90,7 @@ export function runSincroFaceLandmarker(input: {
     };
 }
 
+/** 前回終了時刻との差分から顔推論の実効 FPS を算出する。 */
 export function calculateFaceInferenceFps(input: {
     lastInferenceEndedAtMs: number | undefined;
     inferenceEndedAtMs: number;
@@ -97,68 +98,4 @@ export function calculateFaceInferenceFps(input: {
     return input.lastInferenceEndedAtMs === undefined
         ? 0
         : 1000 / Math.max(1, input.inferenceEndedAtMs - input.lastInferenceEndedAtMs);
-}
-
-export function faceRoiIsUsable(roi: SincroRoiObservation): boolean {
-    return (
-        roi.source === "pose-face" &&
-        roi.confidence > 0 &&
-        roi.rect.width > 0 &&
-        roi.rect.height > 0
-    );
-}
-
-export function estimateFaceCenterInFullFrame(
-    roi: SincroRoiRect,
-    result: FaceLandmarkerResult,
-): SincroRoiPoint | undefined {
-    const landmarks = result.faceLandmarks[0];
-    if (landmarks === undefined || landmarks.length === 0) {
-        return undefined;
-    }
-    let sumX = 0;
-    let sumY = 0;
-    let count = 0;
-    for (const landmark of landmarks) {
-        if (!Number.isFinite(landmark.x) || !Number.isFinite(landmark.y)) {
-            continue;
-        }
-        sumX += landmark.x;
-        sumY += landmark.y;
-        count += 1;
-    }
-    if (count === 0) {
-        return undefined;
-    }
-    return mapCropPointToFullFrame(roi, [sumX / count, sumY / count]);
-}
-
-export function uniqueFaceWarnings(warnings: string[]): string[] {
-    return warnings.filter((warning, index) => warnings.indexOf(warning) === index);
-}
-
-/** 推論未実行時のフォールバック判定と全画面代替結果の組み立てをまとめる。 */
-export function buildFaceRoiFallbackParams(input: {
-    result: FaceLandmarkerResult;
-    inferenceTimeMs: number;
-    previousInferenceTimeMs: number;
-    lastRoiInferenceEndedAtMs: number | undefined;
-    inferenceEndedAtMs: number;
-    timestampMs: number;
-    roi: SincroRoiObservation;
-    warnings: string[];
-}) {
-    const inferenceFps = calculateFaceInferenceFps({
-        lastInferenceEndedAtMs: input.lastRoiInferenceEndedAtMs,
-        inferenceEndedAtMs: input.inferenceEndedAtMs,
-    });
-    return {
-        result: input.result,
-        inferenceTimeMs: input.previousInferenceTimeMs + input.inferenceTimeMs,
-        inferenceFps,
-        nowMs: input.timestampMs,
-        source: "full-frame-fallback" as const,
-        roi: input.roi,
-        warnings: uniqueFaceWarnings(input.warnings),
-    };
 }

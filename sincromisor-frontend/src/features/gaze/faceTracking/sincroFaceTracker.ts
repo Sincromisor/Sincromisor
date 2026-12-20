@@ -12,20 +12,22 @@ import {
     createFaceRoiFromPose,
 } from "../trackingRuntime/roiTracking/roiCoordinateMapping";
 import type { SincroRoiObservation } from "../trackingRuntime/roiTracking/roiTrackingTypes";
-import type { SincroFaceMotionSnapshot } from "./sincroFaceMotionSnapshot";
-import { createDefaultRoiCropFrame, type SincroFaceRoiCropFactory } from "./sincroFaceRoiCropFrame";
 import {
-    buildFaceRoiFallbackParams,
     calculateFaceInferenceFps,
     cloneFaceMotionSnapshot,
     createInitialFaceMotionSnapshot,
     createSincroFaceLandmarker,
-    estimateFaceCenterInFullFrame,
-    faceRoiIsUsable,
     runSincroFaceLandmarker,
     type SincroFaceLandmarkerLike,
+} from "./sincroFaceLandmarkerRuntime";
+import type { SincroFaceMotionSnapshot } from "./sincroFaceMotionSnapshot";
+import { createDefaultRoiCropFrame, type SincroFaceRoiCropFactory } from "./sincroFaceRoiCropFrame";
+import {
+    buildFaceRoiFallbackParams,
+    estimateFaceCenterInFullFrame,
+    faceRoiIsUsable,
     uniqueFaceWarnings,
-} from "./sincroFaceTrackerHelpers";
+} from "./sincroFaceRoiFallback";
 import {
     createSincroFaceFallbackSnapshot,
     normalizeSincroFaceLandmarkerResult,
@@ -35,8 +37,8 @@ const ROI_MISSING_WARNING = "roi_missing";
 
 /** 将来のROI推論設定を互換性を保って追加するための予約領域。 */
 export type SincroFaceDetectWithRoiOptions = Record<never, never>;
+export type { SincroFaceLandmarkerLike } from "./sincroFaceLandmarkerRuntime";
 export type { SincroFaceRoiCropFactory } from "./sincroFaceRoiCropFrame";
-export type { SincroFaceLandmarkerLike } from "./sincroFaceTrackerHelpers";
 
 /** 顔追跡器の実装差し替えとROI切り抜き生成を注入する初期化設定。 */
 export type SincroFaceTrackerOptions = {

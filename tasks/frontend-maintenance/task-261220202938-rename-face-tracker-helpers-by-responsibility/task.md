@@ -8,9 +8,9 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `sincroFaceTrackerHelpers.ts` を撤去し、FaceLandmarker 生成・推論・スナップショット操作（`sincroFaceLandmarkerRuntime.ts`）と ROI 検証・全画面マッピング・フォールバック補助（`sincroFaceRoiFallback.ts`）へ責務別に分離する。
-- [ ] 参照元（`sincroFaceTracker.ts`）と関連テスト（`mediaPipeDelegate.test.ts` 等）を更新し、既存の振る舞いと公開型（`SincroFaceLandmarkerLike`）を維持する。
-- [ ] Biome・`typecheck`・対象 Vitest スイート・`npm run tasks:check:structure` がすべて通過する。
+- [x] `sincroFaceTrackerHelpers.ts` を撤去し、FaceLandmarker 生成・推論・スナップショット操作（`sincroFaceLandmarkerRuntime.ts`）と ROI 検証・全画面マッピング・フォールバック補助（`sincroFaceRoiFallback.ts`）へ責務別に分離する。
+- [x] 参照元（`sincroFaceTracker.ts`）と関連テスト（`mediaPipeDelegate.test.ts` 等）を更新し、既存の振る舞いと公開型（`SincroFaceLandmarkerLike`）を維持する。
+- [x] Biome・`typecheck`・対象 Vitest スイート・`npm run tasks:check:structure` がすべて通過する。
 
 ## 設計判断
 
@@ -28,10 +28,11 @@
 
 ## テスト
 
-- `cd sincromisor-frontend && ../node_modules/.bin/biome check`（変更・新設ファイル）
-- `npm --prefix sincromisor-frontend run typecheck`
-- `npm --prefix sincromisor-frontend run test -- src/features/gaze/faceTracking src/features/gaze/trackingRuntime`
-- `npm run tasks:check:structure`
+- `cd sincromisor-frontend && ../node_modules/.bin/biome check`（対象 4 ファイル）: PASS（エラー・警告 0）
+- `npm --prefix sincromisor-frontend run typecheck`: PASS
+- `npm --prefix sincromisor-frontend run test -- src/features/gaze/faceTracking src/features/gaze/trackingRuntime`: PASS（17 test files / 96 tests）
+- `npm run tasks:check:structure`: PASS（`frontend-structure: strict=3, warnings=0, failures=0`）
+- コメント点検: PASS（新設 2 モジュールの冒頭・公開関数 JSDoc と戻り値型明示を確認）
 
 ## ドキュメント同期の要否
 
