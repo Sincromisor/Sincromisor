@@ -175,15 +175,17 @@ export class SincroRtcSessionController {
         this.characterBehaviorState.clearErrorSource("rtc");
 
         const controller = this.audioLipSync;
-        const rtcc = new RTCTalkClient(
-            config,
+        const rtcc = new RTCTalkClient({
+            sincroConfig: config,
             audioTrack,
             talkMode,
-            this.rtcConfigManager,
-            controller && ((track, signal) => attachRemoteAudioLipSync(controller, track, signal)),
-            controller && (() => void controller.dispose()),
-            translate,
-        );
+            configManager: this.rtcConfigManager,
+            onRemoteAudioTrack:
+                controller &&
+                ((track, signal) => attachRemoteAudioLipSync(controller, track, signal)),
+            onRemoteAudioEnd: controller && (() => void controller.dispose()),
+            translateSettings: translate,
+        });
         rtcc.replacementFailedCallback = (reason, track) => {
             if (this.rtcc !== rtcc) return;
             // 旧接続の解放後も音声入力は有効なので、初回の設定取得失敗と同じ再試行へ戻す。

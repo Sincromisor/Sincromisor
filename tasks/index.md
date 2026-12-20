@@ -4,9 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 5 件 / blocked 3 件）
+## 進行中タスク（open 4 件 / blocked 3 件）
 
-### open（未完） — 5 件
+### open（未完） — 4 件
 
 | カテゴリ                                                | タスク                                                                                                                                          | タイトル                                                                   | 依存状況                                                  |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -14,7 +14,6 @@
 | [backend](./backend/index.md)                           | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                          | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
 | [frontend-maintenance](./frontend-maintenance/index.md) | [task-261220182404-refactor-motion-debug-replay-runtime](./frontend-maintenance/task-261220182404-refactor-motion-debug-replay-runtime/task.md) | motionDebugReplayRuntimeの正規化・派生状態・再生制御の責務分離             | なし（着手可）                                            |
 | [infrastructure](./infrastructure/index.md)             | [task-261220055543-gemma-chat-shared-llama-server](./infrastructure/task-261220055543-gemma-chat-shared-llama-server/task.md)                   | gemma-chatとchatのllama-server共有構成を導入しGemma二重常駐を解消する      | 解決済み（着手可）                                        |
-| [rtc-maintenance](./rtc-maintenance/index.md)           | [task-261220182403-refactor-rtc-talk-client-structure](./rtc-maintenance/task-261220182403-refactor-rtc-talk-client-structure/task.md)          | RTCTalkClientの引数集約・世代終了手順の共通化とICE候補送信キューの分離     | なし（着手可）                                            |
 
 ### blocked（停止中） — 3 件
 
@@ -50,7 +49,7 @@
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
 | [realtime-translate](./realtime-translate/index.md)                         | 0    | 0      | 13   | 13   |
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
-| [rtc-maintenance](./rtc-maintenance/index.md)                               | 1    | 0      | 9    | 10   |
+| [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 10   | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
 | [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 72   | 78   |
 | [task-management](./task-management/index.md)                               | 0    | 0      | 46   | 46   |

@@ -1,13 +1,13 @@
 id: task-261220182403-refactor-rtc-talk-client-structure
 title: RTCTalkClientの引数集約・世代終了手順の共通化とICE候補送信キューの分離
 category: rtc-maintenance
-status: open
+status: done
 depends_on: []
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-12-20
-closed_at: null
+closed_at: 2026-12-20
 legacy_ids: []

@@ -132,16 +132,16 @@ async function settle(): Promise<void> {
 }
 
 function createClient(track = createAudioTrack(), mode = "chat"): RTCTalkClient {
-    const client = new RTCTalkClient(
-        {
+    const client = new RTCTalkClient({
+        sincroConfig: {
             candidateURL: "/candidate",
             conversationModes: ["chat", "sincro"],
             iceServers: [],
             offerURL: "/offer",
         },
-        track,
-        mode,
-    );
+        audioTrack: track,
+        talkMode: mode,
+    });
     client.rtcHealthCallback = (message) => mocks.healthMessages.push(message);
     return client;
 }

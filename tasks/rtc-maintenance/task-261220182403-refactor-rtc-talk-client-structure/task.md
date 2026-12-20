@@ -12,10 +12,10 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `RTCTalkClient` のコンストラクタ引数をオプションオブジェクト（`RTCTalkClientOptions`）へ集約し、呼び出し元とテストを更新する。
-- [ ] `stop()`・`replaceBundle()`・`terminalFailure()` に重複している世代クローズ手順を単一の内部メソッドへ集約する。
-- [ ] `talkMode` 別の接続・失敗メッセージ生成を純粋モジュール（`rtcTalkModeMessages.ts`）へ分離し、ICE 候補キュー・上限監視（`MAX_PENDING_ICE_CANDIDATES = 64`）・FIFO 送信を専用クラス（`rtcIceCandidateFlight.ts`）へ抽出する。
-- [ ] フロントエンドの Biome 検査・型検査・RTC関連 Vitest スイート・`tasks:check:frontend-structure` がすべて通過する。
+- [x] `RTCTalkClient` のコンストラクタ引数をオプションオブジェクト（`RTCTalkClientOptions`）へ集約し、呼び出し元とテストを更新する。
+- [x] `stop()`・`replaceBundle()`・`terminalFailure()` に重複している世代クローズ手順を単一の内部メソッドへ集約する。
+- [x] `talkMode` 別の接続・失敗メッセージ生成を純粋モジュール（`rtcTalkModeMessages.ts`）へ分離し、ICE 候補キュー・上限監視（`MAX_PENDING_ICE_CANDIDATES = 64`）・FIFO 送信を専用クラス（`rtcIceCandidateFlight.ts`）へ抽出する。
+- [x] フロントエンドの Biome 検査・型検査・RTC関連 Vitest スイート・`tasks:check:frontend-structure` がすべて通過する。
 
 ## 設計判断
 
@@ -34,10 +34,11 @@
 
 ## テスト
 
-- `npm --prefix sincromisor-frontend run typecheck`
-- `npx --prefix sincromisor-frontend biome check`（変更ファイル対象）
-- `npm --prefix sincromisor-frontend run test --`（`features/rtc`・`app/controller` の RTC 関連テスト）
-- `npm run tasks:check:frontend-structure`
+- `cd sincromisor-frontend && npx biome check`（対象 6 ファイル）: PASS（エラー・警告 0）
+- `npm --prefix sincromisor-frontend run typecheck`: PASS
+- `npm --prefix sincromisor-frontend run test -- src/features/rtc src/app/controller`: PASS（24 test files / 169 tests）
+- `npm run tasks:check:frontend-structure`: PASS（`rtcTalkClient.ts` は 577→504 行へ削減、原子的な世代・交渉状態境界維持のため更新済み `structure-threshold-exception` で受理）
+- コメント点検: PASS（`RtcIceCandidateFlight`・`rtcTalkModeMessages`・`teardownGeneration` の責務と所有権コメントを確認）
 
 ## ドキュメント同期の要否
 
