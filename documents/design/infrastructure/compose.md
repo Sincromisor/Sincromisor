@@ -305,7 +305,7 @@ TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロント�
 
 ## ログ基盤
 
-各サービスのプロファイルにVector・転送Caddy・ログ収集登録コンテナを同梱し、ホスト単位の共有 `consul-agent` へ登録する。全サービスはjournaldドライバーと4MiBのnon-blockingバッファを使い、中央停止で本体を待たせない。旧local原本からの移行にはコンテナ再作成が必要である。Vectorはホストjournalを読取専用で受け取り、`Docker/logging/vector`の配布イメージを通常起動でビルドする。journalの読み取り権限と収集異常の監視は[ホストjournal](logging.md#ホストのjournal)を参照する。中央の保存・公開先・Consul登録は[ログの保存と検索](logging.md)を参照する。
+各サービスのプロファイルにVector・転送Caddy・ログ収集登録コンテナを同梱し、ホスト単位の共有 `consul-agent` へ登録する。Vector以外の全サービスはDockerの `fluentd` ログドライバーを使い、`fluentd-async=true`・`fluentd-buffer-limit=4096`（件数上限）・`mode=non-blocking`（4MiB）でホストのループバック `127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}` にあるVectorへ転送する。これにより中央や収集サービスが停止していても会話サービスや初期化コンテナの起動・処理を止めない。Vector自身は循環と起動時相互依存を避けるため `local` ドライバーでローカル保持し、実行中の診断だけを `internal_logs` で収集する。`Docker/logging/vector` の配布イメージを通常起動でビルドし、ホストのjournalやDockerソケットには依存しない。受信設定・収集範囲の限界・死活監視は[Fluentd受信と収集確認](logging.md#fluentd受信と収集確認)と[ログの保存と検索](logging.md)を参照する。
 
 ## 参照
 

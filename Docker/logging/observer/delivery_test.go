@@ -16,6 +16,7 @@ import (
 // sink以外の破棄・任意labelを混ぜず、欠落した指標や不正値を正常としない。
 func TestDeliveryMetrics(t *testing.T) {
 	raw := `vector_buffer_max_size_bytes{component_id="central"} 268435488
+vector_buffer_max_size_bytes{component_id="probe_central"} 268435488
 vector_buffer_size_bytes{component_id="central"} 1024
 vector_component_sent_events_total{component_id="central"} 12
 vector_component_discarded_events_total{component_id="central",intentional="true"} 3
@@ -28,27 +29,31 @@ vector_component_errors_total{component_id="central",error_type="request_failed"
 	if err != nil {
 		t.Fatal(err)
 	}
-	if values["sent_events"] != 12 || values["discarded_events"] != 10 || values["errors"] != 2 || values["probe_discarded_events"] != 4 || len(values) != 6 {
+	if values["sent_events"] != 12 || values["discarded_events"] != 10 || values["errors"] != 2 || values["probe_discarded_events"] != 4 || values["probe_buffer_limit_bytes"] != 268435488 || len(values) != 7 {
 		t.Fatal(values)
 	}
-	for _, bad := range []string{"", strings.Replace(raw, "1024", "NaN", 1), strings.Replace(raw, "1024", "-1", 1)} {
+	for _, bad := range []string{"", strings.Replace(raw, `vector_buffer_max_size_bytes{component_id="probe_central"} 268435488`, "", 1), strings.Replace(raw, "1024", "NaN", 1), strings.Replace(raw, "1024", "-1", 1)} {
 		if _, err := deliveryMetrics(strings.NewReader(bad)); err == nil {
 			t.Fatal("invalid metrics accepted")
 		}
 	}
 }
 
-// 配送監視は起動IDが同じ累計だけを比較する。旧保存形式、破棄、再試行、回復を
-// Dockerなしで確認し、状態ファイルの再読がmetrics取得後にも必要な理由を固定する。
+// 配送監視は起動IDが同じ累計だけを比較する。旧保存形式、旧journal-gap.jsonの残存、
+// 破棄、再試行、回復をDockerなしで確認し、metrics取得後の状態再読を固定する。
 func TestDeliveryStateTransitions(t *testing.T) {
 	dir := t.TempDir()
-	oldState, oldGap, oldDelivery, oldNow := collectorStatePath, journalGapPath, deliveryStatePath, observerNow
-	collectorStatePath, journalGapPath, deliveryStatePath = filepath.Join(dir, "collector.json"), filepath.Join(dir, "gap.json"), filepath.Join(dir, "delivery.json")
+	oldState, oldDelivery, oldNow := collectorStatePath, deliveryStatePath, observerNow
+	collectorStatePath, deliveryStatePath = filepath.Join(dir, "collector.json"), filepath.Join(dir, "delivery.json")
 	now := time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC)
 	observerNow = func() time.Time { return now }
 	t.Cleanup(func() {
-		collectorStatePath, journalGapPath, deliveryStatePath, observerNow = oldState, oldGap, oldDelivery, oldNow
+		collectorStatePath, deliveryStatePath, observerNow = oldState, oldDelivery, oldNow
 	})
+	// 旧方式の journal-gap.json が既存ボリュームへ残っていても死活判定を異常にしない。
+	if err := os.WriteFile(filepath.Join(dir, "journal-gap.json"), []byte(`{"event":"logging_loss_unknown","reason":"journal_cursor_missing","from":"2026-10-10T00:00:00Z","to":"2026-10-11T00:00:00Z","loss_count":null}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	start := "01234567-89ab-cdef-0123-456789abcdef"
 	writeState := func(id string) {
 		if err := os.WriteFile(collectorStatePath, []byte(fmt.Sprintf(`{"start_id":"%s","checked_at":"%s","healthy":true,"reason":"available"}`, id, now.Format(time.RFC3339))), 0600); err != nil {
@@ -56,7 +61,7 @@ func TestDeliveryStateTransitions(t *testing.T) {
 		}
 	}
 	writeState(start)
-	metrics := "vector_buffer_max_size_bytes{component_id=\"central\"} 10\nvector_buffer_size_events{component_id=\"central\"} 1\nvector_component_sent_events_total{component_id=\"central\"} 4\nvector_component_discarded_events_total{component_id=\"central\"} 0\nvector_component_errors_total{component_id=\"central\"} 0\n"
+	metrics := "vector_buffer_max_size_bytes{component_id=\"central\"} 10\nvector_buffer_max_size_bytes{component_id=\"probe_central\"} 10\nvector_buffer_size_events{component_id=\"central\"} 1\nvector_component_sent_events_total{component_id=\"central\"} 4\nvector_component_discarded_events_total{component_id=\"central\"} 0\nvector_component_errors_total{component_id=\"central\"} 0\n"
 	changeDuringMetrics := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if changeDuringMetrics {
@@ -144,7 +149,7 @@ vector_component_discarded_events_total{component_id="%[1]s"} %[5]d
 	normal, probe := counters{sent: 1}, counters{sent: 1}
 	check := func(want string) {
 		t.Helper()
-		setMetrics("vector_buffer_max_size_bytes{component_id=\"central\"} 10\n" + metrics("central", normal) + metrics("probe_central", probe))
+		setMetrics("vector_buffer_max_size_bytes{component_id=\"central\"} 10\nvector_buffer_max_size_bytes{component_id=\"probe_central\"} 10\n" + metrics("central", normal) + metrics("probe_central", probe))
 		got := "available"
 		if err := o.delivery(context.Background()); err != nil {
 			got = err.Error()

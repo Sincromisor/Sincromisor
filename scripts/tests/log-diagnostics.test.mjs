@@ -1,4 +1,4 @@
-/** 本番Go/Python出力を既存の隔離journal収集構成へ通し、中央で原因と影響を照合する。 */
+/** 本番Go/Python出力を既存の隔離Fluentd収集構成へ通し、中央で原因と影響を照合する。 */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -8,11 +8,11 @@ import {
 	rmSync,
 	writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { scopeJournalFixture } from "./log-journal-fixture.mjs";
 
 const run = (command, args, options = {}) =>
 	execFileSync(command, args, {
@@ -22,11 +22,37 @@ const run = (command, args, options = {}) =>
 	}).trim();
 const docker = (...args) => run("docker", args);
 
+// DockerデーモンのFluentd接続先をテストごとに分離する。
+const allocateLoopbackPort = () =>
+	new Promise((resolve, reject) => {
+		const server = createServer();
+		server.once("error", reject);
+		server.listen(0, "127.0.0.1", () => {
+			const { port } = server.address();
+			server.close((err) => (err ? reject(err) : resolve(port)));
+		});
+	});
+
+async function waitForVector(compose) {
+	const id = compose("ps", "-q", "vector");
+	assert.ok(id);
+	for (let attempt = 0; attempt < 60; attempt++) {
+		if (
+			docker("inspect", "--format", "{{.State.Health.Status}}", id) ===
+			"healthy"
+		)
+			return;
+		await setTimeout(1000);
+	}
+	assert.fail("Vectorの受信準備が時間切れ");
+}
+
 /** 成功時も失敗時もコンテナだけを落とし、保存データは専用tmpfsとともに消す。 */
 test("切断・再接続・合成配送・部分受信の本番ログを中央で照合", {
 	timeout: 300000,
 }, async () => {
 	const project = `diagnostics-test-${process.pid}`;
+	const collectorPort = await allocateLoopbackPort();
 	const dir = mkdtempSync(join(tmpdir(), "diagnostics-test-"));
 	const file = join(dir, "compose.json");
 	const compose = (...args) =>
@@ -35,6 +61,7 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 		const env = {
 			...process.env,
 			SINCRO_DIAGNOSTIC_FIXTURE_DIR: dir,
+			SINCRO_LOG_COLLECTOR_PORT: String(collectorPort),
 			SINCRO_LOG_CONVERSATION_ENABLED: "false",
 			SINCRO_LOG_SYNTHESIS_ENABLED: "false",
 			GOCACHE: "/tmp/sincro-go-cache",
@@ -61,17 +88,21 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 			{ env },
 		);
 		const cfg = JSON.parse(
-			docker(
-				"compose",
-				"-p",
-				project,
-				"--env-file",
-				"examples/compose.env",
-				"-f",
-				"compose.yml",
-				"config",
-				"--format",
-				"json",
+			run(
+				"docker",
+				[
+					"compose",
+					"-p",
+					project,
+					"--env-file",
+					"examples/compose.env",
+					"-f",
+					"compose.yml",
+					"config",
+					"--format",
+					"json",
+				],
+				{ env },
 			),
 		);
 		const names = [
@@ -86,9 +117,11 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 		const services = Object.fromEntries(
 			names.map((name) => [name, cfg.services[name]]),
 		);
-		for (const service of Object.values(services)) {
+		if (process.env.VECTOR_TEST_IMAGE)
+			services.vector.image = process.env.VECTOR_TEST_IMAGE;
+		for (const [name, service] of Object.entries(services)) {
 			delete service.profiles;
-			delete service.ports;
+			if (name !== "vector") delete service.ports;
 			delete service.build;
 			service.pull_policy = "never";
 			service.restart = "no";
@@ -105,7 +138,6 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 			}
 		}
 		services.vector.environment.SINCRO_LOG_SYNTHESIS_ENABLED = "false";
-		scopeJournalFixture(services.vector, dir);
 		const busybox = docker(
 			"image",
 			"inspect",
@@ -119,7 +151,7 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 				pull_policy: "never",
 				command: ["sleep", "300"],
 				networks: ["sincromisor-net"],
-				logging: services.vector.logging,
+				logging: services["log-router"].logging,
 				volumes: [
 					{ type: "bind", source: dir, target: "/fixture", read_only: true },
 				],
@@ -130,6 +162,7 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 			JSON.stringify({ services, networks: { "sincromisor-net": {} } }),
 		);
 		compose("up", "-d");
+		await waitForVector(compose);
 		const query = (value) => {
 			const output = compose(
 				"exec",

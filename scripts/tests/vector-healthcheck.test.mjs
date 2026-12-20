@@ -1,4 +1,4 @@
-/** 既存Vectorイメージとモックのjournalctlで、カーソル判定と時間切れ後の回収を確認する。 */
+/** VectorのFluent受信状態と時間切れ後のプロセス回収を確認する。 */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -24,11 +24,10 @@ const run = (script) =>
 			"--tmpfs=/tmp:exec",
 			"--tmpfs=/var/lib/vector",
 			"--tmpfs=/run",
-			"--tmpfs=/var/log/journal",
 			"--mount",
 			`type=bind,src=${resolve("Docker/logging")},dst=/checks,readonly`,
 			"--mount",
-			`type=bind,src=${resolve("Docker/logging/check-journal-cursor.sh")},dst=/check-journal-cursor.sh,readonly`,
+			`type=bind,src=${resolve("Docker/logging/check-vector.sh")},dst=/check-vector.sh,readonly`,
 			"--entrypoint=bash",
 			image,
 			"-euc",
@@ -37,55 +36,21 @@ const run = (script) =>
 		{ encoding: "utf8", timeout: 45000 },
 	);
 
-const fixture = `
-mkdir -p /var/lib/vector/host_journal /tmp/bin
-export PATH=/tmp/bin:$PATH
-printf 's=fixture\\nstale-tail' > /var/lib/vector/host_journal/checkpoint.txt
-`;
-
-test("カーソル一致・消失・journalctl失敗を区別し、診断に本文を出さない", () => {
-	const output = run(`${fixture}
-cat > /tmp/bin/journalctl <<'SH'
-#!/bin/bash
-[[ "$*" == *'-n +1'* && "$*" == *'--cursor=s=fixture'* ]] || exit 99
-printf '%s\\n' "$JOURNAL_ENTRY"
-printf 'private-error\\n' >&2
-exit "$JOURNAL_EXIT"
-SH
-chmod +x /tmp/bin/journalctl
-export JOURNAL_ENTRY='{"__CURSOR":"s=fixture"}' JOURNAL_EXIT=0
-bash /checks/check-journal-cursor.sh
-test -s /var/lib/vector/journal-last-valid
-test ! -e /var/lib/vector/journal-gap.json
-previous=$(cat /var/lib/vector/journal-last-valid)
-first_marker=
-
-# カーソルの部分一致、空出力、正常な出力後の異常終了はいずれも失敗する。
-for mode in mismatch empty failure; do
-    case "$mode" in
-        mismatch) JOURNAL_ENTRY='{"__CURSOR":"s=fixture-extra"}';;
-        empty) JOURNAL_ENTRY='';;
-        failure) JOURNAL_ENTRY='{"__CURSOR":"s=fixture"}'; JOURNAL_EXIT=1;;
-    esac
-    if result=$(bash /checks/check-journal-cursor.sh); then exit 1; fi
-    test "$result" = journal_cursor_missing
-    test "$(cat /var/lib/vector/journal-last-valid)" = "$previous"
-    marker=$(cat /var/lib/vector/journal-gap.json)
-    [[ "$marker" == *'"reason":"journal_cursor_missing"'* ]]
-    [[ "$marker" == *"\\"from\\":\\"$previous\\""* ]]
-    if [[ -n "$first_marker" ]]; then test "$marker" = "$first_marker"; fi
-    first_marker=$marker
-done
-
-# 復旧しても既存の欠落記録を消さず、チェックポイントなしの初回は成功する。
-JOURNAL_ENTRY='{"__CURSOR":"s=fixture"}'; JOURNAL_EXIT=0
-bash /checks/check-journal-cursor.sh
-test "$(cat /var/lib/vector/journal-gap.json)" = "$first_marker"
-rm /var/lib/vector/host_journal/checkpoint.txt
-bash /checks/check-journal-cursor.sh
-echo cursor_checks_passed
-`);
-	assert.equal(output.trim(), "cursor_checks_passed");
+test("ComposeのヘルスチェックとマウントがFluent収集に対応する", () => {
+	assert.equal(vector.init, true);
+	assert.equal(vector.healthcheck.timeout, "12s");
+	assert.deepEqual(vector.healthcheck.test, [
+		"CMD",
+		"timeout",
+		"--kill-after=1s",
+		"10",
+		"bash",
+		"/check-vector.sh",
+	]);
+	for (const volume of vector.volumes) {
+		assert.ok(!JSON.stringify(volume).includes("journal"));
+		assert.ok(!JSON.stringify(volume).includes("docker.sock"));
+	}
 });
 
 test("TERMと強制終了のどちらでもinitが孤児を回収する", () => {
@@ -93,18 +58,20 @@ test("TERMと強制終了のどちらでもinitが孤児を回収する", () => 
 	const command = vector.healthcheck.test.slice(1);
 	assert.deepEqual(command.slice(-2), ["bash", "/check-vector.sh"]);
 	assert.equal(vector.healthcheck.timeout, "12s");
-	// 本番と同じtimeout引数を使い、journalctlが停止する経路を直接実行する。
-	command[command.length - 1] = "/checks/check-journal-cursor.sh";
-	const output = run(`${fixture}
-cat > /tmp/bin/journalctl <<'SH'
+	// 状態更新の子プロセスを停止させ、本番と同じtimeoutで回収する。
+	const output = run(`
+mkdir -p /tmp/bin
+export PATH=/tmp/bin:$PATH
+printf '{"start_id":"invalid"}\\n' > /var/lib/vector/collector-health.json
+cat > /tmp/bin/mv <<'SH'
 #!/bin/bash
-echo $$ > /tmp/journal.pid
+echo $$ > /tmp/mv.pid
 if [[ "$IGNORE_TERM" == true ]]; then trap '' TERM; fi
 sleep 60 &
 echo $! > /tmp/sleep.pid
 wait
 SH
-chmod +x /tmp/bin/journalctl
+chmod +x /tmp/bin/mv
 for mode in false true; do
     export IGNORE_TERM=$mode
     status=0
@@ -113,7 +80,7 @@ for mode in false true; do
     # initの非同期回収を待つ。プロセス不在はゾンビが残っていないことも意味する。
     for attempt in {1..50}; do
         remaining=false
-        for pidfile in /tmp/journal.pid /tmp/sleep.pid; do
+        for pidfile in /tmp/mv.pid /tmp/sleep.pid; do
             if [[ -d /proc/$(cat "$pidfile") ]]; then remaining=true; fi
         done
         if [[ "$remaining" == false ]]; then break; fi
@@ -136,28 +103,25 @@ echo process_checks_passed
 	assert.equal(output.trim(), "process_checks_passed");
 });
 
-test("実journalのカーソルと追尾の有無をヘルスチェックへ反映する", () => {
-	const output = run(`
-mkdir -p /run/systemd/journal /var/lib/vector/host_journal
-/usr/lib/systemd/systemd-journald >/tmp/journald.out 2>&1 &
-journal_pid=$!
-for attempt in {1..50}; do
-    test -S /run/systemd/journal/stdout && break
-    sleep 0.1
-done
-printf 'synthetic-first\\n' | systemd-cat -t cursor-test
-printf 'synthetic-last\\n' | systemd-cat -t cursor-test
-journalctl --sync
-# exportのカーソル行だけを保存する。JSONの属性順序に依存せず本番の判定を確認する。
-journalctl --merge --no-pager -n +1 -o export SYSLOG_IDENTIFIER=cursor-test |
-    sed -n 's/^__CURSOR=//p' > /var/lib/vector/host_journal/checkpoint.txt
-test -s /var/lib/vector/host_journal/checkpoint.txt
-bash /checks/check-journal-cursor.sh
-test -s /var/lib/vector/journal-last-valid
-test ! -e /var/lib/vector/journal-gap.json
+test("journalなしで起動状態・API・Fluent受信口の変化を記録する", () => {
+	const output = run(String.raw`
+test -z "$(ls -A /var/log/journal 2>/dev/null || true)"
+test ! -e /run/log/journal
+state=/var/lib/vector/collector-health.json
 
-# Vectorの実HTTP生存確認と組み合わせ、journalctlの引数・終了を本番スクリプトで判定する。
+# 異常な状態から開始し、起動時に正常なUUIDへ置き換わることを確認する。
+printf '{"start_id":"invalid","healthy":true}\n' > "$state"
+check_failure() {
+    if result=$(bash /check-vector.sh); then exit 1; fi
+    test "$result" = "$1"
+    grep -q '"healthy":false' "$state"
+    grep -q '"reason":"'"$1"'"' "$state"
+    grep -Eq '"checked_at":"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"' "$state"
+}
+check_failure state_invalid
+
 cat > /tmp/vector.toml <<'TOML'
+data_dir = "/var/lib/vector"
 [api]
 enabled = true
 address = "127.0.0.1:8686"
@@ -167,44 +131,61 @@ type = "internal_metrics"
 type = "blackhole"
 inputs = ["metrics"]
 TOML
-/usr/bin/vector --config /tmp/vector.toml >/tmp/vector.out 2>&1 &
-vector_pid=$!
-for attempt in {1..50}; do
-    if { exec 3<>/dev/tcp/127.0.0.1/8686; } 2>/dev/null; then exec 3<&- 3>&-; break; fi
-    sleep 0.1
-done
-printf '{"start_id":"11111111-1111-1111-1111-111111111111"}\\n' > /var/lib/vector/collector-health.json
-if result=$(bash /checks/check-vector.sh); then exit 1; fi
-test "$result" = journal_input_unavailable
 
-# 改行を含む別引数をtrで分割すると--followに見えるが、独立引数ではないため拒否する。
-cat > /tmp/journalctl <<'SH'
-#!/bin/bash
-sleep 30 &
-wait
-SH
-chmod +x /tmp/journalctl
-/tmp/journalctl $'unrelated\\n--follow' &
-fake_pid=$!
-if result=$(bash /checks/check-vector.sh); then exit 1; fi
-test "$result" = journal_input_unavailable
-kill "$fake_pid"
-wait "$fake_pid" || true
+start_vector() {
+    bash /checks/start-vector.sh --config /tmp/vector.toml >/tmp/vector.out 2>&1 &
+    vector_pid=$!
+    for attempt in {1..100}; do
+        if grep -q '"reason":"starting"' "$state"; then break; fi
+        sleep 0.1
+    done
+    grep -Eq '^\{"start_id":"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}","checked_at":"","healthy":false,"reason":"starting"\}$' "$state"
+    start_id=$(sed -n 's/.*"start_id":"\([^"]*\)".*/\1/p' "$state")
+}
+wait_for_reason() {
+    for attempt in {1..100}; do
+        result=$(bash /check-vector.sh) || true
+        if [[ "$result" == "$1" ]]; then return; fi
+        sleep 0.1
+    done
+    cat /tmp/vector.out >&2
+    exit 1
+}
+stop_vector() {
+    kill "$vector_pid"
+    wait "$vector_pid"
+}
 
-journalctl --merge --follow -n 0 >/tmp/follow.out 2>&1 &
-follow_pid=$!
-test "$(bash /checks/check-vector.sh)" = journal_available
-grep -q '"healthy":true' /var/lib/vector/collector-health.json
-kill "$follow_pid"
-wait "$follow_pid" || true
-if result=$(bash /checks/check-vector.sh); then exit 1; fi
-test "$result" = journal_input_unavailable
-grep -q '"healthy":false' /var/lib/vector/collector-health.json
-kill "$vector_pid"
-wait "$vector_pid"
-kill "$journal_pid"
-wait "$journal_pid"
-echo real_journal_checks_passed
+start_vector
+wait_for_reason fluent_input_unavailable
+check_failure fluent_input_unavailable
+grep -q '"start_id":"'"$start_id"'"' "$state"
+stop_vector
+check_failure vector_unavailable
+grep -q '"start_id":"'"$start_id"'"' "$state"
+previous_id=$start_id
+
+# 実際のFluentソースを追加して再起動し、APIと受信口がともに正常になることを確認する。
+cat >> /tmp/vector.toml <<'TOML'
+[sources.fluent]
+type = "fluent"
+mode = "tcp"
+address = "127.0.0.1:24224"
+[sinks.fluent_discard]
+type = "blackhole"
+inputs = ["fluent"]
+TOML
+start_vector
+test "$start_id" != "$previous_id"
+wait_for_reason fluent_available
+test "$(bash /check-vector.sh)" = fluent_available
+grep -q '"healthy":true' "$state"
+grep -q '"reason":"available"' "$state"
+grep -Eq '"checked_at":"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"' "$state"
+grep -q '"start_id":"'"$start_id"'"' "$state"
+stop_vector
+check_failure vector_unavailable
+echo fluent_checks_passed
 `);
-	assert.equal(output.trim(), "real_journal_checks_passed");
+	assert.equal(output.trim(), "fluent_checks_passed");
 });
