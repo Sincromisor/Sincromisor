@@ -33,17 +33,17 @@ JSONLは入出力の形式であり、内部はVictoriaLogs専用の圧縮・索
 
 ## Consul登録と監視
 
-`consul-agent-logs`が`SincroLogs`、ID `SincroLogs_<SINCRO_LOG_HOST>`として登録する。
+`consul-logs-registrar`が共有 `consul-agent` へ `SincroLogs`、ID `SincroLogs_<SINCRO_LOG_HOST>` として登録する。
 `SINCRO_LOG_HOST`は単一ホストで`local`、複数ホストでは一意の英数字・`_`・`.`・`-`を設定する。
-エージェントのLAN gossipはTCP/UDP 8321、HTTP 8500とDNS 8600は内部専用である。
-登録は設定ファイルで保持し、10秒間隔・5秒時間切れの`/health`確認を行う。
+共有エージェントのLAN gossipはTCP/UDP 8311、HTTP 8500とDNS 8600は内部専用である。
+登録は共有 `consul-agent` の永続ボリュームと60秒周期の再登録で保持し、10秒間隔・5秒時間切れの`/health`確認を行う。
 中央停止時はcritical、復旧後はpassingとなり、停止中も登録を消さない。
 エージェントからサーバーへの状態同期が失敗した場合はConsulの再同期まで反映が遅れるため、ローカルの`/v1/agent/checks`とクラスタの`/v1/health/checks/SincroLogs`を区別する。
 
 単一ホストの広告先は`SINCRO_LOG_PUBLIC_HOST=victoria-logs`である。
-ConsulはDocker DNS `127.0.0.11`へ再帰問い合わせを行い、コンテナ再作成後のIPをDNS応答へ反映する。
-分散用Composeでは広告先を`SINCRO_CONSUL_PUBLISH_HOST`の管理IPv4へ置き換える。
-広告先の変更はエージェントの再作成で反映する。ローカル死活確認は内部のサービス名を使う。
+共有 `consul-agent` はDocker DNS `127.0.0.11`へ再帰問い合わせを行い、コンテナ再作成後のIPをDNS応答へ反映する。
+分散用Composeでは `consul-logs-registrar` の広告先を `SINCRO_CONSUL_PUBLISH_HOST` の管理IPv4へ置き換える。
+広告先の変更は `consul-logs-registrar` の再作成で反映する。ローカル死活確認は内部のサービス名を使う。
 bandogは`SincroLogs.service.consul`のDNS応答も必須監視する。実際の投入成功は別途確認する。
 
 Pythonサービスの登録は `event=service_discovery`、`target_service`、`stage=register` で追う。初回・登録先変更は `outcome=success` と `change=initial` / `address_changed`、失敗は `failed` と `reason`、次の成功は `recovered` を記録する。安定した30秒ごとの更新は、5分経過または状態変化時に `outcome=summary`、`success_count`、`period_start`、`period_end` として出す。終了時は登録済みIDごとに `stage=deregister` の結果を記録する。
@@ -95,7 +95,7 @@ Python4サービスは対話設定を受け取り、認識・対話ワーカー�
 
 ## 各ホストの収集
 
-`compose/log-collector.yml`を標準includeし、既存の`full` / `backend` / `external` / `rtc` / `frontend` / `chat` / `s3`と中央用`logs`へVector・Caddy・Consulエージェントを同梱する。
+`compose/log-collector.yml`を標準includeし、既存の`full` / `backend` / `external` / `rtc` / `frontend` / `chat` / `s3`と中央用`logs`へVector・Caddy・ログ収集登録コンテナ（`consul-logging-registrar`）を同梱する。
 同じホストの担当プロファイルを複数指定しても各1インスタンスである。`COMPOSE_PROJECT_NAME`をVectorへ渡し、そのComposeプロジェクトのラベルだけを収集する。
 ホストごとの`SINCRO_LOG_HOST`は管理者が一意に設定する。ホスト間で時刻を同期し、発生時刻と収集時刻を区別する。
 
@@ -121,13 +121,12 @@ VectorはDockerのサービス名とクエリを含む要求先を照合する�
 ### Consul経由の投入
 
 Vectorは内部の`http://log-router:8080/insert/jsonline`へJSONLを送り、時刻・本文・ストリームのクエリ引数を保持する。
-Caddy 2.10.2の`dynamic a`が`consul-agent-logging:8600`へ明示的に問い合わせ、`SincroLogs.service.consul`のIPv4を9428へ転送する。
+Caddy 2.11.7の`dynamic a`が`consul-agent:8600`へ明示的に問い合わせ、`SincroLogs.service.consul`のIPv4を9428へ転送する。
 再解決は5秒、中央不在・critical・DNS不通・接続失敗は5xxで返す。Caddy独自の再試行は加えず、VectorのHTTP再試行に任せる。
 検索APIなど投入以外のパスは404となり、転送口をホストへ公開しない。
 `/health`はCaddy自身の生存だけを示し、中央到達性を保証しない。
 
-`consul-agent-logging`はTCP/UDP 8320で参加する。中央専用の8321とは別の保存ボリュームとnode名を持つ。
-`SincroLogCollector_<host>`と`SincroLogRouter_<host>`をそれぞれ登録し、observerの8687 `/collector`とrouterの8080 `/health`を10秒間隔・5秒時間切れで確認する。
+`consul-logging-registrar`は共有 `consul-agent`（ノード名 `agent-<SINCRO_LOG_HOST>`、LAN gossip TCP/UDP 8311）へ `SincroLogCollector_<host>`、`SincroLogObserver_<host>`、`SincroLogRouter_<host>` を登録し、observerの8687 `/collector`・`/health` とrouterの8080 `/health` を10秒間隔・5秒時間切れで確認する。
 全ホストの個別状態はConsulの`/v1/health/service/SincroLogCollector`と`SincroLogRouter`で確認する。
 bandogのDNS確認は少なくとも1台の正常なサービスの存在を示すものであり、全インスタンスが正常であることは保証しない。
 

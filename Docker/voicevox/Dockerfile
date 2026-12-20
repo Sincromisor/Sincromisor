@@ -93,7 +93,7 @@ LABEL org.opencontainers.image.source="https://github.com/Sincromisor/Sincromiso
 ENV LD_LIBRARY_PATH=/opt/voicevox/onnxruntime/lib \
     VV_MODELS_ROOT_DIR=/opt/voicevox/model PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     SINCRO_VOICEVOX_HOST=0.0.0.0 SINCRO_VOICEVOX_PORT=50021 \
-    SINCRO_CONSUL_AGENT_HOST=consul-agent-synthesizer SINCRO_CONSUL_AGENT_PORT=8500
+    SINCRO_CONSUL_AGENT_HOST=consul-agent SINCRO_CONSUL_AGENT_PORT=8500
 COPY --from=consul --chmod=755 /bin/consul /bin/consul
 COPY --chmod=755 Docker/common/service-register.sh /service-register.sh
 COPY --chmod=755 Docker/voicevox/start-voicevox.sh /start-voicevox.sh

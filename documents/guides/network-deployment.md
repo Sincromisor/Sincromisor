@@ -109,8 +109,8 @@ TextProcessor・AgentServer・LLM、音声合成・Redis・S3・VOICEVOXは、�
 ホスト識別子は全ホストで一意にする。各ホストの [journal準備](logging.md#起動前にjournalを準備する) と時刻同期も済ませる。
 
 管理ネットワークでは、RTCから下流APIのTCP 8002〜8005、中央ログのTCP 9428へ到達できるようにする。
-ConsulサーバーのTCP 8300・TCP/UDP 8301と、各ホストの担当エージェントのTCP/UDPも相互到達が必要である。
-担当ごとの8311〜8321番は [Consulの接続設定](../design/infrastructure/consul.md#複数ホストの接続設定) に従う。
+ConsulサーバーのTCP 8300・TCP/UDP 8301と、各ホストの共有 `consul-agent` のTCP/UDP 8311も相互到達が必要である。
+ポート構成の詳細は [Consulの接続設定](../design/infrastructure/consul.md#複数ホストの接続設定) に従う。
 管理サービスは参加ホストに限定し、インターネットへ直接公開しない。中央ログの9428番には検索APIも含まれる。
 
 ### 3. 下流から順に反映する
@@ -137,7 +137,7 @@ RTC側のHTTPS終端は、画面とAPIを含めて `http://127.0.0.1:8001` へ�
 
 ### 4. ホストをまたぐ接続を確認する
 
-各ホストで `docker compose ps -a` を確認し、RTC側で `docker compose exec -T consul-agent-rtc consul members` により管理ネットワークへの参加を確認する。
+各ホストで `docker compose ps -a` を確認し、RTC側で `docker compose exec -T consul-agent consul members` により管理ネットワークへの参加を確認する。
 メンバー一覧だけで下流の準備完了とは判断せず、Consulの各サービスのチェックがpassingかも確認する。
 管理UI/APIを使う場合は下流ホストのループバック8500番へSSHなどの管理経路で接続する。
 

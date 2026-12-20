@@ -128,7 +128,7 @@ _time:1h (event:="service_discovery" OR event:="service_registration" OR event:=
 中央を利用できない場合は、**出力元ホスト**で稼働中と同じCompose設定を使い、収集・転送と原本を確認する。
 
 ```sh
-docker compose ps --all vector log-observer log-router consul-agent-logging
+docker compose ps --all vector log-observer log-router consul-agent consul-logging-registrar
 docker compose logs --tail 100 vector log-observer log-router
 journalctl --merge --since '1 hour ago' COM_DOCKER_COMPOSE_PROJECT='example-project'
 ```

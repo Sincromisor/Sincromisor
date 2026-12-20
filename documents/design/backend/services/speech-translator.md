@@ -79,7 +79,7 @@
 | -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | Consul サービス名    | `SpeechTranslator`                                                                        | `sincro-rtc` からの探索先                        |
 | 待受ポート           | `8009`（HTTP / WebSocket）                                                                | 既存サービス（8001〜8008）と競合しない専用ポート |
-| Consul LAN gossip    | `8324`（TCP/UDP）                                                                         | 専用エージェント `consul-agent-translator` 用    |
+| Consul LAN gossip    | `8311`（TCP/UDP）                                                                         | ホスト共有エージェント `consul-agent` 用         |
 | Compose プロファイル | `translate`（独立プロファイル）                                                           | 任意有効化。`bandog` 必須監視には含めない        |
 | エンジン選択         | `SINCRO_TRANSLATOR_ENGINE`（`livoice` / `fake`）                                          | 本番 CUDA 推論と疑似エンジンの切替               |
 | 量子化方式           | `SINCRO_TRANSLATOR_QUANTIZATION`（既定 `bf16`、`thinker-int8` / `thinker-int4` / `int4`） | CUDA 推論の weight-only 量子化（オプトイン）     |

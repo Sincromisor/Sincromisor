@@ -8,17 +8,17 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] 現在有効な設計文書と運用ガイドから旧 `consul-agent-*`・ポート `8312`〜`8324` の前提を除去し、共有 `consul-agent`（1ホスト1エージェント、TCP/UDP `8311`、ノード名 `agent-<SINCRO_LOG_HOST>`、ワンショット登録コンテナ）の仕様および既存環境からの移行手順を同期すること
+- [x] 現在有効な設計文書と運用ガイドから旧 `consul-agent-*`・ポート `8312`〜`8324` の前提を除去し、共有 `consul-agent`（1ホスト1エージェント、TCP/UDP `8311`、ノード名 `agent-<SINCRO_LOG_HOST>`、軽量登録コンテナ）の仕様および既存環境からの移行手順を同期すること
     - `documents/design/infrastructure/consul.md`
     - `documents/design/infrastructure/compose.md`
     - `documents/design/infrastructure/logging.md`
     - `documents/design/backend/services/speech-translator.md`
     - `documents/guides/network-deployment.md`
     - `documents/guides/logging.md`
-- [ ] `examples/compose.env` のプロファイル説明やコメントを共有 `consul-agent` 構成へ揃えること
-- [ ] 各 `Docker/*/Dockerfile` の既定 `ENV SINCRO_CONSUL_AGENT_HOST` を `consul-agent` へ統一し、関連テストの表記も整合させること
-- [ ] 変更したMarkdownが `prettier --check` および `npm run tasks:fixlinks -- --check` を通ること
-- [ ] 現在有効な文書・Compose定義に旧 `consul-agent-*` 参照が残っていないこと（`documents/design/archive/` と `documents/migration/` の履歴記録を除く）
+- [x] `examples/compose.env` のプロファイル説明やコメントを共有 `consul-agent` 構成へ揃えること
+- [x] 各 `Docker/*/Dockerfile` の既定 `ENV SINCRO_CONSUL_AGENT_HOST` を `consul-agent` へ統一し、関連テストの表記も整合させること
+- [x] 変更したMarkdownが `prettier --check` および `npm run tasks:fixlinks -- --check` を通ること
+- [x] 現在有効な文書・Compose定義に旧 `consul-agent-*` 参照が残っていないこと（`documents/design/archive/` と `documents/migration/` の履歴記録を除く）
 
 ## 設計判断
 
@@ -41,10 +41,13 @@
 
 ## テスト
 
-- `node_modules/.bin/prettier --check`（変更したMarkdownファイル）
-- `npm run tasks:fixlinks -- --check`
-- `docker compose --env-file examples/compose.env -f compose.yml config --quiet`
-- `node --test scripts/tests/consul-compose.test.mjs scripts/tests/recognizer-layout-compose.test.mjs scripts/tests/llama-compose.test.mjs scripts/tests/nemo-compose.test.mjs`
+- `node_modules/.bin/prettier --check`（変更した6件のMarkdownファイルすべて PASS）
+- `npm run tasks:fixlinks -- --check`（PASS）
+- 旧 `consul-agent-*` / `sincro-consul-agent` の残存参照検査（現行文書・Compose・Dockerfile・テストすべて 0件）
+- `docker compose --env-file examples/compose.env -f compose.yml config --quiet`（PASS）
+- `node --test scripts/tests/consul-compose.test.mjs scripts/tests/recognizer-layout-compose.test.mjs scripts/tests/llama-compose.test.mjs scripts/tests/nemo-compose.test.mjs scripts/tests/frontend-consul-registration.test.mjs`（15件 PASS）
+- `PYTHONPATH=sincromisor-server/japanese-analyzer/src .venv/bin/python -m pytest -q sincromisor-server/japanese-analyzer/tests/test_process_argument.py`（18件 PASS）
+- `npm run tasks:check:structure`（failures=0）
 
 ## ドキュメント同期の要否
 

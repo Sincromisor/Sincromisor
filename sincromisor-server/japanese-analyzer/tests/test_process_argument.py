@@ -131,7 +131,7 @@ def test_mecari_mode_arguments(monkeypatch):
 def test_consul_registration_requires_public_host(monkeypatch):
     """単体起動用の待受先を誤って他コンテナへ案内しない。"""
     monkeypatch.setattr("sys.argv", ["JapaneseAnalyzerProcess.py"])
-    monkeypatch.setenv("SINCRO_CONSUL_AGENT_HOST", "consul-agent-synthesizer")
+    monkeypatch.setenv("SINCRO_CONSUL_AGENT_HOST", "consul-agent")
     monkeypatch.delenv("SINCRO_ANALYZER_PUBLIC_BIND_HOST", raising=False)
     with pytest.raises(ValidationError):
         JapaneseAnalyzerProcessArgument.argparse()

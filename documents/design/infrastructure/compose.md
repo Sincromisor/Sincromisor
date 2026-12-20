@@ -36,7 +36,7 @@ READMEは起動と利用できる機能を案内し、内部のモデル形式�
 
 [日本語解析サービス](../backend/services/japanese-analyzer.md)は `analyzer` でのみ起動する。
 既定の `full,chat` や `backend` には含めない。併用する場合は `.env` の `COMPOSE_PROFILES` に `,analyzer` を追記する。
-単独の検証では以下のようにConsulサーバー、合成用エージェント、VOICEVOXと解析サービスだけを選べる。
+単独の検証では以下のようにConsulサーバー、共有 `consul-agent`、VOICEVOXと解析サービスだけを選べる。
 ホストに解析ポートは公開しない。プロファイルの追加だけではVoiceSynthesizerの取得先は変わらない。
 
 標準解析は `SINCRO_ANALYZER_MODE=voicevox`（既定）でモデル不要。
@@ -72,7 +72,7 @@ docker compose --profile analyzer up -d --no-deps --build --force-recreate --wai
 ## 任意の音声翻訳
 
 [音声翻訳サービス](../backend/services/speech-translator.md)は独立した `translate` プロファイルで起動する。既定の `full,chat` と `backend` には含めない。会話と併用する場合は `.env` の `COMPOSE_PROFILES` に `,translate` を追記する。
-単独で選ぶ場合の起動対象は翻訳サービス、専用Consulエージェント、Consulサーバーである。bandogの必須監視対象にも含めない。
+単独で選ぶ場合の起動対象は翻訳サービス、共有 `consul-agent`、Consulサーバーである。bandogの必須監視対象にも含めない。
 
 実推論では [モデルを事前配置](storage.md#音声翻訳モデル)し、Linux、CUDA 13対応のNVIDIAドライバーとContainer Toolkit、bfloat16対応GPUを用意する。GPUメモリーの目安は保存領域の説明を参照し、既存の認識器・LLMとの同時稼働分を確保する。
 コンテナは `speech-translator-cuda` 依存グループでビルドし、既定の `SINCRO_TRANSLATOR_ENGINE=livoice`、`SINCRO_TRANSLATOR_QUANTIZATION=bf16`、およびアイドル時CPU退避 `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=300`（`0` で常駐維持。無通信時にモデル本体と声码器をホストRAMへ退避してVRAMを解放し、次セッション開始時に数秒で自動復帰する。ホストRAMにモデル分が必要で、PyTorchのCUDAコンテキスト数百MiBは残存する）で起動する。16 GB級GPUでブラウザー描画と併用する場合は `thinker-int4`（品質優先で省VRAM化する場合は `thinker-int8`）、12 GB級GPUで単独運用する場合は `int4` を `.env` の `SINCRO_TRANSLATOR_QUANTIZATION` に指定してコンテナを再作成する。モデルは読み取り専用でマウントする。
@@ -91,7 +91,7 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 
 疑似エンジンでの軽量検証は `SINCRO_TRANSLATOR_ENGINE=fake` とビルド引数 `SINCRO_TRANSLATOR_UV_GROUP=speech-translator` を使用する。モデルは不要だが、配布ComposeはGPUを予約するためGPU対応の実行環境を使う。実推論へ切り替えるときは両設定を既定値へ戻して再ビルド・再作成する。
 
-分散配置では `compose/distributed.yml` を重ね、翻訳サービスの登録先をホストの管理IPv4（`SINCRO_TRANSLATOR_PUBLIC_BIND_HOST`）と公開ポート8009に設定する。専用Consulエージェントは [8324のLAN gossip](consul.md#複数ホストの接続設定)を利用する。
+分散配置では `compose/distributed.yml` を重ね、翻訳サービスの登録先をホストの管理IPv4（`SINCRO_TRANSLATOR_PUBLIC_BIND_HOST`）と公開ポート8009に設定する。共有 `consul-agent` は [8311のLAN gossip](consul.md#複数ホストの接続設定) を利用する。
 
 ## 認識器の配置
 
@@ -105,7 +105,7 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 GPU負荷を抑える構成の選び方として、GPU認識器を使う `current` では `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、CPU余力があれば `cpu`、最大追従は `gpu`）とアイドル時CPU退避でGPU負荷を調整する。`chat` のみでGPU認識器を起動しない場合は `cpu-chat` を選ぶ。
 
 ルートの`include.path`が各サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
-配置ファイルは`!override`で認識器と専用Consulエージェントのプロファイルを置換する。
+配置ファイルは`!override`で認識器のプロファイルを置換する。
 非選択のサービスは内部用`recognizer-disabled`だけに属し、`full`や`backend`から起動・ビルドされない。
 各定義を保持するため、`compose/distributed.yml`の公開ポート設定を重ねてもサービス定義が欠けない。
 未知の配置は対応するファイルがなく構成解決に失敗する。
@@ -113,10 +113,10 @@ GPU負荷を抑える構成の選び方として、GPU認識器を使う `curren
 
 ホストの役割を指定する既存の`COMPOSE_PROFILES`は維持する。配置専用の追加プロファイル指定は不要で、
 抽出・合成・保存・初期化・ログ収集の選択は変わらない。チャットには引き続き`chat`も指定する。
-配置を変更するときは旧配置で不要になる認識器と専用エージェントを停止してから新配置を起動する。
+配置を変更するときは旧配置で不要になる認識器を停止してから新配置を起動する。
 プロファイル変更だけでは既に動いている旧サービスは停止しない。モデル保存領域の削除は不要である。
 
-CPUは`SpeechRecognizerCPU`として専用エージェントへ登録する。内部待受は8003、分散時のホスト公開は8006で、
+CPUは`SpeechRecognizerCPU`として共有 `consul-agent` へ登録する。内部待受は8003、分散時のホスト公開は8006で、
 NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス内の共通待受設定へ渡し、
 `SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_HOST/PORT`にはGoとConsulから到達できる登録先を指定する。
 分散時は管理IPv4と8006を使う。固定モデルはイメージに含め、空のモデル用ボリュームを重ねない。
@@ -133,7 +133,7 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 NVIDIA GPUを1台予約し、`SINCRO_LLAMA_GPU_LAYERS`（既定 `99` で全層GPU配置、`0` でCPU実行、中間値で部分オフロード）で層配置を制御する（ComposeのGPU予約自体は維持する）。既定ではFlash Attention（`SINCRO_LLAMA_FLASH_ATTN=on`）、KVキャッシュ量子化（`SINCRO_LLAMA_CACHE_TYPE_K=q8_0` / `SINCRO_LLAMA_CACHE_TYPE_V=q8_0`）、音声対話向けのバッチ設定（`SINCRO_LLAMA_BATCH_SIZE=512` / `SINCRO_LLAMA_UBATCH_SIZE=256`）、アイドル時のVRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS=300`、0で常駐維持・上限86400秒）を有効にし、極小VRAM環境向けには `SINCRO_LLAMA_NO_KV_OFFLOAD=true`（既定 `false`）でKVキャッシュをCPUへ逃がせる。アイドルスリープ中はモデル重みとKVキャッシュのVRAMを解放しつつ `/health` はHTTP 200を返し続け（ヘルスチェックの定期実行では起床しない）、次の推論要求で自動復帰する（復帰時はモデル再読込みのためE2Bで約1〜2秒程度の初回遅延が生じる）。Flash Attentionを `off` にする場合は `SINCRO_LLAMA_CACHE_TYPE_V` を `f16` 等の非量子化型へ合わせる必要がある。不正値および非互換な組み合わせは `Docker/logging/start-llama.sh` が起動前に明示エラーで拒否する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
 `--reasoning off`で思考生成を無効にする。`SINCRO_LLAMA_*`はルート `.env`からコマンドとマウントへ渡す。
 イメージ内の `curl --fail`が `/health`を確認し、ロード中の503とロード済みの200を区別する。
-同じHTTP確認を `consul-agent-chat`からも行い、bandogはAgentServerとLLMの両方を必須監視する。
+同じHTTP確認を `consul-chat-registrar` 経由の共有 `consul-agent` からも行い、bandogはAgentServerとLLMの両方を必須監視する。
 登録と配置プロファイルに依存しない監視の詳細は[Consul設計](consul.md#bandogによる全体監視)を参照する。
 
 `llama-model-initializer`が保存先を自動作成し、欠損モデルを取得し、既存モデルも固定ハッシュで検証する。
@@ -153,8 +153,8 @@ llama-serverはその正常終了を待つ。固定リビジョンと保存条�
 ## 管理者用Mastra
 
 `agent-server`は `chat`プロファイルでllama-serverを待って起動する。
-AgentServer・llama-server・`consul-agent-chat`は `restart: unless-stopped`で再起動する。
-専用エージェントの登録と死活確認は[Consul設計](consul.md#複数ホストのエージェント)を参照する。
+AgentServer・llama-server・`consul-agent`・`consul-chat-registrar`は `restart: unless-stopped`で再起動する。
+登録と死活確認は[Consul設計](consul.md#複数ホストのエージェント)を参照する。
 Mastra APIとStudio Editorを同じ本番コンテナに置き、内部4111をホストの `127.0.0.1:4111`だけへ公開する。
 LLM設定と管理者が指定したトークンは `.env`から渡す。トークン未指定時は
 `service-initializer`が生成・保存したものをAgentServerとTextProcessorで共有する。
@@ -229,10 +229,10 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 
 追加ファイルはルートの `compose.yml`に重ねる。各サービスの既存プロファイルと依存関係を引き継ぐ。
 
-| 追加ファイル              | ホストへの公開                                                             | 用途                                                         |
-| ------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8009・8300・9428、TCP/UDP 8301・8311〜8322・8324 | 別ホストのRTCから下流APIへ接続し、Consulメンバー間で通信する |
-| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                                 | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API           |
+| 追加ファイル              | ホストへの公開                                                 | 用途                                                         |
+| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8009・8300・9428、TCP/UDP 8301・8311 | 別ホストのRTCから下流APIへ接続し、Consulメンバー間で通信する |
+| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                     | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API           |
 
 追加ファイルは選択されたサービスの公開先を変更し、起動範囲自体は増やさない。
 `SINCRO_CONSUL_PUBLISH_HOST`は管理IPv4として必須で、未設定・空欄を拒否する。
@@ -268,9 +268,9 @@ TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロント�
 `SINCRO_RECOGNIZER_LAYOUT` は同じコマンドの `--recognizer-layout` で会話モードの提供可否を指定する。既定値と試作配置の適用範囲は[配置とモード選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。
 
 通常運用は `.env`の `COMPOSE_PROFILES`に `full`または `rtc`を設定してPionを起動する。Pionは同じComposeの
-`consul-agent-rtc`のHTTP 8500を使い、`SINCRO_PION_SERVICE_BIND_HOST`をConsulサービスアドレスとして登録する。
+`consul-agent`のHTTP 8500を使い、`SINCRO_PION_SERVICE_BIND_HOST`をConsulサービスアドレスとして登録する。
 `rtc`は新しいConsulサーバーを起動せず、`SINCRO_CONSUL_SERVER_HOST:8301`へ参加する。`full`は既存のローカルサーバーを維持する。
-エージェントのHTTP 8500はホストへ公開せず、Pionは`depends_on`で`consul-agent-rtc`の死活確認成功後に起動し、
+エージェントのHTTP 8500はホストへ公開せず、Pionは`depends_on`で`consul-agent`の死活確認成功後に起動し、
 `/health/ready`を10秒間隔・5秒時間切れで監視する。管理ネットワークでの広告先とポートは[Consul設計](consul.md#複数ホストのエージェント)に従う。
 
 `SINCRO_PION_STUN`のサンプルは空欄とし、同じホストから直接UDP通信する。外部STUNを使う管理構成では接続先を指定する。STUNを空にしても広告IPv4とメディアUDPポートへの到達性は必要であり、STUNだけでNATやファイアウォールの制約は解決しない。現行はIPv4・UDPでの直接接続が前提でTURNは未対応。詳細は[ネットワーク配備ガイド](../../guides/network-deployment.md)を参照する。
@@ -305,7 +305,7 @@ TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロント�
 
 ## ログ基盤
 
-各サービスのプロファイルにVector・転送Caddy・収集用Consulを同梱する。全サービスはjournaldドライバーと4MiBのnon-blockingバッファを使い、中央停止で本体を待たせない。旧local原本からの移行にはコンテナ再作成が必要である。Vectorはホストjournalを読取専用で受け取り、`Docker/logging/vector`の配布イメージを通常起動でビルドする。journalの保存前提・権限・収集異常の監視は[ホストjournal](logging.md#ホストのjournal)を参照する。中央の保存・公開先・Consul登録は[ログの保存と検索](logging.md)を参照する。
+各サービスのプロファイルにVector・転送Caddy・ログ収集登録コンテナを同梱し、ホスト単位の共有 `consul-agent` へ登録する。全サービスはjournaldドライバーと4MiBのnon-blockingバッファを使い、中央停止で本体を待たせない。旧local原本からの移行にはコンテナ再作成が必要である。Vectorはホストjournalを読取専用で受け取り、`Docker/logging/vector`の配布イメージを通常起動でビルドする。journalの保存前提・権限・収集異常の監視は[ホストjournal](logging.md#ホストのjournal)を参照する。中央の保存・公開先・Consul登録は[ログの保存と検索](logging.md)を参照する。
 
 ## 参照
 
