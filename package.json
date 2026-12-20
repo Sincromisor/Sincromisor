@@ -12,6 +12,7 @@
 		"tasks:reindex": "node scripts/tasks/reindex.mjs",
 		"tasks:check": "node scripts/tasks/checkTasks.mjs",
 		"tasks:test": "node --test scripts/*/__tests__/*.test.mjs",
+		"tasks:check:structure": "node scripts/tasks/checkStructure.mjs",
 		"tasks:check:frontend-structure": "node scripts/tasks/checkFrontendStructure.mjs",
 		"tasks:fixlinks": "node scripts/tasks/fixLinks.mjs",
 		"gate": "node scripts/gate/gate.mjs",
