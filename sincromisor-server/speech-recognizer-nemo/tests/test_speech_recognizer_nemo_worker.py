@@ -40,23 +40,26 @@ class FakeSpeechRecognizerNemo:
     def decode_candidates(
         self,
         encoded,
-        *,
-        strategy: str | None = None,
-        beam_size: int | None = None,
-        boosting_phrases: list[str] | None = None,
-        boosting_tree_alpha: float = 0.0,
-        allow_cuda_graphs: bool | None = None,
+        override=None,
     ) -> list[tuple[str, float]]:
         self.decode_refs.append(self.encoded_refs[-1])
         assert encoded is self.encoded_refs[-1]()
         kwargs = {
-            "strategy": strategy,
-            "beam_size": beam_size,
-            "boosting_phrases": boosting_phrases,
-            "boosting_tree_alpha": boosting_tree_alpha,
-            "allow_cuda_graphs": allow_cuda_graphs,
+            "strategy": override.strategy if override is not None else None,
+            "beam_size": override.beam_size if override is not None else None,
+            "boosting_phrases": (
+                list(override.boosting_phrases)
+                if override is not None and override.boosting_phrases is not None
+                else None
+            ),
+            "boosting_tree_alpha": (
+                override.boosting_tree_alpha if override is not None else 0.0
+            ),
+            "allow_cuda_graphs": (
+                override.allow_cuda_graphs if override is not None else None
+            ),
         }
-        if boosting_phrases:
+        if kwargs["boosting_phrases"]:
             self.last_candidates_kwargs = kwargs
             # 実際のNeMoと同様、各要素は文章全体の代替候補。
             return [("タブンネです", 0.8), ("たぶんねです", 0.7)]
@@ -636,11 +639,15 @@ class EncodedReuseTests(unittest.TestCase):
                 fake = FakeSpeechRecognizerNemo()
                 original = fake.decode_candidates
 
-                def candidates(encoded, original=original, mode=mode, **kwargs):
-                    values = original(encoded, **kwargs)
+                def candidates(encoded, override=None, original=original, mode=mode):
+                    values = original(encoded, override)
                     if mode == "retry_failure":
                         raise ValueError("retry failed")
-                    if mode == "nbest" and kwargs.get("boosting_phrases"):
+                    if (
+                        mode == "nbest"
+                        and override is not None
+                        and override.boosting_phrases
+                    ):
                         return [("しんくろみそーるです", 0.5)]
                     return values
 

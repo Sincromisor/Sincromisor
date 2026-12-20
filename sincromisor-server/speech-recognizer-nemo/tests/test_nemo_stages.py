@@ -101,7 +101,7 @@ def test_failure_restores_inference_and_strategy(monkeypatch, failure):
     monkeypatch.setattr(
         obj,
         "build_decoding_config",
-        lambda **kwargs: OmegaConf.create({"strategy": "temporary"}),
+        lambda _override=None: OmegaConf.create({"strategy": "temporary"}),
     )
     with pytest.raises(ValueError, match=failure):
         obj.decode_candidates(obj.encode(np.zeros(16, dtype=np.int16)))

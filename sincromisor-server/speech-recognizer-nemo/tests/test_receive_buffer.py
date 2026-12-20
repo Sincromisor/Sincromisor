@@ -130,6 +130,7 @@ def test_recognizer_start_and_cleanup(monkeypatch, initialization_fails):
 
     events = []
     settings = Mock()
+    settings.idle_offload_seconds = 0
     monkeypatch.setattr(entry, "ServiceDiscoveryReporter", Mock())
     monkeypatch.setattr(entry, "ServiceDiscoveryReferrer", Mock())
     monkeypatch.setattr(

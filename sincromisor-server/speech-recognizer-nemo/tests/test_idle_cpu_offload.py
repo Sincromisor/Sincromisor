@@ -188,7 +188,7 @@ def test_nemo_decoder_int8_offload_oom_and_retry_never_requantizes() -> None:
         patch("torch.cuda.is_bf16_supported", return_value=True),
         patch("torch.cuda.empty_cache"),
         patch(
-            "speech_recognizer_nemo.nemo_decoder.quantize_encoder_int8_layerwise"
+            "speech_recognizer_nemo.nemo_precision.quantize_encoder_int8_layerwise"
         ) as quantize_mock,
     ):
         assert decoder.offload_to_cpu() is True
@@ -561,10 +561,10 @@ def test_repeated_requests_do_not_accumulate_cancelled_timers() -> None:
             session2 = execution.new_session()
             await execution.recognize(session2, make_request(sequence_id=41))
             session2.close()
-            assert len(execution._idle_timers) <= 2  # noqa: SLF001  # reason: キャンセル済みタイマー蓄積の回帰検証。
+            assert execution.active_idle_timer_count <= 2
         finally:
             execution.close()
-        assert len(execution._idle_timers) == 0  # noqa: SLF001  # reason: close後のタイマー参照解放を検証する。
+        assert execution.active_idle_timer_count == 0
 
     asyncio.run(run())
 

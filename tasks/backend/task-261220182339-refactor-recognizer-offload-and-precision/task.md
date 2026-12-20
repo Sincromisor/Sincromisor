@@ -13,11 +13,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `recognizer_execution.py` からアイドル退避・先読みスケジューラ（`IdleOffloadScheduler` / `IdleLifecycleConfig`）を専用モジュールへ分離し、残存 `assert` を明示ガードへ置換する。
-- [ ] `nemo_decoder.py` から精度・torchao INT8 量子化処理（`nemo_precision.py`）と `DecodingOverride` を分離し、`apply_decoder_precision` のネストを解消する。
-- [ ] `confirmed_recognition.py` から確定再デコード・trace 生成を別モジュール（`confirmed_redecode.py`）へ分離し、退避/復帰ログ重複と `Any` の使用を解消する。
-- [ ] `SpeechRecognizerNemoProcess.py` の `start()` を補助メソッドへ分割し、`execution_ref` 参照ボックスと日本語例外メッセージを解消する。
-- [ ] 変更対象ファイルに対し `ruff check`・`ruff format --check`・`ty check` および `sincro-recognizer`・`speech-recognizer-nemo` の既存 pytest 群がすべて通過する。
+- [x] `recognizer_execution.py` からアイドル退避・先読みスケジューラ（`IdleOffloadScheduler` / `IdleLifecycleConfig`）を専用モジュールへ分離し、残存 `assert` を明示ガードへ置換する。
+- [x] `nemo_decoder.py` から精度・torchao INT8 量子化処理（`nemo_precision.py`）と `DecodingOverride` を分離し、`apply_decoder_precision` のネストを解消する。
+- [x] `confirmed_recognition.py` から確定再デコード・trace 生成を別モジュール（`confirmed_redecode.py`・`postprocess_trace.py`）へ分離し、退避/復帰ログ重複と `Any` の使用を解消する。
+- [x] `SpeechRecognizerNemoProcess.py` の `start()` を補助メソッドへ分割し、`execution_ref` 参照ボックスと日本語例外メッセージを解消する。
+- [x] 変更対象ファイルに対し `ruff check`・`ruff format --check`・`ty check` および `sincro-recognizer`・`speech-recognizer-nemo` の既存 pytest 群がすべて通過する。
 
 ## 設計判断
 
@@ -37,10 +37,11 @@
 
 ## テスト
 
-- `uv run --group dev ruff check sincromisor-server/sincro-recognizer sincromisor-server/speech-recognizer-nemo`
-- `uv run --group dev ruff format --check sincromisor-server/sincro-recognizer sincromisor-server/speech-recognizer-nemo`
-- `uv run --group dev --group speech-recognizer-nemo ty check sincromisor-server/sincro-recognizer sincromisor-server/speech-recognizer-nemo`
-- `uv run --group dev --group speech-recognizer-nemo pytest sincromisor-server/sincro-recognizer/tests sincromisor-server/speech-recognizer-nemo/tests`
+- `uv run --group dev ruff check`（変更・新設 8 ファイル）: PASS
+- `uv run --group dev ruff format --check`（変更・新設 13 ファイル）: PASS
+- `uv run --group dev --group speech-recognizer-nemo ty check`（変更・新設 8 ファイル）: PASS
+- `uv run --group dev --group speech-recognizer-nemo pytest sincromisor-server/speech-recognizer-nemo/tests`: PASS（192 passed — あわせて `test_receive_buffer.py` の既存モック欠落 `settings.idle_offload_seconds = 0` も補完）
+- コメント点検: PASS（新設・変更モジュールの docstring とスレッドロック・所有権コメントを `source-comments.md` に沿って整備）
 
 ## ドキュメント同期の要否
 

@@ -152,7 +152,7 @@ def test_quantize_encoder_int8_requires_torchao_without_fallback(
         raise ModuleNotFoundError(name)
 
     monkeypatch.setattr(
-        "speech_recognizer_nemo.nemo_decoder.importlib.import_module",
+        "speech_recognizer_nemo.nemo_precision.importlib.import_module",
         missing_torchao,
     )
     with pytest.raises(RuntimeError, match="requires torchao"):
@@ -171,7 +171,7 @@ def test_apply_decoder_precision_int8_and_already_quantized_restore(
     )
     monkeypatch.setattr(torch.cuda, "empty_cache", empty_cache)
     monkeypatch.setattr(
-        "speech_recognizer_nemo.nemo_decoder.quantize_encoder_int8_layerwise",
+        "speech_recognizer_nemo.nemo_precision.quantize_encoder_int8_layerwise",
         quant_mock,
     )
 
@@ -348,7 +348,9 @@ class _CacheTestDecoder:
         return [("たぶんねです", -1.0)]
 
     def decode_candidates(
-        self, encoded: tuple[torch.Tensor, torch.Tensor], **kwargs: object
+        self,
+        encoded: tuple[torch.Tensor, torch.Tensor],
+        override: object = None,
     ) -> list[tuple[str, float]]:
         if self.fail_redecode:
             raise RuntimeError("redecode failed")
