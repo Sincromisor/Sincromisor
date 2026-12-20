@@ -3,7 +3,7 @@
 from argparse import ArgumentParser
 from typing import Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from sincro_config import SincromisorArgumentParser
 
 type EngineName = Literal["livoice", "fake"]
@@ -24,6 +24,17 @@ class SpeechTranslatorProcessArgument(SincromisorArgumentParser):
     model_dir: str | None = None
     quantization: QuantizationMode = "bf16"
     busy_timeout: float = Field(default=3.0, gt=0, allow_inf_nan=False)
+    idle_offload_seconds: int = Field(default=300, ge=0)
+
+    @field_validator("idle_offload_seconds", mode="before")
+    @classmethod
+    def _validate_idle_offload_seconds(cls, value: object) -> int:
+        """アイドル退避秒数に真偽値・小数・負数が混ざるのを防ぎ、非負整数だけを許す。"""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+        raise ValueError("idle_offload_seconds must be a non-negative integer")
 
     @model_validator(mode="after")
     def validate_hosts(self) -> Self:
@@ -51,6 +62,11 @@ class SpeechTranslatorProcessArgument(SincromisorArgumentParser):
             ("model-dir", None, "Model directory"),
             ("quantization", "bf16", "CUDA weight-only quantization mode"),
             ("busy-timeout", 3.0, "Session acquisition timeout in seconds"),
+            (
+                "idle-offload-seconds",
+                300,
+                "Idle seconds before offloading GPU model to CPU (0 disables)",
+            ),
         ):
             cls.add_argument(
                 parser,

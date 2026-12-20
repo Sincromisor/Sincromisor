@@ -7,6 +7,8 @@ from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from time import perf_counter
+from traceback import clear_frames
 from typing import Literal, Protocol
 
 import numpy as np
@@ -417,6 +419,39 @@ class LIVoiceSession(TranslationSession):
         self._audio.clear()
 
 
+def _clear_cuda_graph_caches(model: object) -> list[str]:
+    """LIVoice モデルが属性へキャッシュした CUDA Graph と静的 KV 領域を破棄する。
+
+    重みを CPU へ移すと既録 CUDA Graph の参照する GPU アドレスが無効化され、
+    復帰後に古いアドレスを再生して無音・空出力になるため、退避前に必ず破棄する。
+    """
+    removed: list[str] = []
+    model_dict = getattr(model, "__dict__", None)
+    if isinstance(model_dict, dict):
+        for key in [k for k in list(model_dict) if k.startswith("_thinker_static")]:
+            model_dict.pop(key, None)
+            removed.append(f"model.{key}")
+    talker = getattr(model, "talker", None)
+    talker_dict = getattr(talker, "__dict__", None)
+    if isinstance(talker_dict, dict):
+        for key in ("_decode_graphs", "_trial_second_graph"):
+            if key in talker_dict:
+                talker_dict.pop(key, None)
+                removed.append(f"talker.{key}")
+    return removed
+
+
+def _move_speech_decoder(model: object, device: str) -> None:
+    """`object.__setattr__` で外付けされた CosyVoice 声码器（flow / HiFT）を移動する。"""
+    decoder = getattr(model, "speech_decoder", None)
+    if decoder is None:
+        return
+    for part in decoder:
+        move = getattr(part, "to", None)
+        if callable(move):
+            move(device)
+
+
 class LIVoiceEngine(TranslationEngine):
     """重みと Silero VAD を共有し、排他ワーカーごとに推論状態を生成する。"""
 
@@ -426,6 +461,8 @@ class LIVoiceEngine(TranslationEngine):
         quantization: QuantizationMode = "bf16",
     ) -> None:
         self._quantization = validate_quantization(quantization)
+        # "cuda" / "cpu" に加え途中失敗時の "partial" を区別し、退避・復帰の双方から回復可能にする。
+        self._device_state: Literal["cuda", "cpu", "partial"] = "cuda"
         directory = validate_model_dir(model_dir)
         # CUDA 依存は選択時だけ読み込む。声コードの遅延 import も保護範囲に含める。
         with _preserve_root_logger():
@@ -437,6 +474,142 @@ class LIVoiceEngine(TranslationEngine):
                     self._torch.cuda.synchronize(self._device)
                 finally:
                     warmup.close()
+
+    @property
+    def is_offloaded_to_cpu(self) -> bool:
+        """モデル重みと声码器が完全に CPU へ退避済みかどうかを返す。"""
+        return self._device_state == "cpu"
+
+    def _sync_and_clear_cuda(self) -> None:
+        """CUDA 同期後に GC とキャッシュ回収を実行する。"""
+        self._torch.cuda.synchronize(self._device)
+        gc.collect()
+        self._torch.cuda.empty_cache()
+
+    def offload_to_cpu(self) -> bool:
+        """待機中に CUDA Graph・静的 KV・本体重み・声码器を CPU へ退避し VRAM を解放する。
+
+        転送開始前に "partial" へ遷移し、全転送完了時のみ "cpu" へ確定することで、
+        途中失敗しても後続の offload_to_cpu()（残存VRAM回収）と ensure_ready()（GPU修復）の
+        双方が正常に再実行できるようにする。
+        """
+        if self._device_state == "cpu":
+            return False
+        started = perf_counter()
+        self._device_state = "partial"
+        try:
+            _clear_cuda_graph_caches(self._model)
+            self._model.to("cpu")
+            _move_speech_decoder(self._model, "cpu")
+            self._device_state = "cpu"
+        except BaseException as error:
+            clear_frames(error.__traceback__)
+            LOGGER.warning(
+                {
+                    "event": "translator_model_offload",
+                    "action": "offload_to_cpu",
+                    "quantization": self._quantization,
+                    "duration_ms": (perf_counter() - started) * 1000,
+                    "outcome": "failed",
+                },
+                exc_info=True,
+            )
+            raise
+        finally:
+            try:
+                self._sync_and_clear_cuda()
+            except Exception:
+                LOGGER.warning(
+                    "Failed to clear CUDA cache after translator CPU offload.",
+                    exc_info=True,
+                )
+        LOGGER.info(
+            {
+                "event": "translator_model_offload",
+                "action": "offload_to_cpu",
+                "quantization": self._quantization,
+                "duration_ms": (perf_counter() - started) * 1000,
+                "outcome": "success",
+            }
+        )
+        return True
+
+    def ensure_ready(self) -> bool:
+        """CPU 退避中または途中失敗状態の本体重みと声码器を CUDA へ自動復帰する。
+
+        復帰途中で失敗した場合は、例外フレームの参照を解放したうえで残存 GPU テンソルを
+        可能な限り CPU へ戻し、全回収できたら "cpu"、一部失敗したら "partial" を維持する。
+        """
+        if self._device_state == "cuda":
+            return False
+        started = perf_counter()
+        self._device_state = "partial"
+        try:
+            _clear_cuda_graph_caches(self._model)
+            self._model.to(self._device)
+            _move_speech_decoder(self._model, self._device)
+            self._torch.cuda.synchronize(self._device)
+            self._device_state = "cuda"
+        except BaseException as error:
+            clear_frames(error.__traceback__)
+            rolled_back = self._rollback_to_cpu_best_effort()
+            self._device_state = "cpu" if rolled_back else "partial"
+            LOGGER.warning(
+                {
+                    "event": "translator_model_offload",
+                    "action": "restore_to_cuda",
+                    "quantization": self._quantization,
+                    "duration_ms": (perf_counter() - started) * 1000,
+                    "outcome": "failed",
+                },
+                exc_info=True,
+            )
+            raise
+        LOGGER.info(
+            {
+                "event": "translator_model_offload",
+                "action": "restore_to_cuda",
+                "quantization": self._quantization,
+                "duration_ms": (perf_counter() - started) * 1000,
+                "outcome": "success",
+            }
+        )
+        return True
+
+    def _rollback_to_cpu_best_effort(self) -> bool:
+        """CUDA 復帰失敗時に本体と声码器を個別に CPU へ戻し CUDA キャッシュを回収する。"""
+        all_ok = True
+        _clear_cuda_graph_caches(self._model)
+        try:
+            self._model.to("cpu")
+        except Exception:
+            all_ok = False
+            LOGGER.warning(
+                "Failed to roll back LIVoice model to CPU after CUDA restore failure.",
+                exc_info=True,
+            )
+        decoder = getattr(self._model, "speech_decoder", None)
+        if decoder is not None:
+            for index, part in enumerate(decoder):
+                try:
+                    move = getattr(part, "to", None)
+                    if callable(move):
+                        move("cpu")
+                except Exception:
+                    all_ok = False
+                    LOGGER.warning(
+                        "Failed to roll back speech_decoder[%d] to CPU after CUDA restore failure.",
+                        index,
+                        exc_info=True,
+                    )
+        try:
+            self._sync_and_clear_cuda()
+        except Exception:
+            LOGGER.warning(
+                "Failed to clear CUDA cache after translator restore rollback.",
+                exc_info=True,
+            )
+        return all_ok
 
     def _initialize(self, directory: Path) -> None:
         self._torch = importlib.import_module("torch")
@@ -537,7 +710,8 @@ class LIVoiceEngine(TranslationEngine):
             )
 
     def open(self, request: SpeechTranslatorInitializeRequest) -> TranslationSession:
-        """方向と声色を初期化し、固定見本の抽出失敗は開始前に通知する。"""
+        """退避中なら GPU へ復帰したうえで方向と声色を初期化する。"""
+        restored = self.ensure_ready()
         audio: list[bytes] = []
         reference = None
         if request.voice_sample is not None:
@@ -546,7 +720,24 @@ class LIVoiceEngine(TranslationEngine):
                     _decode_pcm(request.voice_sample), self._speaker, self._prompter
                 )
         gate = self._gate_class(self._detector)
-        session = self._make_session(request.direction, audio)
+        try:
+            session = self._make_session(request.direction, audio)
+        except BaseException as error:
+            # 復帰直後の CUDA Graph 再構築等で OOM した場合は中途半端なキャッシュを残さず回収する。
+            clear_frames(error.__traceback__)
+            if restored:
+                rolled_back = self._rollback_to_cpu_best_effort()
+                self._device_state = "cpu" if rolled_back else "partial"
+            else:
+                _clear_cuda_graph_caches(self._model)
+                try:
+                    self._sync_and_clear_cuda()
+                except Exception:
+                    LOGGER.warning(
+                        "Failed to clear CUDA cache after session open failure.",
+                        exc_info=True,
+                    )
+            raise
         if reference is not None:
             # 公式 LiveSession.reference は RollingSourceReference を保持する属性だが、
             # 固定見本モードでは同じ duck-typing 契約を満たす FixedReference へ差し替える。

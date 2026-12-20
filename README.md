@@ -105,7 +105,7 @@ ParakeetとReazonSpeechは、確定文の固有名詞辞書補正に対応して
 
 既存のチャット・シンクロに加えて、独立プロファイル `translate` を追加するとリアルタイム音声翻訳（`ja2en` / `en2ja` / `ja2ja` / `en2en`）を利用できます。自分の声への追従、同梱プリセット音声、または任意の音声ファイル（先頭 10 秒）による声色選択と、音声に同期した翻訳テロップ・リアルタイム口形同期に対応します。
 
-本番推論モデル（`tencent/LIVoice-Simul-4B`）は利用規約への同意が必要なため、既定の `full,chat` には含めていません。利用する場合は事前にモデルを `volumes/translator-models` へ配置し、`.env` の `COMPOSE_PROFILES` へ `,translate` を追加して起動します。既定の `bf16` では `speech-translator` 単体で約 14.8 GiB の VRAM を消費するため、16 GB 級 GPU でブラウザー描画と併用する場合は `SINCRO_TRANSLATOR_QUANTIZATION=thinker-int4`（約 10 GiB）、12 GB 級 GPU で単独運用する場合は `SINCRO_TRANSLATOR_QUANTIZATION=int4`（約 8 GiB）を `.env` に指定してください。なお量子化時も含め 16 GB 級 GPU でのチャット構成との同時常駐は対象外のため、`translate` 単独で起動するか 24 GB 級以上の GPU または別 GPU ホストへ分散配置してください。モデルの取得条件・空き容量・起動手順の詳細は [Docker Compose設計](documents/design/infrastructure/compose.md) と [保存領域設計](documents/design/infrastructure/storage.md) を参照してください。
+本番推論モデル（`tencent/LIVoice-Simul-4B`）は利用規約への同意が必要なため、既定の `full,chat` には含めていません。利用する場合は事前にモデルを `volumes/translator-models` へ配置し、`.env` の `COMPOSE_PROFILES` へ `,translate` を追加して起動します。既定の `bf16` では `speech-translator` 単体で約 14.8 GiB の VRAM を消費するため、16 GB 級 GPU でブラウザー描画と併用する場合は `SINCRO_TRANSLATOR_QUANTIZATION=thinker-int4`（約 10 GiB）、12 GB 級 GPU で単独運用する場合は `SINCRO_TRANSLATOR_QUANTIZATION=int4`（約 8 GiB）を `.env` に指定してください。既定では無通信が 300 秒続くとモデル重みをホストメモリ（CPU RAM）へ退避して待機中の VRAM を解放し、次の翻訳セッション開始時に数秒で自動復帰します（ホスト RAM を抑えたい場合や初回復帰待ちをなくしたい場合は `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=0` で常駐維持できます）。なお量子化時も含め 16 GB 級 GPU でのチャット構成との同時稼働は対象外のため、`translate` 単独で起動するか 24 GB 級以上の GPU または別 GPU ホストへ分散配置してください。モデルの取得条件・空き容量・起動手順の詳細は [Docker Compose設計](documents/design/infrastructure/compose.md) と [保存領域設計](documents/design/infrastructure/storage.md) を参照してください。
 
 ## 別の端末から使う・処理を分散させる
 

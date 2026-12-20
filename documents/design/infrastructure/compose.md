@@ -75,7 +75,7 @@ docker compose --profile analyzer up -d --no-deps --build --force-recreate --wai
 単独で選ぶ場合の起動対象は翻訳サービス、専用Consulエージェント、Consulサーバーである。bandogの必須監視対象にも含めない。
 
 実推論では [モデルを事前配置](storage.md#音声翻訳モデル)し、Linux、CUDA 13対応のNVIDIAドライバーとContainer Toolkit、bfloat16対応GPUを用意する。GPUメモリーの目安は保存領域の説明を参照し、既存の認識器・LLMとの同時稼働分を確保する。
-コンテナは `speech-translator-cuda` 依存グループでビルドし、既定の `SINCRO_TRANSLATOR_ENGINE=livoice` および `SINCRO_TRANSLATOR_QUANTIZATION=bf16` で起動する。16 GB級GPUでブラウザー描画と併用する場合は `thinker-int4`（品質優先で省VRAM化する場合は `thinker-int8`）、12 GB級GPUで単独運用する場合は `int4` を `.env` の `SINCRO_TRANSLATOR_QUANTIZATION` に指定してコンテナを再作成する。モデルは読み取り専用でマウントする。
+コンテナは `speech-translator-cuda` 依存グループでビルドし、既定の `SINCRO_TRANSLATOR_ENGINE=livoice`、`SINCRO_TRANSLATOR_QUANTIZATION=bf16`、およびアイドル時CPU退避 `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=300`（`0` で常駐維持。無通信時にモデル本体と声码器をホストRAMへ退避してVRAMを解放し、次セッション開始時に数秒で自動復帰する。ホストRAMにモデル分が必要で、PyTorchのCUDAコンテキスト数百MiBは残存する）で起動する。16 GB級GPUでブラウザー描画と併用する場合は `thinker-int4`（品質優先で省VRAM化する場合は `thinker-int8`）、12 GB級GPUで単独運用する場合は `int4` を `.env` の `SINCRO_TRANSLATOR_QUANTIZATION` に指定してコンテナを再作成する。モデルは読み取り専用でマウントする。
 
 リポジトリのルートで起動対象と準備完了を確認する。
 

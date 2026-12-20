@@ -219,16 +219,21 @@ def create_app(
     engine: TranslationEngine,
     engine_name: EngineName = "fake",
     busy_timeout: float = 3.0,
+    *,
+    idle_offload_seconds: float = 0.0,
 ) -> FastAPI:
     """準備済みエンジンの死活確認と翻訳WebSocketを公開する。"""
-    worker = TranslatorWorker(engine, busy_timeout)
+    worker = TranslatorWorker(
+        engine, busy_timeout, idle_offload_seconds=idle_offload_seconds
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        worker.start()
         try:
             yield
         finally:
-            worker.shutdown()
+            await worker.aclose()
 
     app = FastAPI(lifespan=lifespan)
 

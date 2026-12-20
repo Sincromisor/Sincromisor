@@ -50,6 +50,14 @@ class TranslationEngine(ABC):
     def open(self, request: SpeechTranslatorInitializeRequest) -> TranslationSession:
         """初期化要求に基づくセッションを作る。失敗時は内部資源を自ら解放する。"""
 
+    def offload_to_cpu(self) -> bool:
+        """無通信時にGPU重みをホストメモリへ退避する。退避不要なエンジンでは何もしない。"""
+        return False
+
+    def ensure_ready(self) -> bool:
+        """退避中の重みを推論デバイスへ復帰する。常駐またはCPUエンジンでは何もしない。"""
+        return False
+
 
 def load_engine(
     name: EngineName,

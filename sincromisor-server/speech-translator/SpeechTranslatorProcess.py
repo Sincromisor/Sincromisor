@@ -37,7 +37,12 @@ def main() -> None:
             "Translation engine initialization failed: %s", args.engine
         )
         raise SystemExit(str(error)) from error
-    app = create_app(engine, args.engine, args.busy_timeout)
+    app = create_app(
+        engine,
+        args.engine,
+        args.busy_timeout,
+        idle_offload_seconds=args.idle_offload_seconds,
+    )
     if args.consul_agent_host is not None and args.public_bind_host is not None:
         # 共通レポーターはプロセス正常終了時に登録済みIDを解除する。
         ServiceDiscoveryReporter(
