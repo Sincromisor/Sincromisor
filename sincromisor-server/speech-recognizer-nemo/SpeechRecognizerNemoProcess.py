@@ -94,53 +94,39 @@ def create_worker(
     *,
     on_cpu_partial_start: Callable[[], None] | None = None,
 ) -> RecognitionModel:
-    """実行器の推論スレッドで、選択したモデルの重みと辞書だけを準備する。"""
+    """実行器の推論スレッドで、Parakeet の重みと固有名詞辞書を準備する。"""
+    from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
+    from speech_recognizer_nemo.confirmed_recognition import (
+        ProperNounContextBiasingConfig,
+        ProperNounNbestRerankingConfig,
+    )
+    from speech_recognizer_nemo.parakeet_asset import resolve_parakeet
+    from speech_recognizer_nemo.parakeet_worker import ParakeetWorker
+
     partial_config = _build_partial_config(
         args, on_cpu_partial_start=on_cpu_partial_start
     )
-    if args.model == "parakeet":
-        from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
-        from speech_recognizer_nemo.confirmed_recognition import (
-            ProperNounContextBiasingConfig,
-            ProperNounNbestRerankingConfig,
-        )
-        from speech_recognizer_nemo.parakeet_asset import resolve_parakeet
-        from speech_recognizer_nemo.parakeet_worker import ParakeetWorker
-
-        dictionary = ProperNounDictionary.empty()
-        if args.proper_noun_enable:
-            if not args.proper_noun_dict_path:
-                raise ValueError(
-                    "SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH is required when proper noun correction is enabled."
-                )
-            dictionary = ProperNounDictionary.load_from_csv_with_logger(
-                args.proper_noun_dict_path, logging.getLogger("sincro.ParakeetWorker")
+    dictionary = ProperNounDictionary.empty()
+    if args.proper_noun_enable:
+        if not args.proper_noun_dict_path:
+            raise ValueError(
+                "SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH is required when proper noun correction is enabled."
             )
-        return ParakeetWorker(
-            resolve_parakeet(),
-            dictionary,
-            ProperNounContextBiasingConfig(
-                enabled=args.proper_noun_context_biasing_enable,
-                beam_size=max(1, args.proper_noun_context_biasing_beam_size),
-            ),
-            ProperNounNbestRerankingConfig(
-                enabled=args.proper_noun_nbest_enable,
-                beam_size=max(1, args.proper_noun_nbest_beam_size),
-                strategy="malsd_batch",
-            ),
-            precision=args.precision,
-            partial_config=partial_config,
+        dictionary = ProperNounDictionary.load_from_csv_with_logger(
+            args.proper_noun_dict_path, logging.getLogger("sincro.ParakeetWorker")
         )
-
-    from speech_recognizer_nemo.SpeechRecognizerNemo import SpeechRecognizerNemoWorker
-
-    return SpeechRecognizerNemoWorker(
-        proper_noun_enable=args.proper_noun_enable,
-        proper_noun_dict_path=args.proper_noun_dict_path,
-        proper_noun_context_biasing_enable=args.proper_noun_context_biasing_enable,
-        proper_noun_context_biasing_beam_size=args.proper_noun_context_biasing_beam_size,
-        proper_noun_nbest_enable=args.proper_noun_nbest_enable,
-        proper_noun_nbest_beam_size=args.proper_noun_nbest_beam_size,
+    return ParakeetWorker(
+        resolve_parakeet(),
+        dictionary,
+        ProperNounContextBiasingConfig(
+            enabled=args.proper_noun_context_biasing_enable,
+            beam_size=max(1, args.proper_noun_context_biasing_beam_size),
+        ),
+        ProperNounNbestRerankingConfig(
+            enabled=args.proper_noun_nbest_enable,
+            beam_size=max(1, args.proper_noun_nbest_beam_size),
+            strategy="malsd_batch",
+        ),
         precision=args.precision,
         partial_config=partial_config,
     )

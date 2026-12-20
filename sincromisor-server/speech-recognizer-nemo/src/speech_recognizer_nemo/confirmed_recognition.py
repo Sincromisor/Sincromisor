@@ -51,8 +51,8 @@ __all__ = [
 class ConfirmedRecognitionWorker:
     """実行器の直列推論で符号化結果を共有し、採用した本文と判断記録を返す。"""
 
-    # ReazonSpeech では補強の失敗後にも独立した N-best 探索を試す。
-    retry_after_bias_failure = True
+    # 派生クラスで文脈補強の失敗後に独立した N-best 探索を続けるかを制御する。
+    retry_after_bias_failure = False
     s2t: NemoDecoder
     logger: Logger
     log_conversation: bool
@@ -293,11 +293,11 @@ class ConfirmedRecognitionWorker:
     def _biasing_phrases(
         self, corrected: RecognizerPostProcessorResult
     ) -> tuple[str, ...]:
-        """ReazonSpeech の探索には辞書全体の表記を使う。"""
+        """既定では辞書全体の表記を補強候補として返す。"""
         return self.proper_noun_dictionary.surfaces_for_biasing()
 
     def _biasing_result(
         self, primary: list[tuple[str, float]]
     ) -> tuple[tuple[str, float | None], ...]:
-        """ReazonSpeech では補強した先頭仮説の表記とスコアをそのまま比較する。"""
+        """既定では補強した先頭仮説の表記とスコアをそのまま比較する。"""
         return tuple(primary)

@@ -13,13 +13,12 @@ RUN useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
     mkdir -p ${SINCRO_USER_DIR}/.cache/uv ${SINCRO_USER_DIR}/sincromisor-server && \
     chown -R ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
 
-# git: ロックに含まれるReazonSpeechの取得に必要
 # 基底イメージの自動削除を解除し、取得済みdebを排他キャッシュへ保持する。
 RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates git build-essential python3-dev
+    && apt-get install --no-install-recommends -y ca-certificates build-essential python3-dev
 
 USER ${SINCRO_USER_ID}
 # ビルドツールの更新で依存導入が変わらないよう、公式バイナリの版を固定する。

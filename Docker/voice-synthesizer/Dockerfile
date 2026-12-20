@@ -25,14 +25,13 @@ RUN useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
     chown -R ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
 
 # curl: ComposeのHTTP死活確認
-# git: ロックに含まれるReazonSpeechの取得に必要
 # opus-tools: 合成した音声のキャッシュに利用
 # 基底イメージの自動削除を解除し、取得済みdebを排他キャッシュへ保持する。
 RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates curl git opus-tools
+    && apt-get install --no-install-recommends -y ca-certificates curl opus-tools
 
 USER ${SINCRO_USER_ID}
 # ビルドツールの更新で依存導入が変わらないよう、公式バイナリの版を固定する。

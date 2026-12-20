@@ -2573,18 +2573,6 @@ wheels = [
 ]
 
 [[package]]
-name = "reazonspeech-nemo-asr"
-version = "3.0.0"
-source = { git = "https://github.com/reazon-research/ReazonSpeech.git?subdirectory=pkg%2Fnemo-asr#2d4d4762e7ee294ac8e47a177ac2e9b0e8d0d43f" }
-dependencies = [
-    { name = "librosa" },
-    { name = "nemo-toolkit", extra = ["asr"] },
-    { name = "numpy" },
-    { name = "soundfile" },
-    { name = "torch" },
-]
-
-[[package]]
 name = "redis"
 version = "8.1.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3228,7 +3216,6 @@ dependencies = [
     { name = "nemo-toolkit", extra = ["asr"] },
     { name = "numpy" },
     { name = "omegaconf" },
-    { name = "reazonspeech-nemo-asr" },
     { name = "setproctitle" },
     { name = "sincro-config" },
     { name = "sincro-models" },
@@ -3252,7 +3239,6 @@ requires-dist = [
     { name = "nemo-toolkit", extras = ["asr"], specifier = ">=3.0.0,<4" },
     { name = "numpy", specifier = ">=2.5.4,<3" },
     { name = "omegaconf", specifier = ">=2.3.0" },
-    { name = "reazonspeech-nemo-asr", git = "https://github.com/reazon-research/ReazonSpeech.git?subdirectory=pkg%2Fnemo-asr" },
     { name = "setproctitle", specifier = ">=1.3.8" },
     { name = "sincro-config", editable = "sincromisor-server/sincro-config" },
     { name = "sincro-models", editable = "sincromisor-server/sincro-models" },

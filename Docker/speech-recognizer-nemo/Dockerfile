@@ -1,13 +1,4 @@
 # syntax=docker/dockerfile:1
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS model-guard
-
-# Composeからのモデル指定を依存導入前に検証する。
-# 検証だけを独立ステージへ分離し、parakeet/nemo間でbuilderとrunnerのキャッシュを共有する。
-ARG SINCRO_RECOGNIZER_MODEL=parakeet
-RUN test "$SINCRO_RECOGNIZER_MODEL" = nemo || test "$SINCRO_RECOGNIZER_MODEL" = parakeet || \
-    { echo "未対応のSINCRO_RECOGNIZER_MODELです。nemoまたはparakeetを指定してください。" >&2; exit 1; } && \
-    touch /model-validated
-
 FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS kodama-assets
 
 # cpu暫定モード用の固定ハッシュKodama資材をソース変更から独立して取得・検証する。
@@ -35,13 +26,12 @@ RUN useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
     chown -R ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
 
 # curl: ComposeのHTTP死活確認
-# git: ロックに含まれるReazonSpeechの取得に必要
 # 基底イメージの自動削除を解除し、取得済みdebを排他キャッシュへ保持する。
 RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates curl git \
+    && apt-get install --no-install-recommends -y ca-certificates curl \
     llvm-14-dev libsentencepiece-dev libprotobuf-dev python3-dev build-essential
 
 USER ${SINCRO_USER_ID}
@@ -219,11 +209,7 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --group speech-recognizer-nemo
 
-# 依存導入や.venv複製より後ろでモデル・推論設定を反映し、parakeet/nemo間でキャッシュを共有する。
-RUN --mount=type=bind,from=model-guard,source=/model-validated,target=/run/model-validated \
-    test -f /run/model-validated
-ARG SINCRO_RECOGNIZER_MODEL=parakeet
-ENV SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL}
+# 依存導入や.venv複製より後ろで推論設定を反映し、設定変更時のレイヤー再構築を抑える。
 ENV SINCRO_RECOGNIZER_PRECISION=bf16
 ENV SINCRO_RECOGNIZER_PARTIAL_MODE=throttled
 ENV SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS=600

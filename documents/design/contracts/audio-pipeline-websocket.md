@@ -90,10 +90,8 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 
 `result` の各要素は長さ2の配列を維持し、スコアだけに `nil` を許す。これは数値のみを受理する旧Go利用側への破壊的変更であり、認識サービス・Go復号・保存モデルを同時に更新する。[認識サービス](../backend/services/speech-recognizer.md)が返すMessagePackのスコアはモデルごとに異なる。
 
-- GPUのNeMoで `SINCRO_RECOGNIZER_MODEL=parakeet`（配布既定）を選ぶと、Parakeetの数値は候補の採否判断だけに使う。応答では暫定・確定とも、空文や辞書補正後も含めて `nil` を返す。
-- 同じGPUサービスで `nemo` を選ぶと、ReazonSpeechは数値を返す。ただし `SINCRO_RECOGNIZER_PARTIAL_MODE=cpu` を併用した場合は、Kodamaが担当する未確定応答だけスコアが `nil` となり、確定応答は引き続きReazonSpeechの数値を返す。
+- GPUのParakeetは、内部の数値スコアを辞書候補の採否判断だけに使う。応答では暫定・確定とも、空文や辞書補正後も含めて `nil` を返す。
 - CPUのKodamaは `nil` を返す。空の暫定仮説も `["", nil]` として一応答を返す。
-- Gemma配置ではCPUによる暫定仮説に加え、Gemmaの確定転写も `nil` を返す。
 
 保存JSONではMessagePackの `nil` を `null` とし、数値の0は0のまま保存する。Goは欠測と数値0を区別し、整数・文字列・不正な組の長さ・`nil` のリストは引き続き拒否する。本文抽出とTextProcessorへ渡す文字列はスコアに依存しない。辞書補正で一つでも欠測を含む本文をまとめた場合は補正後も欠測とし、ローカル/S3の `recognizedResult` もJSON `null` を保存する。
 

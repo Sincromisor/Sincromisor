@@ -302,7 +302,7 @@ test("Python 5サービスのDockerfileがuv専用キャッシュマウントと
 		resolve("Docker/speech-recognizer-nemo/Dockerfile"),
 		"utf8",
 	);
-	assert.match(nemo, /FROM nvidia\/cuda:\S+ AS model-guard/);
+	assert.match(nemo, /FROM nvidia\/cuda:\S+ AS kodama-assets/);
 	assert.match(nemo, /COPY --link --from=builder --chown=1001:1001/);
 	assert.match(nemo, /ENV UV_LINK_MODE=copy/);
 	assert.match(

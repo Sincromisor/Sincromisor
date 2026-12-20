@@ -7,9 +7,7 @@ services:
         build:
             context: ..
             dockerfile: ./Docker/speech-recognizer-nemo/Dockerfile
-            args:
-                SINCRO_RECOGNIZER_MODEL: ${SINCRO_RECOGNIZER_MODEL-parakeet}
-        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-${SINCRO_RECOGNIZER_MODEL-parakeet}:latest
+        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-parakeet:latest
         pull_policy: build
         entrypoint: [sh, /with-s3-secret.sh]
         command: [uv, run, --no-sync, speech-recognizer-nemo/SpeechRecognizerNemoProcess.py]
@@ -26,7 +24,6 @@ services:
         networks:
             - sincromisor-net
         environment:
-            - SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL-parakeet}
             - SINCRO_RECOGNIZER_PRECISION=${SINCRO_RECOGNIZER_PRECISION-bf16}
             - SINCRO_RECOGNIZER_PARTIAL_MODE=${SINCRO_RECOGNIZER_PARTIAL_MODE-throttled}
             - SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS=${SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS-600}

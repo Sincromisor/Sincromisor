@@ -1,6 +1,5 @@
 """推論精度の検証・層別変換・CTC退避・確定後CUDAキャッシュ回収を確認する。"""
 
-from importlib import import_module
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Self
@@ -25,9 +24,6 @@ from speech_recognizer_nemo.nemo_decoder import (
     validate_precision,
 )
 from speech_recognizer_nemo.parakeet_worker import ParakeetDecoder, ParakeetWorker
-from speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerNemo import (
-    SpeechRecognizerNemo,
-)
 
 
 class _RecordingChild:
@@ -222,11 +218,6 @@ def test_quantize_encoder_int8_rejects_zero_matched_layers() -> None:
         )
 
 
-def test_reazonspeech_rejects_int8_precision() -> None:
-    with pytest.raises(ValueError, match="does not support precision 'int8'"):
-        SpeechRecognizerNemo(precision="int8")
-
-
 def test_require_cuda_bf16_rejects_without_cuda_or_native_bf16(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -287,50 +278,6 @@ def test_parakeet_decoder_fails_fast_before_load_when_bf16_unsupported(
     with pytest.raises(RuntimeError, match="native bfloat16"):
         ParakeetDecoder(Path("unused"), precision="bf16")
     restore_mock.assert_not_called()
-
-
-def test_reazonspeech_fails_fast_before_load_when_bf16_unsupported(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    load_mock = Mock()
-    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
-    module = import_module(
-        "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerNemo"
-    )
-    monkeypatch.setattr(module, "load_model", load_mock)
-    with pytest.raises(RuntimeError, match="native bfloat16"):
-        SpeechRecognizerNemo(precision="bf16")
-    load_mock.assert_not_called()
-
-
-def test_reazonspeech_loads_on_cpu_then_applies_precision(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    model = _HybridDummyModel()
-    load_calls: list[object] = []
-
-    def fake_load_model(device=None):
-        load_calls.append(device)
-        return model
-
-    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
-    monkeypatch.setattr(
-        torch.cuda, "is_bf16_supported", lambda including_emulation=False: True
-    )
-    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
-    module = import_module(
-        "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerNemo"
-    )
-    monkeypatch.setattr(module, "load_model", fake_load_model)
-    recognizer = SpeechRecognizerNemo(precision="bf16")
-    assert load_calls == ["cpu"]
-    assert recognizer.precision == "bf16"
-    assert model.encoder.calls == [
-        {"device": torch.device("cuda:0"), "dtype": torch.bfloat16}
-    ]
-    assert model.preprocessor.calls == [
-        {"device": torch.device("cuda:0"), "dtype": torch.float32}
-    ]
 
 
 class _CacheTestDecoder:

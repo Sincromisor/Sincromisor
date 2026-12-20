@@ -1,4 +1,4 @@
-"""起動引数でモデル選択と辞書の復号設定の受け渡しを確認する。"""
+"""起動引数で推論精度・暫定処理・辞書の復号設定の受け渡しを確認する。"""
 
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -26,15 +26,10 @@ def load_process_module():
     return module
 
 
-@pytest.mark.parametrize("model", [None, "nemo", "parakeet"])
-@pytest.mark.parametrize("precision", [None, "bf16", "fp32"])
+@pytest.mark.parametrize("precision", [None, "bf16", "fp32", "int8"])
 def test_selected_worker(
-    monkeypatch: pytest.MonkeyPatch, model: str | None, precision: str | None
+    monkeypatch: pytest.MonkeyPatch, precision: str | None
 ) -> None:
-    if model is None:
-        monkeypatch.delenv("SINCRO_RECOGNIZER_MODEL", raising=False)
-    else:
-        monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", model)
     if precision is None:
         monkeypatch.delenv("SINCRO_RECOGNIZER_PRECISION", raising=False)
     else:
@@ -47,7 +42,6 @@ def test_selected_worker(
     monkeypatch.setenv("SINCRO_RECOGNIZER_PROPER_NOUN_NBEST_BEAM_SIZE", "5")
     args = arguments(monkeypatch)
     expected_precision = precision or "bf16"
-    assert args.model == (model or "parakeet")
     assert args.precision == expected_precision
     assert args.partial_mode == "throttled"
     assert args.partial_min_interval_ms == 600
@@ -55,64 +49,36 @@ def test_selected_worker(
     with (
         patch("speech_recognizer_nemo.parakeet_asset.resolve_parakeet") as resolve,
         patch("speech_recognizer_nemo.parakeet_worker.ParakeetWorker") as parakeet,
-        patch(
-            "speech_recognizer_nemo.SpeechRecognizerNemo.SpeechRecognizerNemoWorker"
-        ) as nemo,
         patch("speech_recognizer_cpu.worker.CPURecognizer") as cpu_recognizer,
     ):
         worker = module.create_worker(args)
-        assert worker is (nemo if model == "nemo" else parakeet).return_value
+        assert worker is parakeet.return_value
         expected_partial = PartialRecognitionConfig(
             mode="throttled", min_interval_ms=600, create_cpu_session=None
         )
-        if model != "nemo":
-            _, _, bias, nbest = parakeet.call_args.args
-            assert parakeet.call_args.kwargs == {
-                "precision": expected_precision,
-                "partial_config": expected_partial,
-            }
-            assert (bias.enabled, bias.beam_size, bias.strategy) == (
-                True,
-                3,
-                "malsd_batch",
-            )
-            assert (nbest.enabled, nbest.beam_size, nbest.strategy) == (
-                True,
-                5,
-                "malsd_batch",
-            )
-        else:
-            assert nemo.call_args.kwargs["precision"] == expected_precision
-            assert nemo.call_args.kwargs["partial_config"] == expected_partial
-        assert resolve.call_count == (0 if model == "nemo" else 1)
+        _, _, bias, nbest = parakeet.call_args.args
+        assert parakeet.call_args.kwargs == {
+            "precision": expected_precision,
+            "partial_config": expected_partial,
+        }
+        assert (bias.enabled, bias.beam_size, bias.strategy) == (
+            True,
+            3,
+            "malsd_batch",
+        )
+        assert (nbest.enabled, nbest.beam_size, nbest.strategy) == (
+            True,
+            5,
+            "malsd_batch",
+        )
+        assert resolve.call_count == 1
         assert cpu_recognizer.call_count == 0
-
-
-def test_unknown_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", "unknown")
-    with pytest.raises(ValidationError, match="parakeet"):
-        arguments(monkeypatch)
 
 
 @pytest.mark.parametrize("precision", ["", "fp16", "int4", "BF16", "INT8"])
 def test_unknown_precision(monkeypatch: pytest.MonkeyPatch, precision: str) -> None:
     monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", precision)
     with pytest.raises(ValidationError, match="bf16"):
-        arguments(monkeypatch)
-
-
-def test_int8_precision_allowed_for_parakeet_and_rejected_for_nemo(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", "parakeet")
-    monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", "int8")
-    args = arguments(monkeypatch)
-    assert args.model == "parakeet"
-    assert args.precision == "int8"
-
-    monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", "nemo")
-    monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", "int8")
-    with pytest.raises(ValidationError, match="parakeet"):
         arguments(monkeypatch)
 
 

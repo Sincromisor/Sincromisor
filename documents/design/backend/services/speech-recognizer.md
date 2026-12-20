@@ -3,7 +3,7 @@
 ## 要約
 
 - SpeechRecognizerは抽出済み音声区間をテキストへ変換する下流サービスである。
-- GPUのNeMoとCPUのKodamaを別サービスとして提供する。GPUサービスは `SINCRO_RECOGNIZER_MODEL` でDeNA版Parakeet（`parakeet`、既定）またはReazonSpeech（`nemo`）を選ぶ。
+- GPUのParakeet（NeMo基盤）とCPUのKodamaを別サービスとして提供する。
 - 固有名詞補強は取り組み計画と辞書契約に分離する。
 
 NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
@@ -29,7 +29,7 @@ NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設�
 Parakeetは固定重みをCPU経由で復元してからGPU上へ配置し、要求ごとの累積PCMをTDTで全文認識する。TDT専用運用で未使用となるCTCヘッド（`ctc_decoder`等）はCPU上に留めてVRAM消費を抑える。空文を含め本文のスコアは `nil` とし、辞書補正は確定時だけ適用する。仮説の数値スコアは候補の採否にだけ使う。サービス登録名・保存経路は両モデルで共通である。
 通常復号はCUDA Graphを無効にしてGPU上で実行する。採用版のNeMoによるグラフ初期化が、認識後のWebSocket接続の受付に影響するためである。辞書候補の再探索後も同じ設定に戻す。
 
-GPU認識器（`parakeet` / `nemo`）の推論精度は `SINCRO_RECOGNIZER_PRECISION`（CLI `--precision`）で `bf16`（既定）・`fp32`・`int8`（`parakeet` 専用オプトイン）を選ぶ。`bf16` では特徴量前処理（`preprocessor`）をFP32のまま維持し、`encoder`・`decoder`・`joint` をBF16重みとCUDA autocastで推論する。`int8` は `parakeet` でLLMや音声翻訳との常駐同居VRAMをさらに抑えたい場合の選択肢であり、`encoder`（Conformer）の全線形層を層単位でGPU転送しつつ `torchao` weight-only INT8 へ量子化する（`decoder`・`joint` はBF16、`preprocessor` はFP32、未使用CTCはCPU維持）。実測では `bf16` 比で割当VRAMを約1.2 GiBから約0.7 GiB（約505 MiB削減）へ圧縮しつつ、通常認識・文脈補強・N-best再デコード・アイドルCPU退避復帰のいずれも `bf16` と同一出力を維持する。未対応の値、`nemo` への `int8` 指定、`torchao` 欠如、ネイティブBF16非対応環境では暗黙に `bf16` や `fp32` へ戻さず起動エラーとする。コンテナは `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` を既定設定し、10秒以上の長い確定発話や辞書再デコードの終了時に未使用のCUDA予約キャッシュが128 MiB以上ある場合だけ `torch.cuda.empty_cache()` で回収する（暫定発話と通常の短い確定発話ではキャッシュを再利用する）。
+GPU認識器（Parakeet）の推論精度は `SINCRO_RECOGNIZER_PRECISION`（CLI `--precision`）で `bf16`（既定）・`fp32`・`int8`（オプトイン）を選ぶ。`bf16` では特徴量前処理（`preprocessor`）をFP32のまま維持し、`encoder`・`decoder`・`joint` をBF16重みとCUDA autocastで推論する。`int8` はLLMや音声翻訳との常駐同居VRAMをさらに抑えたい場合の選択肢であり、`encoder`（Conformer）の全線形層を層単位でGPU転送しつつ `torchao` weight-only INT8 へ量子化する（`decoder`・`joint` はBF16、`preprocessor` はFP32、未使用CTCはCPU維持）。実測では `bf16` 比で割当VRAMを約1.2 GiBから約0.7 GiB（約505 MiB削減）へ圧縮しつつ、通常認識・文脈補強・N-best再デコード・アイドルCPU退避復帰のいずれも `bf16` と同一出力を維持する。未対応の値、`torchao` 欠如、ネイティブBF16非対応環境では暗黙に `bf16` や `fp32` へ戻さず起動エラーとする。コンテナは `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` を既定設定し、10秒以上の長い確定発話や辞書再デコードの終了時に未使用のCUDA予約キャッシュが128 MiB以上ある場合だけ `torch.cuda.empty_cache()` で回収する（暫定発話と通常の短い確定発話ではキャッシュを再利用する）。
 
 GPU認識器の暫定処理（`confirmed=False`）は `SINCRO_RECOGNIZER_PARTIAL_MODE`（CLI `--partial-mode`）で `throttled`（既定）・`cpu`・`gpu` から選ぶ。確定要求（`confirmed=True`）はモードにかかわらず常にGPU認識器と既存の固有名詞補正・再デコードで即時実行し、接続を跨いで暫定状態（前回本文・前回推論時刻・Kodama状態）を共有しない。
 
@@ -78,7 +78,7 @@ CPUで辞書を有効にした場合はCSVの設定・読込み失敗を起動�
     - 確定時の読み一致補正、文脈による認識候補の補強、上位N候補の再順位付けは実装済みである。辞書と各機能の設定に応じて適用する。
     - 未補正の音声認識結果と補正の追跡記録はデバッグ可能に残す。
 
-Parakeetは、保留した読みの辞書候補から補強木を作り、TDTの `malsd_batch` で探索する。再順位付けでは同じ符号化結果を補強木なしで復号し、指定した探索幅の上位候補を比較する。ReazonSpeechは文脈補強に辞書全体の表記を使い、再順位付け用の候補を `alsd` で取得する。
+Parakeetは、保留した読みの辞書候補から補強木を作り、TDTの `malsd_batch` で探索する。再順位付けでは同じ符号化結果を補強木なしで復号し、指定した探索幅の上位候補を比較する。
 
 文脈補強の再デコードは文章全体の代替候補を返すため、先頭候補だけを元の文章と比較する。候補同士を連結しない。空候補なら元の認識を保持する。上位N候補の再順位付けでは候補ごとに比較する。空辞書ではSudachiを生成せず、初期化失敗時も診断して辞書補正を無効にし、通常認識を継続する。
 
@@ -133,9 +133,9 @@ S3準備の失敗でもローカル保存を続け、次のジョブで再び準
 
 ## 認識の段階
 
-SpeechRecognizerNemoは、16kHz音声の正規化と前後0.5秒の余白追加、特徴量前処理・エンコード、候補のデコードを分ける。encodeが返すテンソルと有効長をdecodeへ渡し、音声からのtranscribe / transcribe_with_scoreは結果形式を維持する。入力のdtype・最小長・バッチ化、dither・pad_to・eval・凍結状態の準備と復元は採用NeMoの処理を使い、推論はtorch.inference_mode内で実行する。
+GPU認識器（Parakeet）の `ParakeetDecoder` は、16kHz音声の正規化と前後0.5秒の余白追加、特徴量前処理・エンコード、候補のデコードを分ける。encodeが返すテンソルと有効長をdecodeへ渡し、音声からの符号化・復号を行う。入力のdtype・最小長・バッチ化、dither・pad_to・eval・凍結状態の準備と復元は採用NeMoの処理を使い、推論はtorch.inference_mode内で実行する。
 
-通信から受けたint16のPCMは、余白追加の前に `float32` へ変換して32,768で割り、振幅を `[-1, 1)` へ揃える。内部呼出しの浮動小数点音声は正規化済みとして扱う。ReazonSpeechの `norm_audio` とNeMoの配列入力は、この整数PCMの振幅変換を代行しない。
+通信から受けたint16のPCMは、余白追加の前に `float32` へ変換して32,768で割り、振幅を `[-1, 1)` へ揃える。内部呼出しの浮動小数点音声は正規化済みとして扱う。NeMoの配列入力は、この整数PCMの振幅変換を代行しない。
 
 NeMoの非公開の準備・入力処理・復元メソッドに依存するため、NeMo更新時には一括transcribeとの実モデル比較が必要である。ライブラリ内部の処理は複製しない。
 

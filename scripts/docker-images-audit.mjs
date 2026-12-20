@@ -23,7 +23,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const DEFAULT_REGISTRY = "ghcr.io/sincromisor";
 const EPHEMERAL_PREFIX = "local.sincromisor.test/";
 const RECOGNIZER_LAYOUTS = ["current", "cpu-chat"];
-const RECOGNIZER_MODELS = ["parakeet", "nemo"];
 
 // 過去の検証作業で使われた非標準のリポジトリ名パターン。正規レジストリ配下には適用しない。
 const LEGACY_EPHEMERAL_PATTERNS = [
@@ -372,14 +371,11 @@ function collectComposeReferences(projectRoot, execFn = run) {
 	const rootCompose = join(projectRoot, "compose.yml");
 	const mediamtxCompose = join(projectRoot, "compose/mediamtx.yml");
 
-	// 全認識器レイアウトとGPU認識モデルの組合せを保護対象に含める。
+	// 全認識器レイアウトの組合せを保護対象に含める。
 	for (const layout of RECOGNIZER_LAYOUTS) {
-		for (const model of RECOGNIZER_MODELS) {
-			loadCompose(sampleEnv, [rootCompose], {
-				SINCRO_RECOGNIZER_LAYOUT: layout,
-				SINCRO_RECOGNIZER_MODEL: model,
-			});
-		}
+		loadCompose(sampleEnv, [rootCompose], {
+			SINCRO_RECOGNIZER_LAYOUT: layout,
+		});
 	}
 	if (existsSync(mediamtxCompose)) {
 		loadCompose(sampleEnv, [rootCompose, mediamtxCompose]);

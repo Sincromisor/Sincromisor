@@ -85,16 +85,11 @@ Linuxホストでは[journalの保存と読み取りの設定](documents/guides/
 
 既定のモデルを変更するには、サーバー上の`sincromisor-frontend/public/characters/default.vrm`を差し替えてください。
 
-## GPU音声認識モデルを切り替える
-
-新規導入時の既定はDeNA版Parakeetです。既存の `.env` に `SINCRO_RECOGNIZER_MODEL=nemo` がある環境では、引き続きReazonSpeechを使います。切り替えるには、この値を `parakeet` または `nemo` に変更し、`docker compose up -d --build speech-recognizer` で認識サービスを更新してください。切替時は進行中の認識接続が切れます。
-
-ParakeetとReazonSpeechは、確定文の固有名詞辞書補正に対応しています。読みだけでは表記を決められない語には、文脈補強と上位候補の再順位付けを個別に有効にできます。設定は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
-
 ## 音声認識の固有名詞辞書を追加する
 
-名前や作品名の読み方を辞書に登録できます。
-[辞書の追加手順](documents/guides/proper-noun-dictionary.md)を参照してください。
+GPU音声認識にはDeNA版Parakeetを使用します（CPUのみでチャットを利用する場合は `.env` で `SINCRO_RECOGNIZER_LAYOUT=cpu-chat` を指定できます）。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
+
+確定文の固有名詞辞書補正に対応しており、名前や作品名の読み方を辞書に登録できます。読みだけでは表記を決められない語には、文脈補強と上位候補の再順位付けを個別に有効にできます。手順は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。
 
 ## 会話の設定を変える
 
