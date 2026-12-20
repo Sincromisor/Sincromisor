@@ -16,10 +16,10 @@ from sincro_models import SpeechTranslatorEvent, SpeechTranslatorInitializeReque
 from speech_translator.app import create_app
 from speech_translator.engine import EngineOutput, TranslationEngine, TranslationSession
 from speech_translator.fake_engine import FakeEngine
-from speech_translator.livoice_engine import (
-    LIVoiceEngine,
-    _clear_cuda_graph_caches,
-    _move_speech_decoder,
+from speech_translator.livoice_engine import LIVoiceEngine
+from speech_translator.livoice_offload import (
+    clear_cuda_graph_caches,
+    move_speech_decoder,
 )
 from speech_translator.models.process_argument import SpeechTranslatorProcessArgument
 from speech_translator.worker import TranslatorBusyError, TranslatorWorker
@@ -400,8 +400,8 @@ def test_active_session_cancels_and_suppresses_idle_offload() -> None:
 
 def test_helper_functions_handle_missing_optional_attrs() -> None:
     plain = SimpleNamespace()
-    assert _clear_cuda_graph_caches(plain) == []
-    _move_speech_decoder(plain, "cpu")
+    assert clear_cuda_graph_caches(plain) == []
+    move_speech_decoder(plain, "cpu")
 
 
 def test_http_prewarm_and_offload_endpoints_manage_state_and_respect_busy() -> None:
@@ -454,7 +454,9 @@ def test_http_offload_returns_noop_when_idle_offload_disabled_and_prewarm_rearms
     None
 ):
     engine_disabled = _StubOffloadEngine()
-    app_disabled = create_app(engine_disabled, engine_name="fake", idle_offload_seconds=0)
+    app_disabled = create_app(
+        engine_disabled, engine_name="fake", idle_offload_seconds=0
+    )
     with TestClient(app_disabled) as client:
         assert client.post("/api/v1/SpeechTranslator/offload").json() == {
             "worker_type": "SpeechTranslator",
@@ -471,7 +473,10 @@ def test_http_offload_returns_noop_when_idle_offload_disabled_and_prewarm_rearms
         assert engine_rearm.offloaded is True
 
         engine_rearm.offload_done.clear()
-        assert client.post("/api/v1/SpeechTranslator/prewarm").json()["status"] == "accepted"
+        assert (
+            client.post("/api/v1/SpeechTranslator/prewarm").json()["status"]
+            == "accepted"
+        )
         assert engine_rearm.offload_done.wait(2.0)
         assert engine_rearm.offloaded is True
         assert "restore" in engine_rearm.events

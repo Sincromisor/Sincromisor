@@ -15,7 +15,7 @@ from sincro_models import (
 from speech_translator.app import create_app
 from speech_translator.engine import EngineOutput, TranslationEngine, TranslationSession
 from speech_translator.fake_engine import FakeEngine
-from speech_translator.worker import InputBuffer
+from speech_translator.stream import InputBuffer
 from starlette.testclient import WebSocketTestSession
 from starlette.websockets import WebSocketDisconnect
 

@@ -4,9 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 9 件 / blocked 3 件）
+## 進行中タスク（open 8 件 / blocked 3 件）
 
-### open（未完） — 9 件
+### open（未完） — 8 件
 
 | カテゴリ                                                | タスク                                                                                                                                                  | タイトル                                                                      | 依存状況                                                  |
 | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -16,7 +16,6 @@
 | [frontend-maintenance](./frontend-maintenance/index.md) | [task-261220182402-refactor-frontend-vrm-and-tracker-worker](./frontend-maintenance/task-261220182402-refactor-frontend-vrm-and-tracker-worker/task.md) | VRMキャラクター更新・描画ライフサイクル・トラッカーWorkerの責務分割を整理する | なし（着手可）                                            |
 | [frontend-maintenance](./frontend-maintenance/index.md) | [task-261220182404-refactor-motion-debug-replay-runtime](./frontend-maintenance/task-261220182404-refactor-motion-debug-replay-runtime/task.md)         | motionDebugReplayRuntimeの正規化・派生状態・再生制御の責務分離                | なし（着手可）                                            |
 | [infrastructure](./infrastructure/index.md)             | [task-261220055543-gemma-chat-shared-llama-server](./infrastructure/task-261220055543-gemma-chat-shared-llama-server/task.md)                           | gemma-chatとchatのllama-server共有構成を導入しGemma二重常駐を解消する         | 解決済み（着手可）                                        |
-| [realtime-translate](./realtime-translate/index.md)     | [task-261220182338-refactor-speech-translator-structure](./realtime-translate/task-261220182338-refactor-speech-translator-structure/task.md)           | speech-translatorのエンジン・ワーカー・ストリーム処理の責務分割と重複解消     | なし（着手可）                                            |
 | [rtc-maintenance](./rtc-maintenance/index.md)           | [task-261220182403-refactor-rtc-talk-client-structure](./rtc-maintenance/task-261220182403-refactor-rtc-talk-client-structure/task.md)                  | RTCTalkClientの引数集約・世代終了手順の共通化とICE候補送信キューの分離        | なし（着手可）                                            |
 | [sincro-rtc](./sincro-rtc/index.md)                     | [task-261220182340-refactor-rtc-translate-and-session-build](./sincro-rtc/task-261220182340-refactor-rtc-translate-and-session-build/task.md)           | sincro-rtcの翻訳ブリッジとセッション生成のエラー分類・関数分割を整理する      | なし（着手可）                                            |
 
@@ -52,7 +51,7 @@
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
-| [realtime-translate](./realtime-translate/index.md)                         | 1    | 0      | 12   | 13   |
+| [realtime-translate](./realtime-translate/index.md)                         | 0    | 0      | 13   | 13   |
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 1    | 0      | 9    | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |

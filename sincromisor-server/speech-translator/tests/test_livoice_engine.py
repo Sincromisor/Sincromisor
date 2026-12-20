@@ -22,13 +22,17 @@ from speech_translator.livoice_engine import (
     WRITE_THRESHOLDS,
     FixedReference,
     ModelValidationError,
-    _build_quantization_spec,
-    _move_and_quantize_model,
     _preserve_root_logger,
-    _quantization_targets,
     select_loudest_prompt_window,
     validate_model_dir,
     validate_quantization,
+)
+from speech_translator.livoice_quantization import (
+    QuantizationSpec,
+    QuantizeOptions,
+    build_quantization_spec,
+    collect_quantization_targets,
+    move_and_quantize_model,
 )
 from speech_translator.models.process_argument import (
     QuantizationMode,
@@ -190,7 +194,7 @@ def test_fake_engine_ignores_quantization_without_cuda_imports(
 def test_quantization_spec_requires_torchao_without_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert _build_quantization_spec("bf16") is None
+    assert build_quantization_spec("bf16") is None
 
     def missing_torchao(name: str) -> object:
         if name.startswith("torchao"):
@@ -198,10 +202,11 @@ def test_quantization_spec_requires_torchao_without_fallback(
         raise AssertionError(f"Unexpected import: {name}")
 
     monkeypatch.setattr(
-        "speech_translator.livoice_engine.importlib.import_module", missing_torchao
+        "speech_translator.livoice_quantization.importlib.import_module",
+        missing_torchao,
     )
     with pytest.raises(RuntimeError, match="requires torchao"):
-        _build_quantization_spec("thinker-int4")
+        build_quantization_spec("thinker-int4")
 
 
 class _FakeLinear:
@@ -284,34 +289,35 @@ def _fake_quantize(module: object, _config: object, *, filter_fn: object) -> Non
 
 def test_quantization_targets_and_alignment() -> None:
     model = _FakeModel()
-    assert [m for _n, m in _quantization_targets(model, "thinker")] == (
+    assert [m for _n, m in collect_quantization_targets(model, "thinker")] == (
         model.thinker_layers
     )
-    all_targets = [m for _n, m in _quantization_targets(model, "all")]
+    all_targets = [m for _n, m in collect_quantization_targets(model, "all")]
     assert model.lm_head not in all_targets
     assert model.talker.llm_decoder in all_targets
 
     sync = Mock()
-    count_bf16 = _move_and_quantize_model(
+    count_bf16 = move_and_quantize_model(
         model,
         "cuda:0",
         "bf16",
-        linear_type=_FakeLinear,
-        sync_and_clear=sync,
+        QuantizeOptions(linear_type=_FakeLinear, sync_and_clear=sync),
     )
     assert count_bf16 == 0
     assert model.device == "cuda:0"
     assert sync.call_count == 1
 
     model_int8 = _FakeModel()
-    count_int8 = _move_and_quantize_model(
+    count_int8 = move_and_quantize_model(
         model_int8,
         "cuda:0",
         "thinker-int8",
-        linear_type=_FakeLinear,
-        sync_and_clear=Mock(),
-        spec=("thinker", object(), 1),
-        quantize_fn=_fake_quantize,
+        QuantizeOptions(
+            linear_type=_FakeLinear,
+            sync_and_clear=Mock(),
+            spec=QuantizationSpec("thinker", object(), 1),
+            quantize_fn=_fake_quantize,
+        ),
     )
     assert count_int8 == 2
     assert all(lin.quantized for lin in model_int8.thinker_layers[0].linears)
@@ -319,14 +325,16 @@ def test_quantization_targets_and_alignment() -> None:
     assert not model_int8.talker.text_proj.quantized
 
     model_thinker = _FakeModel()
-    count_thinker = _move_and_quantize_model(
+    count_thinker = move_and_quantize_model(
         model_thinker,
         "cuda:0",
         "thinker-int4",
-        linear_type=_FakeLinear,
-        sync_and_clear=Mock(),
-        spec=("thinker", object(), INT4_GROUP_SIZE),
-        quantize_fn=_fake_quantize,
+        QuantizeOptions(
+            linear_type=_FakeLinear,
+            sync_and_clear=Mock(),
+            spec=QuantizationSpec("thinker", object(), INT4_GROUP_SIZE),
+            quantize_fn=_fake_quantize,
+        ),
     )
     assert count_thinker == 2
     assert all(lin.quantized for lin in model_thinker.thinker_layers[0].linears)
@@ -334,14 +342,16 @@ def test_quantization_targets_and_alignment() -> None:
     assert not model_thinker.talker.text_proj.quantized
 
     model_all = _FakeModel()
-    count_all = _move_and_quantize_model(
+    count_all = move_and_quantize_model(
         model_all,
         "cuda:0",
         "int4",
-        linear_type=_FakeLinear,
-        sync_and_clear=Mock(),
-        spec=("all", object(), INT4_GROUP_SIZE),
-        quantize_fn=_fake_quantize,
+        QuantizeOptions(
+            linear_type=_FakeLinear,
+            sync_and_clear=Mock(),
+            spec=QuantizationSpec("all", object(), INT4_GROUP_SIZE),
+            quantize_fn=_fake_quantize,
+        ),
     )
     # 整列する 9 層が量子化され、out_features=6565 の llm_decoder のみ除外される。
     assert count_all == 9
@@ -354,20 +364,22 @@ def test_quantization_rejects_unexpected_unaligned_and_missing_modules() -> None
     model = _FakeModel()
     model.thinker_layers[0].linears = [_FakeLinear(10, 10, "unaligned")]
     with pytest.raises(RuntimeError, match="Unexpected unaligned linear layer"):
-        _move_and_quantize_model(
+        move_and_quantize_model(
             model,
             "cuda:0",
             "thinker-int4",
-            linear_type=_FakeLinear,
-            sync_and_clear=Mock(),
-            spec=("thinker", object(), INT4_GROUP_SIZE),
-            quantize_fn=_fake_quantize,
+            QuantizeOptions(
+                linear_type=_FakeLinear,
+                sync_and_clear=Mock(),
+                spec=QuantizationSpec("thinker", object(), INT4_GROUP_SIZE),
+                quantize_fn=_fake_quantize,
+            ),
         )
 
     incomplete = _FakeModel()
     incomplete.talker.fusion = None
     with pytest.raises(RuntimeError, match="missing talker.fusion"):
-        _quantization_targets(incomplete, "all")
+        collect_quantization_targets(incomplete, "all")
 
 
 @pytest.mark.model

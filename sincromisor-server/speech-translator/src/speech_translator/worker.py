@@ -1,4 +1,8 @@
-"""排他推論ワーカーと入力蓄積・増分出力の調停。"""
+"""排他推論ワーカーとアイドル CPU 退避・先読み GPU 復帰の調停。
+
+全セッションで 1 本の専用推論スレッドと排他ロックを共有し、接続受付・保守タスク
+（prewarm / offload）・終了回収の間で同時実行や途中中断による状態破損を防ぐ。
+"""
 
 import asyncio
 import logging
@@ -15,15 +19,28 @@ from .engine import EngineOutput, TranslationEngine, TranslationSession
 
 LOGGER = logging.getLogger("sincro.SpeechTranslator")
 
-# 16kHzモノラルs16leの0.1秒分と、遅延判定用の毎秒バイト数。
-STEP_BYTES = 3200
-BYTES_PER_SECOND = 32000
-LATE_ENTER_SECONDS = 5.0
-LATE_EXIT_SECONDS = 2.0
+type MaintenanceKind = Literal["prewarm", "offload"]
+type MaintenanceScheduleResult = Literal["accepted", "busy", "noop"]
 
 
 class TranslatorBusyError(Exception):
     """前のセッションの解放待ちが上限を超えた。"""
+
+
+async def _await_shielded[T](task: asyncio.Future[T]) -> bool:
+    """ASGI の CancelScope と asyncio キャンセルから保護しつつ完了を待つ。
+
+    待機中に asyncio.CancelledError を受けた場合は True を返す。呼び出し元は
+    後始末後に再送出するか吸収するかを選べる。
+    """
+    cancelled = False
+    with CancelScope(shield=True):
+        while not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                cancelled = True
+    return cancelled
 
 
 class SessionWorker:
@@ -57,7 +74,7 @@ class SessionWorker:
         return EngineOutput(delta, output.audio_pcm)
 
     async def process(self, pcm: bytes | None) -> EngineOutput:
-        """音声投入またはfinishを実行し、全文を未送出増分に変換する。"""
+        """音声投入または finish を実行し、全文を未送出増分に変換する。"""
         return await asyncio.get_running_loop().run_in_executor(
             self._executor, self._process, pcm
         )
@@ -94,9 +111,9 @@ class TranslatorWorker:
             max_workers=1, thread_name_prefix="translator"
         )
         self._idle_handle: asyncio.TimerHandle | None = None
-        # アイドル退避・先読み復帰のいずれか1件だけを所有し、終了時に完了回収する。
+        # アイドル退避・先読み復帰のいずれか 1 件だけを所有し、終了時に完了回収する。
         self._maintenance_task: asyncio.Task[None] | None = None
-        self._maintenance_kind: Literal["prewarm", "offload"] | None = None
+        self._maintenance_kind: MaintenanceKind | None = None
         self._waiting_sessions = 0
         self._idle_generation = 0
         self._closing = False
@@ -110,9 +127,18 @@ class TranslatorWorker:
         """イベントループ開始時に初回アイドルタイマーを設定する。"""
         self._arm_idle_timer()
 
-    def schedule_prewarm(self) -> Literal["accepted", "busy", "noop"]:
-        """退避中エンジンの先読み復帰を非同期予約する。稼働中・保守中はbusyを返す。"""
-        if self._closing:
+    def schedule_prewarm(self) -> MaintenanceScheduleResult:
+        """退避中エンジンの先読み復帰を非同期予約する。稼働中・保守中は busy を返す。"""
+        return self._schedule_maintenance("prewarm", require_idle_enabled=False)
+
+    def schedule_offload(self) -> MaintenanceScheduleResult:
+        """非稼働時だけ即時 CPU 退避を非同期予約する。退避無効時は noop、稼働中は busy を返す。"""
+        return self._schedule_maintenance("offload", require_idle_enabled=True)
+
+    def _schedule_maintenance(
+        self, kind: MaintenanceKind, *, require_idle_enabled: bool
+    ) -> MaintenanceScheduleResult:
+        if self._closing or (require_idle_enabled and self._idle_offload_seconds <= 0):
             return "noop"
         if self._lock.locked() or self._maintenance_task is not None:
             return "busy"
@@ -123,26 +149,23 @@ class TranslatorWorker:
         self._idle_generation += 1
         generation = self._idle_generation
         self._cancel_idle_timer()
-        self._maintenance_kind = "prewarm"
-        self._maintenance_task = asyncio.create_task(self._run_prewarm(generation))
+        self._maintenance_kind = kind
+        self._maintenance_task = asyncio.create_task(
+            self._run_maintenance(kind, generation)
+        )
         return "accepted"
 
-    def schedule_offload(self) -> Literal["accepted", "busy", "noop"]:
-        """非稼働時だけ即時CPU退避を非同期予約する。退避無効時はnoop、稼働中はbusyを返す。"""
-        if self._closing or self._idle_offload_seconds <= 0:
-            return "noop"
-        if self._lock.locked() or self._maintenance_task is not None:
-            return "busy"
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return "noop"
-        self._idle_generation += 1
-        generation = self._idle_generation
-        self._cancel_idle_timer()
-        self._maintenance_kind = "offload"
-        self._maintenance_task = asyncio.create_task(self._run_idle_offload(generation))
-        return "accepted"
+    async def _wait_for_active_prewarm(self) -> None:
+        while True:
+            maintenance = self._maintenance_task
+            if (
+                maintenance is None
+                or maintenance.done()
+                or self._maintenance_kind != "prewarm"
+            ):
+                return
+            # 呼び出し元のキャンセルが先読み復帰自体のモデル転送を途中中断しないよう保護する。
+            await asyncio.shield(maintenance)
 
     @asynccontextmanager
     async def session(
@@ -150,7 +173,7 @@ class TranslatorWorker:
     ) -> AsyncGenerator[SessionWorker]:
         """排他権を取得し、初期化失敗や切断を含め解放完了まで保持する。
 
-        先読み復帰（prewarm）が進行中の場合はこの接続のためのGPU復帰そのものであるため、
+        先読み復帰（prewarm）が進行中の場合はこの接続のための GPU 復帰そのものであるため、
         ``busy_timeout`` で拒否せず完了を待ってから排他権を取得する。
         """
         if self._closing:
@@ -160,16 +183,7 @@ class TranslatorWorker:
         self._cancel_idle_timer()
         self._waiting_sessions += 1
         try:
-            while True:
-                maintenance = self._maintenance_task
-                if (
-                    maintenance is None
-                    or maintenance.done()
-                    or self._maintenance_kind != "prewarm"
-                ):
-                    break
-                # 呼び出し元のキャンセルが先読み復帰自体のモデル転送を途中中断しないよう保護する。
-                await asyncio.shield(maintenance)
+            await self._wait_for_active_prewarm()
             if self._closing:
                 raise RuntimeError("Translator worker is shutting down")
             try:
@@ -187,18 +201,10 @@ class TranslatorWorker:
             yield worker
         finally:
             # 初期化や推論の待機がキャンセルされても、実行中の同期処理は継続する。
-            # 同じ実行器へcloseを投入することで、完了前に排他権を渡さない。
+            # 同じ実行器へ close を投入することで、完了前に排他権を渡さない。
             cleanup = asyncio.create_task(worker.close())
-            cancelled = False
             try:
-                # ASGIのキャンセルスコープと通常のasyncioキャンセルの両方から解放処理を保護する。
-                with CancelScope(shield=True):
-                    while not cleanup.done():
-                        try:
-                            await asyncio.shield(cleanup)
-                        except asyncio.CancelledError:
-                            cancelled = True
-                if cancelled:
+                if await _await_shielded(cleanup):
                     raise asyncio.CancelledError
             finally:
                 self._lock.release()
@@ -240,73 +246,46 @@ class TranslatorWorker:
         ):
             return
         self._maintenance_kind = "offload"
-        self._maintenance_task = asyncio.create_task(self._run_idle_offload(generation))
+        self._maintenance_task = asyncio.create_task(
+            self._run_maintenance("offload", generation)
+        )
 
-    async def _run_prewarm(self, generation: int) -> None:
-        """排他ロックと単一推論スレッド上で先読み復帰を実行し、完了後にタイマーを再武装する。"""
+    async def _run_maintenance(self, kind: MaintenanceKind, generation: int) -> None:
+        """排他ロックと単一推論スレッド上で先読み復帰または CPU 退避を実行する。"""
         if self._closing or generation != self._idle_generation or self._lock.locked():
             self._maintenance_task = None
             self._maintenance_kind = None
             return
+        action = (
+            self._engine.ensure_ready
+            if kind == "prewarm"
+            else self._engine.offload_to_cpu
+        )
+        failure_msg = (
+            "Translator prewarm failed."
+            if kind == "prewarm"
+            else "Translator idle CPU offload failed."
+        )
         await self._lock.acquire()
         try:
             if self._closing or generation != self._idle_generation:
                 return
-            restore = asyncio.get_running_loop().run_in_executor(
-                self._executor, self._engine.ensure_ready
-            )
-            cleanup = asyncio.gather(restore, return_exceptions=True)
-            with CancelScope(shield=True):
-                while not cleanup.done():
-                    try:
-                        await asyncio.shield(cleanup)
-                    except asyncio.CancelledError:
-                        continue
-            if not restore.cancelled():
-                exc = restore.exception()
-                if exc is not None:
-                    LOGGER.warning(
-                        "Translator prewarm failed.",
-                        exc_info=(type(exc), exc, exc.__traceback__),
-                    )
-        finally:
-            self._lock.release()
-            self._maintenance_task = None
-            self._maintenance_kind = None
-            self._arm_idle_timer()
-
-    async def _run_idle_offload(self, generation: int) -> None:
-        """排他ロックと単一推論スレッド上で安全にCPU退避を実行する。"""
-        if self._closing or generation != self._idle_generation or self._lock.locked():
-            self._maintenance_task = None
-            self._maintenance_kind = None
-            return
-        await self._lock.acquire()
-        try:
-            if self._closing or generation != self._idle_generation:
-                return
-            offload = asyncio.get_running_loop().run_in_executor(
-                self._executor, self._engine.offload_to_cpu
-            )
-            cleanup = asyncio.gather(offload, return_exceptions=True)
-            with CancelScope(shield=True):
-                while not cleanup.done():
-                    try:
-                        await asyncio.shield(cleanup)
-                    except asyncio.CancelledError:
-                        continue
+            future = asyncio.get_running_loop().run_in_executor(self._executor, action)
+            await _await_shielded(asyncio.gather(future, return_exceptions=True))
             # 完了した Future の例外はログへ記録し、イベントループを落とさない。
-            if not offload.cancelled():
-                exc = offload.exception()
+            if not future.cancelled():
+                exc = future.exception()
                 if exc is not None:
                     LOGGER.warning(
-                        "Translator idle CPU offload failed.",
+                        failure_msg,
                         exc_info=(type(exc), exc, exc.__traceback__),
                     )
         finally:
             self._lock.release()
             self._maintenance_task = None
             self._maintenance_kind = None
+            if kind == "prewarm":
+                self._arm_idle_timer()
 
     async def aclose(self) -> None:
         """アイドルタイマー停止と進行中セッション・保守処理の完了回収を終えてから専用スレッドを閉じる。"""
@@ -316,22 +295,10 @@ class TranslatorWorker:
         try:
             task = self._maintenance_task
             if task is not None and not task.done():
-                wait_task = asyncio.gather(task, return_exceptions=True)
-                with CancelScope(shield=True):
-                    while not wait_task.done():
-                        try:
-                            await asyncio.shield(wait_task)
-                        except asyncio.CancelledError:
-                            continue
+                await _await_shielded(asyncio.gather(task, return_exceptions=True))
             # 進行中セッションの解放（worker.close）が executor を使い切るまで排他ロックで待つ。
-            acquired = False
-            with CancelScope(shield=True):
-                while not acquired:
-                    try:
-                        await asyncio.shield(self._lock.acquire())
-                        acquired = True
-                    except asyncio.CancelledError:
-                        continue
+            acquire_task = asyncio.create_task(self._lock.acquire())
+            await _await_shielded(acquire_task)
             self._lock.release()
         finally:
             self._executor.shutdown(wait=True)
@@ -342,22 +309,3 @@ class TranslatorWorker:
         self._idle_generation += 1
         self._cancel_idle_timer()
         self._executor.shutdown(wait=True)
-
-
-class InputBuffer:
-    """受信済み未処理PCMの長さと遅延状態をイベントループ上で管理する。"""
-
-    def __init__(self) -> None:
-        self.pending_bytes = 0
-        self.late = False
-
-    def update_late(self) -> bool | None:
-        """未処理入力秒数のヒステリシスを評価し、遷移時だけ値を返す。"""
-        seconds = self.pending_bytes / BYTES_PER_SECOND
-        if not self.late and seconds > LATE_ENTER_SECONDS:
-            self.late = True
-            return True
-        if self.late and seconds < LATE_EXIT_SECONDS:
-            self.late = False
-            return False
-        return None

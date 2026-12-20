@@ -12,9 +12,9 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `livoice_engine.py` から量子化・話者見本抽出・GPU/CPU退避ライフサイクルを責務別モジュールへ分離し、分割後の各モジュールがコード行数300行以内・主要関数が60コード行以内（ネスト4段未満・引数過多なし）となる。
-- [ ] `worker.py` の `CancelScope(shield=True)` 待機重複と prewarm/offload 予約・実行の重複を解消し、`InputBuffer` および `app.py` 内の WebSocket ストリーム・イベント送出処理と合わせて責務別に整理する。
-- [ ] 変更対象ファイルに対し `ruff check`・`ruff format --check`・`ty check` と `pytest sincromisor-server/speech-translator/tests` がすべて通過する。
+- [x] `livoice_engine.py` から量子化・話者見本抽出・GPU/CPU退避ライフサイクルを責務別モジュールへ分離し、分割後の各モジュールがコード行数300行以内・主要関数が60コード行以内（ネスト4段未満・引数過多なし）となる。
+- [x] `worker.py` の `CancelScope(shield=True)` 待機重複と prewarm/offload 予約・実行の重複を解消し、`InputBuffer` および `app.py` 内の WebSocket ストリーム・イベント送出処理と合わせて責務別に整理する。
+- [x] 変更対象ファイルに対し `ruff check`・`ruff format --check`・`ty check` と `pytest sincromisor-server/speech-translator/tests` がすべて通過する。
 
 ## 設計判断
 
@@ -33,10 +33,11 @@
 
 ## テスト
 
-- `uv run --group dev ruff check sincromisor-server/speech-translator`
-- `uv run --group dev ruff format --check sincromisor-server/speech-translator`
-- `uv run --group dev --group speech-translator ty check sincromisor-server/speech-translator`（利用可能なグループ構成に合わせる）
-- `uv run --group dev pytest sincromisor-server/speech-translator/tests`
+- `uv run --group dev ruff check sincromisor-server/speech-translator/src sincromisor-server/speech-translator/tests`: PASS
+- `uv run --group dev ruff format --check sincromisor-server/speech-translator/src sincromisor-server/speech-translator/tests`: PASS（15 files）
+- `uv run --group dev ty check sincromisor-server/speech-translator/src sincromisor-server/speech-translator/tests`: PASS
+- `uv run --group dev pytest sincromisor-server/speech-translator/tests`: PASS（79 passed, 1 skipped — 実モデル CUDA 結合テストはモデル未指定のためスキップ）
+- コメント点検: PASS（新設・変更モジュールの docstring と状態遷移・所有権コメントを `source-comments.md` に沿って整備）
 
 ## ドキュメント同期の要否
 
