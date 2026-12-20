@@ -76,11 +76,12 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 		);
 		const names = [
 			"victoria-logs",
-			"consul-agent-logs",
+			"consul-logs-registrar",
 			"sincro-consul-server",
+			"consul-agent",
 			"vector",
 			"log-router",
-			"consul-agent-logging",
+			"consul-logging-registrar",
 		];
 		const services = Object.fromEntries(
 			names.map((name) => [name, cfg.services[name]]),
@@ -133,7 +134,7 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 			const output = compose(
 				"exec",
 				"-T",
-				"consul-agent-logging",
+				"consul-agent",
 				"wget",
 				"-T",
 				"5",

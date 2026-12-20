@@ -33,7 +33,7 @@ test("frontendはログ収集を同梱し、full・backendはモデル初期化�
 		if (profile === "frontend") {
 			assert.deepEqual(Object.keys(services).sort(), [
 				"consul-agent",
-				"consul-agent-logging",
+				"consul-logging-registrar",
 				"log-observer",
 				"log-router",
 				"sincro-frontend",

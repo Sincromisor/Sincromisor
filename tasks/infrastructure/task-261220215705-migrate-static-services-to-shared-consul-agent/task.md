@@ -8,20 +8,21 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `compose/agent-server.yml` から `consul-agent-chat` と `consul-agent-chat-data` を削除し、`chat` プロファイル専用のワンショット登録コンテナ `consul-chat-registrar` で `AgentServer`・`LlamaServer` を共有 `consul-agent` へ登録すること
-- [ ] `compose/logging.yml` から `consul-agent-logs` と `consul-agent-logs-data` を削除し、`full` / `logs` プロファイル専用のワンショット登録コンテナ `consul-logs-registrar` で `SincroLogs` を共有 `consul-agent` へ登録すること（業務サービスが `victoria-logs` や `consul-logs-registrar` に依存しない契約を維持すること）
-- [ ] `compose/log-collector.yml` から `consul-agent-logging` と `consul-agent-logging-data` を削除し、収集プロファイル用のワンショット登録コンテナ `consul-logging-registrar` で `SincroLogCollector`・`SincroLogObserver`・`SincroLogRouter` を共有 `consul-agent` へ登録すること
-- [ ] `configs/log-router.Caddyfile` の DNS リゾルバを `consul-agent:8600` へ変更すること
-- [ ] `compose/distributed.yml` から `consul-agent-chat`, `consul-agent-logs`, `consul-agent-logging` を削除し、`consul-logs-registrar` の `SINCRO_LOG_PUBLIC_HOST` を管理IPv4へ上書きすること（Consul関連の公開ポートが `8300`, `8301`, `8311` のみになること）
-- [ ] 登録された各サービスは対象コンテナ停止中も `critical` として保持され、再起動で `passing` へ戻り、`consul-agent` の `--force-recreate` 後も永続ボリュームから登録が維持されること
-- [ ] 関連テスト（`consul-compose.test.mjs`, `llama-compose.test.mjs`, `nemo-compose.test.mjs`, `logging-foundation.test.mjs`, `log-collector.test.mjs`, `log-multihost.test.mjs`, `log-diagnostics.test.mjs`）を更新し、実コンテナ統合テストを含めて通過すること
+- [x] `compose/agent-server.yml` から `consul-agent-chat` と `consul-agent-chat-data` を削除し、`chat` プロファイル専用の軽量登録コンテナ `consul-chat-registrar` で `AgentServer`・`LlamaServer` を共有 `consul-agent` へ登録すること
+- [x] `compose/logging.yml` から `consul-agent-logs` と `consul-agent-logs-data` を削除し、`full` / `logs` プロファイル専用の軽量登録コンテナ `consul-logs-registrar` で `SincroLogs` を共有 `consul-agent` へ登録すること（業務サービスが `victoria-logs` や `consul-logs-registrar` に依存しない契約を維持すること）
+- [x] `compose/log-collector.yml` から `consul-agent-logging` と `consul-agent-logging-data` を削除し、収集プロファイル用の軽量登録コンテナ `consul-logging-registrar` で `SincroLogCollector`・`SincroLogObserver`・`SincroLogRouter` を共有 `consul-agent` へ登録すること
+- [x] `configs/log-router.Caddyfile` の DNS リゾルバを `consul-agent:8600` へ変更すること
+- [x] `compose/distributed.yml` から `consul-agent-chat`, `consul-agent-logs`, `consul-agent-logging` を削除し、`consul-logs-registrar` の `SINCRO_LOG_PUBLIC_HOST` を管理IPv4へ上書きすること（Consul関連の公開ポートが `8300`, `8301`, `8311` のみになること）
+- [x] 登録された各サービスは対象コンテナ停止中も `critical` として保持され、再起動で `passing` へ戻り、`consul-agent` の `--force-recreate` 後も永続ボリュームから登録が維持されること
+- [x] 関連テスト（`consul-compose.test.mjs`, `llama-compose.test.mjs`, `nemo-compose.test.mjs`, `logging-foundation.test.mjs`, `log-collector.test.mjs`, `log-multihost.test.mjs`, `log-diagnostics.test.mjs`）を更新し、実コンテナ統合テストを含めて通過すること
 
 ## 設計判断
 
-- ワンショット登録コンテナには `consul-agent` と同一イメージ `hashicorp/consul:2.1.0` を用い、追加イメージ取得・常駐プロセス・コンテナ間共有ボリュームを増やさない。
-- `CONSUL_HTTP_ADDR=http://consul-agent:8500` に対して `consul services register` で登録する。`deregister_critical_service_after` を付けないことで停止中も `critical` として保持する既存監視仕様を維持する。
+- 登録コンテナには `consul-agent` と同一イメージ `hashicorp/consul:2.1.0` を用い、追加イメージ取得・Gossipノード・永続ボリューム・公開ポートを増やさない。
+- `docker compose up -d --wait` では `restart: "no"` の単独終了（`exited (0)`）が失敗扱いになることを実機確認で検出したため、各登録コンテナは `restart: unless-stopped` の軽量シェルループ（初回登録完了で `/tmp/registered` を作成して `healthy` 化し、以後60秒ごとに再登録、`TERM`/`INT` で即終了）とした。これにより `--wait` との両立とボリューム消失後の自動再登録を兼ね備える。
+- `CONSUL_HTTP_ADDR=http://consul-agent:8500` に対して `consul services register` で登録し、`deregister_critical_service_after` や終了時 `deregister` を行わないことで停止中も `critical` として保持する既存監視仕様を維持する。
 - `AgentServer` / `LlamaServer` のサービス定義原本は既存の `Docker/agent-server/consul-service.json` と `Docker/agent-server/consul-llama-service.json` を再利用する。
-- 不要になった `Docker/logging/start-consul.sh`・`Docker/logging/start-collector-consul.sh` は登録用スクリプト（`register-logs.sh` / `register-collector.sh` 等）へ整理し、旧ファイルを残さない。
+- 不要になった `Docker/logging/start-consul.sh`・`Docker/logging/start-collector-consul.sh` は登録用スクリプト（`Docker/logging/register-logs.sh` / `Docker/logging/register-collector.sh` / `Docker/consul/register-files.sh`）へ整理し、旧ファイルを削除する。
 
 ## スコープ境界
 
@@ -40,8 +41,9 @@
 
 ## テスト
 
-- `node --test scripts/tests/consul-compose.test.mjs scripts/tests/llama-compose.test.mjs scripts/tests/nemo-compose.test.mjs`
-- `node --test scripts/tests/logging-foundation.test.mjs scripts/tests/log-collector.test.mjs scripts/tests/log-multihost.test.mjs scripts/tests/log-diagnostics.test.mjs`
+- `node --test scripts/tests/consul-compose.test.mjs scripts/tests/llama-compose.test.mjs scripts/tests/nemo-compose.test.mjs scripts/tests/recognizer-layout-compose.test.mjs`（14件 PASS）
+- `node --test scripts/tests/logging-foundation.test.mjs`（1件 PASS、`consul-agent` 再作成後の登録維持・DNS更新を含む）
+- `node --test --test-concurrency=1 scripts/tests/log-collector.test.mjs scripts/tests/log-multihost.test.mjs scripts/tests/log-diagnostics.test.mjs`（3件 PASS、ホストバイナリ専用1件 SKIP）
 
 ## ドキュメント同期の要否
 

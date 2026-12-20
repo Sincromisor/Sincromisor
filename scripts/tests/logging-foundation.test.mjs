@@ -52,19 +52,21 @@ test("中央の設定・検索・永続化とConsulの停止・復旧・DNS更�
 		["127.0.0.1", "192.0.2.10"],
 	);
 	assert.equal(
-		distributed.services["consul-agent-logs"].environment
+		distributed.services["consul-logs-registrar"].environment
 			.SINCRO_LOG_PUBLIC_HOST,
 		"192.0.2.10",
 	);
+	const centralOnly = ["victoria-logs", "consul-logs-registrar"];
 	const central = [
 		"victoria-logs",
-		"consul-agent-logs",
+		"consul-logs-registrar",
+		"consul-agent",
 		"sincro-consul-server",
 	];
 	for (const [name, service] of Object.entries(standard.services)) {
-		if (!central.includes(name)) {
+		if (!centralOnly.includes(name)) {
 			for (const dependency of Object.keys(service.depends_on ?? {}))
-				assert.ok(!central.slice(0, 2).includes(dependency));
+				assert.ok(!centralOnly.includes(dependency));
 		}
 	}
 	assert.equal(
@@ -100,7 +102,7 @@ test("中央の設定・検索・永続化とConsulの停止・復旧・DNS更�
 	const compose = (...args) =>
 		docker("compose", "-p", project, "-f", file, ...args);
 	const agent = (...args) =>
-		compose("exec", "-T", "consul-agent-logs", ...args);
+		compose("exec", "-T", "consul-agent", ...args);
 	const api = (path) =>
 		JSON.parse(agent("wget", "-qO-", `http://127.0.0.1:8500/v1/${path}`));
 	const wait = async (predicate) => {
@@ -186,7 +188,7 @@ test("中央の設定・検索・永続化とConsulの停止・復旧・DNS更�
 			"--no-deps",
 			"--force-recreate",
 			"--wait",
-			"consul-agent-logs",
+			"consul-agent",
 		);
 		await check("passing");
 		assert.match(query(), /日本語の保存確認/);

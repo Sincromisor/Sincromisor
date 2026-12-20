@@ -38,11 +38,12 @@ function collector(dir, suffix) {
 	);
 	const names = [
 		"sincro-consul-server",
-		"consul-agent-logs",
+		"consul-agent",
+		"consul-logs-registrar",
 		"vector",
 		"log-observer",
 		"log-router",
-		"consul-agent-logging",
+		"consul-logging-registrar",
 	];
 	if (suffix === "a") names.push("victoria-logs");
 	const services = Object.fromEntries(
@@ -87,7 +88,7 @@ test("独立した2収集元の識別と中央保存先の共有", {
 		const output = first.compose(
 			"exec",
 			"-T",
-			"consul-agent-logs",
+			"consul-agent",
 			"wget",
 			"-T",
 			"5",

@@ -42,12 +42,13 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 		);
 	const names = [
 		"victoria-logs",
-		"consul-agent-logs",
+		"consul-logs-registrar",
 		"sincro-consul-server",
+		"consul-agent",
 		"vector",
 		"log-observer",
 		"log-router",
-		"consul-agent-logging",
+		"consul-logging-registrar",
 	];
 	const services = Object.fromEntries(
 		names.map((name) => [name, cfg.services[name]]),
@@ -85,7 +86,7 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 	const compose = (...args) =>
 		docker("compose", "-p", project, "-f", file, ...args);
 	const agent = (...args) =>
-		compose("exec", "-T", "consul-agent-logging", ...args);
+		compose("exec", "-T", "consul-agent", ...args);
 	const http = (url) => agent("wget", "-T", "5", "-qO-", url);
 	const api = (path) => JSON.parse(http(`http://127.0.0.1:8500/v1/${path}`));
 	const wait = async (predicate) => {
@@ -193,10 +194,11 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 			() => http("http://log-router:8080/select/logsql/query"),
 			/404/,
 		);
+		compose("stop", "consul-logs-registrar");
 		compose(
 			"exec",
 			"-T",
-			"consul-agent-logs",
+			"consul-agent",
 			"consul",
 			"services",
 			"deregister",
@@ -204,12 +206,12 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 		);
 		await wait(unavailable);
 		emit("未登録中の保持");
-		compose("exec", "-T", "consul-agent-logs", "consul", "reload");
+		compose("start", "consul-logs-registrar");
 		await wait(() => rows().some((r) => r._msg === "未登録中の保持"));
-		compose("stop", "consul-agent-logging");
+		compose("stop", "consul-agent");
 		await wait(unavailable);
 		emit("Consul停止中の保持");
-		compose("start", "consul-agent-logging");
+		compose("start", "consul-agent");
 		await wait(() => rows().some((r) => r._msg === "Consul停止中の保持"));
 		docker(
 			"run",
@@ -333,7 +335,7 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 				"35",
 				"vector",
 				"log-router",
-				"consul-agent-logging",
+				"consul-agent",
 			),
 		);
 		throw error;

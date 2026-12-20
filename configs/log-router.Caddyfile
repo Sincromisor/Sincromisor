@@ -11,7 +11,7 @@
             dynamic a {
                 name SincroLogs.service.consul
                 port 9428
-                resolvers consul-agent-logging:8600
+                resolvers consul-agent:8600
                 versions ipv4
                 refresh 5s
             }

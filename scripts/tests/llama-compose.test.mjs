@@ -32,13 +32,22 @@ test("llama-serverはchat専用でCUDA 13チャネルイメージと読み取り
 		}
 		assert.equal(llama.image, "ghcr.io/ggml-org/llama.cpp:server-cuda13");
 		assert(!llama.image.includes("@sha256:"));
-		for (const name of ["llama-server", "agent-server", "consul-agent-chat"])
+		for (const name of [
+			"llama-server",
+			"agent-server",
+			"consul-agent",
+			"consul-chat-registrar",
+		])
 			assert.equal(services[name].restart, "unless-stopped");
 		assert.equal(
-			services["agent-server"].depends_on["consul-agent-chat"].condition,
+			services["agent-server"].depends_on["consul-agent"].condition,
 			"service_healthy",
 		);
-		const registration = services["consul-agent-chat"].volumes.find(
+		assert.equal(
+			services["agent-server"].depends_on["consul-chat-registrar"].condition,
+			"service_healthy",
+		);
+		const registration = services["consul-chat-registrar"].volumes.find(
 			(volume) => volume.target === "/consul/config/llama-server.json",
 		);
 		assert.equal(registration.read_only, true);

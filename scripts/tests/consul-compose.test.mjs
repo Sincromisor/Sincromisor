@@ -90,8 +90,6 @@ test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管�
 	for (const [name, port] of [
 		["sincro-consul-server", 8301],
 		["consul-agent", 8311],
-		["consul-agent-logging", 8320],
-		["consul-agent-logs", 8321],
 	]) {
 		for (const protocol of ["tcp", "udp"])
 			expected.push(`${name} ${managementHost}:${port}:${port}/${protocol}`);
@@ -103,7 +101,7 @@ test("管理用ポートをループバックに限定し、分散rtcにはロ�
 	const rtc = config("rtc", ["distributed", "management"]);
 	assert.deepEqual(Object.keys(rtc).sort(), [
 		"consul-agent",
-		"consul-agent-logging",
+		"consul-logging-registrar",
 		"log-observer",
 		"log-router",
 		"sincro-rtc",
@@ -118,8 +116,6 @@ test("管理用ポートをループバックに限定し、分散rtcにはロ�
 		[
 			`consul-agent ${managementHost}:8311:8311/tcp`,
 			`consul-agent ${managementHost}:8311:8311/udp`,
-			`consul-agent-logging ${managementHost}:8320:8320/tcp`,
-			`consul-agent-logging ${managementHost}:8320:8320/udp`,
 			"sincro-rtc *:3479:3479/udp",
 			"sincro-rtc 127.0.0.1:8001:8001/tcp",
 			`sincro-rtc ${managementHost}:8001:8001/tcp`,
