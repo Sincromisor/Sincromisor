@@ -20,6 +20,7 @@ from speech_recognizer_nemo.confirmed_recognition import (
 )
 from speech_recognizer_nemo.nemo_decoder import (
     apply_decoder_precision,
+    quantize_encoder_int8_layerwise,
     require_cuda_bf16,
     validate_precision,
 )
@@ -90,8 +91,140 @@ class _HybridDummyModel:
 def test_validate_precision_accepts_and_rejects() -> None:
     assert validate_precision("bf16") == "bf16"
     assert validate_precision("fp32") == "fp32"
+    assert validate_precision("int8") == "int8"
     with pytest.raises(ValueError, match="Unsupported recognizer precision"):
         validate_precision("fp16")
+
+
+def test_quantize_encoder_int8_layerwise_moves_each_layer_before_quantizing() -> None:
+    events: list[str] = []
+
+    class _FakeLinear:
+        pass
+
+    class _FakeLayer:
+        def __init__(self, name: str, submods: list[object]) -> None:
+            self.name = name
+            self.submods = submods
+
+        def to(self, **kwargs: object) -> Self:
+            events.append(f"to:{self.name}:{kwargs['device']}:{kwargs['dtype']}")
+            return self
+
+    class _FakeEncoder:
+        def __init__(self) -> None:
+            self.pre_encode = _FakeLayer("pre_encode", [_FakeLinear()])
+            self.layers = [
+                _FakeLayer("layer0", [_FakeLinear(), object()]),
+                _FakeLayer("layer1", [_FakeLinear(), _FakeLinear()]),
+            ]
+
+        def named_children(self):
+            return [("pre_encode", self.pre_encode), ("layers", self.layers)]
+
+    def fake_quantize(mod: object, _cfg: object, *, filter_fn) -> None:
+        assert isinstance(mod, _FakeLayer)
+        matched = sum(1 for sub in mod.submods if filter_fn(sub, "linear"))
+        events.append(f"quantize:{mod.name}:{matched}")
+
+    count = quantize_encoder_int8_layerwise(
+        _FakeEncoder(),
+        device=torch.device("cuda:0"),
+        linear_type=_FakeLinear,
+        quantize_fn=fake_quantize,
+        config=object(),
+    )
+    assert count == 4
+    assert events == [
+        "to:pre_encode:cuda:0:torch.bfloat16",
+        "quantize:pre_encode:1",
+        "to:layer0:cuda:0:torch.bfloat16",
+        "quantize:layer0:1",
+        "to:layer1:cuda:0:torch.bfloat16",
+        "quantize:layer1:2",
+    ]
+
+
+def test_quantize_encoder_int8_requires_torchao_without_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def missing_torchao(name: str):
+        raise ModuleNotFoundError(name)
+
+    monkeypatch.setattr(
+        "speech_recognizer_nemo.nemo_decoder.importlib.import_module",
+        missing_torchao,
+    )
+    with pytest.raises(RuntimeError, match="requires torchao"):
+        quantize_encoder_int8_layerwise(object(), device=torch.device("cuda:0"))
+
+
+def test_apply_decoder_precision_int8_and_already_quantized_restore(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = _HybridDummyModel()
+    quant_mock = Mock(return_value=10)
+    empty_cache = Mock()
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(
+        torch.cuda, "is_bf16_supported", lambda including_emulation=False: True
+    )
+    monkeypatch.setattr(torch.cuda, "empty_cache", empty_cache)
+    monkeypatch.setattr(
+        "speech_recognizer_nemo.nemo_decoder.quantize_encoder_int8_layerwise",
+        quant_mock,
+    )
+
+    cuda_dev = torch.device("cuda:0")
+    apply_decoder_precision(
+        model,  # ty: ignore[invalid-argument-type]  # reason: 擬似モデルで層単位量子化経路を確認する。
+        "int8",
+        device=cuda_dev,
+        offload_ctc=True,
+    )
+    quant_mock.assert_called_once_with(model.encoder, device=cuda_dev)
+    assert model.preprocessor.calls == [{"device": cuda_dev, "dtype": torch.float32}]
+    assert model.decoder.calls == [{"device": cuda_dev, "dtype": torch.bfloat16}]
+    assert model.joint.calls == [{"device": cuda_dev, "dtype": torch.bfloat16}]
+    assert model.ctc_decoder.calls == [{"device": torch.device("cpu")}]
+
+    # 退避からの復帰時（already_quantized=True）は再量子化せずデバイス移動だけ行う
+    quant_mock.reset_mock()
+    apply_decoder_precision(
+        model,  # ty: ignore[invalid-argument-type]  # reason: 擬似モデルで復帰時の再量子化回避を確認する。
+        "int8",
+        device=cuda_dev,
+        offload_ctc=True,
+        clear_cache=False,
+        already_quantized=True,
+    )
+    quant_mock.assert_not_called()
+    assert model.encoder.calls == [{"device": cuda_dev}]
+
+
+def test_quantize_encoder_int8_rejects_zero_matched_layers() -> None:
+    class _EmptyEncoder:
+        def named_children(self):
+            return []
+
+        def to(self, **_kwargs: object) -> Self:
+            return self
+
+    def fake_quantize(_mod: object, _cfg: object, *, filter_fn) -> None:
+        assert filter_fn(object(), "non_linear") is False
+
+    with pytest.raises(RuntimeError, match="matched zero linear layers"):
+        quantize_encoder_int8_layerwise(
+            _EmptyEncoder(),
+            device=torch.device("cuda:0"),
+            quantize_fn=fake_quantize,
+            config=object(),
+        )
+
+
+def test_reazonspeech_rejects_int8_precision() -> None:
+    with pytest.raises(ValueError, match="does not support precision 'int8'"):
+        SpeechRecognizerNemo(precision="int8")
 
 
 def test_require_cuda_bf16_rejects_without_cuda_or_native_bf16(

@@ -46,7 +46,7 @@ class ParakeetDecoder(NemoDecoder):
         validated_precision = validate_precision(precision)
         if not torch.cuda.is_available():
             raise RuntimeError("Parakeet requires a CUDA device")
-        if validated_precision == "bf16":
+        if validated_precision in ("bf16", "int8"):
             require_cuda_bf16()
         # FP32の重みを直接GPUへ展開すると一時的に約2倍のVRAMを消費するため、
         # まずCPUへ復元してから必要層だけを要求精度でCUDAへ移す。

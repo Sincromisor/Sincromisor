@@ -1,9 +1,10 @@
 """GPU認識器が要求内で使う符号化結果、推論精度、一時的なビーム探索の設定を管理する。"""
 
 import gc
+import importlib
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from traceback import clear_frames
 
@@ -34,13 +35,16 @@ def validate_precision(precision: str) -> RecognizerPrecision:
         return "bf16"
     if precision == "fp32":
         return "fp32"
+    if precision == "int8":
+        return "int8"
     raise ValueError(
-        f"Unsupported recognizer precision: {precision!r}. Expected 'bf16' or 'fp32'."
+        f"Unsupported recognizer precision: {precision!r}. "
+        "Expected 'bf16', 'fp32', or 'int8'."
     )
 
 
 def require_cuda_bf16() -> None:
-    """BF16推論に必要なCUDA環境とネイティブBF16対応を検証する。
+    """BF16/INT8推論に必要なCUDA環境とネイティブBF16対応を検証する。
 
     Raises:
         RuntimeError: CUDAが利用できない、またはGPUがネイティブBF16非対応の場合。
@@ -49,9 +53,86 @@ def require_cuda_bf16() -> None:
         including_emulation=False
     ):
         raise RuntimeError(
-            "Recognizer precision 'bf16' requires CUDA with native bfloat16 support. "
+            "Recognizer precision 'bf16'/'int8' requires CUDA with native bfloat16 support. "
             "Set SINCRO_RECOGNIZER_PRECISION=fp32 to use FP32 explicitly."
         )
+
+
+def _load_torchao_int8() -> tuple[object, Callable[..., object]]:
+    """torchao の INT8 weight-only 量子化設定と関数を遅延読み込みする。
+
+    `torchao` が欠如している場合は `bf16` へ暗黙フォールバックせず失敗させる。
+    """
+    try:
+        quant_mod = importlib.import_module("torchao.quantization")
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            "Recognizer precision 'int8' requires torchao. "
+            "Install the speech-recognizer-nemo dependency group or use 'bf16'."
+        ) from exc
+    config_cls = getattr(quant_mod, "Int8WeightOnlyConfig", None)
+    quantize_fn = getattr(quant_mod, "quantize_", None)
+    if config_cls is None or quantize_fn is None:
+        raise RuntimeError("torchao.quantization.Int8WeightOnlyConfig is unavailable")
+    if not callable(config_cls) or not callable(quantize_fn):
+        raise TypeError("torchao.quantization symbols must be callable")
+    return config_cls(), quantize_fn
+
+
+def quantize_encoder_int8_layerwise(
+    encoder: object,
+    *,
+    device: torch.device,
+    linear_type: type = torch.nn.Linear,
+    quantize_fn: Callable[..., object] | None = None,
+    config: object | None = None,
+) -> int:
+    """Conformer Encoder を層単位で GPU へ移しつつ線形層を INT8 weight-only 量子化する。
+
+    Encoder 全体を BF16 のまま一度に GPU へ展開すると起動時の予約 VRAM が膨らむため、
+    `layers` 配下などの各サブモジュールを 1 つずつ CUDA へ移してから即時 INT8 化する。
+    """
+    if config is None or quantize_fn is None:
+        loaded_cfg, loaded_fn = _load_torchao_int8()
+        if config is None:
+            config = loaded_cfg
+        if quantize_fn is None:
+            quantize_fn = loaded_fn
+
+    quantized = 0
+
+    def _quantize_module(mod: object) -> None:
+        nonlocal quantized
+        move = getattr(mod, "to", None)
+        if callable(move):
+            move(device=device, dtype=torch.bfloat16)
+
+        def filter_fn(submod: object, _fqn: str) -> bool:
+            nonlocal quantized
+            if not isinstance(submod, linear_type):
+                return False
+            quantized += 1
+            return True
+
+        quantize_fn(mod, config, filter_fn=filter_fn)
+
+    named_children = getattr(encoder, "named_children", None)
+    children = list(named_children()) if callable(named_children) else []
+    if children:
+        for name, child in children:
+            if name == "layers" and hasattr(child, "__iter__"):
+                for layer in child:
+                    _quantize_module(layer)
+            else:
+                _quantize_module(child)
+    else:
+        _quantize_module(encoder)
+
+    if quantized == 0:
+        raise RuntimeError(
+            "Recognizer precision 'int8' matched zero linear layers in encoder."
+        )
+    return quantized
 
 
 def apply_decoder_precision(
@@ -61,23 +142,26 @@ def apply_decoder_precision(
     device: torch.device,
     offload_ctc: bool = False,
     clear_cache: bool = True,
+    already_quantized: bool = False,
 ) -> None:
     """NeMoモデルを必要な精度とデバイスへ配置し、初期化時の余剰キャッシュを回収する。
 
     特徴量前処理（`preprocessor`）はFP32のまま維持し、`encoder`・`decoder`・`joint`の
-    重みだけを要求精度へ変換する。`offload_ctc=True`では未使用のCTC系サブモジュールを
-    CPUに留めてVRAM消費を抑える。
+    重みだけを要求精度へ変換する。`int8`時は Conformer `encoder` の線形層を層単位で
+    GPU 転送しつつ `torchao` weight-only INT8 へ量子化し、アイドル退避からの復帰時
+    （`already_quantized=True`）は量子化済み `Int8Tensor` を再量子化せず CUDA へ戻す。
+    `offload_ctc=True`では未使用のCTC系サブモジュールをCPUに留めてVRAM消費を抑える。
     """
     validated = validate_precision(precision)
-    if validated == "bf16":
+    if validated in ("bf16", "int8"):
         if device.type != "cuda":
             raise RuntimeError(
-                "Recognizer precision 'bf16' requires a CUDA device. "
+                f"Recognizer precision {validated!r} requires a CUDA device. "
                 "Set SINCRO_RECOGNIZER_PRECISION=fp32 to run on CPU."
             )
         require_cuda_bf16()
 
-    target_dtype = torch.bfloat16 if validated == "bf16" else torch.float32
+    target_dtype = torch.bfloat16 if validated in ("bf16", "int8") else torch.float32
     children = list(model.named_children())
     if children:
         for name, child in children:
@@ -85,12 +169,23 @@ def apply_decoder_precision(
                 child.to(device=torch.device("cpu"))
             elif name == "preprocessor":
                 child.to(device=device, dtype=torch.float32)
+            elif name == "encoder" and validated == "int8":
+                if already_quantized:
+                    # 量子化済み Int8Tensor の型を維持したまま CUDA へ戻す。
+                    child.to(device=device)
+                else:
+                    quantize_encoder_int8_layerwise(child, device=device)
             elif name in _PRECISION_TARGET_MODULES:
                 child.to(device=device, dtype=target_dtype)
             else:
                 child.to(device=device)
     else:
-        model.to(device=device, dtype=target_dtype)
+        if validated == "int8" and not already_quantized:
+            quantize_encoder_int8_layerwise(model, device=device)
+        elif validated == "int8":
+            model.to(device=device)
+        else:
+            model.to(device=device, dtype=target_dtype)
 
     if clear_cache and device.type == "cuda" and torch.cuda.is_available():
         gc.collect()
@@ -159,6 +254,7 @@ class NemoDecoder(ABC):
                 device=self.cuda_device,
                 offload_ctc=self.offload_ctc,
                 clear_cache=False,
+                already_quantized=(self.precision == "int8"),
             )
             # 復号器がデバイス依存状態（CUDA Graph等）を保持していても復帰後に再構築する。
             default_decoding = getattr(self, "default_decoding_config", None)
@@ -228,8 +324,8 @@ class NemoDecoder(ABC):
         return next(self.model.parameters()).device
 
     def _autocast_context(self, device: torch.device) -> AbstractContextManager[object]:
-        """BF16指定かつCUDA実行時だけautocastを有効化する。"""
-        if self.precision == "bf16" and device.type == "cuda":
+        """BF16/INT8指定かつCUDA実行時だけBF16 autocastを有効化する。"""
+        if self.precision in ("bf16", "int8") and device.type == "cuda":
             return torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16)
         return nullcontext()
 

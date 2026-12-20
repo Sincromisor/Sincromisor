@@ -3268,6 +3268,7 @@ dependencies = [
     { name = "sudachidict-full" },
     { name = "sudachipy" },
     { name = "torch" },
+    { name = "torchao" },
     { name = "uvicorn" },
     { name = "websockets" },
 ]
@@ -3291,6 +3292,7 @@ requires-dist = [
     { name = "sudachidict-full", specifier = ">=20261015" },
     { name = "sudachipy", specifier = ">=0.7.0" },
     { name = "torch", specifier = ">=2.14.1" },
+    { name = "torchao", specifier = ">=0.18.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
     { name = "websockets", specifier = ">=17.4" },
 ]

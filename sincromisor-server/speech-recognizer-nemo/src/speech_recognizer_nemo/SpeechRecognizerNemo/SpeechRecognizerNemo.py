@@ -36,6 +36,11 @@ class SpeechRecognizerNemo(NemoDecoder):
         暗黙にFP32へ戻さない。
         """
         validated_precision = validate_precision(precision)
+        if validated_precision == "int8":
+            raise ValueError(
+                "ReazonSpeech ('nemo') does not support precision 'int8'. "
+                "Use 'bf16' or 'fp32'."
+            )
         if validated_precision == "bf16":
             require_cuda_bf16()
         device = (

@@ -178,6 +178,44 @@ def test_nemo_decoder_restore_failure_rolls_back_to_cpu() -> None:
         assert model.joint.device == torch.device("cuda:0")
 
 
+def test_nemo_decoder_int8_offload_oom_and_retry_never_requantizes() -> None:
+    model = _FakeModel()
+    decoder = _DummyDecoder(model)
+    decoder.precision = "int8"
+
+    with (
+        patch("torch.cuda.is_available", return_value=True),
+        patch("torch.cuda.is_bf16_supported", return_value=True),
+        patch("torch.cuda.empty_cache"),
+        patch(
+            "speech_recognizer_nemo.nemo_decoder.quantize_encoder_int8_layerwise"
+        ) as quantize_mock,
+    ):
+        assert decoder.offload_to_cpu() is True
+        assert decoder.is_offloaded_to_cpu is True
+
+        def fail_joint_cuda(*, device=None, dtype=None):
+            if device is not None and device.type == "cuda":
+                raise RuntimeError("CUDA OOM")
+            return _RecordingSubmodule.to(model.joint, device=device, dtype=dtype)
+
+        model.joint.to = fail_joint_cuda  # ty: ignore[invalid-assignment]  # reason: INT8復帰途中OOMの再現用。
+        with pytest.raises(RuntimeError, match="CUDA OOM"):
+            decoder.ensure_on_cuda()
+        assert decoder.is_offloaded_to_cpu is True
+        quantize_mock.assert_not_called()
+
+        model.joint.to = lambda *, device=None, dtype=None: _RecordingSubmodule.to(  # ty: ignore[invalid-assignment]  # reason: 再試行の正常復帰を検証するため元へ戻す。
+            model.joint, device=device, dtype=dtype
+        )
+        assert decoder.ensure_on_cuda() is True
+        assert decoder.is_offloaded_to_cpu is False
+        assert model.encoder.device == torch.device("cuda:0")
+        assert model.joint.device == torch.device("cuda:0")
+        assert model.ctc_decoder.device == torch.device("cpu")
+        quantize_mock.assert_not_called()
+
+
 def test_nemo_decoder_partial_offload_failure_still_recovers_on_next_restore() -> None:
     model = _FakeModel()
     decoder = _DummyDecoder(model)

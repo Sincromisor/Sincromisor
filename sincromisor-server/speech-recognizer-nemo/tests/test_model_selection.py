@@ -94,10 +94,25 @@ def test_unknown_model(monkeypatch: pytest.MonkeyPatch) -> None:
         arguments(monkeypatch)
 
 
-@pytest.mark.parametrize("precision", ["", "fp16", "int8", "BF16"])
+@pytest.mark.parametrize("precision", ["", "fp16", "int4", "BF16", "INT8"])
 def test_unknown_precision(monkeypatch: pytest.MonkeyPatch, precision: str) -> None:
     monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", precision)
     with pytest.raises(ValidationError, match="bf16"):
+        arguments(monkeypatch)
+
+
+def test_int8_precision_allowed_for_parakeet_and_rejected_for_nemo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", "parakeet")
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", "int8")
+    args = arguments(monkeypatch)
+    assert args.model == "parakeet"
+    assert args.precision == "int8"
+
+    monkeypatch.setenv("SINCRO_RECOGNIZER_MODEL", "nemo")
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PRECISION", "int8")
+    with pytest.raises(ValidationError, match="parakeet"):
         arguments(monkeypatch)
 
 

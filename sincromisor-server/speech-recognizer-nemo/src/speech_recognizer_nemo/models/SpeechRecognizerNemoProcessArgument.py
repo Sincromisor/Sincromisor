@@ -1,13 +1,13 @@
 """GPU認識サービスのコマンド引数と環境変数を起動設定に変換する。"""
 
 from argparse import ArgumentParser
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from sincro_config import SincromisorArgumentParser
 
 # GPU認識サービス全体で共有する推論精度・暫定処理モードの正本型。
-type RecognizerPrecision = Literal["bf16", "fp32"]
+type RecognizerPrecision = Literal["bf16", "fp32", "int8"]
 type RecognizerPartialMode = Literal["throttled", "cpu", "gpu"]
 
 
@@ -42,6 +42,16 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             return int(value)
         raise ValueError("idle_offload_seconds must be a non-negative integer")
 
+    @model_validator(mode="after")
+    def _validate_model_precision_compat(self) -> Self:
+        """Parakeet 専用の int8 量子化が ReazonSpeech（nemo）へ誤指定されるのを起動前に防ぐ。"""
+        if self.model == "nemo" and self.precision == "int8":
+            raise ValueError(
+                "precision 'int8' is only supported for model 'parakeet'. "
+                "Use 'bf16' or 'fp32' for model 'nemo'."
+            )
+        return self
+
     port: int
     public_bind_host: str
     public_bind_port: int
@@ -72,7 +82,7 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             cmd_name="--precision",
             env_name="SINCRO_RECOGNIZER_PRECISION",
             default="bf16",
-            help="GPU推論精度（bf16 / fp32）",
+            help="GPU推論精度（bf16 / fp32 / int8、int8はparakeet専用）",
         )
 
         cls.add_argument(

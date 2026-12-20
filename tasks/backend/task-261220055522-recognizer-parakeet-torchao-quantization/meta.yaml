@@ -1,0 +1,14 @@
+id: task-261220055522-recognizer-parakeet-torchao-quantization
+title: Parakeetのtorchao重み量子化を比較評価し省VRAM精度オプションを組み込む
+category: backend
+status: done
+depends_on:
+  - task-261220051049-recognizer-nemo-bf16-and-cuda-memory
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-20
+closed_at: 2026-12-20
+legacy_ids: []
