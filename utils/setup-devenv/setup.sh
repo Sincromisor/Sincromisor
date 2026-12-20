@@ -82,7 +82,7 @@ install_gpu() {
     sudo apt-get install -y nvidia-container-toolkit
     sudo nvidia-ctk runtime configure --runtime=docker
     sudo systemctl restart docker
-    sudo docker run --rm --gpus all nvidia/cuda:13.0.3-base-ubuntu24.04 nvidia-smi
+    sudo docker run --rm --gpus all nvidia/cuda:13.5.1-base-ubuntu24.04 nvidia-smi
 }
 
 # ロックを維持し、OS の Python と分離した 3.14 環境を作る。

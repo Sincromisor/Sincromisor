@@ -204,7 +204,7 @@ S3用の `s3-credential-initializer`は別ボリュームへキーを生成す�
 
 ## NeMoのGPU基盤
 
-NeMoのビルド・実行段階は `nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04`を使う。
+NeMoのビルド・実行段階は `nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04`を使う。
 現在のロックに含まれるPyTorchのCUDA 13系ライブラリに合わせた構成である。
 PyTorchのTriton演算が実行時にC拡張を生成するため、実行段階にも `gcc`と `python3-dev`を導入する。
 ホストにはNVIDIA Container ToolkitとGPU対応ドライバーが必要となる。

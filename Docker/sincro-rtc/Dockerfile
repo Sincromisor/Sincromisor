@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:26.15.0 AS frontend-builder
+FROM node:26.15.1 AS frontend-builder
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
@@ -39,6 +39,10 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-frontend/scripts \
     ${SINCRO_USER_DIR}/sincromisor-frontend/scripts
+# フロントエンドの型検査に含まれる会話テストの共通フィクスチャを配置する。
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/sincro-rtc/assets/playback/default/synthesis.json \
+    ${SINCRO_USER_DIR}/sincromisor-server/sincro-rtc/assets/playback/default/
 
 RUN npm run build
 

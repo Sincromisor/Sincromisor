@@ -10,7 +10,7 @@ dependencies = [
     "botocore>=1.44.23",
     "omegaconf>=2.3.0",
     "starlette>=1.10.0",
-    "torch>=2.14.1",
+    "torch>=2.15.0",
     "torchao>=0.18.0",
     "sincro-config",
     "sincro-models",

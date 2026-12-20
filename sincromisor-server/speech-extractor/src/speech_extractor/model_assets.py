@@ -6,11 +6,11 @@ import logging
 import urllib.request
 from pathlib import Path
 
-# 上流コミットとSHA-256を同時固定し、更新時は前処理と品質を再評価する。
+# 公式リリースタグとSHA-256を同時固定し、更新時は前処理と品質を再評価する。
 MODELS = {
-    "silero-v6.2.onnx": (
-        "https://raw.githubusercontent.com/snakers4/silero-vad/be95df9152c0d7618fa1edfeb296fc3dae32376f/src/silero_vad/data/silero_vad.onnx",
-        "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+    "silero-v6.3.onnx": (
+        "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx",
+        "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
     ),
     "smart-turn-v3.2-cpu.onnx": (
         "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx",

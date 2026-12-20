@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS kodama-assets
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS kodama-assets
 
 # cpu暫定モード用の固定ハッシュKodama資材をソース変更から独立して取得・検証する。
 # 資材リスト（model_assets.py）が変わらない限りキャッシュを再利用し、通常ビルドの再取得を防ぐ。
@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
 COPY ./sincromisor-server/speech-recognizer-cpu/src/speech_recognizer_cpu/model_assets.py /tmp/model_assets.py
 RUN python3 /tmp/model_assets.py /opt/sincromisor/models/kodama
 
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS builder
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS builder
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
@@ -114,7 +114,7 @@ RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid
     uv sync --locked --no-install-workspace --group speech-recognizer-nemo
 
 #------------------------------------------------------------
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS runner
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS runner
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 

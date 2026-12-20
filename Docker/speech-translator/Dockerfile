@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS builder
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS builder
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
@@ -101,7 +101,7 @@ RUN --mount=type=cache,id=sincro-uv-translator,target=${SINCRO_USER_DIR}/.cache/
     uv sync --locked --no-install-workspace --group "${SINCRO_TRANSLATOR_UV_GROUP}"
 
 #------------------------------------------------------------
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS runner
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS runner
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 

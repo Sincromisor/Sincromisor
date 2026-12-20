@@ -17,7 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 cuda = [
-    "torch>=2.14.1",
+    "torch>=2.15.0",
     "torchaudio>=2.9.1",
     "transformers>=5.27.1",
     "numpy>=2.5.5",
