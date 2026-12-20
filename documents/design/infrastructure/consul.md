@@ -116,7 +116,7 @@ Consul DNS応答を10秒ごとに確認する。未登録・critical・DNS到達
 配置ホストのプロファイルによる監視の省略はしない。`full` / `backend` / `external`単独でbandogを起動した場合も、
 別配置を含めてchatサービスがConsulへ登録されていなければunhealthyとなる。
 
-認識器の監視名だけは`SINCRO_RECOGNIZER_LAYOUT`に従う。`current`はNeMo、`cpu-chat`はCPU、`hybrid`は両方を必須とする。
+認識器の監視名だけは`SINCRO_RECOGNIZER_LAYOUT`に従う。`current`はNeMo、`cpu-chat`はCPUを必須とする。
 CPU専用ではNeMoの不在を異常に数えず、CPUの不在は異常となる。未知の配置値は異常状態を残して監視を終了する。
 
 登録設定の追加・変更を既存環境へ反映するときは、リポジトリのルートで次を実行する。

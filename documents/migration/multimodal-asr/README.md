@@ -41,13 +41,12 @@ CPU認識器・配置と、[CPU暫定字幕とGemma確定転写](../../../tasks/
 
 配布設定の `SINCRO_RECOGNIZER_LAYOUT` を [Goの起動引数](../../../compose/sincro-rtc.yml) `--recognizer-layout` に渡す。未設定時は `current` を使う。Goは配置ごとの認識器の割り当てから会話モードの候補を返し、新規接続も同じ割り当てで検査する。設定画面はGoから候補を取得する。[既定設定](../../../examples/compose.env)・[フロントとのRTC契約](../../design/contracts/frontend-rtc.md)・[設定画面](../../design/frontend/setting-and-debug-ui/settings-items.md)
 
-| 配置値                         | 提供する会話モード | モードごとの認識器（Consulサービス名）                          |
-| ------------------------------ | ------------------ | --------------------------------------------------------------- |
-| `current`（現行）              | `chat`、`sincro`   | ともに `SpeechRecognizer`（NeMo）                               |
-| `cpu-chat`（チャット専用試作） | `chat`             | `SpeechRecognizerCPU`                                           |
-| `hybrid`（両モード試作）       | `chat`、`sincro`   | `chat` は `SpeechRecognizerCPU`、`sincro` は `SpeechRecognizer` |
+| 配置値                         | 提供する会話モード | モードごとの認識器（Consulサービス名） |
+| ------------------------------ | ------------------ | -------------------------------------- |
+| `current`（現行）              | `chat`、`sincro`   | ともに `SpeechRecognizer`（NeMo）      |
+| `cpu-chat`（チャット専用試作） | `chat`             | `SpeechRecognizerCPU`                  |
 
-比較用に導入していた `gemma-chat`（`SpeechRecognizerGemma` ＋ 転写専用 `llama-transcriber`）は、配布既定に不採用となった後の構成整理で撤去済みである。
+比較用に導入していた `gemma-chat`（`SpeechRecognizerGemma` ＋ 転写専用 `llama-transcriber`）および `hybrid`（`chat` に CPU、`sincro` に GPU を同時常駐させる構成）は、後の構成整理で撤去済みである。
 
 ### 認識器の起動・監視への受け渡し
 

@@ -22,7 +22,6 @@ func TestLayoutSelectsRecognizerOnEveryConnection(t *testing.T) {
 	}{
 		{"current", "chat", false, false}, {"current", "sincro", false, false},
 		{"cpu-chat", "chat", true, false}, {"cpu-chat", "sincro", false, true},
-		{"hybrid", "chat", true, false}, {"hybrid", "sincro", false, false},
 	} {
 		t.Run(row.layout+"/"+row.mode, func(t *testing.T) {
 			var nemoCount, cpuCount atomic.Int32

@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
-| カテゴリ                                    | タスク                                                                                                                          | タイトル                                                                   | 依存状況                                                  |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)               | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)          | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)               | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)          | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [backend](./backend/index.md)               | [task-261220192334-remove-reazonspeech-model-option](./backend/task-261220192334-remove-reazonspeech-model-option/task.md)      | GPU音声認識からReazonSpeech選択を撤去しParakeetへ一本化する                | なし（着手可）                                            |
-| [infrastructure](./infrastructure/index.md) | [task-261220192328-remove-hybrid-recognizer-layout](./infrastructure/task-261220192328-remove-hybrid-recognizer-layout/task.md) | hybridレイアウトを撤去し認識器配置をcurrentとcpu-chatへ整理する            | 解決済み（着手可）                                        |
+| カテゴリ                      | タスク                                                                                                                     | タイトル                                                                   | 依存状況                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md) | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)     | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md) | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)     | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| [backend](./backend/index.md) | [task-261220192334-remove-reazonspeech-model-option](./backend/task-261220192334-remove-reazonspeech-model-option/task.md) | GPU音声認識からReazonSpeech選択を撤去しParakeetへ一本化する                | なし（着手可）                                            |
 
 ### blocked（停止中） — 3 件
 
@@ -41,7 +40,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 72   | 72   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 6    | 6    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 1    | 0      | 61   | 62   |
+| [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 62   | 62   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 2      | 11   | 13   |

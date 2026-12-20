@@ -180,7 +180,7 @@ test("bandogはチャット基盤の未登録・異常を検知し、復旧後�
 });
 
 // 実際のConsul DNSで、CPU専用配置はNeMo不在を許し、CPU不在を異常にする。
-for (const layout of ["current", "cpu-chat", "hybrid"]) {
+for (const layout of ["current", "cpu-chat"]) {
 	test(`bandogの認識器監視は${layout}に従う`, { timeout: 180000 }, async () => {
 		const prefix = `bandog-layout-${process.pid}-${layout}`;
 		const consul = `${prefix}-consul`,
@@ -258,11 +258,7 @@ for (const layout of ["current", "cpu-chat", "hybrid"]) {
 			])
 				register(name);
 			const recognizers =
-				layout === "current"
-					? ["SpeechRecognizer"]
-					: layout === "cpu-chat"
-						? ["SpeechRecognizerCPU"]
-						: ["SpeechRecognizer", "SpeechRecognizerCPU"];
+				layout === "current" ? ["SpeechRecognizer"] : ["SpeechRecognizerCPU"];
 			for (const name of recognizers) register(name);
 			docker(
 				"run",

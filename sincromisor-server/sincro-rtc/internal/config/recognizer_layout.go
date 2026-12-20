@@ -15,8 +15,6 @@ func ParseRecognizerLayout(value string) (RecognizerLayout, error) {
 		return RecognizerLayout{}, nil
 	case "cpu-chat":
 		return RecognizerLayout{chatService: "SpeechRecognizerCPU", chatOnly: true}, nil
-	case "hybrid":
-		return RecognizerLayout{chatService: "SpeechRecognizerCPU"}, nil
 	default:
 		return RecognizerLayout{}, fmt.Errorf("unknown recognizer layout %q", value)
 	}

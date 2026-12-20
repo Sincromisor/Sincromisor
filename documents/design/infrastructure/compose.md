@@ -101,9 +101,8 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 | ---------- | -------------- | ---- | ---------- |
 | `current`  | NeMo           | NeMo | NeMo       |
 | `cpu-chat` | CPU            | CPU  | 提供しない |
-| `hybrid`   | NeMoとCPU      | CPU  | NeMo       |
 
-GPU負荷を抑える構成の選び方として、GPU認識器を使う `current` / `hybrid` では `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、CPU余力があれば `cpu`、最大追従は `gpu`）で発話中のGPU負荷を調整する。`chat` だけCPU認識器へ分離して `sincro` のみGPU認識器を使う場合は `hybrid`、`chat` のみでGPU認識器を起動しない場合は `cpu-chat` を選ぶ。
+GPU負荷を抑える構成の選び方として、GPU認識器を使う `current` では `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、CPU余力があれば `cpu`、最大追従は `gpu`）とアイドル時CPU退避でGPU負荷を調整する。`chat` のみでGPU認識器を起動しない場合は `cpu-chat` を選ぶ。
 
 ルートの`include.path`が各サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
 配置ファイルは`!override`で認識器と専用Consulエージェントのプロファイルを置換する。
