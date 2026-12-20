@@ -5,9 +5,9 @@ description = "Sincromisor configuration loader"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
-    "pyyaml>=6.0.3",
-    "pydantic>=2.14.3",
-    "py-consul>=1.8.0",
+    "pyyaml>=6.0.4",
+    "pydantic>=2.14.4",
+    "py-consul>=1.9.0",
     "requests>=2.34.2",
 ]
 

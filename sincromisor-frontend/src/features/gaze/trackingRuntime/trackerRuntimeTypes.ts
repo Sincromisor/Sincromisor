@@ -25,9 +25,7 @@ export const DEFAULT_TARGET_FACE_ROI_INFERENCE_FPS = 6;
 export const DEFAULT_TARGET_GESTURE_INFERENCE_FPS = 3;
 
 export type TrackerVideoFrameClockSource =
-    | "request-video-frame-callback"
-    | "request-animation-frame"
-    | "timer";
+    "request-video-frame-callback" | "request-animation-frame" | "timer";
 
 export type TrackerVideoFrameTiming = {
     source: TrackerVideoFrameClockSource;

@@ -13,21 +13,21 @@
 		"test": "node --import tsx --test src/mastra/__tests__/*.test.ts"
 	},
 	"dependencies": {
-		"@mastra/core": "1.83.0",
-		"@mastra/editor": "0.17.1",
-		"@mastra/libsql": "1.30.0",
-		"@mastra/loggers": "1.3.10",
-		"@mastra/mcp": "2.9.0",
-		"@mastra/memory": "1.41.1",
-		"zod": "4.6.7"
+		"@mastra/core": "1.89.0",
+		"@mastra/editor": "0.18.1",
+		"@mastra/libsql": "1.34.0",
+		"@mastra/loggers": "1.3.12",
+		"@mastra/mcp": "2.13.0",
+		"@mastra/memory": "1.44.0",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@libsql/client": "0.18.0",
-		"@mastra/deployer": "1.83.0",
-		"@types/node": "24.19.2",
-		"mastra": "1.39.0",
-		"tsx": "4.23.15",
-		"typescript": "7.0.2"
+		"@libsql/client": "^0.18.0",
+		"@mastra/deployer": "1.89.0",
+		"@types/node": "^24.19.5",
+		"mastra": "1.43.0",
+		"tsx": "^4.23.16",
+		"typescript": "^7.0.2"
 	},
 	"overrides": {
 		"@mastra/mcp": {

@@ -4,11 +4,7 @@ import { frontendLogger } from "../../shared/logging/appLogger";
 
 /** 描画方式の選択単位となるページ・用途区分。 */
 export type VrmRendererPageKind =
-    | "simple-vrm"
-    | "motion-debug"
-    | "looking-glass-vrm"
-    | "vrm360"
-    | "portrait";
+    "simple-vrm" | "motion-debug" | "looking-glass-vrm" | "vrm360" | "portrait";
 
 /** `WebGPURenderer.init()` 完了後に実際に採用された描画方式。 */
 export type VrmRendererActualBackend = "webgpu" | "webgl2";

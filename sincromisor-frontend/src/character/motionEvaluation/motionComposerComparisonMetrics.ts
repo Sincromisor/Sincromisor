@@ -99,8 +99,7 @@ export type ComposerComparisonMetricResult = {
 export type ComposerComparisonSummaryStatus = "available" | "comparison_unavailable";
 
 export type ComposerComparisonUnavailableReason =
-    | "baseline_not_captured"
-    | "retarget_or_composer_not_recorded";
+    "baseline_not_captured" | "retarget_or_composer_not_recorded";
 
 export type ComposerComparisonSummaryInputs = {
     baselineManifestPath: string;

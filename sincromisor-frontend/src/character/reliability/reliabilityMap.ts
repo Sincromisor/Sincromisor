@@ -208,8 +208,7 @@ type ReliabilityMapParseError = {
 };
 
 export type ReliabilityMapParseResult =
-    | { ok: true; map: ReliabilityMap }
-    | { ok: false; errors: ReliabilityMapParseError[] };
+    { ok: true; map: ReliabilityMap } | { ok: false; errors: ReliabilityMapParseError[] };
 
 type PlainRecord = Record<string, unknown>;
 

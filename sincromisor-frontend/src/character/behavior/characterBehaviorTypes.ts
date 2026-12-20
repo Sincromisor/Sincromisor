@@ -82,10 +82,7 @@ export type CharacterBehaviorAiSpeechSnapshot = {
 };
 
 export type CharacterBehaviorAiSpeechBeatKind =
-    | "speech_start"
-    | "cadence"
-    | "phrase"
-    | "punctuation";
+    "speech_start" | "cadence" | "phrase" | "punctuation";
 
 export type CharacterBehaviorSnapshot = {
     talkMode: CharacterTalkMode;

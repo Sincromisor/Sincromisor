@@ -16,8 +16,8 @@ test("bandogはチャット基盤の未登録・異常を検知し、復旧後�
 	const bandog = `${network}-bandog`;
 	const agent = `${network}-agent`;
 	const llama = `${network}-llama`;
-	const image = "hashicorp/consul:2.1.0";
-	const mockImage = "node:24.21.0-bookworm-slim";
+	const image = "hashicorp/consul:2.1.1";
+	const mockImage = "node:24.24.0-bookworm-slim";
 	// 既存ローカルイメージだけを使い、実サービスの停止やモデル取得を避ける。
 	const api = (path) =>
 		docker("exec", consul, "wget", "-qO-", `http://127.0.0.1:8500/v1/${path}`);
@@ -185,7 +185,7 @@ for (const layout of ["current", "cpu-chat"]) {
 		const prefix = `bandog-layout-${process.pid}-${layout}`;
 		const consul = `${prefix}-consul`,
 			monitor = `${prefix}-monitor`;
-		const image = "hashicorp/consul:2.1.0";
+		const image = "hashicorp/consul:2.1.1";
 		const wait = async (count) => {
 			for (let i = 0; i < 45; i++) {
 				try {

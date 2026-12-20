@@ -47,8 +47,8 @@ test("実リポジトリのDockerfileに@sha256:ダイジェスト固定が残�
 	const refs = [...collectDockerfileBaseImages(resolve("."))];
 	assert(refs.includes("ubuntu:24.04"));
 	assert(refs.includes("ubuntu:26.04"));
-	assert(refs.includes("victoriametrics/victoria-logs:v1.53.0"));
-	assert(refs.includes("hashicorp/consul:2.1.0"));
+	assert(refs.includes("victoriametrics/victoria-logs:v1.56.0"));
+	assert(refs.includes("hashicorp/consul:2.1.1"));
 	for (const ref of refs) {
 		assert(!ref.includes("@sha256:"), `ダイジェスト固定が残存: ${ref}`);
 	}
@@ -144,8 +144,8 @@ test("イメージを active / ephemeral / stale / unrelated に安全に分類�
 	const entries = classifyImages(images, {
 		composeRefs: new Set([
 			"ghcr.io/sincromisor/sincro-rtc:latest",
-			"ghcr.io/sincromisor/vector:0.60.0",
-			"hashicorp/consul:2.1.0",
+			"ghcr.io/sincromisor/vector:0.63.0",
+			"hashicorp/consul:2.1.1",
 		]),
 		dockerfileRefs: new Set(["ubuntu:24.04"]),
 		containerImageIds: new Map([

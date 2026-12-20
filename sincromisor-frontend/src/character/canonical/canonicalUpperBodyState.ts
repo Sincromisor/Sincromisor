@@ -122,9 +122,7 @@ export type CanonicalUpperBodyState = {
 };
 
 export type CanonicalUpperBodyStateParseErrorCode =
-    | "unknown_schema_version"
-    | "invalid_state"
-    | "out_of_range";
+    "unknown_schema_version" | "invalid_state" | "out_of_range";
 
 export type CanonicalUpperBodyStateParseError = {
     code: CanonicalUpperBodyStateParseErrorCode;

@@ -43,7 +43,7 @@ services:
     consul-chat-registrar:
         logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
         profiles: [chat]
-        image: hashicorp/consul:2.1.0
+        image: hashicorp/consul:2.1.1
         restart: unless-stopped
         entrypoint: [sh, /register-files.sh]
         command:

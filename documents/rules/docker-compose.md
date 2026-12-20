@@ -35,7 +35,7 @@ Docker Composeの構成変更、起動・停止、障害調査、保存領域の
 - サービス名は責務が分かる小文字とし、接続にはサービス名を使う。外部ツールの必要性がない `container_name`や固定コンテナIPを追加しない。
 - 新規・更新する外部イメージ・基底イメージには具体的なバージョンタグまたは系列・チャネルタグを指定する。タグ省略、`latest`、およびダイジェスト（`@sha256:`）固定は原則禁止とする。互換障害の緊急回避で一時的にダイジェスト固定が必要な場合のみ、理由・期限・解除条件をタスク文書へ明記する。
     - OS・CUDA・チャネル型イメージ（例: `ubuntu:24.04`、`ghcr.io/ggml-org/llama.cpp:server-cuda13`）は系列・チャネルタグとし、`--pull` ビルドや `docker compose pull` でセキュリティ更新を取り込む。
-    - アプリ・ミドルウェア外部イメージ（例: `hashicorp/consul:2.1.0`、`caddy:2.11.7-alpine`、`chrislusf/seaweedfs:4.48`）は具体的なバージョンタグを指定し、`renovate.json` による更新検知と計画更新で追従する。
+    - アプリ・ミドルウェア外部イメージ（例: `hashicorp/consul:2.1.1`、`caddy:2.11.9-alpine`、`chrislusf/seaweedfs:4.57`）は具体的なバージョンタグを指定し、`renovate.json`（7日のクールダウン `minimumReleaseAge` 付き）による更新検知と計画更新で追従する。
 - 自前サービスの `pull_policy: build` とソースからのビルドを維持する。ローカルビルド用の既存タグは外部イメージの版指定と区別し、配布イメージを使う場合は[公開設計](../design/infrastructure/image-publishing.md)に従う。既存の未固定外部イメージを無関係な変更に便乗して一括更新しない。
 - 常駐サービスを新設するときは原則 `restart: unless-stopped`とする。既存の `deploy.restart_policy`を変更する場合は再起動条件への影響を確認し、二重に指定しない。初期化処理は `restart: "no"`と正常終了待ちを使う。
 - 接続先の準備完了が必要なら `depends_on`に `condition: service_healthy`を指定し、接続先へ `healthcheck`を定義する。初期化の完了を待つ場合は `service_completed_successfully`を使う。起動順だけで準備完了を保証しない。

@@ -10,7 +10,7 @@ const vector = parse(readFileSync("compose/log-collector.yml", "utf8")).services
 	.vector;
 // イメージの取得・ビルドはしない。配置先で既に検証した同じ配布イメージも指定できる。
 const image =
-	process.env.VECTOR_TEST_IMAGE ?? "ghcr.io/sincromisor/vector:0.60.0";
+	process.env.VECTOR_TEST_IMAGE ?? "ghcr.io/sincromisor/vector:0.63.0";
 const run = (script) =>
 	execFileSync(
 		"docker",

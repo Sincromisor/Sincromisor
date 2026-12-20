@@ -175,11 +175,7 @@ export type MotionDebugLayerKey =
     | "metrics";
 
 export type MotionDebugLayerStatus =
-    | "available"
-    | "not_recorded"
-    | "not_implemented"
-    | "not_calculated"
-    | "invalid";
+    "available" | "not_recorded" | "not_implemented" | "not_calculated" | "invalid";
 
 export type MotionDebugLayerSnapshot = {
     status: MotionDebugLayerStatus;

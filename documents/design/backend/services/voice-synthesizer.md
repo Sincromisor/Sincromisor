@@ -8,32 +8,30 @@
 
 ## 合成エンジン
 
-Composeは公式 [VOICEVOX ENGINE 0.26.0](https://github.com/VOICEVOX/voicevox_engine/releases/tag/0.26.0) の
-`7ebc23342bd812f5a72816330f62f110ccca8bdc`を固定取得し、Linux CPU/x64用にビルドする。
+Composeは公式 [VOICEVOX ENGINE 0.26.2](https://github.com/VOICEVOX/voicevox_engine/releases/tag/0.26.2) をリリースタグ（`ENGINE_VERSION=0.26.2`）で取得し、Linux CPU/x64用にビルドする。
 公式版にない段階拡大は `Docker/voicevox/streaming-ramp.patch`で追加し、適用不整合はビルド時に拒否する。
-2026-10-24に公式リリース・ソースを確認し、既存の逐次合成契約を維持する範囲で採用した。
+2026-12-20に公式リリース・ソースを確認し、既存の逐次合成契約を維持する範囲で採用した。
 ビルド入口は `Docker/voicevox/Dockerfile`で、外部のローカル作業コピーは不要である。
 
-| 構成要素                     | 固定版                                              |
-| ---------------------------- | --------------------------------------------------- |
-| Python / uv                  | 3.14.9 / 0.13.5、公式Engineの `uv.lock`で依存を固定 |
-| Core / VOICEVOX ONNX Runtime | 0.17.1 / 1.23.2、配布物のSHA-256を検証              |
-| モデル                       | VVM 0.17.0の `0.vvm`、SHA-256を検証                 |
-| 公式リソース                 | 0.26.0の `37c265375e05313486ebf2024b1679d6952a53d8` |
+| 構成要素                     | 採用版                                                |
+| ---------------------------- | ----------------------------------------------------- |
+| Python / uv                  | 3.14.11 / 0.13.15、公式Engineの `uv.lock`で依存を固定 |
+| Core / VOICEVOX ONNX Runtime | 0.17.1 / 1.23.2、配布物のSHA-256を検証                |
+| モデル                       | VVM 0.17.1の `0.vvm`、SHA-256を検証                   |
+| 公式リソース                 | リリースタグ `0.26.1`                                 |
 
 公式EngineのPython指定はパッチ版まで固定されているため、`Docker/voicevox/python-runtime.patch`で
-`pyproject.toml`と `uv.lock`のPython要求だけを基底イメージの3.14.9へ合わせる。
+`pyproject.toml`と `uv.lock`のPython要求だけをマイナー範囲（`>=3.14,<3.15`）へ緩める。
 依存パッケージの版・取得元・ハッシュは変えず、パッチ適用失敗時はビルドを停止する。
-Python基底イメージを更新するときは、このパッチも同時に更新して実合成を確認する。
+Python基底イメージのマイナー版を更新するときは、このパッチも合わせて見直して実合成を確認する。
 
 `0.vvm`で既定のスタイルID `0`を提供する。他のモデルのスタイルを使う場合は、同じ固定版の
 モデルとチェックサムをDockerfileへ追加してから切り替える。
 Engine、Core、ランタイムのライセンス、Python依存の同梱情報、公式リソースの利用規約を最終イメージに保持する。
 辞書はビルド時に取得し、UID 10001の非rootユーザーで起動する。
 
-実際に取得したEngineのSHAは `/opt/voicevox_engine/ENGINE_REVISION`と
-`dev.sincromisor.voicevox.engine.revision`ラベルで確認する。
-イメージ内の `engine_manifest.json`の版には `0.26.0+sincromisor.`に続けて同じSHAとパッチSHA-256の先頭12桁を含める。
+実際に取得したEngineの採用版は `dev.sincromisor.voicevox.engine.version`ラベルで、解決された実コミットSHAは `/opt/voicevox_engine/ENGINE_REVISION`で確認する。
+イメージ内の `engine_manifest.json`の版には `${ENGINE_VERSION}+sincromisor.`に続けて同じSHAとパッチSHA-256の先頭12桁を含める。
 パッチの完全なSHA-256は `/opt/voicevox_engine/STREAMING_PATCH_SHA256`に保持する。上流由来の `/version`は `latest`を返し、HTTPの `/engine_manifest`には版の項目がないため識別には使わない。
 `/core_versions`も話者メタ情報由来の `0.17.0`を返す。Core実体の版は共有ライブラリーの `voicevox_get_version()`で `0.17.1`と確認する。
 Sincromisor公開元を示す `org.opencontainers.image.revision`とは区別する。

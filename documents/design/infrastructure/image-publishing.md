@@ -6,7 +6,7 @@
 スクリプトはGitの現在のコミットを一時展開し、Composeの自作イメージを `ghcr.io/sincromisor`へ公開する。
 対象は `linux/amd64`。公開元は `compose.yml`と `examples/compose.env`で決まり、運用中の `.env`、未追跡ファイル、辞書、キャッシュは含めない。
 VOICEVOXもローカルコンテキスト内のDockerfileを入力とし、固定した公式Engineの取得とローカルパッチ適用はDockerビルド内で行う。
-Engineの実コミットは `dev.sincromisor.voicevox.engine.revision`に保持し、公開処理が付与する
+Engineの採用版タグは `dev.sincromisor.voicevox.engine.version`ラベル（実コミットSHAはイメージ内の `/opt/voicevox_engine/ENGINE_REVISION`）に保持し、公開処理が付与する
 Sincromisorソースの `org.opencontainers.image.revision`と区別する。
 
 初期化用の `service-initializer`と `llama-model-initializer`は既存のcurlイメージを使い、専用イメージを配布しない。公開スクリプトはComposeの `build`定義から対象を抽出するため、対象一覧の追加修正は不要である。全プロファイルを選択するため、chat専用のAgentServerも含む。
@@ -55,7 +55,7 @@ node scripts/publish-images.mjs publish --prune-local
 自動スケジュール登録は行わず、月次の作業時に実行する。
 
 全イメージのビルドが成功した後、UTC日時とソースコミットを含む履歴タグを全件送信し、その後Composeの `image`が指定するタグを順次更新する。
-タグ省略時だけ `latest`とし、Vectorの `0.60.0`やVictoriaLogsの `v1.53.0`もその指定タグへ公開する。固定タグの対象へ追加の `latest`は作らない。
+タグ省略時だけ `latest`とし、Vectorの `0.63.0`やVictoriaLogsの `v1.56.0`もその指定タグへ公開する。固定タグの対象へ追加の `latest`は作らない。
 各イメージの履歴タグとCompose指定タグのダイジェスト一致、および指定タグの匿名取得を確認する。GHCR上の履歴タグは自動削除しない。ローカルの履歴タグは `--prune-local` を指定した場合だけ全件の公開・匿名取得確認後に削除し、不要イメージの累積を防ぐ。ローカル全体の棚卸しは `npm run images:audit` で確認する。
 公開処理は稼働中のComposeを停止・再作成しない。配布物の公開と導入先への反映は別の操作であり、導入先の管理者が更新を行う場合は次の手順を使う。
 

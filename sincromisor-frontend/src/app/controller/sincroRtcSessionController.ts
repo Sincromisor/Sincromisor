@@ -17,8 +17,7 @@ import { TranslateSession } from "./translateSession";
 
 /** RTCクライアント生成前の開始状態。PeerConnectionの通信状態からは判定できない。 */
 export type SincroRtcStartState =
-    | { status: "idle" | "loading" | "ready" }
-    | { status: "failed"; reason: string };
+    { status: "idle" | "loading" | "ready" } | { status: "failed"; reason: string };
 
 /**
  * 設定取得を待つ開始要求とRTC接続を所有し、会話表示・診断・キャラクター状態へ受信結果を渡す。

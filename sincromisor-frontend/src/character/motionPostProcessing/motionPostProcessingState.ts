@@ -74,9 +74,7 @@ export type MotionPostProcessingResult = {
 };
 
 export type MotionPostProcessingParseErrorCode =
-    | "unknown_schema_version"
-    | "invalid_state"
-    | "out_of_range";
+    "unknown_schema_version" | "invalid_state" | "out_of_range";
 
 export type MotionPostProcessingParseError = {
     code: MotionPostProcessingParseErrorCode;

@@ -1,12 +1,7 @@
 import { frontendLogger } from "../../../shared/logging/appLogger";
 
 export type LearnedVadStatus =
-    | "idle"
-    | "loading"
-    | "ready"
-    | "running"
-    | "fallback"
-    | "unavailable";
+    "idle" | "loading" | "ready" | "running" | "fallback" | "unavailable";
 
 export type LearnedVadStateReport = {
     enabled: boolean;

@@ -3,11 +3,7 @@
  * warn / over_budget は Worker round trip と pose / ROI cost の観測用 heuristic で、fallback stage の直接適用は degradation policy 側に閉じる。
  */
 export type TrackerRuntimeDegradationState =
-    | "full"
-    | "main-thread-low-fps"
-    | "pose-reduced-fps"
-    | "face-only"
-    | "fallback";
+    "full" | "main-thread-low-fps" | "pose-reduced-fps" | "face-only" | "fallback";
 
 export type TrackerPerformanceReasonCode =
     | "worker_round_trip_warn"

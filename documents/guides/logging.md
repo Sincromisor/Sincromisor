@@ -196,7 +196,7 @@ sh scripts/logging/backup.sh /backup/sincromisor-logs.tar --env-file .env -f com
 復元確認は、バックアップ元と同じ版の中央イメージがあるDockerホストで実行する。
 
 ```sh
-sh scripts/logging/restore-check.sh /backup/sincromisor-logs.tar ghcr.io/sincromisor/victoria-logs:v1.53.0
+sh scripts/logging/restore-check.sh /backup/sincromisor-logs.tar ghcr.io/sincromisor/victoria-logs:v1.56.0
 ```
 
 コマンドは毎回、公開ポートを持たないコンテナと専用の一時ボリュームを用意する。

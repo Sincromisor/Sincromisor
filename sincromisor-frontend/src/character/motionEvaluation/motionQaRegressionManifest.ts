@@ -22,8 +22,7 @@ export type ValidManifestFixture = {
 };
 
 export type FixtureValidationResult =
-    | { ok: true; fixture: ValidManifestFixture }
-    | { ok: false; result: MotionQaFixtureResult };
+    { ok: true; fixture: ValidManifestFixture } | { ok: false; result: MotionQaFixtureResult };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);

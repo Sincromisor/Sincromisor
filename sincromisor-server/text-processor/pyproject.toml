@@ -11,9 +11,9 @@ dependencies = [
     "sudachipy>=0.7.0",
     "sudachidict-full>=20261015",
     "aiohttp>=3.14.5",
-    "pydantic>=2.14.3",
-    "uvicorn>=0.54.0",
-    "fastapi>=0.163.1",
+    "pydantic>=2.14.4",
+    "uvicorn>=0.56.0",
+    "fastapi>=0.168.0",
     "websockets>=17.4",
     "setproctitle>=1.3.8",
 ]

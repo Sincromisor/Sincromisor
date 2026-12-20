@@ -229,7 +229,7 @@ async def run():
     for code, url, clock in [(200,path,0),(200,path,30),(204,path,300),(200,path,303),(503,path,305),
                              (200,path,310),(500,"/api/secret-client?secret-text",315)]:
         route, _, query = url.partition("?")
-        scope = dict(path=route,root_path="",method="GET",query_string=query.encode(),
+        scope = dict(path=route,raw_path=route.encode("latin1"),root_path="",method="GET",query_string=query.encode(),
                      headers=[],http_version="1.1",client=("secret-client",1234))
         cycle = RequestResponseCycle(scope, Mock(), Mock(), Mock(write_paused=False),
             logging.getLogger("uvicorn.error"), logging.getLogger("uvicorn.access"),

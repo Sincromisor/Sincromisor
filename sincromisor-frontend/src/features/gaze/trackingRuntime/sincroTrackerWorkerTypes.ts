@@ -12,12 +12,7 @@ import type { TrackerRuntimeDegradationPolicySnapshot } from "./trackerRuntimeDe
 import type { TrackerPerformanceBudgetReport } from "./trackerRuntimePerformanceBudget";
 
 export type SincroTrackerWorkerStatus =
-    | "idle"
-    | "loading"
-    | "ready"
-    | "running"
-    | "fallback"
-    | "unavailable";
+    "idle" | "loading" | "ready" | "running" | "fallback" | "unavailable";
 
 export type SincroTrackerRuntimeMode = "worker" | "main-thread" | "fallback";
 

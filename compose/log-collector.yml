@@ -3,7 +3,7 @@ services:
         logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
         build: ../Docker/logging/vector
-        image: ${SINCRO_REGISTRY_NAME}/vector:0.60.0
+        image: ${SINCRO_REGISTRY_NAME}/vector:0.63.0
         pull_policy: build
         restart: unless-stopped
         # 時間切れで孤児化したヘルスチェックの子プロセスを回収する。
@@ -55,7 +55,7 @@ services:
     log-router:
         logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
-        image: caddy:2.11.7-alpine
+        image: caddy:2.11.9-alpine
         restart: unless-stopped
         command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
         volumes:
@@ -70,7 +70,7 @@ services:
     consul-logging-registrar:
         logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
-        image: hashicorp/consul:2.1.0
+        image: hashicorp/consul:2.1.1
         restart: unless-stopped
         entrypoint: [sh, /register-collector.sh]
         environment:

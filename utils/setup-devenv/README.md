@@ -24,11 +24,10 @@ git clone https://github.com/Sincromisor/Sincromisor.git ~/Sincromisor
 cd ~/Sincromisor
 ```
 
-新しいWSL環境では、まず `sudo apt-get install -y nodejs npm` で版の確認に必要なコマンドを用意する。リポジトリのルートで `npm pkg get engines` を実行し、必要なNode.jsとnpmの版を確認する。公式配布または普段使っているバージョン管理ツールでその版を選ぶ。例えばnvmを導入済みなら、同じシェルで次を実行する。
+新しいWSL環境では、まず `sudo apt-get install -y nodejs npm` で版の確認に必要なコマンドを用意する。リポジトリのルートで `npm pkg get engines` を実行し、必要なNode.jsとnpmの版範囲を確認する。公式配布または普段使っているバージョン管理ツールでその範囲を満たす版（Node 26系・npm 11系）を選ぶ。例えばnvmを導入済みなら、同じシェルで次を実行する。
 
 ```sh
-nvm install "$(node -p 'require("./package.json").engines.node')"
-npm install --global "npm@$(node -p 'require("./package.json").engines.npm')"
+nvm install 26
 ```
 
 版検査が通ったら、同じシェルで導入を開始する。

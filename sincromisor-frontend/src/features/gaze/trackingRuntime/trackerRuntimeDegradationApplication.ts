@@ -12,9 +12,7 @@ import type { TrackerPerformanceReasonCode } from "./trackerRuntimePerformanceBu
 import type { TrackerRuntimeMutableState, TrackerVideoFrameTiming } from "./trackerRuntimeTypes";
 
 export type TrackerRuntimeDegradationAction =
-    | "resume-pose"
-    | "degrade-to-face-only"
-    | "enter-comfortable-idle";
+    "resume-pose" | "degrade-to-face-only" | "enter-comfortable-idle";
 
 export type TrackerRuntimeDegradationApplicationResult = {
     state: TrackerRuntimeMutableState;

@@ -1,11 +1,7 @@
 export type SincroRoiSide = "left" | "right" | "face";
 
 export type SincroRoiSource =
-    | "pose-wrist"
-    | "pose-face"
-    | "full-frame-fallback"
-    | "previous"
-    | "none";
+    "pose-wrist" | "pose-face" | "full-frame-fallback" | "previous" | "none";
 
 export type SincroRoiWarningCode =
     | "roi_missing"
