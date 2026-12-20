@@ -16,7 +16,6 @@ members = [
     "sincromisor",
     "speech-extractor",
     "speech-recognizer-cpu",
-    "speech-recognizer-gemma",
     "speech-recognizer-nemo",
     "speech-translator",
     "text-processor",
@@ -3017,7 +3016,6 @@ endpoint-evaluation = [
 full = [
     { name = "speech-extractor" },
     { name = "speech-recognizer-cpu" },
-    { name = "speech-recognizer-gemma" },
     { name = "speech-recognizer-nemo" },
     { name = "text-processor" },
     { name = "voice-synthesizer" },
@@ -3030,9 +3028,6 @@ speech-extractor = [
 ]
 speech-recognizer-cpu = [
     { name = "speech-recognizer-cpu" },
-]
-speech-recognizer-gemma = [
-    { name = "speech-recognizer-gemma" },
 ]
 speech-recognizer-nemo = [
     { name = "speech-recognizer-nemo" },
@@ -3066,7 +3061,6 @@ endpoint-evaluation = [{ name = "mediapipe", specifier = ">=1.2.3" }]
 full = [
     { name = "speech-extractor", editable = "sincromisor-server/speech-extractor" },
     { name = "speech-recognizer-cpu", editable = "sincromisor-server/speech-recognizer-cpu" },
-    { name = "speech-recognizer-gemma", editable = "sincromisor-server/speech-recognizer-gemma" },
     { name = "speech-recognizer-nemo", editable = "sincromisor-server/speech-recognizer-nemo" },
     { name = "text-processor", editable = "sincromisor-server/text-processor" },
     { name = "voice-synthesizer", editable = "sincromisor-server/voice-synthesizer" },
@@ -3074,7 +3068,6 @@ full = [
 japanese-analyzer = [{ name = "japanese-analyzer", editable = "sincromisor-server/japanese-analyzer" }]
 speech-extractor = [{ name = "speech-extractor", editable = "sincromisor-server/speech-extractor" }]
 speech-recognizer-cpu = [{ name = "speech-recognizer-cpu", editable = "sincromisor-server/speech-recognizer-cpu" }]
-speech-recognizer-gemma = [{ name = "speech-recognizer-gemma", editable = "sincromisor-server/speech-recognizer-gemma" }]
 speech-recognizer-nemo = [{ name = "speech-recognizer-nemo", editable = "sincromisor-server/speech-recognizer-nemo" }]
 speech-translator = [{ name = "speech-translator", editable = "sincromisor-server/speech-translator" }]
 speech-translator-cuda = [{ name = "speech-translator", extras = ["cuda"], editable = "sincromisor-server/speech-translator" }]
@@ -3221,29 +3214,6 @@ requires-dist = [
     { name = "sincro-models", editable = "sincromisor-server/sincro-models" },
     { name = "sincro-recognizer", editable = "sincromisor-server/sincro-recognizer" },
     { name = "tokenizers", specifier = ">=0.23.3" },
-]
-
-[[package]]
-name = "speech-recognizer-gemma"
-version = "2.0.0"
-source = { editable = "sincromisor-server/speech-recognizer-gemma" }
-dependencies = [
-    { name = "aiohttp" },
-    { name = "setproctitle" },
-    { name = "sincro-config" },
-    { name = "sincro-models" },
-    { name = "sincro-recognizer" },
-    { name = "speech-recognizer-cpu" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "aiohttp", specifier = ">=3.14.5" },
-    { name = "setproctitle", specifier = ">=1.3.8" },
-    { name = "sincro-config", editable = "sincromisor-server/sincro-config" },
-    { name = "sincro-models", editable = "sincromisor-server/sincro-models" },
-    { name = "sincro-recognizer", editable = "sincromisor-server/sincro-recognizer" },
-    { name = "speech-recognizer-cpu", editable = "sincromisor-server/speech-recognizer-cpu" },
 ]
 
 [[package]]

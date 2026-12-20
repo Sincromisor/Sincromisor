@@ -297,7 +297,7 @@ Last used:    1 day ago
 	);
 });
 
-test("Python 6サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {
+test("Python 5サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {
 	const nemo = readFileSync(
 		resolve("Docker/speech-recognizer-nemo/Dockerfile"),
 		"utf8",
@@ -316,7 +316,6 @@ test("Python 6サービスのDockerfileがuv専用キャッシュマウントと
 
 	for (const service of [
 		"speech-recognizer-cpu",
-		"speech-recognizer-gemma",
 		"speech-extractor",
 		"text-processor",
 		"voice-synthesizer",

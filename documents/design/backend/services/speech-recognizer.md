@@ -3,7 +3,7 @@
 ## 要約
 
 - SpeechRecognizerは抽出済み音声区間をテキストへ変換する下流サービスである。
-- GPUのNeMo、CPUのKodama、CPU暫定字幕付きGemma確定転写を別サービスとして提供する。GPUサービスは `SINCRO_RECOGNIZER_MODEL` でDeNA版Parakeet（`parakeet`、既定）またはReazonSpeech（`nemo`）を選ぶ。
+- GPUのNeMoとCPUのKodamaを別サービスとして提供する。GPUサービスは `SINCRO_RECOGNIZER_MODEL` でDeNA版Parakeet（`parakeet`、既定）またはReazonSpeech（`nemo`）を選ぶ。
 - 固有名詞補強は取り組み計画と辞書契約に分離する。
 
 NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
@@ -52,16 +52,6 @@ Recognizerでも16kHz・モノラル・int16・2バイトと配列の整合、�
 累積PCMは保存側の単独上限と同じ64MiBまでとし、倍増する確保容量も上限内に収める。確定要求の処理終了後は確保した音声を解放する。これらは資源保護の上限であり、GPUで処理可能な長さや認識品質を保証しない。長い音声を黙って切り捨てたり、途中で別発話へ分割したりしない。
 
 受信と認識は同じ接続のTaskGroupで進め、推論待ち中も相手の切断を検出する。受信フレームはGoと同じ1MiB、先読みは1件まで、送信待ちは5秒を上限とする。形式・順序違反と上限超過は接続異常として記録し、Goの既存の世代回復へ渡す。正常なGo経路の差分結合とMessagePack形式は維持する。
-
-## Gemma確定転写とCPU暫定字幕
-
-`SpeechRecognizerGemma`は一つのWebSocket接続で全PCMを所有する。発話途中は接続ごとのKodamaが未処理の標本だけを追加し、全文仮説を返す。終端でCPU状態を解放し、完全音声を30秒以下の連続WAVへ分割して、転写専用HTTPの一つの利用者要求へ全て格納する。空の暫定字幕、飛びを含む増加通番、受信1 MiB・累積64 MiBの上限は共通契約に従う。
-
-転写には公式CUDA 13チャネルの `llama.cpp`（`ghcr.io/ggml-org/llama.cpp:server-cuda13`）、Gemma 4 E4B Q4_0と専用Q8投影器を使う。指示は「聞こえた日本語をそのまま文字に起こしてください」、温度0、seed 123、生成上限1024、キャッシュ無効とし、原稿・会話履歴・CPU仮説を渡さない。4096文脈・1推論枠・文脈シフト無効（`--fit off` / `--no-context-shift`）の専用サーバーが文脈超過を拒否する。省VRAM推論設定（Flash Attention `on`・KVキャッシュ `q8_0`・バッチ `512/256`）は `llama-server` と共通の環境変数から受け継ぎ、転写サーバー単独のGPU層数・KVオフロードは `SINCRO_LLAMA_TRANSCRIBER_GPU_LAYERS` / `SINCRO_LLAMA_TRANSCRIBER_NO_KV_OFFLOAD` で上書きできる。HTTP異常、空文、正常停止以外、切捨て、文脈上限を超える使用量は失敗とし、CPU仮説を確定文に代入しない。
-
-CPUとHTTPの実行・待機を合わせて32件に制限し、確定HTTPは一件ずつ実行する。`SINCRO_GEMMA_RECOGNIZER_TIMEOUT`（既定300秒）はHTTP枠待ちを含む期限である。取消はCPUの同期処理を回収し、HTTP接続の使用を終えてから音声参照と枠を返す。自動再試行はしない。保存待ちでは推論枠を占有せず、受理前の切断は保存せずに終え、受理済みの所有コピーは共通保存担当が完了させる。
-
-確定した実転写へ共通の辞書補正を適用し、スコアは`None`とする。CPU補助側は保存せず、Gemma側から完全録音・確定結果・補正記録を一度だけ引き渡す。状態確認は`/api/v1/SpeechRecognizerGemma/statuses`、認識WebSocketは共通パスを使う。Python設定の`SINCRO_GEMMA_RECOGNIZER_URL`は専用OpenAI互換URLで、配布Composeは`http://llama-transcriber:8080/v1`へ固定する。
 
 ## CPU認識と共通処理
 

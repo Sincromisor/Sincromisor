@@ -21,12 +21,5 @@
 			"chat": "SpeechRecognizerCPU",
 			"sincro": "SpeechRecognizer"
 		}
-	},
-	{
-		"layout": "gemma-chat",
-		"recognizers": {
-			"chat": "SpeechRecognizerGemma"
-		},
-		"conversationModes": ["chat"]
 	}
 ]

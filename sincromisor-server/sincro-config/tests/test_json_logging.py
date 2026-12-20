@@ -213,7 +213,6 @@ def test_deep_traceback_retains_origin():
         "JapaneseAnalyzer",
         "SpeechRecognizer",
         "SpeechRecognizerCPU",
-        "SpeechRecognizerGemma",
     ],
 )
 def test_uvicorn_probe_summaries(tmp_path, worker):

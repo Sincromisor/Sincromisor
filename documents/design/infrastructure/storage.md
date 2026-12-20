@@ -116,13 +116,13 @@ S3のバケット・認証準備は `s3-bootstrap`が担い、認識と音声合
 
 ## チャット用GGUF
 
-`llama-model-initializer`は選択したE2B/E4B Q4_0またはQwen3-14B Q4_K_Mを取得・照合する。固定リポジトリ、リビジョン、SHA-256、本体と投影器の対応表は[`model-assets.sh`](../../../Docker/service-initializer/model-assets.sh)に一元化する。ファイル名とAPI別名の組は[Compose設計](compose.md#チャット用llm)を参照する。
+`llama-model-initializer`は選択したE2B/E4B Q4_0またはQwen3-14B Q4_K_Mを取得・照合する。固定リポジトリ、リビジョン、SHA-256、API別名の対応表は[`model-assets.sh`](../../../Docker/service-initializer/model-assets.sh)に一元化する。ファイル名とAPI別名の組は[Compose設計](compose.md#チャット用llm)を参照する。
 
-返答用は`SINCRO_LLAMA_MODEL_DIR`（既定`volumes/llama-models`）、Gemma転写用は`SINCRO_GEMMA_RECOGNIZER_MODEL_DIR`（既定`volumes/gemma-recognizer-models`）を使う。相対パスは`compose/`を基準とし、Composeが保存先を作成する。各初期化コンテナだけに書込みを許可し、推論サービスには`/models`へ読み取り専用でマウントする。
+返答用モデルの保存先は`SINCRO_LLAMA_MODEL_DIR`（既定`volumes/llama-models`）を使う。相対パスは`compose/`を基準とし、Composeが保存先を作成する。初期化コンテナだけに書込みを許可し、推論サービスには`/models`へ読み取り専用でマウントする。なお旧`gemma-chat`配置で使っていた`volumes/gemma-recognizer-models`は撤去済みのため不要であり、既存ホストに残っている場合は利用者が任意で削除できる。
 
 取得中は`.part`へ保存し、固定SHA-256の一致後だけ最終名へ変更する。既存資産も同じ値で照合し、不一致・通信失敗・未登録ファイル・別名の不一致では起動を拒否する。破損した既存ファイルを上書きせず、途中ファイルは次回取得で置き換える。任意名のファイルの存在だけで起動する旧設定は受け入れない。
 
-文字返答では投影器の自動読込みを無効にする。音声比較の`SINCRO_LLAMA_AUDIO_PROBE=true`は選択したGemma本体と同じ固定版のQ8投影器を取得・照合して使い、Q14への指定は拒否する。転写用の初期化はE4B Q4_0と専用Q8投影器を必ず照合する。CPU補助モデルはGemmaサービスのイメージ内に含み、認識録音・結果の保存は共通契約に従う。
+`llama-server`は返答用テキストLLM専用とし、`--no-mmproj`でマルチモーダル投影器の自動読込みを無効にする。
 
 ## サービス間の認証
 

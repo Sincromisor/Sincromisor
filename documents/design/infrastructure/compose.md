@@ -97,12 +97,11 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 
 `SINCRO_RECOGNIZER_LAYOUT`を起動対象、Goの新規・再接続先、提供する会話モード、bandogの監視対象に共通で使う。未指定時は`current`とする。
 
-| 配置         | 起動する認識器   | chat  | sincro     |
-| ------------ | ---------------- | ----- | ---------- |
-| `current`    | NeMo             | NeMo  | NeMo       |
-| `cpu-chat`   | CPU              | CPU   | 提供しない |
-| `hybrid`     | NeMoとCPU        | CPU   | NeMo       |
-| `gemma-chat` | CPU補助付きGemma | Gemma | 提供しない |
+| 配置       | 起動する認識器 | chat | sincro     |
+| ---------- | -------------- | ---- | ---------- |
+| `current`  | NeMo           | NeMo | NeMo       |
+| `cpu-chat` | CPU            | CPU  | 提供しない |
+| `hybrid`   | NeMoとCPU      | CPU  | NeMo       |
 
 GPU負荷を抑える構成の選び方として、GPU認識器を使う `current` / `hybrid` では `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、CPU余力があれば `cpu`、最大追従は `gpu`）で発話中のGPU負荷を調整する。`chat` だけCPU認識器へ分離して `sincro` のみGPU認識器を使う場合は `hybrid`、`chat` のみでGPU認識器を起動しない場合は `cpu-chat` を選ぶ。
 
@@ -124,10 +123,6 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 分散時は管理IPv4と8006を使う。固定モデルはイメージに含め、空のモデル用ボリュームを重ねない。
 辞書、録音保存、S3認証は共通設定を使う。CPUにはGPUの予約を付けない。
 
-Gemmaは`SpeechRecognizerGemma`として登録し、内部待受8003・分散公開8007を使う。`SINCRO_GEMMA_RECOGNIZER_HOST/PORT`と`PUBLIC_BIND_HOST/PORT`を分け、分散時は後者へ管理IPv4と8007を指定する。専用Consulのgossipは8323を使う。CPU補助は同サービス内に含み、独立CPU・NeMoは起動しない。
-
-`gemma-chat`は転写専用`llama-transcriber`と`transcriber-model-initializer`も`full/backend`へ含める。実行イメージは `llama-server` と共通の `${SINCRO_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda13}` を使う。固定E4B本体・専用投影器・4096文脈・1枠を返答用LLMと分け、`/health`が通ってから認識器を起動する。保存領域は`SINCRO_GEMMA_RECOGNIZER_MODEL_DIR`で指定する。転写用URLと本体は返答用モデルの設定変更に追随しない。省VRAM推論設定（`SINCRO_LLAMA_FLASH_ATTN` / `CACHE_TYPE_K` / `CACHE_TYPE_V` / `BATCH_SIZE` / `UBATCH_SIZE` / `SLEEP_IDLE_SECONDS`）は `llama-server` と共通の既定値を引き継ぎ、GPU層数とKVオフロードは `SINCRO_LLAMA_TRANSCRIBER_GPU_LAYERS` / `SINCRO_LLAMA_TRANSCRIBER_NO_KV_OFFLOAD`（空欄時は共通 `SINCRO_LLAMA_*` に追随）で個別に調整できる。旧配置の停止では、不要になった転写サーバーも停止対象に含める。
-
 ## チャット用LLM
 
 `compose/llama-server.yml`は `chat`専用で、`full` / `backend` / `rtc`単独の起動範囲を増やさない。
@@ -135,8 +130,8 @@ Gemmaは`SpeechRecognizerGemma`として登録し、内部待受8003・分散公
 内部待受は `0.0.0.0:8080`、OpenAI互換URLは `http://llama-server:8080/v1`、
 既定のモデル識別子は `gemma-4-E2B-it`。ホストへポートを公開しない。
 
-公式CUDA 13チャネルイメージ（`ghcr.io/ggml-org/llama.cpp:server-cuda13`）と推論設定の正本は `compose/llama-server.yml` と `compose/speech-recognizer-gemma.yml` である。`examples/compose.env` の `SINCRO_LLAMA_IMAGE` は空欄の任意上書き項目とし、既存 `.env` に旧ダイジェスト値が残っている場合は空欄へ戻して既定チャネルへ追随させる。更新時は `docker compose pull` の前に現用イメージIDを控え、更新後の `/health` と最小推論を確認する。
-NVIDIA GPUを1台予約し、`SINCRO_LLAMA_GPU_LAYERS`（既定 `99` で全層GPU配置、`0` でCPU実行・音声投影器も `--no-mmproj-offload` でCPU配置、中間値で部分オフロード）で層配置を制御する（ComposeのGPU予約自体は維持する）。既定ではFlash Attention（`SINCRO_LLAMA_FLASH_ATTN=on`）、KVキャッシュ量子化（`SINCRO_LLAMA_CACHE_TYPE_K=q8_0` / `SINCRO_LLAMA_CACHE_TYPE_V=q8_0`）、音声対話向けのバッチ設定（`SINCRO_LLAMA_BATCH_SIZE=512` / `SINCRO_LLAMA_UBATCH_SIZE=256`）、アイドル時のVRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS=300`、0で常駐維持・上限86400秒）を有効にし、極小VRAM環境向けには `SINCRO_LLAMA_NO_KV_OFFLOAD=true`（既定 `false`）でKVキャッシュをCPUへ逃がせる。アイドルスリープ中はモデル重みとKVキャッシュのVRAMを解放しつつ `/health` はHTTP 200を返し続け（ヘルスチェックの定期実行では起床しない）、次の推論要求で自動復帰する（復帰時はモデル再読込みのためE2Bで約1〜2秒程度の初回遅延が生じる）。Flash Attentionを `off` にする場合は `SINCRO_LLAMA_CACHE_TYPE_V` を `f16` 等の非量子化型へ合わせる必要がある。不正値および非互換な組み合わせは `Docker/logging/start-llama.sh` が起動前に明示エラーで拒否する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
+公式CUDA 13チャネルイメージ（`ghcr.io/ggml-org/llama.cpp:server-cuda13`）と推論設定の正本は `compose/llama-server.yml` である。`examples/compose.env` の `SINCRO_LLAMA_IMAGE` は空欄の任意上書き項目とし、既存 `.env` に旧ダイジェスト値が残っている場合は空欄へ戻して既定チャネルへ追随させる。更新時は `docker compose pull` の前に現用イメージIDを控え、更新後の `/health` と最小推論を確認する。
+NVIDIA GPUを1台予約し、`SINCRO_LLAMA_GPU_LAYERS`（既定 `99` で全層GPU配置、`0` でCPU実行、中間値で部分オフロード）で層配置を制御する（ComposeのGPU予約自体は維持する）。既定ではFlash Attention（`SINCRO_LLAMA_FLASH_ATTN=on`）、KVキャッシュ量子化（`SINCRO_LLAMA_CACHE_TYPE_K=q8_0` / `SINCRO_LLAMA_CACHE_TYPE_V=q8_0`）、音声対話向けのバッチ設定（`SINCRO_LLAMA_BATCH_SIZE=512` / `SINCRO_LLAMA_UBATCH_SIZE=256`）、アイドル時のVRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS=300`、0で常駐維持・上限86400秒）を有効にし、極小VRAM環境向けには `SINCRO_LLAMA_NO_KV_OFFLOAD=true`（既定 `false`）でKVキャッシュをCPUへ逃がせる。アイドルスリープ中はモデル重みとKVキャッシュのVRAMを解放しつつ `/health` はHTTP 200を返し続け（ヘルスチェックの定期実行では起床しない）、次の推論要求で自動復帰する（復帰時はモデル再読込みのためE2Bで約1〜2秒程度の初回遅延が生じる）。Flash Attentionを `off` にする場合は `SINCRO_LLAMA_CACHE_TYPE_V` を `f16` 等の非量子化型へ合わせる必要がある。不正値および非互換な組み合わせは `Docker/logging/start-llama.sh` が起動前に明示エラーで拒否する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
 `--reasoning off`で思考生成を無効にする。`SINCRO_LLAMA_*`はルート `.env`からコマンドとマウントへ渡す。
 イメージ内の `curl --fail`が `/health`を確認し、ロード中の503とロード済みの200を区別する。
 同じHTTP確認を `consul-agent-chat`からも行い、bandogはAgentServerとLLMの両方を必須監視する。
@@ -236,10 +231,10 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 
 追加ファイルはルートの `compose.yml`に重ねる。各サービスの既存プロファイルと依存関係を引き継ぐ。
 
-| 追加ファイル              | ホストへの公開                                                       | 用途                                                         |
-| ------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8007・8009・8300・9428、TCP/UDP 8301・8311〜8324 | 別ホストのRTCから下流APIへ接続し、Consulメンバー間で通信する |
-| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                           | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API           |
+| 追加ファイル              | ホストへの公開                                                             | 用途                                                         |
+| ------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8009・8300・9428、TCP/UDP 8301・8311〜8322・8324 | 別ホストのRTCから下流APIへ接続し、Consulメンバー間で通信する |
+| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                                 | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API           |
 
 追加ファイルは選択されたサービスの公開先を変更し、起動範囲自体は増やさない。
 `SINCRO_CONSUL_PUBLISH_HOST`は管理IPv4として必須で、未設定・空欄を拒否する。

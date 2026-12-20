@@ -70,21 +70,10 @@ if [ "$sleep_idle_seconds" -gt 0 ]; then
     set -- "$@" --sleep-idle-seconds "$sleep_idle_seconds"
 fi
 
-# 音声入力には本体と対応する固定投影器を使い、文字入力では自動検出を止める。
+# 返答用テキストLLM専用として固定資産を照合し、マルチモーダル投影器の自動検出を無効にする。
 . /model-assets.sh
 select_model_assets "${SINCRO_LLAMA_MODEL_FILE:-gemma-4-E2B-it-Q4_0.gguf}"
-case "${SINCRO_LLAMA_AUDIO_PROBE:-false}" in
-    true)
-        test -n "$asset_projector"
-        set -- "$@" --mmproj "/models/$asset_projector"
-        # GPU層数0（CPU実行）時は投影器もGPUへ載せない。
-        if [ "$gpu_layers" -eq 0 ]; then
-            set -- "$@" --no-mmproj-offload
-        fi
-        ;;
-    false) set -- "$@" --no-mmproj ;;
-    *) fail_config "SINCRO_LLAMA_AUDIO_PROBE: expected true or false" ;;
-esac
+set -- "$@" --no-mmproj
 case "${SINCRO_LOG_CONVERSATION_ENABLED-true}" in
     true) exec /app/llama-server "$@" --log-jsonl --log-verbosity 3 ;;
     false) exec /app/llama-server "$@" --log-disable ;;

@@ -12,7 +12,6 @@ _SERVICES = {
     "SpeechExtractor",
     "SpeechRecognizer",
     "SpeechRecognizerCPU",
-    "SpeechRecognizerGemma",
     "SpeechTranslator",
     "TextProcessor",
     "VoiceSynthesizer",

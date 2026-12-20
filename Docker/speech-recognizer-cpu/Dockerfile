@@ -92,11 +92,6 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/speech-recognizer-cpu/.python-version \
     ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-cpu/
 
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/speech-recognizer-gemma/pyproject.toml \
-    ./sincromisor-server/speech-recognizer-gemma/README.md \
-    ./sincromisor-server/speech-recognizer-gemma/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-gemma/
 
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/japanese-analyzer/pyproject.toml \

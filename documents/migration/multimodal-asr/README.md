@@ -10,7 +10,7 @@
 
 [固定した12構成](../../../tasks/multimodal-asr/task-261126011807-resource-aware-candidates/comparison-plan.md)では、Gemmaの転写→文字応答と音声→直接応答、共有本体と別モデルを分けた。補助字幕付きは追加の別構成として確認した。直接応答はE2B/E4B・2生成条件で契約未達を確認し、転写経由を代表として製品へ接続した。[Gemmaの比較](../../../tasks/multimodal-asr/task-261126011808-gemma-multimodal-comparison/task.md)
 
-CPU認識器・配置と、[CPU暫定字幕とGemma確定転写](../../../tasks/multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md)は実装済みである。[実ブラウザー比較](../../../tasks/multimodal-asr/task-261123214539-text-baseline/task.md)で、NeMo＋E2B/Q14、Kodama＋E4B/Q14、補助字幕付きGemma E4B転写＋Q14を、字幕・履歴・録音・実ツール・合成と再生まで確認した。初期化・キャッシュ条件、欠測と採用原本を分け、無効試行をモデルの不適格へ数えていない。
+CPU認識器・配置と、[CPU暫定字幕とGemma確定転写](../../../tasks/multimodal-asr/task-261128180226-gemma-recognizer-integration/task.md)を実装し、[実ブラウザー比較](../../../tasks/multimodal-asr/task-261123214539-text-baseline/task.md)でNeMo＋E2B/Q14、Kodama＋E4B/Q14、補助字幕付きGemma E4B転写＋Q14を字幕・履歴・録音・実ツール・合成と再生まで確認した。初期化・キャッシュ条件、欠測と採用原本を分け、無効試行をモデルの不適格へ数えていない。その後、比較で不採用となった `gemma-chat` 構成と実験用フラグ `SINCRO_LLAMA_AUDIO_PROBE` は構成簡素化のため撤去済みである。
 
 以下の音声直接入力・図は旧E2B＋CPU字幕の試作案として保持する。実装済みのGemma経路は専用サービスによる確定転写であり、この直接入力案を製品採用したものではない。
 
@@ -47,14 +47,14 @@ CPU認識器・配置と、[CPU暫定字幕とGemma確定転写](../../../tasks/
 | `cpu-chat`（チャット専用試作） | `chat`             | `SpeechRecognizerCPU`                                           |
 | `hybrid`（両モード試作）       | `chat`、`sincro`   | `chat` は `SpeechRecognizerCPU`、`sincro` は `SpeechRecognizer` |
 
-`gemma-chat`は`chat`だけを提供し、探索先を`SpeechRecognizerGemma`に固定する。同サービスのKodama暫定字幕とGemma E4B確定転写を使い、確定文以降は既存の文字応答経路へ接続する。専用転写LLMと返答LLMは分離する。[実装契約](../../design/backend/services/speech-recognizer.md#gemma確定転写とcpu暫定字幕)を正本とし、上記の旧直接入力案と区別する。
+比較用に導入していた `gemma-chat`（`SpeechRecognizerGemma` ＋ 転写専用 `llama-transcriber`）は、配布既定に不採用となった後の構成整理で撤去済みである。
 
 ### 認識器の起動・監視への受け渡し
 
 起動・監視・実接続も上表に従う。Composeは各認識サービスの定義を保持し、配置ごとの`!override`で
 選択した認識器と専用Consulエージェントだけを`full` / `backend`へ含める。
 設定例、分散時の公開先、旧配置の停止方法は[Compose設計](../../design/infrastructure/compose.md#認識器の配置)を参照する。
-分散配置では各ホストに同じ配置値を渡す。CPU・Gemmaが不在の場合はNeMoへ代替接続せず、接続・監視とも失敗とする。
+分散配置では各ホストに同じ配置値を渡す。CPUが不在の場合はNeMoへ代替接続せず、接続・監視とも失敗とする。
 [Consul設計](../../design/infrastructure/consul.md#認識器の探索)に登録・探索・監視の契約を定める。
 
 NeMo停止による資源の変化はチャット専用配置で測り、両モードの試作では常駐するNeMoも含めて測る。
@@ -71,6 +71,6 @@ llama.cpp上流では2026年11月9日にGemma 4の逐次音声入力が統合さ
 
 ## モデルと実装契約
 
-返答モデルは、登録済みの固定版・量子化・SHA-256とAPI別名の組で選択する。Gemma確定転写には専用の本体・対応投影器を使い、返答側のモデルと混同しない。任意ファイル指定から登録済み資材へ制限した設定上の非互換と選択方法は[モデル取得・保存](../../design/infrastructure/storage.md)と[Compose](../../design/infrastructure/compose.md)を参照する。
+返答モデルは、登録済みの固定版・量子化・SHA-256とAPI別名の組で選択する。任意ファイル指定から登録済み資材へ制限した設定上の非互換と選択方法は[モデル取得・保存](../../design/infrastructure/storage.md)と[Compose](../../design/infrastructure/compose.md)を参照する。
 
 現在の動作は[Goと下流サービス](../../design/contracts/audio-pipeline-websocket.md)、[フロントエンドのRTC](../../design/contracts/frontend-rtc.md)、[認識サービス](../../design/backend/services/speech-recognizer.md)、[TextProcessor](../../design/backend/services/text-processor.md)、[AgentServer](../../design/backend/services/agent-server.md)に反映済みである。
