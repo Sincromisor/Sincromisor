@@ -87,19 +87,9 @@ test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管�
 		["victoria-logs", 9428],
 	])
 		expected.push(`${name} ${managementHost}:${port}:${port}/tcp`);
-	const agents = [
-		"frontend",
-		"extractor",
-		"recognizer",
-		"processor",
-		"synthesizer",
-		"redis",
-		"s3",
-	];
 	for (const [name, port] of [
 		["sincro-consul-server", 8301],
 		["consul-agent", 8311],
-		...agents.map((name, i) => [`consul-agent-${name}`, 8312 + i]),
 		["consul-agent-logging", 8320],
 		["consul-agent-logs", 8321],
 	]) {

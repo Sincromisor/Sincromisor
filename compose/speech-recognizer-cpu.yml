@@ -24,7 +24,7 @@ services:
             - SINCRO_RECOGNIZER_PORT=${SINCRO_CPU_RECOGNIZER_PORT:-8003}
             - SINCRO_RECOGNIZER_PUBLIC_BIND_HOST=${SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_HOST:-speech-recognizer-cpu}
             - SINCRO_RECOGNIZER_PUBLIC_BIND_PORT=${SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_PORT:-8003}
-            - SINCRO_CONSUL_AGENT_HOST=consul-agent-recognizer-cpu
+            - SINCRO_CONSUL_AGENT_HOST=consul-agent
             - SINCRO_CONSUL_AGENT_PORT=8500
             - SINCRO_S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY}
             - SINCRO_S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY}
@@ -38,7 +38,7 @@ services:
             # バケットと認証の準備を待つ。モデル取得の完了とは独立して扱う。
             s3-bootstrap:
                 condition: service_completed_successfully
-            consul-agent-recognizer-cpu:
+            consul-agent:
                 condition: service_healthy
         healthcheck:
             test:
@@ -53,34 +53,6 @@ services:
             interval: 10s
             timeout: 5s
             retries: 15
-
-    consul-agent-recognizer-cpu:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
-        profiles:
-            - full
-            - backend
-        image: hashicorp/consul:2.1.0
-        command:
-            [
-                "agent",
-                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
-                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
-                "-serf-lan-port=8322",
-                "-client=0.0.0.0",
-            ]
-        volumes:
-            - consul-agent-recognizer-cpu-data:/consul/data
-        networks:
-            - sincromisor-net
-        restart: unless-stopped
-        healthcheck:
-            test: ["CMD", "consul", "members"]
-            interval: 10s
-            timeout: 5s
-            retries: 5
-
-volumes:
-    consul-agent-recognizer-cpu-data:
 
 networks:
     sincromisor-net:

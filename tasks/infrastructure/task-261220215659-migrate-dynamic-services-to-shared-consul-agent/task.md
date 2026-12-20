@@ -8,7 +8,7 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] 以下の各Compose定義のConsul接続先と `depends_on` を共有 `consul-agent` へ切り替え、対応する専用 `consul-agent-*` サービスと名前付きボリュームを削除すること
+- [x] 以下の各Compose定義のConsul接続先と `depends_on` を共有 `consul-agent` へ切り替え、対応する専用 `consul-agent-*` サービスと名前付きボリュームを削除すること
     - `compose/frontend.yml`（`consul-agent-frontend` 削除）
     - `compose/speech-extractor.yml`（`consul-agent-extractor` 削除）
     - `compose/speech-recognizer.yml`（`consul-agent-recognizer` 削除）
@@ -19,11 +19,11 @@
     - `compose/speech-translator.yml`（`consul-agent-translator` 削除）
     - `compose/redis.yml`（`consul-agent-redis` 削除）
     - `compose/s3.yml`（`consul-agent-s3` 削除、`consul-s3-registrar` の `CONSUL_HTTP_ADDR` を `http://consul-agent:8500` へ変更）
-- [ ] `configs/Caddyfile` の DNS リゾルバをすべて `consul-agent:8600` へ変更すること
-- [ ] `compose/recognizer-layouts/current.yml` および `compose/recognizer-layouts/cpu-chat.yml` から専用Consulエージェントの `!override` 定義を削除すること
-- [ ] `compose/distributed.yml` から撤去した9つの `consul-agent-*` ポート公開を削除すること
-- [ ] `examples/compose.env` の `SINCRO_ANALYZER_CONSUL_AGENT_HOST` を `consul-agent` へ更新すること
-- [ ] 影響するテスト（`consul-compose.test.mjs`, `recognizer-layout-compose.test.mjs`, `nemo-compose.test.mjs`, `frontend-consul-registration.test.mjs`）を更新し、すべて通過すること
+- [x] `configs/Caddyfile` の DNS リゾルバをすべて `consul-agent:8600` へ変更すること
+- [x] `compose/recognizer-layouts/current.yml` および `compose/recognizer-layouts/cpu-chat.yml` から専用Consulエージェントの `!override` 定義を削除すること
+- [x] `compose/distributed.yml` から撤去した9つの `consul-agent-*` ポート公開を削除すること
+- [x] `examples/compose.env` の `SINCRO_ANALYZER_CONSUL_AGENT_HOST` を `consul-agent` へ更新すること
+- [x] 影響するテスト（`consul-compose.test.mjs`, `recognizer-layout-compose.test.mjs`, `nemo-compose.test.mjs`, `frontend-consul-registration.test.mjs`）を更新し、すべて通過すること
 
 ## 設計判断
 
@@ -48,8 +48,8 @@
 
 ## テスト
 
-- `node --test scripts/tests/consul-compose.test.mjs scripts/tests/recognizer-layout-compose.test.mjs scripts/tests/nemo-compose.test.mjs scripts/tests/frontend-consul-registration.test.mjs`
-- 各プロファイル（`full`, `backend`, `frontend`, `analyzer`, `translate`, `external`, `s3`）での `docker compose --env-file examples/compose.env -f compose.yml config --quiet`
+- `node --test scripts/tests/consul-compose.test.mjs scripts/tests/recognizer-layout-compose.test.mjs scripts/tests/nemo-compose.test.mjs scripts/tests/frontend-consul-registration.test.mjs`（9件 PASS）
+- `full`, `backend`, `frontend`, `analyzer`, `translate`, `external`, `s3` の各プロファイルで `docker compose --env-file examples/compose.env -f compose.yml config --quiet`（すべて PASS）
 
 ## ドキュメント同期の要否
 

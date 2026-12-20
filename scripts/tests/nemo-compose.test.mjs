@@ -33,7 +33,6 @@ test("frontendはログ収集を同梱し、full・backendはモデル初期化�
 		if (profile === "frontend") {
 			assert.deepEqual(Object.keys(services).sort(), [
 				"consul-agent",
-				"consul-agent-frontend",
 				"consul-agent-logging",
 				"log-observer",
 				"log-router",
@@ -55,7 +54,7 @@ test("frontendはログ収集を同梱し、full・backendはモデル初期化�
 		}
 		assert.deepEqual(
 			Object.keys(services["text-processor"].depends_on).sort(),
-			["consul-agent-processor", "service-initializer"],
+			["consul-agent", "service-initializer"],
 		);
 		const cache = services["speech-recognizer"].volumes.find(
 			(v) => v.target === "/opt/sincromisor/.cache",

@@ -25,7 +25,7 @@ services:
             SINCRO_TRANSLATOR_QUANTIZATION: ${SINCRO_TRANSLATOR_QUANTIZATION-bf16}
             SINCRO_TRANSLATOR_BUSY_TIMEOUT: ${SINCRO_TRANSLATOR_BUSY_TIMEOUT:-3.0}
             SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS: ${SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS-300}
-            SINCRO_CONSUL_AGENT_HOST: consul-agent-translator
+            SINCRO_CONSUL_AGENT_HOST: consul-agent
             SINCRO_CONSUL_AGENT_PORT: 8500
         deploy:
             resources:
@@ -35,7 +35,7 @@ services:
                           count: all
                           capabilities: [gpu]
         depends_on:
-            consul-agent-translator:
+            consul-agent:
                 condition: service_healthy
         healthcheck:
             test:
@@ -46,31 +46,6 @@ services:
             interval: 10s
             timeout: 5s
             retries: 5
-
-    consul-agent-translator:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
-        profiles: [translate]
-        image: hashicorp/consul:2.1.0
-        command:
-            [
-                "agent",
-                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
-                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
-                "-serf-lan-port=8324",
-                "-client=0.0.0.0",
-            ]
-        volumes:
-            - consul-agent-translator-data:/consul/data
-        networks: [sincromisor-net]
-        restart: unless-stopped
-        healthcheck:
-            test: ["CMD", "consul", "members"]
-            interval: 10s
-            timeout: 5s
-            retries: 5
-
-volumes:
-    consul-agent-translator-data:
 
 networks:
     sincromisor-net:

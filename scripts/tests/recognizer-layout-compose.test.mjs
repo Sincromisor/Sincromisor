@@ -69,7 +69,7 @@ for (const layout of ["current", "cpu-chat"]) {
 						);
 						assert.equal(
 							s[name].environment.SINCRO_CONSUL_AGENT_HOST,
-							"consul-agent-recognizer-cpu",
+							"consul-agent",
 						);
 						if (distributed)
 							assert(
@@ -79,14 +79,9 @@ for (const layout of ["current", "cpu-chat"]) {
 							);
 					}
 				}
-				assert.equal(
-					Boolean(s["consul-agent-recognizer"]),
-					backend && layout === "current",
-				);
-				assert.equal(
-					Boolean(s["consul-agent-recognizer-cpu"]),
-					backend && layout === "cpu-chat",
-				);
+				assert.equal(Boolean(s["consul-agent"]), true);
+				assert.equal(s["consul-agent-recognizer"], undefined);
+				assert.equal(s["consul-agent-recognizer-cpu"], undefined);
 				if (backend)
 					for (const name of [
 						"speech-extractor",

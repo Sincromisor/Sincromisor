@@ -20,10 +20,6 @@ services:
     speech-translator:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8009:${SINCRO_TRANSLATOR_PORT:-8009}/tcp
-    consul-agent-translator:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8324:8324/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8324:8324/udp
     text-processor:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8004:8004/tcp
@@ -34,38 +30,6 @@ services:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/tcp
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/udp
-    consul-agent-frontend:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8312:8312/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8312:8312/udp
-    consul-agent-extractor:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8313:8313/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8313:8313/udp
-    consul-agent-recognizer:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8314:8314/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8314:8314/udp
-    consul-agent-recognizer-cpu:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8322:8322/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8322:8322/udp
-    consul-agent-processor:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8315:8315/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8315:8315/udp
-    consul-agent-synthesizer:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8316:8316/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8316:8316/udp
-    consul-agent-redis:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8317:8317/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8317:8317/udp
-    consul-agent-s3:
-        ports:
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8318:8318/tcp
-            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8318:8318/udp
     consul-agent-chat:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8319:8319/tcp
