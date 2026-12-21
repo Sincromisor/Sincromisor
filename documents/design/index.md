@@ -65,7 +65,7 @@
     - 日本語テキストからVOICEVOX向けクエリを生成する内部APIと標準解析契約
     - [Mecari実行環境](backend/services/japanese-analyzer-mecari.md): `google/mecari` の固定版取得・ビルド、常駐ワーカー呼出し契約、モデル更新手順
 - [SpeechTranslator](backend/services/speech-translator.md)
-    - リアルタイム音声翻訳（`translate`）専用サービス、推論エンジン境界、声色参照、配備方針
+    - リアルタイム音声翻訳（`translate`）専用サービス、推論エンジン境界、声色参照、配備方針、[利用者向けの導入手順](../guides/realtime-translate.md)
 
 ## インフラ
 

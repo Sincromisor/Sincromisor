@@ -71,7 +71,7 @@ docker compose --profile analyzer up -d --no-deps --build --force-recreate --wai
 
 ## 任意の音声翻訳
 
-[音声翻訳サービス](../backend/services/speech-translator.md)は独立した `translate` プロファイルで起動する。既定の `full,chat` と `backend` には含めない。会話と併用する場合は `.env` の `COMPOSE_PROFILES` に `,translate` を追記する。
+[音声翻訳サービス](../backend/services/speech-translator.md)は独立した `translate` プロファイルで起動する。既定の `full,chat` と `backend` には含めない。会話と併用する場合は `.env` の `COMPOSE_PROFILES` に `,translate` を追記する。利用者向けの導入手順は [リアルタイム音声翻訳の利用ガイド](../../guides/realtime-translate.md) を参照する。
 単独で選ぶ場合の起動対象は翻訳サービス、共有 `consul-agent`、Consulサーバーである。bandogの必須監視対象にも含めない。
 
 実推論では [モデルを事前配置](storage.md#音声翻訳モデル)し、Linux、CUDA 13対応のNVIDIAドライバーとContainer Toolkit、bfloat16対応GPUを用意する。GPUメモリーの目安は保存領域の説明を参照し、既存の認識器・LLMとの同時稼働分を確保する。

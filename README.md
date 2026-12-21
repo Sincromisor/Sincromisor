@@ -10,7 +10,7 @@ Webブラウザーで、かわいいキャラクターになっておしゃべ�
 ### サーバー側
 
 x86_64のLinuxサーバーと、NVIDIA GPU、CUDA 13対応ドライバー（580系以降）が必要です。
-必要なVRAMは発話の長さや、同じGPUで動かす会話モデルによって変わります。配布のチャット構成（ParakeetとGemma 4 E2B Q4_0）は16 GB級のGPUで確認しています。同時1発話で70秒の訂正を含む試験では、GPU全体の使用量は最大9,192 MiBでした。[音声認識単体の測定](tasks/multimodal-asr/task-261129021358-compare-nemo-parakeet-asr/task.md)・[チャット構成の測定条件](tasks/multimodal-asr/task-261129024021-parakeet-capacity-decision/task.md)
+必要なVRAMは使うモードや会話モデルによって変わります。標準のチャット構成は16 GB級のGPUで、シンクロモードは12 GB級のGPUで動作確認しています。
 
 [Docker Engine](https://docs.docker.com/engine/install/ubuntu/)、[NVIDIA Driver（nvidia-open）](https://www.nvidia.com/en-us/drivers/)、[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)をインストールしてください。
 モデルやコンテナを初めて取得するときは、インターネット接続も必要です。
@@ -66,7 +66,7 @@ docker compose up
 ## クライアント側の使い方
 
 1. サーバーを起動したPCのブラウザーで[http://localhost:8086/](http://localhost:8086/)を開きます。
-2. 会話を楽しむときは「キャラクターと話す」、自分の発話をキャラクターの声で読み上げるときは「キャラクターになる」、リアルタイムに音声翻訳するときは「リアルタイム翻訳」を選び、「この体験をはじめる」を押します。
+2. 会話を楽しむときは「キャラクターと話す」、自分の発話をキャラクターの声で読み上げるときは「キャラクターになる」を選び、「この体験をはじめる」を押します（リアルタイム音声翻訳を有効にしている場合は「リアルタイム翻訳」も選べます）。
 3. 会話ページでマイク・カメラの利用を許可し、使用する機器を選びます。「開始」を押して、マイクに向かって話してください。
 
 360度動画やカメラを使う場合は、トップページの「360度カメラ（実験的）」を開いてください。
@@ -84,9 +84,8 @@ docker compose up
 
 ## 音声認識の固有名詞辞書を追加する
 
-GPU音声認識にはDeNA版Parakeetを使用します（CPUのみでチャットを利用する場合は `.env` で `SINCRO_RECOGNIZER_LAYOUT=cpu-chat` を指定できます）。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
-
-確定文の固有名詞辞書補正に対応しており、名前や作品名の読み方を辞書に登録できます。読みだけでは表記を決められない語には、文脈補強と上位候補の再順位付けを個別に有効にできます。手順は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。
+名前や作品名の読み方を辞書に登録して、音声認識の表記を補正できます。
+手順は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。
 
 ## 会話の設定を変える
 
@@ -95,9 +94,10 @@ GPU音声認識にはDeNA版Parakeetを使用します（CPUのみでチャッ�
 
 ## リアルタイム音声翻訳を使う（任意機能）
 
-既存のチャット・シンクロに加えて、独立プロファイル `translate` を追加するとリアルタイム音声翻訳（`ja2en` / `en2ja` / `ja2ja` / `en2en`）を利用できます。自分の声への追従、同梱プリセット音声、または任意の音声ファイル（先頭 10 秒）による声色選択と、音声に同期した翻訳テロップ・リアルタイム口形同期に対応します。
+日本語と英語のリアルタイム音声翻訳を利用できます。翻訳された音声に同期したテロップ表示やキャラクターの口形同期、声色の選択に対応しています。
 
-本番推論モデル（`tencent/LIVoice-Simul-4B`）は利用規約への同意が必要なため、既定の `full,chat` には含めていません。利用する場合は事前にモデルを `volumes/translator-models` へ配置し、`.env` の `COMPOSE_PROFILES` へ `,translate` を追加して起動します。既定の `bf16` では `speech-translator` 単体で約 14.8 GiB の VRAM を消費するため、16 GB 級 GPU でブラウザー描画と併用する場合は `SINCRO_TRANSLATOR_QUANTIZATION=thinker-int4`（約 10 GiB）、12 GB 級 GPU で単独運用する場合は `SINCRO_TRANSLATOR_QUANTIZATION=int4`（約 8 GiB）を `.env` に指定してください。既定では無通信が 300 秒続くとモデル重みをホストメモリ（CPU RAM）へ退避して待機中の VRAM を解放し、次の翻訳セッション開始時に数秒で自動復帰します（ホスト RAM を抑えたい場合や初回復帰待ちをなくしたい場合は `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=0` で常駐維持できます）。なお量子化時も含め 16 GB 級 GPU でのチャット構成との同時稼働は対象外のため、`translate` 単独で起動するか 24 GB 級以上の GPU または別 GPU ホストへ分散配置してください。モデルの取得条件・空き容量・起動手順の詳細は [Docker Compose設計](documents/design/infrastructure/compose.md) と [保存領域設計](documents/design/infrastructure/storage.md) を参照してください。
+この機能は既定では無効になっています。利用するには、モデルの利用規約に同意したうえで手動でモデルをダウンロードし、`.env` の設定を変更して起動してください。
+モデルの入手手順やGPUごとの設定目安など、詳しくは[リアルタイム音声翻訳の利用ガイド](documents/guides/realtime-translate.md)を参照してください。
 
 ## 別の端末から使う・処理を分散させる
 
@@ -106,7 +106,7 @@ LAN内の別の端末から利用したり、複数のサーバーに処理を�
 
 ## OBSで利用する
 
-最新版のOBS Studioを対象とする。ブラウザーソースのCEFを基準とする[対象ブラウザーとCSS](documents/design/frontend/pages.md#対象ブラウザーとcss)を参照する。
+最新版のOBS Studioを対象としています。対応環境の詳細は[対象ブラウザーとCSS](documents/design/frontend/pages.md#対象ブラウザーとcss)を参照してください。
 
 ### カメラ・マイクの利用許可
 
