@@ -147,12 +147,17 @@ export class TrackerRuntime {
         this.videoElement.srcObject = null;
     }
 
-    dispose(): void {
-        this.stopFaceTracking("sincro_face_tracking_disposed");
+    /** 委譲先変更時などにメインスレッド側で保持している全MediaPipeモデルを解放する。 */
+    disposeTrackers(): void {
         this.faceTracker.dispose();
         this.poseTracker.dispose();
         this.handTracker.dispose();
         this.gestureTracker.dispose();
+    }
+
+    dispose(): void {
+        this.stopFaceTracking("sincro_face_tracking_disposed");
+        this.disposeTrackers();
         this.workerClient.dispose();
     }
 
@@ -179,6 +184,7 @@ export class TrackerRuntime {
         this.state.faceRoiTrackingEnabled =
             this.state.poseTrackingEnabled && poseOptions.faceRoi?.enabled === true;
         this.state.ignorePosePerformanceFallback = !!poseOptions.ignorePerformanceFallback;
+        this.state.delegatePreference = poseOptions.delegatePreference ?? "auto";
         this.state.baseTargetInferenceFps = Math.max(
             1,
             Math.min(30, targetInferenceFps ?? performanceProfile.cadence.faceFps),
@@ -227,6 +233,7 @@ export class TrackerRuntime {
             handTrackingEnabled: this.state.handTrackingEnabled,
             gestureTrackingEnabled: this.state.gestureTrackingEnabled,
             faceRoiTrackingEnabled: this.state.faceRoiTrackingEnabled,
+            delegatePreference: this.state.delegatePreference,
             preferWorker,
             // モデル初期化の各段階で確認し、旧入力の代替通知が現在の追跡を変更しないようにする。
             assertCurrent: () => {

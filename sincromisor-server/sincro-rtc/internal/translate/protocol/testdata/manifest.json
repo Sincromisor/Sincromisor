@@ -1,0 +1,47 @@
+{
+  "event_audio.msgpack": {
+    "byte_length": 4888,
+    "sha256": "0b6a21739cb99aeec6a0200a0f40cea447a5f873d26b791b363cdcd44d5f1ea5",
+    "wire_direction": "Python -> Go"
+  },
+  "event_done.msgpack": {
+    "byte_length": 83,
+    "sha256": "7e1da01ba9f0eaa93cf7a885831626cacc834acc63dc27b7b494e3336413c60c",
+    "wire_direction": "Python -> Go"
+  },
+  "event_error.msgpack": {
+    "byte_length": 99,
+    "sha256": "34283ae7de0ebe7946a06ff08bdad35168c18d1e99136f76e68fd31d1c385b2b",
+    "wire_direction": "Python -> Go"
+  },
+  "event_late.msgpack": {
+    "byte_length": 83,
+    "sha256": "81f558d7dcdc1c6b4e36f3960083da9e9047e9a9364730ad418212d357ea5c8d",
+    "wire_direction": "Python -> Go"
+  },
+  "event_ready.msgpack": {
+    "byte_length": 84,
+    "sha256": "d57b2f3ef69212309019edf1ba35cbde7fac18350f59ed212be6982e8dc94cf8",
+    "wire_direction": "Python -> Go"
+  },
+  "event_text.msgpack": {
+    "byte_length": 96,
+    "sha256": "0ff697d616df388662fb064bfa54451b258dbd11993de415eedecafca03968e4",
+    "wire_direction": "Python -> Go"
+  },
+  "finish.json": {
+    "byte_length": 17,
+    "sha256": "55f6ead821451de90c7f25b5d4b20d67ac03b90c64c75b9be50c51870a047c2c",
+    "wire_direction": "Go -> Python"
+  },
+  "initialize_sample.msgpack": {
+    "byte_length": 32149,
+    "sha256": "43558e8c27bb21d197d2061c1defaaebd4c08321b1befefb41aac4c5d255d9ff",
+    "wire_direction": "Go -> Python"
+  },
+  "initialize_self.msgpack": {
+    "byte_length": 145,
+    "sha256": "546985ce8dc19232a231206b19e9a5167578f8ff0dfad5edd5d69b54cd7bd35f",
+    "wire_direction": "Go -> Python"
+  }
+}

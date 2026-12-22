@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "re
 import type { TelopTextSegment } from "../../../../app/controller";
 import { getActiveSincroAppController } from "../../../../app/controller/activeSincroAppController";
 import { subscribeActiveSincroAppEvents } from "../../../../app/react/subscribeActiveSincroAppEvents";
+import { TalkManager } from "../../talk/talkManager";
 
 /** 発話単位の履歴と受信通知からテロップを描画し、最新文字へスクロールする。 */
 export function SincroTelopView() {
@@ -34,7 +35,13 @@ function useSincroTelopSegments() {
                 setSegments(controller.state.getTelopTextSegmentsSnapshot());
             },
         });
-        return unsubscribe;
+        const unsubscribeTranslate = TalkManager.getManager().subscribeTranslate(() => {
+            setSegments(getActiveSincroAppController()?.state.getTelopTextSegmentsSnapshot() ?? []);
+        });
+        return () => {
+            unsubscribe();
+            unsubscribeTranslate();
+        };
     }, []);
 
     useLayoutEffect(() => {

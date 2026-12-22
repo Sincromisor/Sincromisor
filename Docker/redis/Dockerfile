@@ -1,6 +1,6 @@
-FROM hashicorp/consul:2.1.0 AS consul
+FROM hashicorp/consul:2.1.1 AS consul
 
-FROM redis:8.10.2
+FROM redis:8.12.2
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 

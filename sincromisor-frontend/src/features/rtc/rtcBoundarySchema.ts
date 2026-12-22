@@ -12,7 +12,7 @@ const sincroRtcConfigSchema = z.object({
     offerURL: z.string(),
     candidateURL: z.string(),
     iceServers: z.array(iceServerConfigSchema),
-    conversationModes: z.array(z.enum(["chat", "sincro"])).min(1),
+    conversationModes: z.array(z.enum(["chat", "sincro", "translate"])).min(1),
 });
 
 const offerResponseSchema = z.object({
@@ -95,6 +95,7 @@ export function parseTelopChannelPayload(payload: string): TelopChannelMessage {
 
 /** 新規接続を拒否した会話モードを、設定画面の操作名で案内する。 */
 export const unavailableConversationModeReasons = {
+    translate: "この配置では「リアルタイム音声翻訳」を利用できません。",
     chat: "この配置では「キャラクターと話す」を利用できません。",
     sincro: "この配置では「キャラクターになる」を利用できません。「キャラクターと話す」を選んでください。",
 } as const;
@@ -104,6 +105,6 @@ export function unavailableTalkModeReason(
     modes: SincroRTCConfig["conversationModes"],
     mode: string,
 ): string | undefined {
-    if (mode !== "chat" && mode !== "sincro") return undefined;
+    if (mode !== "chat" && mode !== "sincro" && mode !== "translate") return undefined;
     return modes.includes(mode) ? undefined : unavailableConversationModeReasons[mode];
 }

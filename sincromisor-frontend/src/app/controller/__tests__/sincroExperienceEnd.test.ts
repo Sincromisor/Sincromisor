@@ -26,8 +26,9 @@ const rtc = vi.hoisted(
 vi.mock("../../../features/rtc/rtcTalkClient", () => ({
     RTCTalkClient: class {
         replacementFailedCallback?: (reason: string, track: MediaStreamTrack) => void;
-        constructor(_config: unknown, track: MediaStreamTrack) {
-            rtc.failReplacement = (reason) => this.replacementFailedCallback?.(reason, track);
+        constructor(options: { audioTrack: MediaStreamTrack }) {
+            rtc.failReplacement = (reason) =>
+                this.replacementFailedCallback?.(reason, options.audioTrack);
         }
         start() {
             if (rtc.startError) throw rtc.startError;

@@ -8,7 +8,7 @@ Sincromisorは、ブラウザー上の3Dキャラクターと音声対話する�
 
 - ローカル／オンプレミス環境での提供を前提とし、外部サービスのAPIの採用を前提としない。AgentServerと接続先LLMも管理下の環境へ配置する。
 - フロントエンドはVite MPAとReactでアプリの共通枠組みを構成し、Three.js / VRM 1.0で画面とキャラクターを描画する。
-- サーバーはPion実装の `sincro-rtc` を入口に、Goパイプライン調停器経由でPythonの音声区間抽出、音声認識、テキスト処理、音声合成を疎結合に接続する。
+- サーバーはPion実装の `sincro-rtc` を入口に、`chat` / `sincro` ではGoパイプライン調停器経由でPythonの音声区間抽出、音声認識、テキスト処理、音声合成へ接続し、`translate` では4段パイプラインをバイパスして `speech-translator` へ直結する。
 - 通信契約の正本は `documents/design/contracts/` に置き、サービス設計は契約文書へリンクする。
 
 ## 対象範囲
@@ -22,13 +22,14 @@ Sincromisorは、ブラウザー上の3Dキャラクターと音声対話する�
 
 ## 責務
 
-| 領域             | 責務                                                            | 正本文書                         |
-| ---------------- | --------------------------------------------------------------- | -------------------------------- |
-| フロントエンド   | UIの共通枠組み、WebRTC 接続、3D キャラクター描画、設定・診断 UI | `frontend/`                      |
-| RTCサーバー      | Pion WebRTC シグナリング、セッション、パイプライン調停器接続    | `backend/services/sincro-rtc.md` |
-| 音声パイプライン | 音声フレームからテキスト / テロップ / 音声フレームへの変換      | `backend/services/sincro-rtc.md` |
-| 契約             | WebRTC、DataChannel、WebSocket、辞書仕様                        | `contracts/`                     |
-| インフラ         | Docker Compose、Consul、Redis、SeaweedFS                        | `infrastructure/`                |
+| 領域             | 責務                                                            | 正本文書                                |
+| ---------------- | --------------------------------------------------------------- | --------------------------------------- |
+| フロントエンド   | UIの共通枠組み、WebRTC 接続、3D キャラクター描画、設定・診断 UI | `frontend/`                             |
+| RTCサーバー      | Pion WebRTC シグナリング、セッション、パイプライン調停器接続    | `backend/services/sincro-rtc.md`        |
+| 音声パイプライン | 音声フレームからテキスト / テロップ / 音声フレームへの変換      | `backend/services/sincro-rtc.md`        |
+| 音声翻訳         | `translate` モードのリアルタイム音声対音声翻訳                  | `backend/services/speech-translator.md` |
+| 契約             | WebRTC、DataChannel、WebSocket、辞書仕様                        | `contracts/`                            |
+| インフラ         | Docker Compose、Consul、Redis、SeaweedFS                        | `infrastructure/`                       |
 
 ## システムの処理の流れ
 
@@ -42,6 +43,7 @@ flowchart LR
     Broker <-->|認識文と履歴 / 応答| TextProcessor["TextProcessor"]
     Broker <-->|応答テキスト / 合成音声| Synthesizer["VoiceSynthesizer"]
     Broker --> RTC
+    RTC <-->|translate 音声・訳文| Translator["SpeechTranslator"]
     RTC -->|WebRTC 合成音声トラック| Browser
     RTC -->|DataChannel text_ch / telop_ch| Browser
 ```
@@ -50,11 +52,14 @@ flowchart LR
 
 - フロント/サーバー間のエンドポイント、JSON、DataChannel を変える場合は `contracts/frontend-rtc.md` を先に更新する。
 - Goパイプライン調停器と下流サービスの msgpack モデルやパスを変える場合は `contracts/audio-pipeline-websocket.md` を先に更新する。
+- `sincro-rtc` と `speech-translator` 間の契約を変える場合は `contracts/speech-translator-websocket.md` を先に更新する。
 - Docker Compose / 環境変数 / サービス発見を変える場合は `infrastructure/compose.md` と `infrastructure/consul.md` を同時に確認する。
 - UI や 3D 表示の変更は `frontend/app-shell.md` と `frontend/character/*` の該当文書を確認する。
 
 ## 参照
 
-- `documents/design/architecture/runtime-flow.md`
-- `documents/design/contracts/frontend-rtc.md`
-- `documents/design/contracts/audio-pipeline-websocket.md`
+- [実行時の処理の流れ](runtime-flow.md)
+- [フロントエンドのRTC契約](../contracts/frontend-rtc.md)
+- [音声パイプラインのWebSocket契約](../contracts/audio-pipeline-websocket.md)
+- [音声翻訳のWebSocket契約](../contracts/speech-translator-websocket.md)
+- [SpeechTranslatorサービス設計](../backend/services/speech-translator.md)

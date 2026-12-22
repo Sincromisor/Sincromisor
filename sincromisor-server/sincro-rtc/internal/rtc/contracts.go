@@ -1,10 +1,13 @@
 package rtc
 
+import "github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
+
 // Offer はFrontendのinitial OfferをPion session作成境界へ渡す。
 //
-// OfferRequestIDはcanonical UUID、Typeはoffer、TalkModeはchat/sincro/echo/playbackでなければCreateが拒否する。
-// 成功時は新しいPeerConnectionとpipelineを所有するSessionを作り、OnClosedは全resource join後に呼ぶ。
+// OfferRequestIDはcanonical UUID、Typeはoffer、TalkModeはchat/sincro/echo/playback/translateでなければCreateが拒否する。
+// 成功時は新しいPeerConnectionとモード別の処理経路を所有するSessionを作り、OnClosedは全resource join後に呼ぶ。
 type Offer struct {
+	Translate      translate.Settings
 	SDP            string
 	Type           string
 	TalkMode       string

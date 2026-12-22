@@ -37,6 +37,7 @@ it("正規化・指定項目の返却・値の複製・登録ごとの解除をU
 const { sceneConfig } = vi.hoisted(() => ({ sceneConfig: vi.fn() }));
 vi.mock("../../scene/vrmScene", () => ({
     VRMScene: class {
+        readonly ready = Promise.resolve();
         start() {}
         setSincroPoseRetargetConfig(config: unknown) {
             sceneConfig(config);

@@ -12,6 +12,7 @@
 		"tasks:reindex": "node scripts/tasks/reindex.mjs",
 		"tasks:check": "node scripts/tasks/checkTasks.mjs",
 		"tasks:test": "node --test scripts/*/__tests__/*.test.mjs",
+		"tasks:check:structure": "node scripts/tasks/checkStructure.mjs",
 		"tasks:check:frontend-structure": "node scripts/tasks/checkFrontendStructure.mjs",
 		"tasks:fixlinks": "node scripts/tasks/fixLinks.mjs",
 		"gate": "node scripts/gate/gate.mjs",
@@ -82,18 +83,18 @@
 		"yaml": "^2.9.1"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.8",
-		"@playwright/cli": "0.1.24",
-		"@playwright/test": "1.65.1",
-		"@types/node": "26.6.6",
-		"prettier": "^3.10.1"
+		"@biomejs/biome": "^2.6.11",
+		"@playwright/cli": "^0.1.26",
+		"@playwright/test": "^1.66.0",
+		"@types/node": "^26.6.12",
+		"prettier": "^3.10.2"
 	},
 	"workspaces": [
 		"sincromisor-frontend"
 	],
 	"engines": {
-		"node": "26.12.1",
-		"npm": "11.21.1"
+		"node": ">=26.12.1 <27",
+		"npm": ">=11.21.1 <12"
 	},
-	"packageManager": "npm@11.21.1"
+	"packageManager": "npm@11.21.3"
 }

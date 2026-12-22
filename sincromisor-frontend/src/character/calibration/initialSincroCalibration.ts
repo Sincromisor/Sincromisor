@@ -8,18 +8,10 @@ import type { ReliabilityMap } from "../reliability/reliabilityMap";
 export const SINCRO_INITIAL_CALIBRATION_SCHEMA_VERSION = "sincro.initial-calibration.v1" as const;
 
 export type InitialCalibrationStatus =
-    | "not_started"
-    | "ready"
-    | "ready_without_hands"
-    | "retry_recommended"
-    | "failed";
+    "not_started" | "ready" | "ready_without_hands" | "retry_recommended" | "failed";
 
 export type InitialCalibrationStepId =
-    | "precheck"
-    | "neutral"
-    | "a_pose"
-    | "hand_open"
-    | "face_yaw_optional";
+    "precheck" | "neutral" | "a_pose" | "hand_open" | "face_yaw_optional";
 
 export type InitialCalibrationRetryReason =
     | "shoulders_out_of_frame"

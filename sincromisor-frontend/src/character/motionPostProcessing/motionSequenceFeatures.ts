@@ -16,12 +16,7 @@ const SEMANTIC_ARM_INTENTS = [
 type MotionSide = "left" | "right";
 type ArmPartName = "leftArm" | "rightArm";
 type ArmJointName =
-    | "leftShoulder"
-    | "leftElbow"
-    | "leftWrist"
-    | "rightShoulder"
-    | "rightElbow"
-    | "rightWrist";
+    "leftShoulder" | "leftElbow" | "leftWrist" | "rightShoulder" | "rightElbow" | "rightWrist";
 type SemanticArmMotionIntent = (typeof SEMANTIC_ARM_INTENTS)[number];
 type HandOpenCloseState = "open" | "closed";
 

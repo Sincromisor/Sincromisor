@@ -41,7 +41,7 @@ class EndpointModels:
 
     def __init__(self, directory: Path = DEFAULT_MODEL_DIR) -> None:
         ort.disable_telemetry_events()
-        self.vad = _session(verified_model(directory, "silero-v6.2.onnx"))
+        self.vad = _session(verified_model(directory, "silero-v6.3.onnx"))
         self.turn = _session(verified_model(directory, "smart-turn-v3.2-cpu.onnx"))
 
     def speech_probability(self, pcm: np.ndarray, memory: VadMemory) -> float:

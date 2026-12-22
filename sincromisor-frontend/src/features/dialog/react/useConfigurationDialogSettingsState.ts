@@ -5,6 +5,7 @@ import { useSincroAppControllerSettingsState } from "../../../app/react/useSincr
 import { useSincroMediaDeviceState } from "../../../app/react/useSincroMediaDeviceState";
 import { unavailableTalkModeReason } from "../../rtc/rtcBoundarySchema";
 import { useConversationModes } from "../../settings/react/fields/useConversationModes";
+import { useTranslateVoiceAvailability } from "../../translate/useTranslateVoiceAvailability";
 import { buildConfigurationDialogActions } from "./configurationDialogActions";
 import {
     applyConfigurationDialogUiEvent,
@@ -50,6 +51,10 @@ export function useConfigurationDialogSettingsState() {
     const modes = useConversationModes();
     const unavailable =
         Array.isArray(modes) && unavailableTalkModeReason(modes, controllerState.settings.talkMode);
+    const voiceAvailable = useTranslateVoiceAvailability(
+        controllerState.settings.talkMode === "translate" &&
+            controllerState.settings.translateVoicePreset === "custom",
+    );
     const actions = buildConfigurationDialogActions(controllerState.currentController);
 
     return {
@@ -60,14 +65,17 @@ export function useConfigurationDialogSettingsState() {
         settingsUiState: controllerState.settingsUiState,
         settingsUiHints: controllerState.settingsUiHints,
         dialogVrmUiState: dialogState.dialogVrmUiState,
-        dialogUiState: unavailable
-            ? {
-                  ...dialogState.dialogUiState,
-                  startButtonDisabled: true,
-                  startButtonText: "開始できません",
-                  startButtonHint: "体験を選び直してください。",
-              }
-            : dialogState.dialogUiState,
+        dialogUiState:
+            unavailable || !voiceAvailable
+                ? {
+                      ...dialogState.dialogUiState,
+                      startButtonDisabled: true,
+                      startButtonText: "開始できません",
+                      startButtonHint: unavailable
+                          ? "体験を選び直してください。"
+                          : "声色見本を登録してください。",
+                  }
+                : dialogState.dialogUiState,
         startupSettingsStatus: controllerState.startupSettingsStatus,
         startupSettingsCapabilities: controllerState.startupSettingsCapabilities,
         mediaDeviceSnapshot,

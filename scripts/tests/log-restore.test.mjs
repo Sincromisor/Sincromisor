@@ -8,7 +8,7 @@ import test from "node:test";
 
 const image =
 	process.env.SINCRO_LOG_RESTORE_TEST_IMAGE ??
-	"ghcr.io/sincromisor/victoria-logs:v1.53.0";
+	"ghcr.io/sincromisor/victoria-logs:v1.56.0";
 
 // 古いバックアップと、現在の既定を超える未来日付を同じtarで再現する。
 const makeFixture = String.raw`

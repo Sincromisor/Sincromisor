@@ -6,17 +6,13 @@ import type { SincroFaceMotionSnapshot } from "../faceTracking/sincroFaceMotionS
 import type { SincroGestureMotionSnapshot } from "../gestureTracking/sincroGestureMotionSnapshot";
 import type { SincroHandMotionSnapshot } from "../handTracking/sincroHandMotionSnapshot";
 import type { SincroPoseMotionSnapshot } from "../poseTracking/sincroPoseMotionSnapshot";
+import type { MediaPipeDelegatePreference } from "./mediaPipeDelegate";
 import type { TrackerRuntimeMediaPipeRawResult } from "./mediaPipeRawResultSerializer";
 import type { TrackerRuntimeDegradationPolicySnapshot } from "./trackerRuntimeDegradationPolicy";
 import type { TrackerPerformanceBudgetReport } from "./trackerRuntimePerformanceBudget";
 
 export type SincroTrackerWorkerStatus =
-    | "idle"
-    | "loading"
-    | "ready"
-    | "running"
-    | "fallback"
-    | "unavailable";
+    "idle" | "loading" | "ready" | "running" | "fallback" | "unavailable";
 
 export type SincroTrackerRuntimeMode = "worker" | "main-thread" | "fallback";
 
@@ -66,6 +62,7 @@ export type SincroTrackerWorkerInitMessage = {
     handEnabled: boolean;
     gestureEnabled: boolean;
     faceRoiEnabled: boolean;
+    delegatePreference?: MediaPipeDelegatePreference;
 };
 
 export type SincroTrackerWorkerDetectMessage = {

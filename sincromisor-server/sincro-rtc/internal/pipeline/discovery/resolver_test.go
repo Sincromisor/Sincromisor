@@ -59,7 +59,7 @@ func TestResolverLooksUpAllPipelineServices(t *testing.T) {
 	resolver := newTestResolver(t, ResolverConfig{
 		ConsulBaseURL: server.URL, FallbackHost: "caddy.local", FallbackPort: 8000, RequestTimeout: time.Second,
 	}, server.Client(), func(int) (int, error) { return 0, nil })
-	for _, service := range []Service{ServiceExtractor, ServiceRecognizer, ServiceRecognizerCPU, ServiceRecognizerGemma, ServiceProcessor, ServiceSynthesizer} {
+	for _, service := range []Service{ServiceExtractor, ServiceRecognizer, ServiceRecognizerCPU, ServiceProcessor, ServiceSynthesizer} {
 		endpoint, err := resolver.Resolve(context.Background(), service)
 		if err != nil || endpoint.Source != EndpointSourceConsul {
 			t.Fatalf("Resolve(%s) = %+v, %v", service, endpoint, err)
@@ -138,7 +138,7 @@ func TestResolverFallbackReasonsRemainTyped(t *testing.T) {
 			if test.name == "server failure" {
 				want.HTTPStatus = 503
 			}
-			for _, service := range []Service{ServiceRecognizerCPU, ServiceRecognizerGemma} {
+			for _, service := range []Service{ServiceRecognizerCPU} {
 				endpoint, err := resolver.Resolve(context.Background(), service)
 				if err == nil || endpoint.Host != "" || endpoint.Port != 0 || endpoint.FallbackReason != test.reason {
 					t.Fatalf("%s must not fall back: %+v, %v", service, endpoint, err)

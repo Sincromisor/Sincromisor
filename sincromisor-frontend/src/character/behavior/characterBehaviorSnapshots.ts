@@ -1,3 +1,4 @@
+import type { AudioLipSyncFrame } from "../../features/audio/audioLipSync/audioLipSyncFrame";
 import type { SincroFaceMotionSnapshot } from "../../features/gaze/faceTracking/sincroFaceMotionSnapshot";
 import { cloneFaceMotionSnapshot } from "../../features/gaze/faceTracking/sincroFaceMotionSnapshotClone";
 import type {
@@ -31,6 +32,7 @@ type BuildCharacterBehaviorSnapshotOptions = {
     faceMotion: SincroFaceMotionSnapshot;
     poseMotion: SincroPoseMotionSnapshot;
     sincroMotionPipeline?: SincroMotionPipelineState;
+    audioLipSyncFrame?: AudioLipSyncFrame;
     aiSpeech: CharacterBehaviorAiSpeechSnapshot;
     errorMessage?: string;
 };
@@ -91,6 +93,7 @@ export function buildCharacterBehaviorSnapshot(
             options.sincroMotionPipeline === undefined
                 ? undefined
                 : cloneSincroMotionPipelineState(options.sincroMotionPipeline),
+        audioLipSyncFrame: options.audioLipSyncFrame && { ...options.audioLipSyncFrame },
         aiSpeech: { ...options.aiSpeech },
         errorMessage: options.errorMessage,
     };

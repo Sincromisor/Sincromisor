@@ -50,8 +50,7 @@ const frameTimestampProbeSchema = z.looseObject({
 });
 
 type JsonLineParseResult =
-    | { ok: true; value: unknown }
-    | { ok: false; error: SincroMotionDebugLogParseError };
+    { ok: true; value: unknown } | { ok: false; error: SincroMotionDebugLogParseError };
 
 /** JSON構文エラーを例外として漏らさず、入力行に結び付けて返す。 */
 function parseJsonLine(line: string, lineIndex: number): JsonLineParseResult {

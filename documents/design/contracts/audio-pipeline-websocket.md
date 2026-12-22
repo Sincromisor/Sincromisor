@@ -6,8 +6,6 @@
 - 4系統のWebSocketはmsgpackバイナリを使い、調停器がキューで中継する。
 - モデルの互換性を失う変更は、`sincro-models`と各送信処理 / receiver / 処理担当を同時に更新する。
 
-Gemma配置も既存の認識要求・応答形式を使う。`SpeechRecognizerGemma`がCPU暫定仮説とGemma確定転写を同じ接続で返し、識別子・通番・確定フラグを維持する。Goは確定文だけをTextProcessorへ渡す。確定転写の失敗では接続の失敗として扱い、CPU仮説へ代替しない。スコア欠測は既存の`nil`/`null`契約に従う。この配置追加によるワイヤー形式の変更はない。
-
 ## 生成側・利用側
 
 - 生成側
@@ -92,10 +90,8 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 
 `result` の各要素は長さ2の配列を維持し、スコアだけに `nil` を許す。これは数値のみを受理する旧Go利用側への破壊的変更であり、認識サービス・Go復号・保存モデルを同時に更新する。[認識サービス](../backend/services/speech-recognizer.md)が返すMessagePackのスコアはモデルごとに異なる。
 
-- GPUのNeMoで `SINCRO_RECOGNIZER_MODEL=parakeet`（配布既定）を選ぶと、Parakeetの数値は候補の採否判断だけに使う。応答では暫定・確定とも、空文や辞書補正後も含めて `nil` を返す。
-- 同じGPUサービスで `nemo` を選ぶと、ReazonSpeechは数値を返す。
+- GPUのParakeetは、内部の数値スコアを辞書候補の採否判断だけに使う。応答では暫定・確定とも、空文や辞書補正後も含めて `nil` を返す。
 - CPUのKodamaは `nil` を返す。空の暫定仮説も `["", nil]` として一応答を返す。
-- Gemma配置ではCPUによる暫定仮説に加え、Gemmaの確定転写も `nil` を返す。
 
 保存JSONではMessagePackの `nil` を `null` とし、数値の0は0のまま保存する。Goは欠測と数値0を区別し、整数・文字列・不正な組の長さ・`nil` のリストは引き続き拒否する。本文抽出とTextProcessorへ渡す文字列はスコアに依存しない。辞書補正で一つでも欠測を含む本文をまとめた場合は補正後も欠測とし、ローカル/S3の `recognizedResult` もJSON `null` を保存する。
 

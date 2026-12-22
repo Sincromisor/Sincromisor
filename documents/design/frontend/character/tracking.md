@@ -86,6 +86,7 @@
       由来 `none`相当の停止スナップショットでは最新スコアと上限付きの履歴を破棄して
       `camera_quality_missing`代替処理に戻す。
     - Worker経路とメインスレッド代替処理。
+    - MediaPipe 推論の委譲先（delegate）は `mediaPipeDelegate.ts` で共通解決する。利用者設定 `mediaPipeDelegate` は `"auto"`（既定。Firefox のみ `"CPU"`、その他は `"GPU"`）、`"cpu"`（WASM・XNNPACK の `"CPU"` 固定）、`"gpu"`（`"GPU"` 固定）を受理し、Face / Pose / Hand / Gesture / Gaze の全5トラッカーへ適用する。サーバー同居環境では `"cpu"` を選ぶことで WebGL 推論とバックエンド CUDA の GPU 競合を回避できる。追跡中に委譲先を切り替えた場合は既存トラッカー（または Worker）を閉じて GPU リソースを解放したうえで即時に再初期化する。
     - Workerが使える環境ではWorker経路を標準にし、Worker利用不可 / 初期化失敗 / Worker detect失敗ではメインスレッド代替処理へ切り替える。
     - メインスレッド代替処理では実効目標を顔 `<= 8fps`、姿勢 `<= 4fps`、Hand ROI `<= 2fps`、ジェスチャー `<= 2fps`、Face ROI `<= 3fps`の範囲に制限し、`SincroTrackerWorkerStats.budget.degradation.state = "main-thread-low-fps"`として保存する。
     - 順序を固定した機能低下方針v1は詳細段階を `"full" -> "gesture-reduced-fps" -> "optional-pass-reduced-fps" -> "roi-hand-paused" -> "pose-reduced-fps" -> "face-only" -> "comfortable-idle"`の順に1段ずつ進める。`budgetStatus === "over_budget"`またはROI許容時間超過がプロファイルの `consecutiveOverBudgetFrames`に達したフレームを許容時間超過フレームとし、段階進行後は許容時間超過 / 回復カウンターを再初期化する。

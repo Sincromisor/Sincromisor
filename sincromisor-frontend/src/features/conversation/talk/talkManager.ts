@@ -1,9 +1,14 @@
 import { frontendLogger } from "../../../shared/logging/appLogger";
 import { DebugConsoleManager } from "../../debug/model/debugConsoleManager";
 import type { ChatMessage, TelopChannelMessage } from "../../rtc/rtcMessage";
+import type { TranslateEvent } from "../../translate/translateTypes";
 import { ChatMessageService } from "../chat/model/chatMessageService";
 import type { CurrentMora, TalkManagerEvent, TelopTextSegment } from "./talkManagerTypes";
 import { TalkTelopSegmentBuffer } from "./talkTelopSegmentBuffer";
+import {
+    type TranslateConversationSnapshot,
+    TranslateConversationState,
+} from "./translateConversationState";
 
 export type { CurrentMora, TalkManagerEvent, TelopTextSegment } from "./talkManagerTypes";
 
@@ -14,6 +19,10 @@ export class TalkManager {
     private readonly debugConsoleManager: DebugConsoleManager;
     private readonly telopSegmentBuffer = new TalkTelopSegmentBuffer();
     private currentTelopChannelMessage: CurrentMora | undefined;
+    private readonly translateListeners = new Set<
+        (event: TranslateEvent, snapshot: TranslateConversationSnapshot) => void
+    >();
+    private readonly translateState = new TranslateConversationState();
     private sessionGeneration = 0;
     private moraID: number = 0;
     private readonly listeners = new Set<(event: TalkManagerEvent) => void>();
@@ -70,8 +79,35 @@ export class TalkManager {
     /** 新規接続・セッション置換で口形を終了し、吹き出しとテロップの発話番号を新しい世代で扱う。 */
     beginSession(): void {
         this.sessionGeneration += 1;
+        this.translateState.reset();
         this.currentTelopChannelMessage = undefined;
         this.emitEvent({ type: "session_started", generation: this.sessionGeneration });
+    }
+
+    /** 翻訳イベントと更新済み状態を購読する。 */
+    subscribeTranslate(
+        listener: (event: TranslateEvent, snapshot: TranslateConversationSnapshot) => void,
+    ): () => void {
+        this.translateListeners.add(listener);
+        return () => {
+            this.translateListeners.delete(listener);
+        };
+    }
+
+    /** 翻訳の最新状態を画面へ返す。 */
+    getTranslateSnapshot(): TranslateConversationSnapshot {
+        return this.translateState.snapshot();
+    }
+
+    /** 訳文を履歴とテロップへ同じ増分で反映し、状態変更を購読者へ通知する。 */
+    addTranslateEvent(event: TranslateEvent): void {
+        const increment = this.translateState.accept(event);
+        const snapshot = this.translateState.snapshot();
+        if (increment !== undefined) {
+            this.telopSegmentBuffer.appendChar(this.sessionGeneration, 0, increment);
+            this.chatMessageService.writeTranslateMessage(snapshot.text, this.sessionGeneration);
+        }
+        for (const listener of this.translateListeners) listener(event, snapshot);
     }
 
     /** telop_chの受信から口形同期と件数制限付き文字列を更新し、全文保持せず購読者へ通知する。 */

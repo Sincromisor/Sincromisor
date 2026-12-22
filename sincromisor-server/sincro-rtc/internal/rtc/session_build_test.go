@@ -18,19 +18,17 @@ func TestSessionsShareNonOwnedSynthDecoder(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewCoordinator() error = %v", err)
 		}
-		session, err := newSession(
-			id,
-			"chat",
-			webrtc.Configuration{},
-			0,
-			coordinator,
-			decoder,
-			testInputObserver(),
-			SystemClock{},
-			testLogger(),
-			func(string) {},
-			nil,
-		)
+		session, err := newSession(sessionBuildParams{
+			id:            id,
+			talkMode:      "chat",
+			configuration: webrtc.Configuration{},
+			coordinator:   coordinator,
+			synthDecoder:  decoder,
+			inputObserver: testInputObserver(),
+			clock:         SystemClock{},
+			logger:        testLogger(),
+			onClosed:      func(string) {},
+		})
 		if err != nil {
 			t.Fatalf("newSession(%s) error = %v", id, err)
 		}
@@ -132,19 +130,16 @@ func TestNewSessionRejectsNilSynthDecoderBeforeResourceCreation(t *testing.T) {
 		t.Fatalf("NewCoordinator() error = %v", err)
 	}
 	defer func() { _ = coordinator.Close() }()
-	session, err := newSession(
-		"nil-decoder",
-		"chat",
-		webrtc.Configuration{},
-		0,
-		coordinator,
-		nil,
-		panicRTCInputObserver{},
-		SystemClock{},
-		testLogger(),
-		func(string) {},
-		nil,
-	)
+	session, err := newSession(sessionBuildParams{
+		id:            "nil-decoder",
+		talkMode:      "chat",
+		configuration: webrtc.Configuration{},
+		coordinator:   coordinator,
+		inputObserver: panicRTCInputObserver{},
+		clock:         SystemClock{},
+		logger:        testLogger(),
+		onClosed:      func(string) {},
+	})
 	if err == nil || session != nil {
 		t.Fatalf("newSession(nil Decoder) = %#v, %v; want pre-resource validation error", session, err)
 	}

@@ -1,0 +1,15 @@
+id: task-261219230428-frontend-translate-ui-and-telop
+title: トップページ・設定UI・翻訳テロップ表示に translate 体験を追加する
+category: realtime-translate
+status: done
+depends_on:
+  - task-261219230414-frontend-audio-lipsync
+  - task-261219230419-frontend-translate-voice-and-rtc
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-19
+closed_at: 2026-12-20
+legacy_ids: []

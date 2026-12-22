@@ -7,12 +7,14 @@ import type { SincroRTCConfig } from "./sincroRtcConfigManager";
 
 type RtcPeerConnectionFactoryParams = {
     audioTrack: MediaStreamTrack;
+    onRemoteAudioTrack?: Parameters<typeof setupRtcRemoteTrackHandlers>[0]["onRemoteAudioTrack"];
     logger: Parameters<typeof setupRtcPeerConnectionEvents>[0]["logger"] &
         Parameters<typeof setupRtcRemoteTrackHandlers>[0]["logger"] &
         Parameters<typeof createRtcDataChannels>[0]["logger"];
     onConnectionStateChange: (state: RTCPeerConnectionState) => void;
     onIceConnectionStateChange: (state: RTCIceConnectionState) => void;
     onTelopMessage: (msg: TelopChannelMessage) => void;
+    onTranslateEvent?: Parameters<typeof createRtcDataChannels>[0]["onTranslateEvent"];
     onTextMessage: (msg: ChatMessage) => void;
     sendIceCandidate: (candidate: RTCIceCandidateInit | null) => void;
     sincroConfig: SincroRTCConfig;

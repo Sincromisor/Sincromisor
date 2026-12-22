@@ -1,6 +1,9 @@
 /** 標準・分散配置・管理用の公開境界を、実際に結合したCompose出力で固定する。 */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const managementHost = "192.0.2.10";
@@ -67,7 +70,8 @@ test("標準fullはWeb・RTCを公開し、ログ検索をループバックに�
 			name,
 		);
 	}
-	assert(full["consul-agent-rtc"].command.includes("-advertise="));
+	assert(full["consul-agent"].command.includes("-advertise="));
+	assert.equal(full["consul-agent"].environment.SINCRO_LOG_HOST, "local");
 });
 
 test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管理IPへ追加する", () => {
@@ -83,21 +87,9 @@ test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管�
 		["victoria-logs", 9428],
 	])
 		expected.push(`${name} ${managementHost}:${port}:${port}/tcp`);
-	const agents = [
-		"rtc",
-		"frontend",
-		"extractor",
-		"recognizer",
-		"processor",
-		"synthesizer",
-		"redis",
-		"s3",
-	];
 	for (const [name, port] of [
 		["sincro-consul-server", 8301],
-		...agents.map((name, i) => [`consul-agent-${name}`, 8311 + i]),
-		["consul-agent-logging", 8320],
-		["consul-agent-logs", 8321],
+		["consul-agent", 8311],
 	]) {
 		for (const protocol of ["tcp", "udp"])
 			expected.push(`${name} ${managementHost}:${port}:${port}/${protocol}`);
@@ -108,24 +100,22 @@ test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管�
 test("管理用ポートをループバックに限定し、分散rtcにはログ収集側を同梱する", () => {
 	const rtc = config("rtc", ["distributed", "management"]);
 	assert.deepEqual(Object.keys(rtc).sort(), [
-		"consul-agent-logging",
-		"consul-agent-rtc",
+		"consul-agent",
+		"consul-logging-registrar",
 		"log-observer",
 		"log-router",
 		"sincro-rtc",
 		"vector",
 	]);
 	assert.equal(
-		rtc["sincro-rtc"].depends_on["consul-agent-rtc"].condition,
+		rtc["sincro-rtc"].depends_on["consul-agent"].condition,
 		"service_healthy",
 	);
 	assert.deepEqual(
 		ports(rtc),
 		[
-			`consul-agent-logging ${managementHost}:8320:8320/tcp`,
-			`consul-agent-logging ${managementHost}:8320:8320/udp`,
-			`consul-agent-rtc ${managementHost}:8311:8311/tcp`,
-			`consul-agent-rtc ${managementHost}:8311:8311/udp`,
+			`consul-agent ${managementHost}:8311:8311/tcp`,
+			`consul-agent ${managementHost}:8311:8311/udp`,
 			"sincro-rtc *:3479:3479/udp",
 			"sincro-rtc 127.0.0.1:8001:8001/tcp",
 			`sincro-rtc ${managementHost}:8001:8001/tcp`,
@@ -138,4 +128,45 @@ test("管理用ポートをループバックに限定し、分散rtcにはロ�
 		"sincro-rtc 127.0.0.1:8001:8001/tcp",
 		"victoria-logs 127.0.0.1:9428:9428/tcp",
 	]);
+});
+
+test("start-agent.shはホスト識別子を検証し、ノード名とDNS再帰解決を付与する", () => {
+	const dir = mkdtempSync(join(tmpdir(), "consul-agent-start-test-"));
+	try {
+		const fakeEntry = join(dir, "fake-entrypoint.sh");
+		writeFileSync(
+			fakeEntry,
+			'#!/bin/sh\nfor arg in "$@"; do printf "%s\\n" "$arg"; done\n',
+			"utf8",
+		);
+		chmodSync(fakeEntry, 0o755);
+		const scriptPath = join(dir, "start-agent.sh");
+		const script = readFileSync("Docker/consul/start-agent.sh", "utf8").replace(
+			"/usr/local/bin/docker-entrypoint.sh",
+			`"${fakeEntry}"`,
+		);
+		writeFileSync(scriptPath, script, "utf8");
+
+		const ok = spawnSync("sh", [scriptPath, "-serf-lan-port=8311"], {
+			encoding: "utf8",
+			env: { PATH: process.env.PATH, SINCRO_LOG_HOST: "rtc-node01" },
+		});
+		assert.equal(ok.status, 0, ok.stderr);
+		assert.deepEqual(ok.stdout.trim().split("\n"), [
+			"agent",
+			"-serf-lan-port=8311",
+			"-node=agent-rtc-node01",
+			"-recursor=127.0.0.11",
+		]);
+
+		for (const invalid of ["", "bad host", "host;rm", "host/1"]) {
+			const ng = spawnSync("sh", [scriptPath, "-serf-lan-port=8311"], {
+				encoding: "utf8",
+				env: { PATH: process.env.PATH, SINCRO_LOG_HOST: invalid },
+			});
+			assert.notEqual(ng.status, 0, `expected failure for ${invalid}`);
+		}
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

@@ -47,8 +47,8 @@ test("実リポジトリのDockerfileに@sha256:ダイジェスト固定が残�
 	const refs = [...collectDockerfileBaseImages(resolve("."))];
 	assert(refs.includes("ubuntu:24.04"));
 	assert(refs.includes("ubuntu:26.04"));
-	assert(refs.includes("victoriametrics/victoria-logs:v1.53.0"));
-	assert(refs.includes("hashicorp/consul:2.1.0"));
+	assert(refs.includes("victoriametrics/victoria-logs:v1.56.0"));
+	assert(refs.includes("hashicorp/consul:2.1.1"));
 	for (const ref of refs) {
 		assert(!ref.includes("@sha256:"), `ダイジェスト固定が残存: ${ref}`);
 	}
@@ -144,8 +144,8 @@ test("イメージを active / ephemeral / stale / unrelated に安全に分類�
 	const entries = classifyImages(images, {
 		composeRefs: new Set([
 			"ghcr.io/sincromisor/sincro-rtc:latest",
-			"ghcr.io/sincromisor/vector:0.60.0",
-			"hashicorp/consul:2.1.0",
+			"ghcr.io/sincromisor/vector:0.63.0",
+			"hashicorp/consul:2.1.1",
 		]),
 		dockerfileRefs: new Set(["ubuntu:24.04"]),
 		containerImageIds: new Map([
@@ -297,12 +297,12 @@ Last used:    1 day ago
 	);
 });
 
-test("Python 6サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {
+test("Python 5サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {
 	const nemo = readFileSync(
 		resolve("Docker/speech-recognizer-nemo/Dockerfile"),
 		"utf8",
 	);
-	assert.match(nemo, /FROM nvidia\/cuda:\S+ AS model-guard/);
+	assert.match(nemo, /FROM nvidia\/cuda:\S+ AS kodama-assets/);
 	assert.match(nemo, /COPY --link --from=builder --chown=1001:1001/);
 	assert.match(nemo, /ENV UV_LINK_MODE=copy/);
 	assert.match(
@@ -316,7 +316,6 @@ test("Python 6サービスのDockerfileがuv専用キャッシュマウントと
 
 	for (const service of [
 		"speech-recognizer-cpu",
-		"speech-recognizer-gemma",
 		"speech-extractor",
 		"text-processor",
 		"voice-synthesizer",

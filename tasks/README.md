@@ -112,26 +112,27 @@ Gitで追跡するすべてのファイル（タスク名・`meta.yaml`・索引
 
 リポジトリルートで実行する。
 
-| コマンド                                                                    | 用途                                                                             |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `npm run tasks:new -- <category> "<title>" [--slug=<slug>] [--depends=a,b]` | 新規タスクを作る（新設カテゴリは `--allow-new-category` が必要）                 |
-| `npm run tasks:set -- <task-dir> key=value ...`                             | `meta.yaml` を一定の形式で更新する                                               |
-| `npm run tasks:done -- <task-dir> [attempts=1]`                             | 通常変更の完了準備（状態更新・タスクMarkdown整形・索引更新・検査）を一括実行する |
-| `npm run tasks:index` / `npm run tasks:index:check`                         | ルート `tasks/index.md` とカテゴリ別 `index.md` を生成 / 最新か検証する          |
-| `npm run tasks:check`                                                       | タスクディレクトリ・`meta.yaml`・依存グラフ・非公開成果物混入を検証する          |
-| `npm run tasks:test`                                                        | タスク管理・周辺スクリプトの単体テストを一括実行する                             |
-| `npm run tasks:next [-- --category=<category>]`                             | 依存が解けて実行できる次タスクを表示する（カテゴリ絞り込み可）                   |
-| `npm run tasks:check:frontend-structure`                                    | フロントエンド TS/TSX の 300 行超一覧を表示し、変更ファイルを厳格検査する        |
-| `npm run tasks:fixlinks [-- --check\|--apply]`                              | 壊れた Markdown 相対リンク・見出しアンカーを表示 / 検査 / 修復適用する           |
-| `npm run tasks:metrics [-- --category=<category>] [-- --all]`               | タスクの所要時間とエージェント実績を集計する（進行中＋直近完了、移行統計分離）   |
-| `npm run tasks:close -- <task-dir> verdict=PASS attempts=1`                 | 専用ワークツリー経路で自タスクディレクトリの完了処理コミットを行う               |
-| `npm run tasks:reindex`                                                     | ルート・全カテゴリ `index.md` を再生成し、変更があればコミットする               |
-| `npm run eval:worktree -- add <sha> [--branch codex/<task-id>]`             | 評価用または実装用の隔離ワークツリーを作る                                       |
-| `npm run eval:worktree -- remove <path> [--discard]`                        | 一時ワークツリーを削除する（未コミット変更がある場合は既定で拒否）               |
-| `npm run eval:worktree -- prune-branches [--apply]`                         | マージ済みかつ未使用の `codex/*` ブランチを一覧表示・削除する                    |
-| `npm run gate`                                                              | `package.json` の `gateSteps` をキャッシュ付きで実行する                         |
-| `npm run git:hooks:install` / `npm run commit:check`                        | Gitフック（`Agent:` 補完・コミット検査）の有効化 / コミット文面の検査を行う      |
-| `npm run gen:codex` / `npm run gen:codex:check`                             | `.claude/` から `.agents/skills/` と `.codex/` を生成 / 同期検証する             |
+| コマンド                                                                    | 用途                                                                                       |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `npm run tasks:new -- <category> "<title>" [--slug=<slug>] [--depends=a,b]` | 新規タスクを作る（新設カテゴリは `--allow-new-category` が必要）                           |
+| `npm run tasks:set -- <task-dir> key=value ...`                             | `meta.yaml` を一定の形式で更新する                                                         |
+| `npm run tasks:done -- <task-dir> [attempts=1]`                             | 通常変更の完了準備（状態更新・タスクMarkdown整形・索引更新・検査）を一括実行する           |
+| `npm run tasks:index` / `npm run tasks:index:check`                         | ルート `tasks/index.md` とカテゴリ別 `index.md` を生成 / 最新か検証する                    |
+| `npm run tasks:check`                                                       | タスクディレクトリ・`meta.yaml`・依存グラフ・非公開成果物混入を検証する                    |
+| `npm run tasks:test`                                                        | タスク管理・周辺スクリプトの単体テストを一括実行する                                       |
+| `npm run tasks:next [-- --category=<category>]`                             | 依存が解けて実行できる次タスクを表示する（カテゴリ絞り込み可）                             |
+| `npm run tasks:check:structure`                                             | フロントエンド TS/TSX・Python・Go の変更ファイルに対し構造上限・例外純増・禁止名を検査する |
+| `npm run tasks:check:frontend-structure`                                    | フロントエンド TS/TSX の 300 行超一覧を表示し、変更ファイルを厳格検査する                  |
+| `npm run tasks:fixlinks [-- --check\|--apply]`                              | 壊れた Markdown 相対リンク・見出しアンカーを表示 / 検査 / 修復適用する                     |
+| `npm run tasks:metrics [-- --category=<category>] [-- --all]`               | タスクの所要時間とエージェント実績を集計する（進行中＋直近完了、移行統計分離）             |
+| `npm run tasks:close -- <task-dir> verdict=PASS attempts=1`                 | 専用ワークツリー経路で自タスクディレクトリの完了処理コミットを行う                         |
+| `npm run tasks:reindex`                                                     | ルート・全カテゴリ `index.md` を再生成し、変更があればコミットする                         |
+| `npm run eval:worktree -- add <sha> [--branch codex/<task-id>]`             | 評価用または実装用の隔離ワークツリーを作る                                                 |
+| `npm run eval:worktree -- remove <path> [--discard]`                        | 一時ワークツリーを削除する（未コミット変更がある場合は既定で拒否）                         |
+| `npm run eval:worktree -- prune-branches [--apply]`                         | マージ済みかつ未使用の `codex/*` ブランチを一覧表示・削除する                              |
+| `npm run gate`                                                              | `package.json` の `gateSteps` をキャッシュ付きで実行する                                   |
+| `npm run git:hooks:install` / `npm run commit:check`                        | Gitフック（`Agent:` 補完・コミット検査）の有効化 / コミット文面の検査を行う                |
+| `npm run gen:codex` / `npm run gen:codex:check`                             | `.claude/` から `.agents/skills/` と `.codex/` を生成 / 同期検証する                       |
 
 ## 作業経路とブランチ
 
@@ -154,7 +155,7 @@ Gitで追跡するすべてのファイル（タスク名・`meta.yaml`・索引
 
 通常は変更ファイルと影響を受けるパッケージ・テストに絞って確認する。横断変更や対象確認だけでは回帰を検出できない場合に範囲を広げる。
 
-- 言語別の対象確認は [TypeScript](../documents/rules/coding-ts.md#2-静的検査--フォーマッタ--コミット前チェック)、[Python](../documents/rules/coding-py.md#2-静的検査--フォーマッタ--コミット前チェック)、[Go](../documents/rules/coding-go.md#2-整形--静的検査--コミット前チェック)、[C++](../documents/rules/coding-cpp.md#2-整形--静的検査--コミット前チェック)、[Markdown](../documents/rules/coding-md.md#2-静的検査--フォーマッタ--コミット前確認) を参照する。フロントエンド TS/TSX の構造上限詳細は [コード構造ルール](../documents/rules/code-structure.md#フロントエンドの構造検査) に従う。
+- 言語別の対象確認は [TypeScript](../documents/rules/coding-ts.md#2-静的検査--フォーマッタ--コミット前チェック)、[Python](../documents/rules/coding-py.md#2-静的検査--フォーマッタ--コミット前チェック)、[Go](../documents/rules/coding-go.md#2-整形--静的検査--コミット前チェック)、[C++](../documents/rules/coding-cpp.md#2-整形--静的検査--コミット前チェック)、[Markdown](../documents/rules/coding-md.md#2-静的検査--フォーマッタ--コミット前確認) を参照する。本番コード変更時は `npm run tasks:check:structure` を実行する（基準は [コード構造ルール](../documents/rules/code-structure.md#変更ファイルの構造検査)）。
 - タスク管理のみの変更では `npm run tasks:check`、`npm run tasks:index:check`、スクリプト変更時は `npm run tasks:test` を実行する。
 - Compose の確認・起動は [Docker Compose管理ルール](../documents/rules/docker-compose.md) に従い、文書の確認だけのためにサービスを起動しない。
 

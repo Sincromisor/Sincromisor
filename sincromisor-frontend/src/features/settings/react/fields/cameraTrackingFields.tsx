@@ -1,8 +1,11 @@
+import { useId } from "react";
 import { sincroAppNumericSettingConstraints } from "../../../../app/settings/sincroAppSettingsDefaults";
+import { normalizeMediaPipeDelegatePreference } from "../../../gaze/trackingRuntime/mediaPipeDelegate";
 import {
     SettingsFieldStack,
     SettingsHint,
     SettingsRange,
+    SettingsSelect,
     SettingsToggle,
     SettingsToggleGrid,
 } from "../primitives/settingsPrimitives";
@@ -25,6 +28,8 @@ export function CameraTrackingFields({
     gridDensity = "regular",
     toggleDensity = "regular",
 }: CharacterDisplayTogglesProps) {
+    const delegateId = useId();
+    const delegateHintId = useId();
     return (
         <SettingsFieldStack>
             <SettingsToggleGrid density={gridDensity}>
@@ -46,6 +51,29 @@ export function CameraTrackingFields({
                     onChange={(checked) => onApplySettings({ enableSincroPoseTracking: checked })}
                 />
             </SettingsToggleGrid>
+            <div className="settingsPrimitiveFieldStack">
+                <label htmlFor={delegateId}>顔・姿勢追跡の推論先（MediaPipe）</label>
+                <SettingsSelect
+                    id={delegateId}
+                    aria-describedby={delegateHintId}
+                    value={settings.mediaPipeDelegate}
+                    onChange={(event) =>
+                        onApplySettings({
+                            mediaPipeDelegate: normalizeMediaPipeDelegatePreference(
+                                event.currentTarget.value,
+                            ),
+                        })
+                    }
+                >
+                    <option value="auto">自動（Firefox は CPU、その他は GPU）</option>
+                    <option value="cpu">CPU 固定（GPU 競合を回避）</option>
+                    <option value="gpu">GPU 固定</option>
+                </SettingsSelect>
+                <SettingsHint id={delegateHintId}>
+                    サーバー同居環境で GPU 負荷を抑える場合は CPU
+                    固定を選びます。追跡中の変更はすぐ再初期化して反映します。
+                </SettingsHint>
+            </div>
             <SettingsRange
                 label="姿勢の反映量"
                 disabledReason="3Dキャラクター表示・顔の向き・姿勢をオンにすると調整できます。"

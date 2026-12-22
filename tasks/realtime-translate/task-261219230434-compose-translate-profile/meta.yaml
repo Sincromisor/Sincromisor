@@ -1,0 +1,15 @@
+id: task-261219230434-compose-translate-profile
+title: speech-translator の Dockerfile・Compose translate プロファイルとモデル配置手順を整備する
+category: realtime-translate
+status: done
+depends_on:
+  - task-261219230403-translator-livoice-cuda-engine
+  - task-261219230408-sincro-rtc-translate-bridge
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-19
+closed_at: 2026-12-20
+legacy_ids: []

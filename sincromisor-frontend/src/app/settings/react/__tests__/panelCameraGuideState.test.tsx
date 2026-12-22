@@ -139,6 +139,7 @@ describe("panel camera guide state", () => {
             enableCharacterGaze: true,
             enableSincroPoseTracking: true,
             forceSincroPoseTracking: false,
+            mediaPipeDelegate: "auto" as const,
             videoInputDeviceId: "camera-a",
             talkMode: "sincro",
         };

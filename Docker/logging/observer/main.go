@@ -1,5 +1,10 @@
-// log-observerはVectorの収集状態と配送指標を中央ログ用の有限なJSONLへ変換する。
-// journalの読取はVector、配送累計はdelivery.goが所有し、Docker・Consulの状態は観測しない。
+// Package main は Vector の収集状態と配送指標を監視し、中央ログ用の有限な JSONL と
+// 内部死活確認 HTTP エンドポイント（/collector, /health）を提供する log-observer を実装する。
+//
+// 役割分担:
+// - Vector healthcheck が共有ボリュームへ書き込む collector-health.json の鮮度・固定理由を検証する。
+// - delivery.go が Vector の Prometheus metrics（:9598/metrics）から送信・滞留・破棄の差分を判定する。
+// - Docker ソケットや Consul API には接続せず、過去の欠落記録を残したまま現在の正常性だけで死活判定する。
 package main
 
 import (
@@ -16,14 +21,13 @@ import (
 	"time"
 )
 
-// healthcheckは最大10秒のjournal読取を伴うため、次の10秒周期まで最大20秒空く。
-// 2回連続の実行遅延と5秒のobserver周期を許しつつ、古い成功状態を失効させる45秒にする。
+// collectorStateTTL は Vector healthcheck の 10 秒周期・最大 10 秒タイムアウトと
+// observer の 5 秒監視周期を踏まえ、2 回分の遅延を許容しつつ古い成功状態を失効させる上限である。
 const collectorStateTTL = 45 * time.Second
 
 var (
 	collectorStatePath       = "/var/lib/vector/collector-health.json"
 	deliveryStatePath        = "/var/lib/log-observer/delivery.json"
-	journalGapPath           = "/var/lib/vector/journal-gap.json"
 	observerNow              = time.Now
 	errCollectorStateMissing = errors.New("collector_state_missing")
 	errCollectorStateInvalid = errors.New("collector_state_invalid")
@@ -32,8 +36,8 @@ var (
 	startIDPattern           = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 
-// collectorStateはVector healthcheckが原子的に書く、ログ本文を含まない収集状態である。
-// start_idが変わると前回の配送累計を比較できないため、delivery.goは不明区間として再初期化する。
+// collectorState は Vector healthcheck が原子的に更新する収集状態である。
+// start_id が変わると前回の配送累計を比較できないため、delivery.go は不明区間として再初期化する。
 type collectorState struct {
 	StartID   string `json:"start_id"`
 	CheckedAt string `json:"checked_at"`
@@ -41,21 +45,24 @@ type collectorState struct {
 	Reason    string `json:"reason"`
 }
 
-// observerは状態ファイルとVector metricsを読むだけで、Docker APIやConsul APIの権限を持たない。
+// observer は共有状態ファイルと Vector の配送指標だけを監視し、同一周期の判定結果を
+// /health と /collector の公開状態へ反映する。
 type observer struct {
-	vector         *http.Client
-	emit           func(map[string]any)
-	previous       map[string]string
-	ready          atomic.Bool
-	collectorReady atomic.Bool
-	vectorStarted  string
-	deliveryState  deliveryState
-	reportSince    time.Time
-	reportSent     float64
-	reportStatus   string
+	vector           *http.Client
+	emit             func(map[string]any)
+	previous         map[string]string
+	ready            atomic.Bool
+	collectorReady   atomic.Bool
+	vectorStarted    string
+	unavailableSince string
+	restartedThisRun bool
+	deliveryState    deliveryState
+	reportSince      time.Time
+	reportSent       float64
+	reportStatus     string
 }
 
-// changedは同じ状態の連続出力を抑止する。比較値はプロセス内だけに保持する。
+// changed は同一キーで直前と同じ内容の連続出力を抑止する。
 func (o *observer) changed(key string, value map[string]any) {
 	encoded, err := json.Marshal(value)
 	if err != nil || o.previous[key] == string(encoded) {
@@ -65,9 +72,9 @@ func (o *observer) changed(key string, value map[string]any) {
 	o.emit(value)
 }
 
-// collectorHealthは起動直後、壊れた値、期限切れ、未来時刻をすべて異常として扱う。
-// HTTP公開状態は更新せず、runが配送判定まで完了してから一括で公開する。
-// Vector停止・再作成後に古い成功結果を使わないため、状態ファイルのmtimeではなくchecked_atを検証する。
+// collectorHealth は状態ファイルの欠落・破損・期限切れ・未来時刻・異常をすべて失敗として返す。
+// ここでは HTTP 公開状態を変更せず、run が配送判定まで完了した同一周期で反映する。
+// Vector 停止・再作成後に前回の成功結果を使わないため、mtime ではなく checked_at を検証する。
 func (o *observer) collectorHealth(now time.Time) error {
 	o.vectorStarted = ""
 	data, err := os.ReadFile(collectorStatePath)
@@ -89,29 +96,29 @@ func (o *observer) collectorHealth(now time.Time) error {
 	return nil
 }
 
-// validCollectorReasonはhealthcheckが書く固定語彙だけを受け入れ、共有ボリュームへ混入した任意本文を出力しない。
+// validCollectorReason は healthcheck が書き込む固定語彙だけを受理し、共有ボリューム経由の任意本文を防ぐ。
 func validCollectorReason(reason string) bool {
 	switch reason {
-	case "starting", "state_invalid", "vector_unavailable", "journal_unreadable_or_missing", "journal_cursor_missing", "journal_input_unavailable", "available":
+	case "starting", "state_invalid", "vector_unavailable", "fluent_input_unavailable", "available":
 		return true
 	}
 	return false
 }
 
-// runは状態ファイル、配送指標、原本消失markerを同じ周期で判定する。
-// HTTP生存だけで正常にせず、いずれかの異常が /collector と /health を503へ遷移させる。
+// run は 5 秒ごとに収集状態と配送指標を判定し、両方正常な周期だけ /collector と /health を 200 にする。
+// 収集不能になった区間は開始時に logging_loss_unknown（loss_count=null）を記録し、
+// 再起動を伴わない復旧でも終了時刻付きの logging_recovery を残して自動復帰する。
 func (o *observer) run(ctx context.Context) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
-		collectorErr := o.collectorHealth(observerNow().UTC())
+		now := observerNow().UTC()
+		o.restartedThisRun = false
+		collectorErr := o.collectorHealth(now)
 		o.failure("collector_state", collectorErr)
 		deliveryErr := o.delivery(ctx)
 		o.failure("logging_delivery", deliveryErr)
-		if deliveryErr != nil && deliveryErr.Error() == "collector_metrics_unavailable" {
-			o.changed("delivery:unavailable", map[string]any{"event": "logging_loss_unknown", "reason": "collector_unavailable", "from": o.deliveryState.LastObserved, "to": observerNow().UTC().Format(time.RFC3339Nano), "loss_count": nil})
-		}
-		// 収集状態だけでは公開しない。配送まで通った同一周期の結果だけをHTTPとConsulへ公開する。
+		o.recordUnavailableInterval(now, deliveryErr)
 		ready := collectorErr == nil && deliveryErr == nil
 		o.collectorReady.Store(ready)
 		o.ready.Store(ready)
@@ -123,7 +130,40 @@ func (o *observer) run(ctx context.Context) {
 	}
 }
 
-// failureは状態の悪化と復旧を同じキーで出力し、相手の本文やURLは保存しない。
+// recordUnavailableInterval は収集不在の開始と復旧の区間を記録し、件数不明を loss_count=nil で明示する。
+func (o *observer) recordUnavailableInterval(now time.Time, deliveryErr error) {
+	if deliveryErr == nil {
+		if o.unavailableSince != "" {
+			if !o.restartedThisRun {
+				o.emit(map[string]any{
+					"event":           "logging_recovery",
+					"reason":          "collector_available",
+					"from":            o.unavailableSince,
+					"to":              now.Format(time.RFC3339Nano),
+					"loss_count":      nil,
+					"replay_possible": true,
+				})
+			}
+			o.unavailableSince = ""
+		}
+		return
+	}
+	reason := deliveryErr.Error()
+	if (reason != "collector_metrics_unavailable" && reason != "collector_unavailable") || o.unavailableSince != "" || o.deliveryState.LastObserved == "" {
+		return
+	}
+	o.unavailableSince = o.deliveryState.LastObserved
+	o.emit(map[string]any{
+		"event":      "logging_loss_unknown",
+		"level":      "warn",
+		"reason":     "collector_unavailable",
+		"from":       o.unavailableSince,
+		"to":         now.Format(time.RFC3339Nano),
+		"loss_count": nil,
+	})
+}
+
+// failure は収集・配送の異常と復旧を同じキーで記録し、相手先 URL や本文を含めない。
 func (o *observer) failure(source string, err error) {
 	status, reason, level := "passing", "available", "info"
 	if err != nil {
@@ -132,7 +172,7 @@ func (o *observer) failure(source string, err error) {
 	o.changed("query:"+source, map[string]any{"event": "observer_query", "level": level, "source": source, "status": status, "reason": reason})
 }
 
-// mainだけが状態ファイル、HTTPサーバー、終了シグナルの寿命を所有する。
+// main は状態ファイル読み込み、内部 HTTP サーバー、終了シグナル処理の生存期間を所有する。
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -150,7 +190,7 @@ func main() {
 		}
 	}
 	o := observer{vector: &http.Client{Timeout: 5 * time.Second}, emit: emit, previous: map[string]string{}}
-	// 旧形式にはDockerのStartedAtが含まれる。起動識別子がなければ累計を引き継がず不明区間として扱う。
+	// 旧形式の状態ファイルも含め、起動識別子が一致しなければ delivery.go が不明区間として再初期化する。
 	if data, err := os.ReadFile(deliveryStatePath); err == nil && len(data) <= 4096 {
 		if json.Unmarshal(data, &o.deliveryState) != nil {
 			emit(map[string]any{"event": "observer_startup_failed", "level": "error", "reason": "delivery_state_invalid"})
@@ -166,7 +206,10 @@ func main() {
 		}
 		_, _ = io.WriteString(w, "observer\n")
 	})}
+	// HTTP サーバー goroutine は main が終了時に server.Close() で停止させ、完了まで待機する。
+	serverDone := make(chan struct{})
 	go func() {
+		defer close(serverDone)
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			stop()
 		}
@@ -175,4 +218,5 @@ func main() {
 	if server.Close() != nil {
 		emit(map[string]any{"event": "observer_shutdown_failed", "level": "error"})
 	}
+	<-serverDone
 }

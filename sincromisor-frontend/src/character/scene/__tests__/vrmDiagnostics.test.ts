@@ -33,6 +33,7 @@ it("3ページの診断引数と独立ページの診断保存先を接続する
             enableLookingGlassStartButton: vi.fn(),
             setSincroPoseRetargetConfig: vi.fn(),
             setConversationScene: vi.fn(),
+            setRenderQualityMode: vi.fn(),
             setCharacterVisible: vi.fn(),
             setCharacterMotionTuning: vi.fn(),
         });

@@ -1,21 +1,22 @@
 #!/usr/bin/env node
 
-import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+    countPhysicalLines,
+    isForbiddenCatchAllFilename,
+    readBaseRevision,
+    readChangedFiles,
+    readFileAtRevision,
+    resolveCommit,
+    toRepoPath,
+} from "./structureCheckLib.mjs";
 
 const SOURCE_ROOT = "sincromisor-frontend/src";
 const LINE_LIMIT = 300;
 // 理由は同じ行に必要。改行後のコードを理由として受理しない。
 const EXCEPTION_PATTERN = /\/\/ reason: structure-threshold-exception[ \t]+\S/;
-
-function toRepoPath(path) {
-    return path.split(sep).join("/");
-}
 
 // テストと型宣言は実装の分割基準から除外する。
 function isFrontendSourceFile(path) {
@@ -42,53 +43,6 @@ async function listSourceFiles(dir) {
     return files.sort((a, b) => a.localeCompare(b));
 }
 
-// 比較元は単一コミットに限定し、引数の誤りを検査成功として扱わない。
-function readBaseRevision() {
-    const args = process.argv.slice(2);
-    if (args.length === 0) return "HEAD";
-    if (args.length === 2 && args[0] === "--base" && args[1].length > 0) return args[1];
-    throw new Error("usage: checkFrontendStructure.mjs [--base <commit>]");
-}
-
-// 比較元からステージまでの差分、未ステージ差分、未追跡を合成する。
-// 一方の差分がもう一方を打ち消しても対象から落とさず、内容は作業ツリーを読む。
-async function readChangedSourceFiles(base) {
-    const { stdout: revision } = await execFileAsync("git", [
-        "rev-parse",
-        "--verify",
-        "--end-of-options",
-        `${base}^{commit}`,
-    ]);
-    const diffArgs = ["--name-only", "-z", "--no-renames"];
-    const results = await Promise.all([
-        execFileAsync("git", ["diff", "--cached", ...diffArgs, revision.trim(), "--", SOURCE_ROOT]),
-        execFileAsync("git", ["diff", ...diffArgs, "--", SOURCE_ROOT]),
-        execFileAsync("git", [
-            "ls-files",
-            "--others",
-            "--exclude-standard",
-            "-z",
-            "--",
-            SOURCE_ROOT,
-        ]),
-    ]);
-    // NUL区切りなら日本語・空白・改行を含むパスもGitの引用形式に依存しない。
-    return [...new Set(results.flatMap(({ stdout }) => stdout.split("\0")))]
-        .filter(isFrontendSourceFile)
-        .filter((path) => existsSync(path))
-        .sort((a, b) => a.localeCompare(b));
-}
-
-// コメント・import・空行も数える。末尾の改行だけでは行を増やさない。
-function countPhysicalLines(content) {
-    if (content.length === 0) return 0;
-    let lineCount = content.endsWith("\n") ? 0 : 1;
-    for (const char of content) {
-        if (char === "\n") lineCount++;
-    }
-    return lineCount;
-}
-
 async function inspectFile(path) {
     const content = await readFile(path, "utf8");
     return {
@@ -102,43 +56,111 @@ function sortByLineCountThenPath(a, b) {
     return a.lineCount - b.lineCount || a.path.localeCompare(b.path);
 }
 
-let strictFiles;
-try {
-    strictFiles = new Set(await readChangedSourceFiles(readBaseRevision()));
-} catch (error) {
-    console.error(`frontend-structure: target selection failed: ${error.message}`);
-    process.exit(1);
-}
-
-// 全体の超過は一覧表示に留め、変更対象の理由なし超過だけを失敗にする。
-const sourceFiles = await listSourceFiles(SOURCE_ROOT);
-const reports = (await Promise.all(sourceFiles.map(inspectFile))).sort(sortByLineCountThenPath);
-const oversized = reports.filter((report) => report.lineCount > LINE_LIMIT);
-
-for (const report of oversized) {
-    console.log(`${report.lineCount} ${report.path}`);
-}
-
-const strictOversized = oversized.filter((report) => strictFiles.has(report.path));
-const strictFailures = strictOversized.filter((report) => !report.hasException);
-const strictWarnings = strictOversized.filter((report) => report.hasException);
-
-for (const report of strictWarnings.sort(sortByLineCountThenPath)) {
-    console.warn(
-        `frontend-structure: warning: ${report.path} has ${report.lineCount} line(s), accepted by structure-threshold-exception`,
+/** フロントエンド TS/TSX の構造上限・例外ファイルの肥大・新規禁止ファイル名を検査する。 */
+export async function runFrontendStructureCheck(revision) {
+    const strictFiles = new Set(
+        (await readChangedFiles(revision, SOURCE_ROOT)).filter(isFrontendSourceFile),
     );
-}
+    const sourceFiles = await listSourceFiles(SOURCE_ROOT);
+    const reports = (await Promise.all(sourceFiles.map(inspectFile))).sort(sortByLineCountThenPath);
+    const oversized = reports.filter((report) => report.lineCount > LINE_LIMIT);
 
-if (strictFailures.length > 0) {
-    console.error(
-        `frontend-structure: ${strictFailures.length} strict target file(s) exceed ${LINE_LIMIT} line(s)`,
-    );
-    for (const report of strictFailures.sort(sortByLineCountThenPath)) {
-        console.error(`- ${report.lineCount} ${report.path}`);
+    for (const report of oversized) {
+        console.log(`${report.lineCount} ${report.path}`);
     }
-    process.exit(1);
+
+    const strictOversized = oversized.filter((report) => strictFiles.has(report.path));
+    const strictFailures = [];
+    const strictWarnings = [];
+    const growthFailures = [];
+    const forbiddenNameFailures = [];
+
+    // 変更対象の比較元行数を調べ、例外ファイルの純増と新規の寄せ集めファイル名を拒否する。
+    const baseContents = new Map(
+        await Promise.all(
+            [...strictFiles].map(async (path) => [path, await readFileAtRevision(revision, path)]),
+        ),
+    );
+
+    for (const path of [...strictFiles].sort((a, b) => a.localeCompare(b))) {
+        if (baseContents.get(path) === null && isForbiddenCatchAllFilename(path)) {
+            forbiddenNameFailures.push(path);
+        }
+    }
+
+    for (const report of strictOversized) {
+        if (!report.hasException) {
+            strictFailures.push(report);
+            continue;
+        }
+        const baseContent = baseContents.get(report.path);
+        const baseLines = baseContent === null ? null : countPhysicalLines(baseContent);
+        if (baseLines !== null && baseLines > LINE_LIMIT && report.lineCount > baseLines) {
+            growthFailures.push({ ...report, baseLines });
+            continue;
+        }
+        strictWarnings.push(report);
+    }
+
+    for (const report of strictWarnings.sort(sortByLineCountThenPath)) {
+        console.warn(
+            `frontend-structure: warning: ${report.path} has ${report.lineCount} line(s), accepted by structure-threshold-exception`,
+        );
+    }
+
+    if (strictFailures.length > 0) {
+        console.error(
+            `frontend-structure: ${strictFailures.length} strict target file(s) exceed ${LINE_LIMIT} line(s)`,
+        );
+        for (const report of strictFailures.sort(sortByLineCountThenPath)) {
+            console.error(`- ${report.lineCount} ${report.path}`);
+        }
+    }
+    if (growthFailures.length > 0) {
+        console.error(
+            `frontend-structure: ${growthFailures.length} exception file(s) grew beyond previous line count`,
+        );
+        for (const report of growthFailures.sort(sortByLineCountThenPath)) {
+            console.error(
+                `- ${report.baseLines} -> ${report.lineCount} ${report.path} (split instead of growing an exception file)`,
+            );
+        }
+    }
+    if (forbiddenNameFailures.length > 0) {
+        console.error(
+            `frontend-structure: ${forbiddenNameFailures.length} new file(s) use a forbidden catch-all name (*Helpers/*Utils/*Common)`,
+        );
+        for (const path of forbiddenNameFailures) {
+            console.error(`- ${path}`);
+        }
+    }
+
+    const totalFailures =
+        strictFailures.length + growthFailures.length + forbiddenNameFailures.length;
+    if (totalFailures > 0) {
+        return { ok: false, inventory: oversized.length, strict: strictFiles.size, warnings: strictWarnings.length, failures: totalFailures };
+    }
+
+    console.log(
+        `frontend-structure: inventory=${oversized.length}, strict=${strictFiles.size}, warnings=${strictWarnings.length}, failures=0`,
+    );
+    return { ok: true, inventory: oversized.length, strict: strictFiles.size, warnings: strictWarnings.length, failures: 0 };
 }
 
-console.log(
-    `frontend-structure: inventory=${oversized.length}, strict=${strictFiles.size}, warnings=${strictWarnings.length}, failures=0`,
-);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    let revision;
+    try {
+        revision = await resolveCommit(readBaseRevision());
+    } catch (error) {
+        console.error(`frontend-structure: target selection failed: ${error.message}`);
+        process.exit(1);
+    }
+    let result;
+    try {
+        result = await runFrontendStructureCheck(revision);
+    } catch (error) {
+        console.error(`frontend-structure: target selection failed: ${error.message}`);
+        process.exit(1);
+    }
+    if (!result.ok) process.exit(1);
+}

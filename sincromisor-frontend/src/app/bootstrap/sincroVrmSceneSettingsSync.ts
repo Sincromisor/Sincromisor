@@ -35,6 +35,7 @@ export function applySincroSceneRuntimeSettings(params: {
         settings.sceneId,
         windowScene ? resolveWindowEnvironment(settings, new Date(), art.timeline) : undefined,
     );
+    scene.setRenderQualityMode(settings.vrmQualityMode);
     scene.setCharacterVisible(settings.enableCharacter);
     scene.setCharacterMotionTuning({
         motionScale: settings.characterMotionScale,

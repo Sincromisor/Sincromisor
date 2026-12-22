@@ -12,7 +12,7 @@
 業務サービスは中央の起動・正常性を待たない。分散配置では中央を置く1台だけで`full`または`logs`を選ぶ。
 `logs`単独は既存Consulサーバーへ参加するため、`SINCRO_CONSUL_SERVER_HOST`を設定する。
 
-VictoriaLogs `v1.53.0` の公式イメージにHTTP確認用のBusyBoxだけを追加する。
+VictoriaLogs `v1.56.0` の公式イメージにHTTP確認用のBusyBoxだけを追加する。
 `/busybox wget -q -O /dev/null http://127.0.0.1:9428/health`の成功をDockerの正常状態とする。
 `SINCRO_LOG_RETENTION`は既定`7d`で、起動引数の`-retentionPeriod`へ渡す。変更は再作成で反映する。
 
@@ -33,17 +33,17 @@ JSONLは入出力の形式であり、内部はVictoriaLogs専用の圧縮・索
 
 ## Consul登録と監視
 
-`consul-agent-logs`が`SincroLogs`、ID `SincroLogs_<SINCRO_LOG_HOST>`として登録する。
+`consul-logs-registrar`が共有 `consul-agent` へ `SincroLogs`、ID `SincroLogs_<SINCRO_LOG_HOST>` として登録する。
 `SINCRO_LOG_HOST`は単一ホストで`local`、複数ホストでは一意の英数字・`_`・`.`・`-`を設定する。
-エージェントのLAN gossipはTCP/UDP 8321、HTTP 8500とDNS 8600は内部専用である。
-登録は設定ファイルで保持し、10秒間隔・5秒時間切れの`/health`確認を行う。
+共有エージェントのLAN gossipはTCP/UDP 8311、HTTP 8500とDNS 8600は内部専用である。
+登録は共有 `consul-agent` の永続ボリュームと60秒周期の再登録で保持し、10秒間隔・5秒時間切れの`/health`確認を行う。
 中央停止時はcritical、復旧後はpassingとなり、停止中も登録を消さない。
 エージェントからサーバーへの状態同期が失敗した場合はConsulの再同期まで反映が遅れるため、ローカルの`/v1/agent/checks`とクラスタの`/v1/health/checks/SincroLogs`を区別する。
 
 単一ホストの広告先は`SINCRO_LOG_PUBLIC_HOST=victoria-logs`である。
-ConsulはDocker DNS `127.0.0.11`へ再帰問い合わせを行い、コンテナ再作成後のIPをDNS応答へ反映する。
-分散用Composeでは広告先を`SINCRO_CONSUL_PUBLISH_HOST`の管理IPv4へ置き換える。
-広告先の変更はエージェントの再作成で反映する。ローカル死活確認は内部のサービス名を使う。
+共有 `consul-agent` はDocker DNS `127.0.0.11`へ再帰問い合わせを行い、コンテナ再作成後のIPをDNS応答へ反映する。
+分散用Composeでは `consul-logs-registrar` の広告先を `SINCRO_CONSUL_PUBLISH_HOST` の管理IPv4へ置き換える。
+広告先の変更は `consul-logs-registrar` の再作成で反映する。ローカル死活確認は内部のサービス名を使う。
 bandogは`SincroLogs.service.consul`のDNS応答も必須監視する。実際の投入成功は別途確認する。
 
 Pythonサービスの登録は `event=service_discovery`、`target_service`、`stage=register` で追う。初回・登録先変更は `outcome=success` と `change=initial` / `address_changed`、失敗は `failed` と `reason`、次の成功は `recovered` を記録する。安定した30秒ごとの更新は、5分経過または状態変化時に `outcome=summary`、`success_count`、`period_start`、`period_end` として出す。終了時は登録済みIDごとに `stage=deregister` の結果を記録する。
@@ -95,21 +95,21 @@ Python4サービスは対話設定を受け取り、認識・対話ワーカー�
 
 ## 各ホストの収集
 
-`compose/log-collector.yml`を標準includeし、既存の`full` / `backend` / `external` / `rtc` / `frontend` / `chat` / `s3`と中央用`logs`へVector・Caddy・Consulエージェントを同梱する。
+`compose/log-collector.yml`を標準includeし、既存の`full` / `backend` / `external` / `rtc` / `frontend` / `chat` / `s3`と中央用`logs`へVector・Caddy・ログ収集登録コンテナ（`consul-logging-registrar`）を同梱する。
 同じホストの担当プロファイルを複数指定しても各1インスタンスである。`COMPOSE_PROJECT_NAME`をVectorへ渡し、そのComposeプロジェクトのラベルだけを収集する。
 ホストごとの`SINCRO_LOG_HOST`は管理者が一意に設定する。ホスト間で時刻を同期し、発生時刻と収集時刻を区別する。
 
-Vector 0.60.0のnative journald入力はDockerが付けたプロジェクト・サービスラベルを読み、新規・再作成・削除済みコンテナも原本が残る範囲で回収する。
-RTC、フロントCaddy、音声処理、AgentServer、llama-server、VOICEVOX、Redis、SeaweedFS、Consul、bandog、初期化コンテナをサービス名の除外なしで対象にする。
+Vector 0.63.0の`fluent`ソース（TCP 24224、ホスト公開は`127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}`に限定）が、Dockerの`fluentd`ログドライバーからプロジェクト・サービスラベル付きの標準出力・標準エラーを受け取る。ホストのjournalには依存しない。
+RTC、フロントCaddy、音声処理、AgentServer、llama-server、VOICEVOX、Redis、SeaweedFS、Consul、bandog、VictoriaLogs、`log-observer`、`log-router`、各登録コンテナ、初期化コンテナ（`network_mode: none`を含む）をサービス名の除外なしで対象にする。
 任意選択のMediaMTXも同じプロジェクトなら対象である。
-Vector自身・転送Caddy・Consulも同じjournal入力で一度だけ回収する。`internal_logs`との二重入力や標準出力への再送先は設けない。Vector自身の任意本文・属性は捨て、`vector_runtime`の固定理由だけを残す。
+Vector自身は循環と起動時相互依存を避けるためDockerの`local`ログドライバー（`max-size=10m`、`max-file=3`）を使い、実行中の内部診断だけを`internal_logs`ソースから一度だけ回収する。`fluent`入力側で`service="vector"`を名乗る外部イベントは破棄する。Vector自身の任意本文・属性は捨て、`vector_runtime`の固定理由だけを残し、理由別に60秒あたり10件の頻度制限をかけて中央停止時のバッファ圧迫を防ぐ。
 
 `configs/vector.toml`が正規化と送信の正本である。
 JSONと構造付きテキストを展開し、認識不能な本文も保持する。複数行例外を別コンテナと連結しない。
 本文に含まれるホスト・サービス・コンテナID・streamは収集側の値で上書きする。
 `stderr`だけではerrorと判定せず、重大度不明なら`unknown`とする。
 既知の認証属性、要求全体・ヘッダーを除去し、Bearer値を伏せる。任意の文章中に混入した秘密を完全に識別する仕組みではないため、出力元の認証・本文制御が必要である。
-0.60.0は環境変数展開が既定で無効のため、固定設定のプロジェクト条件を展開するフラグを明示する。
+0.60.0以降は環境変数展開が既定で無効のため、固定設定のプロジェクト条件を展開するフラグを明示する。
 Vectorへ認証情報や業務サービスの環境変数を渡さない。
 
 ### 死活確認の集約
@@ -121,59 +121,61 @@ VectorはDockerのサービス名とクエリを含む要求先を照合する�
 ### Consul経由の投入
 
 Vectorは内部の`http://log-router:8080/insert/jsonline`へJSONLを送り、時刻・本文・ストリームのクエリ引数を保持する。
-Caddy 2.10.2の`dynamic a`が`consul-agent-logging:8600`へ明示的に問い合わせ、`SincroLogs.service.consul`のIPv4を9428へ転送する。
+Caddy 2.11.9の`dynamic a`が`consul-agent:8600`へ明示的に問い合わせ、`SincroLogs.service.consul`のIPv4を9428へ転送する。
 再解決は5秒、中央不在・critical・DNS不通・接続失敗は5xxで返す。Caddy独自の再試行は加えず、VectorのHTTP再試行に任せる。
 検索APIなど投入以外のパスは404となり、転送口をホストへ公開しない。
 `/health`はCaddy自身の生存だけを示し、中央到達性を保証しない。
 
-`consul-agent-logging`はTCP/UDP 8320で参加する。中央専用の8321とは別の保存ボリュームとnode名を持つ。
-`SincroLogCollector_<host>`と`SincroLogRouter_<host>`をそれぞれ登録し、observerの8687 `/collector`とrouterの8080 `/health`を10秒間隔・5秒時間切れで確認する。
+`consul-logging-registrar`は共有 `consul-agent`（ノード名 `agent-<SINCRO_LOG_HOST>`、LAN gossip TCP/UDP 8311）へ `SincroLogCollector_<host>`、`SincroLogObserver_<host>`、`SincroLogRouter_<host>` を登録し、observerの8687 `/collector`・`/health` とrouterの8080 `/health` を10秒間隔・5秒時間切れで確認する。
 全ホストの個別状態はConsulの`/v1/health/service/SincroLogCollector`と`SincroLogRouter`で確認する。
 bandogのDNS確認は少なくとも1台の正常なサービスの存在を示すものであり、全インスタンスが正常であることは保証しない。
 
 ### 原本・バッファ・復旧
 
-全ComposeサービスはDockerの`journald`ドライバーを使う。プロジェクト・サービスラベルはDockerがjournal属性へ付ける。`mode=non-blocking`、`max-buffer-size=4m`により本体の標準出力を中央停止やjournalの遅延で待たせない。保持容量と回転はホストjournaldで管理する。
+Vector以外の全ComposeサービスはDockerの`fluentd`ドライバーを使い、ホストのループバック`127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}`へ転送する。プロジェクト・サービスラベルはDockerの`labels`オプションでレコードへ付与する。`fluentd-async=true`、`fluentd-buffer-limit=4096`（コンテナあたり4,096件の有限メモリ上限）、`fluentd-retry-wait=1s`、`fluentd-sub-second-precision=true`、`fluentd-request-ack=true`に加え、`mode=non-blocking`、`max-buffer-size=4m`を指定し、収集先や中央の停止で本体の起動・標準出力を待たせない。Vector側は送信先のエンドツーエンドACK（`acknowledgements.enabled`）を無効にすることで、Fluent受信直後に即座にACKを返して5分間の死活確認集約（`reduce`）による滞留を防ぎつつ、Vector停止直後の切断ソケット検知と再送を有効に保つ。Docker Engineのデュアルロギングキャッシュにより、`docker compose logs`によるローカル確認も維持する。
 
-これは従来の`local`ドライバーからの保存方式の変更である。コンテナの再作成が必要で、旧local原本は新入力へ自動移行しない。必要な旧ログは再作成前に管理者が`docker compose logs`等で非公開領域へ退避する。
+これは旧`journald`ドライバーからの保存・収集方式の変更である。コンテナの再作成が必要で、旧ホストjournalに残った未配送ログは新入力へ自動移行しない。既存の中央保存（`victoria-logs-data`）と配送状態（`observer-data`）、送信待ち領域（`vector-data`）は保持したまま移行できる。
 
-| 境界                                   | 保持・回収と限界                                                                                                                                                                                                                                         |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| プロセスからDockerの4MiBメモリバッファ | 満杯時は捨てる。Dockerに破棄数の公開指標がないため`docker_buffer_unmeasured`、`loss_count=null`で未計測とする。0件保証はしない                                                                                                                           |
-| ホストjournal原本                      | 停止済み・削除済みコンテナのログも原本が残る範囲で再読取する。ホスト再起動をまたぐ再読取には原本の永続保存が必要になる                                                                                                                                   |
-| Vectorの送信待ち                       | `vector-data`内の約256MiBディスクバッファ。満杯時は入力を待たせ、原本に保持する。同期前の強制終了は原本から再読取する                                                                                                                                    |
-| 中央受理                               | 通常ログはディスクバッファへの引き渡しで入力を確定し、バッファから中央へ再送する。死活確認ログは専用のメモリバッファを経由し、HTTP受理後に原本のcursorを確定する。受理応答やcursorの同期前に停止すると重複し得る。中央受理は別ホストへの複製を意味しない |
+ホストのjournalやDockerソケットへ依存しない構成では、Sincromisorのサービスが出力するログの網羅性と保守性を両立するため、各境界の回収範囲と妥協点を以下のとおり明確化する。
 
-短時間コンテナの起動順を特別扱いしない。`host_journal`の入力名と`vector-data`を維持し、起動時は確定cursorから読む。Vectorの終了待機60秒に対しComposeは70秒待つ。`journal_cursor`と`journal_boot_id`、`host`で同じ原本の再送を識別できる。コンテナ再作成によるID変更を本文の連番と混同しない。厳密に一度だけの保存は約束しない。
+| 境界                                               | 保持・回収と妥協点・限界                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| プロセスからDockerの非同期バッファ（4MiB＋4096件） | `mode=non-blocking`（4MiB）と`fluentd-buffer-limit=4096`（件数上限）が受信先の一時停止を吸収し、稼働中コンテナはVector復帰後に自動再送する。満杯時や受信先停止中に終了・削除された短命コンテナの未送信分はDocker側で破棄され、破棄数の公開指標がないため`loss_count=null`とする                                                                                   |
+| 短命な初期化コンテナ（`restart: "no"`）            | Vector稼働中に完了した初期化コンテナ（`network_mode: none`を含む）は通常中央へ届くが、Dockerの非同期モード（`ForceStopAsyncSend`）では終了時に未送信の残余が破棄され得る。初回同時起動の競合やVector停止中に終了した場合も中央へ遡及回収しないが、`restart: "no"`のため`docker compose logs <サービス名>`でローカル確認できる（ドライバー書込失敗時の欠落を除く） |
+| Vector自身（`local`＋`internal_logs`）             | 稼働中の診断は`internal_logs`経由で中央へ届き、起動スクリプトが`/proc/self/mountinfo`から取得した64文字コンテナID（取得不能時はコンテナのホスト名）を付与する。起動前の致命エラーや設定不備は`local`ドライバー原本へ残り、`docker compose logs vector`で確認する                                                                                                  |
+| Vectorの送信待ち（`vector-data`ディスクバッファ）  | 通常ログ・死活確認ログともに約256MiBのディスクバッファへ永続化する。中央停止やVector再作成をまたいで受理済みログを保持・再配送する。満杯時は入力を待たせる。強制終了（`SIGKILL`）時に未確定の5分集計中ウィンドウは失われ得る（通常停止は60秒以内に確定）                                                                                                          |
+| 中央受理                                           | ディスクバッファから中央へ再送する。応答前に停止すると重複し得る。厳密に一度だけの保存や別ホストへの複製は保証しない                                                                                                                                                                                                                                              |
 
-`log-observer`は通常ログと死活確認の各送信先の送信成功累計、送信エラー、破棄累計、バッファ件数・容量を`http://vector:9598/metrics`から読み、`logging_delivery`として記録する。判定と累計保存は5秒ごとに行い、初回・状態変化を即時に、平常時は5分ごとに出力する。`outcome=summary` の `sent_count` は両送信先の期間内の配送件数で、死活確認用の個別指標には `probe_` が付く。`observer_query` は `status=critical` で `level=error`、復旧時は `status=passing` で `level=info` を記録する。`last_success_observed_at`は成功累計の増加を観測した時刻であり、中央の厳密な受理時刻ではない。`observer-data`に前回観測と累計を保存し、収集不在・再作成の区間を`logging_loss_unknown` / `logging_recovery`へ残す。中央停止時もobserverのDocker journalに残り、復旧後に届く。再起動前後の未観測分は件数不明とする。
+短時間コンテナの起動順を特別扱いせず、業務サービスや初期化コンテナに`vector`への`depends_on`を付けない。Vectorの終了待機60秒に対しComposeは70秒待つ。コンテナ再作成によるID変更を本文の連番と混同しない。
 
-送信再試行中の滞留、観測不能、破棄をConsulの収集・observerチェックへ反映する。再試行は送信先別にエラー累計が増えてから同じ送信先で受理または破棄が増えるまで追跡する。通常ログはバッファに未送信分がある間、死活確認は送信中にバッファが空でも異常とする。復旧後のバッファ待ちだけでは異常に戻さない。破棄の増分は`logging_discarded`に残る。起動前とhealthcheckで確定cursorの原本消失を調べ、`vector-data/journal-gap.json`に最後の原本確認から消失検知までの区間を保存する。件数を推測せず、markerが残る間はcriticalを維持する。読取や状態保存が失敗しても異常とする。
+`log-observer`は通常ログと死活確認の各送信先の送信成功累計、送信エラー、破棄累計、バッファ件数・容量を`http://vector:9598/metrics`から読み、`logging_delivery`として記録する。判定と累計保存は5秒ごとに行い、初回・状態変化を即時に、平常時は5分ごとに出力する。`outcome=summary` の `sent_count` は両送信先の期間内の配送件数で、死活確認用の個別指標には `probe_` が付く。`observer_query` は `status=critical` で `level=error`、復旧時は `status=passing` で `level=info` を記録する。`last_success_observed_at`は成功累計の増加を観測した時刻であり、中央の厳密な受理時刻ではない。`observer-data`に前回観測と累計を保存し、収集不在・再作成の区間を`logging_loss_unknown` / `logging_recovery`へ残す（件数は推測せず`loss_count=null`）。
 
-復旧操作は[ログ利用ガイド](../../guides/logging.md#停止中のログを回収する)を参照する。入力名変更・ボリューム消失は全件再読取や欠落につながる。
+送信再試行中の滞留、観測不能、破棄をConsulの収集・observerチェックへ反映する。再試行は送信先別にエラー累計が増えてから同じ送信先で受理または破棄が増えるまで追跡する。通常ログはバッファに未送信分がある間、死活確認は再試行中を異常とする。復旧後のバッファ待ちだけでは異常に戻さない。破棄の増分は`logging_discarded`に残る。現在の収集・配送が復旧すれば自動で正常（passing）へ戻り、過去の欠落記録や旧`vector-data/journal-gap.json`の残存によって異常状態を継続させない。中央に保存された過去の欠落履歴は保持する。
 
-Vectorはjournalの読取権限を持ち、observerは共有状態と配送指標だけを読む。Dockerソケットは使用しない。監視API・指標・Docker APIはホストへ追加公開しない。
+移行と復旧操作は[ログ利用ガイド](../../guides/logging.md#停止中のログを回収する)を参照する。ボリューム消失は未配送バッファの欠落につながる。
 
-| 経路                   | 回収・検知の責任                                                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| サーバー・補助コンテナ | 出力元が本文を制御し、Docker/journaldが原本を保持、VectorがACK付きで回収、observerが不在・滞留・破棄・cursor消失を検知                     |
-| ホスト障害             | ホスト・kernel・systemd・Docker daemonの診断変換は提供しない。journal原本の消失は検知するが、物理故障中の記録を保証できない                |
-| ブラウザー未送信       | 端末の有限キューと再試行・破棄数が責任範囲。RTC受理前のタブ終了・端末消失はサーバーから回収できない                                        |
-| 中央保存               | 管理者が整合バックアップと別ホスト保管を行う。バックアップ後の受理済み区間は中央故障で失われ得る。Vectorバッファは中央バックアップではない |
+Vectorはホストのjournal・Dockerソケット・ホストファイルシステムへの権限を持たない。observerは共有状態ファイルとVectorの配送指標だけを読む。監視API・指標・Docker APIはホストへ追加公開せず、Fluentd受信口もホストのループバック`127.0.0.1`に限定する。
+
+| 経路                   | 回収・検知の責任                                                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| サーバー・補助コンテナ | 出力元が本文を制御し、Dockerの`fluentd`ドライバーが非同期転送＋ローカルキャッシュを保持、Vectorがディスクバッファへ永続化して配送、observerが不在・滞留・破棄を検知 |
+| ホスト障害             | ホスト・kernel・systemd・Docker daemonのログ収集や診断変換は対象外。物理故障やDockerデーモン停止中の未転送ログは保証できない                                        |
+| ブラウザー未送信       | 端末の有限キューと再試行・破棄数が責任範囲。RTC受理前のタブ終了・端末消失はサーバーから回収できない                                                                 |
+| 中央保存               | 管理者が整合バックアップと別ホスト保管を行う。バックアップ後の受理済み区間は中央故障で失われ得る。Vectorバッファは中央バックアップではない                          |
 
 バックアップと隔離復元の手順は[ログ利用ガイド](../../guides/logging.md#バックアップと復元確認)を参照する。
 
 ### 収集の確認
 
-`vector test`で`configs/vector.toml`と`configs/vector-tests.toml`を読み、正規化・識別子偽装・秘密属性の除去を確認する。
-`node --test scripts/tests/log-collector.test.mjs`はテスト用ログだけの隔離Composeを使う。
-`node --test scripts/tests/log-diagnostics.test.mjs`はGoのテスト用WebSocketサーバーとPythonのテスト用HTTP合成・配送失敗サーバーから本番JSONLを生成し、同じjournal入力・Vector設定・VictoriaLogs検索へ通す。本文無効で切断原因、再接続、未受信・破棄件数、合成後の配送失敗を確認する。保存は専用tmpfsで、既存のサービス・ボリュームを変更しない。複数ホスト間の到達や実GPU推論はこの試験の対象外。
+`vector test`で`configs/vector.toml`と`configs/vector-tests.toml`を読み、Fluent入力のプロジェクト選別・`vector`偽装拒否・`vector_runtime`変換・識別子偽装防止・秘密属性除去を確認する。
+`node --test scripts/tests/log-collector.test.mjs`はテスト用ログだけの隔離Composeを使い、ホストjournalなしで受信先停止中の起動、短命初期化コンテナ、Vector自身ログ、中央・Vector停止復旧、旧`journal-gap.json`残存時の自動復旧を確認する。
+`node --test scripts/tests/log-diagnostics.test.mjs`はGoのテスト用WebSocketサーバーとPythonのテスト用HTTP合成・配送失敗サーバーから本番JSONLを生成し、同じFluent入力・Vector設定・VictoriaLogs検索へ通す。本文無効で切断原因、再接続、未受信・破棄件数、合成後の配送失敗を確認する。保存は専用tmpfsで、既存のサービス・ボリュームを変更しない。複数ホスト間の到達や実GPU推論はこの試験の対象外。
 
-2026-09-22に[Docker journald](https://docs.docker.com/engine/logging/drivers/journald/)、[非同期ログの破棄条件](https://docs.docker.com/engine/logging/configure/)、[Vector HTTP送信](https://vector.dev/docs/reference/configuration/sinks/http/)を確認した。2026-10-24に再確認した固定版の[journal入力実装](https://github.com/vectordotdev/vector/blob/v0.60.0/src/sources/journald.rs)はinclude条件をORで評価し、入力バッチの配送確認後にcursorを更新する。通常ログと死活確認ログの確認時点は上表のとおりである。
+2026-12-21に[Docker fluentdドライバー](https://docs.docker.com/engine/logging/drivers/fluentd/)、[デュアルロギングと非同期設定](https://docs.docker.com/engine/logging/configure/)、[Vector Fluentソース](https://vector.dev/docs/reference/configuration/sources/fluent/)、[Vector internal_logsソース](https://vector.dev/docs/reference/configuration/sources/internal_logs/)、[Vector HTTP送信](https://vector.dev/docs/reference/configuration/sinks/http/)を確認した。
 
 ## PythonのJSONL出力
 
-Uvicornのアクセス記録は各プロセスで一度だけ分類する。SpeechExtractor、SpeechRecognizer、SpeechRecognizerCPU、SpeechRecognizerGemma、TextProcessor、VoiceSynthesizer は自サービスの `GET /api/v1/<サービス名>/statuses` の2xxを数える。5分経過後の最初の成功、または障害の直前に `event=health_probe`、`outcome=summary`、`probe_target`、`period_start`、`period_end`、`success_count` を出力する。プロセス終了時の未出力分は失効する。
+Uvicornのアクセス記録は各プロセスで一度だけ分類する。SpeechExtractor、SpeechRecognizer、SpeechRecognizerCPU、TextProcessor、VoiceSynthesizer は自サービスの `GET /api/v1/<サービス名>/statuses` の2xxを数える。5分経過後の最初の成功、または障害の直前に `event=health_probe`、`outcome=summary`、`probe_target`、`period_start`、`period_end`、`success_count` を出力する。プロセス終了時の未出力分は失効する。
 死活確認の失敗・復旧は `outcome=failure` / `recovered`、他の要求の非2xxは `event=http_request_failed` と `http_status` で検索する。未知の雛形は `library_log` として扱い、いずれもクライアントやURL、元の引数は出力しない。
 
 4サービスは標準`logging`の共通設定を使い、Uvicornの既定設定による上書きを止める。
@@ -252,15 +254,15 @@ Dockerサービス `sincro-voicevox` のクエリなしの `GET /version` は両
 登録スクリプトのJSONは両設定で `service_registration` として残す。固定の段階と結果に対応する終了コード、または成功件数と期間（Unix秒）だけを検証して引き継ぐ。未知の組み合わせは `voicevox_diagnostic` とする。
 無効時はVectorが死活確認・登録結果以外の`sincro-voicevox`のイベント全体を共通メタデータと固定メッセージへ置換し、認識できるアクセス行からHTTPメソッドと状態だけを残す。
 URLエンコード本文も任意の別属性も中央へ残さない。代わりにエンジン内部の詳細診断も失われる。
-Dockerのローカル原本には要求URLが残り、ホストjournalの保持期限・容量による削除まで管理者が読める。設定は既存原本・中央保存・Redis/S3キャッシュを削除しない。
+Dockerのローカルキャッシュ原本には要求URLが残り、ローカルログのローテーションやコンテナ削除まで管理者が読める。設定は既存原本・中央保存・Redis/S3キャッシュを削除しない。
 
 ## コンテナ状態とチェック診断
 
 標準の各プロファイルは`log-observer`も起動する。補助処理は5秒ごとに、Vectorが`vector-data`へ原子的に書く収集状態とVectorの配送指標を確認する。Dockerソケット、Docker API、ConsulのチェックAPIには接続しない。`docker_lifecycle`、`docker_health`、`docker_health_query_failed`、`consul_check`は中央ログに生成しない破壊的変更であり、コンテナとConsulサービスの状態は各サービスのhealthcheckとConsul自身で確認する。
 
-Vectorは起動ごとにUUIDの`start_id`、確認時刻、正常性、固定理由だけを状態ファイルへ書く。起動直後は前回の正常結果を無効にし、healthcheckがHTTP、実journal、追尾プロセスを確認するまで正常にしない。healthcheckは10秒周期・12秒時間切れとし、内側の`gnutimeout`が10秒でTERM、さらに1秒後にKILLを送る。起動前のカーソル確認も同じ制限を使う。`log-observer`は10秒の実行周期と確認処理の遅延、5秒の観測周期を考慮して45秒で状態を失効させる。欠落・不正・期限切れ・未来時刻・異常状態を収集異常とし、配送指標の取得後に同じ`start_id`を再確認する。確認中の再作成で旧状態と新しい累計を混同しないためである。
+Vectorは起動ごとにUUIDの`start_id`、確認時刻、正常性、固定理由だけを状態ファイルへ書く。起動直後は前回の正常結果を無効にし、healthcheckがHTTP API（8686）とFluent TCP受信口（24224）を確認するまで正常にしない。healthcheckは10秒周期・12秒時間切れとし、内側のGNU `timeout`が10秒でTERM、さらに1秒後にKILLを送る。`log-observer`は10秒の実行周期と確認処理の遅延、5秒の観測周期を考慮して45秒で状態を失効させる。欠落・不正・期限切れ・未来時刻・異常状態を収集異常とし、配送指標の取得後に同じ`start_id`を再確認する。確認中の再作成で旧状態と新しい累計を混同しないためである。
 
-配送の成功、滞留、破棄、原本cursor消失、不明区間は従来どおり記録する。再起動時は配送累計を再初期化し、旧`observer-data`のDocker起動時刻は新しいUUIDと一致しないため安全側で不明区間として扱う。収集状態または配送が異常なら8687の`/collector`と`/health`は503となり、`SincroLogCollector_<host>`と`SincroLogObserver_<host>`のConsulチェックがcriticalになる。業務サービスはログ基盤の状態を起動条件にしない。
+配送の成功、滞留、破棄、不明区間は継続して記録する。再起動時は配送累計を再初期化し、旧`observer-data`の起動識別子が新しいUUIDと一致しない場合は安全側で不明区間として扱う。収集状態または配送が異常なら8687の`/collector`と`/health`は503となり、`SincroLogCollector_<host>`と`SincroLogObserver_<host>`のConsulチェックがcriticalになる。復旧後は自動でpassingへ戻り、過去の欠落記録や旧`journal-gap.json`の残存でcriticalを維持しない。業務サービスはログ基盤の状態を起動条件にしない。
 
 bandogは従来の全サービス必須DNS判定と`/services.status`を維持し、ログ基盤に`SincroLogObserver`を加える。
 初回とサービスごとの異常・復旧だけを`bandog_dns`へ出し、同じ状態は再出力しない。
@@ -290,21 +292,17 @@ Pythonの共通分類は常に`exception_type`を残す。requestsの接続・�
 
 初期化シェルは秘密の読取・検証・保存権限、モデルの存在・取得・検証、S3の署名確認、Consul登録と子プロセス終了の段階・終了コードを固定JSONへ出す。weed shellの出力は引き続き捨て、署名付き要求と不正キー拒否で起動を判定する。秘密ファイルが空の場合も利用サービスを起動しない。短命コンテナの過去ログ回収は配送・復旧の責務とする。
 
-## ホストのjournal
+## Fluentd受信と収集確認
 
-Linuxの永続journal `/var/log/journal`と実行中journal `/run/log/journal`をVectorへ読取専用で渡す。別の保存先は `.env`の `SINCRO_LOG_JOURNAL_DIR` / `SINCRO_LOG_RUNTIME_JOURNAL_DIR`で指定する。Dockerソケット、ホストのルートディレクトリ、特権モードは使わない。収集コンテナはrootで読み、原本の所有者・モードは変更しない。利用者名前空間等でホスト側の読取権限が不足する場合は、配置先のjournal読取グループまたはACLで必要な読取だけを与える。
+Vectorはホストのjournal（`/var/log/journal`、`/run/log/journal`）、Dockerソケット、ホストのルートディレクトリ、特権モードを使用しない。ホストのループバック`127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}`だけでFluent Forward（TCP 24224）を待ち受け、同一ホストのDockerデーモンから各Composeサービスのログを受信する。既定ポート24224が他サービスと競合する場合だけ`.env`の`SINCRO_LOG_COLLECTOR_PORT`を変更し、全サービスを再作成する。
 
-journalの保存方式と容量はホスト側の設定に従う。Vectorは永続保存の設定を検査せず、原本が空・不存在・読取拒否の場合は収集の異常として扱う。会話サービスの起動はこの判定に依存しない。確認手順は[中央ログが途切れたとき](../../guides/logging.md#中央ログが途切れたとき)を参照する。
+収集イメージは公式の`timberio/vector:0.63.0-debian`をそのまま基底にする。ホストOSの`systemd`や`journalctl`の版、journalの保存方式・保持期間・読取権限に依存しない。
 
-収集イメージはVector 0.60.0の公式バイナリとUbuntu 26.04のjournalctlを使う。公式VectorのDebianイメージに含まれるjournalctl 257では過去bootの追尾をVectorが拒否するため、258以降が必要である。nativeの `journald`入力で `current_boot_only=false`、`--merge`を指定し、ホストとコンテナのmachine-idの違いを吸収する。読取位置は `host_journal`入力名で `vector-data`に保持する。入力名やボリュームを変更・削除すると再読取や欠落の原因になる。[Vectorのjournal入力仕様](https://vector.dev/docs/reference/configuration/sources/journald/)を参照する。
+Vectorのhealthcheckは`Docker/logging/check-vector.sh`を使い、Vector HTTP API（`127.0.0.1:8686/health`）のHTTP 200応答と、Fluent TCP受信口（`127.0.0.1:24224`）への接続受付をBashの`/dev/tcp`で直接確認する。ログ本文や秘密情報をhealthcheck出力・状態ファイルへ流さず、`vector_unavailable` / `fluent_input_unavailable` / `state_invalid` / `available`の固定語彙だけを`/var/lib/vector/collector-health.json`へ原子的に記録する。外側のGNU `timeout --kill-after=1s 10`で実行時間を制限し、TERMを受けたシェルは前景処理の終了を待つ。Vectorサービスは`init: true`で動かし、時間切れで孤児化した子プロセスを回収する。
 
-VectorのhealthcheckはHTTP生存に加え、実journalのカーソルを読めることとnativeの追尾プロセスを確認する。原本本文をhealthcheck出力へ流さず、`journal_unreadable_or_missing` / `journal_input_unavailable`等の固定理由だけを状態ファイルへ残す。Vectorは共有journalを読む権限を持つため、Composeラベルによる対象選別は読取権限の分離ではない。ホスト・kernel・systemd・Docker daemonの診断変換は提供しない。
+`vector`コンテナ自身は`local`ドライバーを使い、Fluent送信先へ循環させない。`container_fluent`変換は`com.docker.compose.project == SINCRO_LOG_PROJECT`、空でない`com.docker.compose.service`と`container_id`を検証し、外部入力による`service="vector"`の偽装も破棄する。なおホスト公開はループバックに限定する一方、コンテナ内は`0.0.0.0:24224`で待ち受けるため、同一`sincromisor-net`内のコンテナからは`vector:24224`へ直接到達できる。Composeラベルの検証は送信元の暗号学的認証ではない。確認手順は[中央ログが途切れたとき](../../guides/logging.md#中央ログが途切れたとき)を参照する。
 
-確認用のjournalctlは`-n +1`で指定カーソルから最初の1件だけを読む。初回はjournalの先頭1件を読む。出力はシェルで受け取り、journalctlの正常終了とカーソルの一致を確認する。`grep`へのパイプは使わない。追尾プロセスの探索もBashの`read`・`mapfile`で行い、候補ごとにcat・tr・grepを起動しない。`/proc`の読取中に消滅した候補は読み飛ばし、journalctlのNUL区切り引数に独立した`--follow`があることを確認する。Ubuntu同梱のGNU版`gnutimeout`を明示的に使い、TERMを受けたシェルは前景の確認処理を待つ。これにより、親シェルだけが先に終了して強制終了の監視が打ち切られることを防ぐ。Vectorサービスは`init: true`で動かし、時間切れで孤児化した子プロセスを回収する。
-
-既存コンテナへinit設定を反映するには、リポジトリルートで運用中のComposeファイル・環境・プロファイルを選んだまま`docker compose up -d --no-deps --no-build --pull never --force-recreate vector`を実行する。ログ収集は再作成中に中断するが、`vector-data`とホストjournalは保持し、確定カーソルから再開する。`restart`だけではinit設定は変わらない。反映後は`HostConfig.Init=true`、healthy、ゾンビ不在を確認する。
-
-2026-10-28に[Docker Composeのinit仕様](https://docs.docker.com/reference/compose-file/services/#init)のプロセス回収と、[journalctlの仕様](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)の`--cursor`・`--lines=+1`を確認し、上記の終了処理と読取件数に適用した。
+2026-10-28に[Docker Composeのinit仕様](https://docs.docker.com/reference/compose-file/services/#init)のプロセス回収を確認し、2026-12-21にDocker 29.10.2の`fluentd`ドライバーとVector 0.63.0の`fluent` / `internal_logs`ソースの動作を隔離環境で確認した。
 
 ## 参照
 

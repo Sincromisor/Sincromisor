@@ -31,6 +31,12 @@ class Model:
     def parameters(self):
         return iter([torch.zeros(1)])
 
+    def named_children(self):
+        return iter(())
+
+    def to(self, *args, **kwargs):
+        return self
+
     def _transcribe_on_begin(self, audio, config):
         assert torch.is_inference_mode_enabled()
 
@@ -79,6 +85,11 @@ def test_decoder_disables_cuda_graphs_in_baseline_and_candidate_config(monkeypat
     model = Model()
     model.cur_decoder = "rnnt"
     model.decoding.durations = [0, 1, 2, 3, 4]
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(
+        torch.cuda, "is_bf16_supported", lambda including_emulation=False: True
+    )
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: None)
     monkeypatch.setattr(
         model,
         "parameters",
@@ -89,6 +100,7 @@ def test_decoder_disables_cuda_graphs_in_baseline_and_candidate_config(monkeypat
         lambda *args, **kwargs: SimpleNamespace(eval=lambda: model),
     )
     decoder = ParakeetDecoder(Path("unused"))
+    assert decoder.precision == "bf16"
     assert model.cfg.decoding.strategy == "greedy_batch"
     assert model.cfg.decoding.greedy.use_cuda_graph_decoder is False
     assert decoder.build_decoding_config().greedy.use_cuda_graph_decoder is False
@@ -102,7 +114,8 @@ def make_worker(monkeypatch):
         monkeypatch.setattr(decoder, "model", model, raising=False)
         decoder.default_decoding_config = model.cfg.decoding
         monkeypatch.setattr(
-            "speech_recognizer_nemo.parakeet_worker.ParakeetDecoder", lambda _: decoder
+            "speech_recognizer_nemo.parakeet_worker.ParakeetDecoder",
+            lambda *_args, **_kwargs: decoder,
         )
         dictionary = ProperNounDictionary.load_from_csv(
             Path(__file__).parent / "fixtures/proper_nouns.csv"

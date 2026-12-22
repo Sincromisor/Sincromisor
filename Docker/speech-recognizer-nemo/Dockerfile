@@ -1,14 +1,17 @@
 # syntax=docker/dockerfile:1
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS model-guard
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS kodama-assets
 
-# Composeからのモデル指定を依存導入前に検証する。
-# 検証だけを独立ステージへ分離し、parakeet/nemo間でbuilderとrunnerのキャッシュを共有する。
-ARG SINCRO_RECOGNIZER_MODEL=parakeet
-RUN test "$SINCRO_RECOGNIZER_MODEL" = nemo || test "$SINCRO_RECOGNIZER_MODEL" = parakeet || \
-    { echo "未対応のSINCRO_RECOGNIZER_MODELです。nemoまたはparakeetを指定してください。" >&2; exit 1; } && \
-    touch /model-validated
+# cpu暫定モード用の固定ハッシュKodama資材をソース変更から独立して取得・検証する。
+# 資材リスト（model_assets.py）が変わらない限りキャッシュを再利用し、通常ビルドの再取得を防ぐ。
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get install --no-install-recommends -y ca-certificates python3
+COPY ./sincromisor-server/speech-recognizer-cpu/src/speech_recognizer_cpu/model_assets.py /tmp/model_assets.py
+RUN python3 /tmp/model_assets.py /opt/sincromisor/models/kodama
 
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS builder
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS builder
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
@@ -23,18 +26,17 @@ RUN useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
     chown -R ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
 
 # curl: ComposeのHTTP死活確認
-# git: ロックに含まれるReazonSpeechの取得に必要
 # 基底イメージの自動削除を解除し、取得済みdebを排他キャッシュへ保持する。
 RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates curl git \
+    && apt-get install --no-install-recommends -y ca-certificates curl \
     llvm-14-dev libsentencepiece-dev libprotobuf-dev python3-dev build-essential
 
 USER ${SINCRO_USER_ID}
 # ビルドツールの更新で依存導入が変わらないよう、公式バイナリの版を固定する。
-COPY --from=ghcr.io/astral-sh/uv:0.13.5 --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     /uv /uvx ${SINCRO_USER_DIR}/.local/bin/
 
 USER ${SINCRO_USER_ID}
@@ -93,11 +95,6 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/speech-recognizer-cpu/.python-version \
     ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-cpu/
 
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/speech-recognizer-gemma/pyproject.toml \
-    ./sincromisor-server/speech-recognizer-gemma/README.md \
-    ./sincromisor-server/speech-recognizer-gemma/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-gemma/
 
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/japanese-analyzer/pyproject.toml \
@@ -105,13 +102,19 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/japanese-analyzer/.python-version \
     ${SINCRO_USER_DIR}/sincromisor-server/japanese-analyzer/
 
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/speech-translator/pyproject.toml \
+    ./sincromisor-server/speech-translator/README.md \
+    ./sincromisor-server/speech-translator/.python-version \
+    ${SINCRO_USER_DIR}/sincromisor-server/speech-translator/
+
 # ロックの整合性を検証し、外部依存だけを導入する。
 # ソース変更で外部依存を再導入しないよう、ワークスペースの導入は後段へ分ける。
 RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --no-install-workspace --group speech-recognizer-nemo
 
 #------------------------------------------------------------
-FROM nvidia/cuda:13.0.3-cudnn-runtime-ubuntu24.04 AS runner
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS runner
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 
@@ -126,7 +129,7 @@ ENV SINCRO_RECOGNIZER_HOST=0.0.0.0
 ENV SINCRO_RECOGNIZER_PORT=8003
 ENV SINCRO_RECOGNIZER_PUBLIC_BIND_HOST=speech-recognizer-nemo
 ENV SINCRO_RECOGNIZER_PUBLIC_BIND_PORT=8003
-ENV SINCRO_CONSUL_AGENT_HOST=sincro-consul-agent
+ENV SINCRO_CONSUL_AGENT_HOST=consul-agent
 ENV SINCRO_CONSUL_AGENT_PORT=8500
 
 ENV SINCRO_S3_PUBLIC_BIND_HOST=
@@ -161,6 +164,10 @@ COPY --link --from=builder --chown=1001:1001 \
     ${SINCRO_USER_DIR}/.venv \
     ${SINCRO_USER_DIR}/.venv
 
+COPY --link --from=kodama-assets --chown=1001:1001 \
+    /opt/sincromisor/models/kodama \
+    ${SINCRO_USER_DIR}/models/kodama
+
 # COPY --link が親ディレクトリをroot所有で上書きするため、非再帰でホーム所有権だけ戻す。
 RUN chown 1001:1001 ${SINCRO_USER_DIR}
 
@@ -190,16 +197,25 @@ USER ${SINCRO_USER_ID}
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/sincro-recognizer \
     ${SINCRO_USER_DIR}/sincromisor-server/sincro-recognizer
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/speech-recognizer-cpu \
+    ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-cpu
+# cpu暫定モード用のKodamaライセンスを配置する。重みは固定版取得処理で検証して用意する。
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/assets/3rd_party/kodama \
+    ${SINCRO_USER_DIR}/sincromisor-server/assets/3rd_party/kodama
 
 # ソース配置後もロックを検証してワークスペースを導入する。
 RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
     uv sync --locked --group speech-recognizer-nemo
 
-# 依存導入や.venv複製より後ろでモデル設定を反映し、parakeet/nemo間でキャッシュを共有する。
-RUN --mount=type=bind,from=model-guard,source=/model-validated,target=/run/model-validated \
-    test -f /run/model-validated
-ARG SINCRO_RECOGNIZER_MODEL=parakeet
-ENV SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL}
+# 依存導入や.venv複製より後ろで推論設定を反映し、設定変更時のレイヤー再構築を抑える。
+ENV SINCRO_RECOGNIZER_PRECISION=bf16
+ENV SINCRO_RECOGNIZER_PARTIAL_MODE=throttled
+ENV SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS=600
+ENV SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS=300
+ENV SINCRO_CPU_RECOGNIZER_MODEL_DIR=/opt/sincromisor/models/kodama
+ENV PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server
 

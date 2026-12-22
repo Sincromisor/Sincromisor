@@ -1,6 +1,11 @@
 from .ChatHistory import ChatHistory
 from .ChatMessage import ChatMessage
 from .speech_recognizer_result import SpeechRecognizerResult
+from .speech_translator import (
+    SpeechTranslatorControlRequest,
+    SpeechTranslatorEvent,
+    SpeechTranslatorInitializeRequest,
+)
 from .SpeechExtractorInitializeRequest import SpeechExtractorInitializeRequest
 from .SpeechExtractorResult import SpeechExtractorResult
 from .TextProcessorRequest import TextProcessorRequest
@@ -17,6 +22,9 @@ __all__ = [
     "SpeechExtractorInitializeRequest",
     "SpeechExtractorResult",
     "SpeechRecognizerResult",
+    "SpeechTranslatorControlRequest",
+    "SpeechTranslatorEvent",
+    "SpeechTranslatorInitializeRequest",
     "TextProcessorRequest",
     "TextProcessorResult",
     "VoiceSynthesizerChunk",

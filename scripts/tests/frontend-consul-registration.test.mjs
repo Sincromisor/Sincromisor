@@ -46,7 +46,7 @@ test("再起動で登録先を更新し、Caddyの終了コードを返す", () 
 				env: {
 					...process.env,
 					PATH: `${dir}:${process.env.PATH}`,
-					SINCRO_CONSUL_AGENT_HOST: "consul-agent-frontend",
+					SINCRO_CONSUL_AGENT_HOST: "consul-agent",
 					SINCRO_CONSUL_AGENT_PORT: "8500",
 					TEST_IP: address,
 					TEST_REGISTER_EXIT: String(registrationCode),

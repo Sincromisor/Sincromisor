@@ -10,7 +10,7 @@ Webブラウザーで、かわいいキャラクターになっておしゃべ�
 ### サーバー側
 
 x86_64のLinuxサーバーと、NVIDIA GPU、CUDA 13対応ドライバー（580系以降）が必要です。
-必要なVRAMは発話の長さや、同じGPUで動かす会話モデルによって変わります。配布のチャット構成（ParakeetとGemma 4 E2B Q4_0）は16 GB級のGPUで確認しています。同時1発話で70秒の訂正を含む試験では、GPU全体の使用量は最大9,192 MiBでした。[音声認識単体の測定](tasks/multimodal-asr/task-261129021358-compare-nemo-parakeet-asr/task.md)・[チャット構成の測定条件](tasks/multimodal-asr/task-261129024021-parakeet-capacity-decision/task.md)
+必要なVRAMは使うモードや会話モデルによって変わります。標準のチャット構成は16 GB級のGPUで、シンクロモードは12 GB級のGPUで動作確認しています。
 
 [Docker Engine](https://docs.docker.com/engine/install/ubuntu/)、[NVIDIA Driver（nvidia-open）](https://www.nvidia.com/en-us/drivers/)、[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)をインストールしてください。
 モデルやコンテナを初めて取得するときは、インターネット接続も必要です。
@@ -82,21 +82,22 @@ docker compose up
 
 既定のモデルを変更するには、サーバー上の`sincromisor-frontend/public/characters/default.vrm`を差し替えてください。
 
-## GPU音声認識モデルを切り替える
-
-新規導入時の既定はDeNA版Parakeetです。既存の `.env` に `SINCRO_RECOGNIZER_MODEL=nemo` がある環境では、引き続きReazonSpeechを使います。切り替えるには、この値を `parakeet` または `nemo` に変更し、`docker compose up -d --build speech-recognizer` で認識サービスを更新してください。切替時は進行中の認識接続が切れます。
-
-ParakeetとReazonSpeechは、確定文の固有名詞辞書補正に対応しています。読みだけでは表記を決められない語には、文脈補強と上位候補の再順位付けを個別に有効にできます。設定は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。初回取得とオフラインでの準備は[モデルキャッシュ](documents/design/infrastructure/storage.md#モデルキャッシュ)を参照してください。
-
 ## 音声認識の固有名詞辞書を追加する
 
-名前や作品名の読み方を辞書に登録できます。
-[辞書の追加手順](documents/guides/proper-noun-dictionary.md)を参照してください。
+名前や作品名の読み方を辞書に登録して、音声認識の表記を補正できます。
+手順は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。
 
 ## 会話の設定を変える
 
 キャラクターの話し方や指示は、同梱の管理画面で編集できます。
 [管理画面の使い方](documents/guides/mastra-studio.md)を参照してください。
+
+## リアルタイム音声翻訳を使う（任意機能）
+
+日本語と英語のリアルタイム音声翻訳を利用できます。翻訳された音声に同期したテロップ表示やキャラクターの口形同期、声色の選択に対応しています。
+
+この機能は既定では無効になっています。利用するには、モデルの利用規約に同意したうえで手動でモデルをダウンロードし、`.env` の設定を変更して起動してください。
+モデルの入手手順やGPUごとの設定目安など、詳しくは[リアルタイム音声翻訳の利用ガイド](documents/guides/realtime-translate.md)を参照してください。
 
 ## 別の端末から使う・処理を分散させる
 
@@ -105,7 +106,7 @@ LAN内の別の端末から利用したり、複数のサーバーに処理を�
 
 ## OBSで利用する
 
-最新版のOBS Studioを対象とする。ブラウザーソースのCEFを基準とする[対象ブラウザーとCSS](documents/design/frontend/pages.md#対象ブラウザーとcss)を参照する。
+最新版のOBS Studioを対象としています。対応環境の詳細は[対象ブラウザーとCSS](documents/design/frontend/pages.md#対象ブラウザーとcss)を参照してください。
 
 ### カメラ・マイクの利用許可
 

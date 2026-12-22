@@ -31,6 +31,9 @@ func newFlags(cfg *Config) *flag.FlagSet {
 	flags := flag.NewFlagSet("sincro-rtc", flag.ContinueOnError)
 	// 生の不正引数と複数行のusageをstderrへ出さず、失敗はmainのJSONLへ集約する。
 	flags.SetOutput(io.Discard)
+	flags.StringVar(&cfg.Translate.Mode, "translate-mode", "off", "translate mode: off, auto or on")
+	flags.StringVar(&cfg.Translate.Host, "translator-host", "127.0.0.1", "translator fallback host")
+	flags.UintVar(&cfg.Translate.Port, "translator-port", 8009, "translator fallback port")
 	flags.StringVar(&cfg.HTTPAddress, "http", "127.0.0.1:8080", "HTTP listen address")
 	flags.StringVar(&cfg.FrontendDir, "frontend-dir", "", "required: built frontend directory")
 	flags.StringVar(&cfg.STUNURL, "stun", "", "optional STUN URL")
@@ -39,7 +42,7 @@ func newFlags(cfg *Config) *flag.FlagSet {
 	flags.StringVar(&cfg.Interface, "interface", "", "required: network interface used for ICE candidates")
 	flags.DurationVar(&cfg.GatherTimeout, "gather-timeout", defaultGatherTimeout, "ICE gathering timeout")
 	// 省略時はゼロ値の現行配置を使う。明示した値は待受開始前に検証する。
-	flags.Func("recognizer-layout", "recognizer layout: current (default), cpu-chat, gemma-chat or hybrid", func(value string) error {
+	flags.Func("recognizer-layout", "recognizer layout: current (default) or cpu-chat", func(value string) error {
 		layout, err := ParseRecognizerLayout(value)
 		if err == nil {
 			cfg.RecognizerLayout = layout

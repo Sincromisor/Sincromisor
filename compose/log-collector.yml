@@ -1,9 +1,15 @@
 services:
     vector:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        # 収集サービス自身の標準出力は循環と起動時相互依存を避けるためlocalドライバーで保持し、
+        # 中央への送信はVectorのinternal_logsソースから固定語彙へ変換して一度だけ行う。
+        logging:
+            driver: local
+            options:
+                max-size: "10m"
+                max-file: "3"
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
         build: ../Docker/logging/vector
-        image: ${SINCRO_REGISTRY_NAME}/vector:0.60.0
+        image: ${SINCRO_REGISTRY_NAME}/vector:0.63.0
         pull_policy: build
         restart: unless-stopped
         # 時間切れで孤児化したヘルスチェックの子プロセスを回収する。
@@ -18,25 +24,35 @@ services:
             SINCRO_LOG_HOST: ${SINCRO_LOG_HOST:-local}
             SINCRO_LOG_PROJECT: ${COMPOSE_PROJECT_NAME}
             SINCRO_LOG_SYNTHESIS_ENABLED: ${SINCRO_LOG_SYNTHESIS_ENABLED-true}
+        ports:
+            # 同一ホストのDockerデーモン（fluentdログドライバー）からのみ到達可能にする。
+            - "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}:24224"
         volumes:
             - vector-data:/var/lib/vector
             - ../configs/vector.toml:/etc/vector/vector.toml:ro
             - ../Docker/logging/check-vector.sh:/check-vector.sh:ro
-            - ../Docker/logging/check-journal-cursor.sh:/check-journal-cursor.sh:ro
             - ../Docker/logging/start-vector.sh:/start-vector.sh:ro
-            # Linuxホストの原本だけを読む。空・読取拒否は収集の異常として公開する。
-            - ${SINCRO_LOG_JOURNAL_DIR:-/var/log/journal}:/var/log/journal:ro
-            - ${SINCRO_LOG_RUNTIME_JOURNAL_DIR:-/run/log/journal}:/run/log/journal:ro
         networks: [sincromisor-net]
         healthcheck:
-            # Ubuntu同梱のGNU版で子孫も強制終了し、11秒でDocker側の12秒制限に先行する。
-            test: [CMD, gnutimeout, --kill-after=1s, "10", bash, /check-vector.sh]
+            # GNU timeoutで子孫も強制終了し、11秒でDocker側の12秒制限に先行する。
+            test: [CMD, timeout, --kill-after=1s, "10", bash, /check-vector.sh]
             interval: 10s
             timeout: 12s
             retries: 3
 
     log-observer:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
         build: ../Docker/logging/observer
         image: ${SINCRO_REGISTRY_NAME}/log-observer:latest
@@ -53,9 +69,20 @@ services:
             retries: 3
 
     log-router:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
-        image: caddy:2.11.7-alpine
+        image: caddy:2.11.9-alpine
         restart: unless-stopped
         command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
         volumes:
@@ -67,34 +94,41 @@ services:
             timeout: 5s
             retries: 3
 
-    consul-agent-logging:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+    consul-logging-registrar:
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
-        image: hashicorp/consul:2.1.0
+        image: hashicorp/consul:2.1.1
         restart: unless-stopped
-        entrypoint: [sh, /start-consul.sh]
-        command:
-            - -retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301
-            - -advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}
-            - -serf-lan-port=8320
-            - -client=0.0.0.0
-            - -node=logging-${SINCRO_LOG_HOST:-local}
+        entrypoint: [sh, /register-collector.sh]
         environment:
+            CONSUL_HTTP_ADDR: http://consul-agent:8500
             SINCRO_LOG_HOST: ${SINCRO_LOG_HOST:-local}
         volumes:
-            - consul-agent-logging-data:/consul/data
-            - ../Docker/logging/start-collector-consul.sh:/start-consul.sh:ro
+            - ../Docker/logging/register-collector.sh:/register-collector.sh:ro
         networks: [sincromisor-net]
+        depends_on:
+            consul-agent:
+                condition: service_healthy
         healthcheck:
-            test: [CMD, consul, members]
-            interval: 10s
-            timeout: 5s
-            retries: 5
+            test: [CMD, test, -f, /tmp/registered]
+            interval: 2s
+            timeout: 1s
+            retries: 30
 
 volumes:
     observer-data:
     vector-data:
-    consul-agent-logging-data:
 
 networks:
     sincromisor-net:

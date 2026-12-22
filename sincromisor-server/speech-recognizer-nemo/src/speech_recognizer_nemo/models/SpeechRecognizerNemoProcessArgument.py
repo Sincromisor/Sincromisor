@@ -3,14 +3,44 @@
 from argparse import ArgumentParser
 from typing import Literal
 
+from pydantic import Field, field_validator
 from sincro_config import SincromisorArgumentParser
+
+# GPU認識サービス全体で共有する推論精度・暫定処理モードの正本型。
+type RecognizerPrecision = Literal["bf16", "fp32", "int8"]
+type RecognizerPartialMode = Literal["throttled", "cpu", "gpu"]
 
 
 class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
-    """GPUモデルの選択と、両モデルで利用する確定時の辞書設定を保持する。"""
+    """GPU認識サービス（Parakeet）の推論精度、暫定処理モード、確定時の辞書設定を保持する。"""
 
-    model: Literal["nemo", "parakeet"] = "parakeet"
+    precision: RecognizerPrecision = "bf16"
+    partial_mode: RecognizerPartialMode = "throttled"
+    partial_min_interval_ms: int = Field(default=600, gt=0)
+    idle_offload_seconds: int = Field(default=300, ge=0)
+    cpu_model_dir: str = "/opt/sincromisor/models/kodama"
     host: str
+
+    @field_validator("partial_min_interval_ms", mode="before")
+    @classmethod
+    def _validate_partial_min_interval_ms(cls, value: object) -> int:
+        """暫定推論の最小間隔に真偽値や小数が暗黙変換されるのを防ぎ、正の整数だけを許す。"""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+        raise ValueError("partial_min_interval_ms must be a positive integer")
+
+    @field_validator("idle_offload_seconds", mode="before")
+    @classmethod
+    def _validate_idle_offload_seconds(cls, value: object) -> int:
+        """アイドル退避秒数に真偽値・小数・負数が混ざるのを防ぎ、非負整数だけを許す。"""
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.isdigit():
+            return int(value)
+        raise ValueError("idle_offload_seconds must be a non-negative integer")
+
     port: int
     public_bind_host: str
     public_bind_port: int
@@ -26,14 +56,46 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
 
     @classmethod
     def set_args(cls, parser: ArgumentParser) -> None:
-        """共通引数にモデル選択と認識サービスの設定を加える。"""
+        """共通引数にGPU認識サービスの設定を加える。"""
         super().set_args(parser=parser)
         cls.add_argument(
             parser=parser,
-            cmd_name="--model",
-            env_name="SINCRO_RECOGNIZER_MODEL",
-            default="parakeet",
-            help="GPU音声認識モデル（nemo / parakeet）",
+            cmd_name="--precision",
+            env_name="SINCRO_RECOGNIZER_PRECISION",
+            default="bf16",
+            help="GPU推論精度（bf16 / fp32 / int8）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--partial-mode",
+            env_name="SINCRO_RECOGNIZER_PARTIAL_MODE",
+            default="throttled",
+            help="暫定認識モード（throttled / cpu / gpu）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--partial-min-interval-ms",
+            env_name="SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS",
+            default=600,
+            help="throttled時のGPU暫定推論の最小間隔（ms、正の整数、既定: 600）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--idle-offload-seconds",
+            env_name="SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS",
+            default=300,
+            help="無通信時にGPUモデルをCPUへ退避するまでの秒数（0で無効、非負整数、既定: 300）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--cpu-model-dir",
+            env_name="SINCRO_CPU_RECOGNIZER_MODEL_DIR",
+            default="/opt/sincromisor/models/kodama",
+            help="cpu暫定モードで使うKodamaモデルディレクトリ",
         )
 
         default_bind_port: int = 8003

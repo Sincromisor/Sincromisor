@@ -623,3 +623,9 @@ IKの極履歴は新しいPose観測でだけ確定し、描画予測では読�
 - `documents/design/frontend/character/overview.md`
 - `documents/design/frontend/character/tracking.md`
 - `documents/design/archive/legacy-flat/frontend_character.md`
+
+## 翻訳音声の口形同期
+
+`translate` では受信音声を wLipSync で解析し、A / I / U / E / O の重みを VRM の標準母音表情へ反映する。無音および閉口音素 S が優勢なときは口を閉じる。カメラによる顔・姿勢追従は継続し、口形には翻訳音声を優先する。
+
+48 kHz の AudioContext で解析と再生を分岐し、再生側に約60 msの DelayNode と音量調整用 GainNode を置く。消音中も解析を継続する。解析が利用できない場合は通常の音声再生に戻り、口を閉じる。接続終了・トラック差し替え・ページ離脱時に解析と再生の資源を解放する。

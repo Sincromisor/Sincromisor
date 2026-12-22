@@ -172,3 +172,53 @@ test("比較元の解決後も差分・未追跡一覧の取得失敗を成功�
         assert.doesNotMatch(result.stdout, /failures=0/);
     }
 });
+
+test("既存超過の例外ファイルは行数純増を拒否し、横ばい・削減は受理する", async (t) => {
+    const f = await fixture(t);
+    await f.write(
+        "legacyException.ts",
+        320,
+        "// reason: structure-threshold-exception 既存の分割待ち",
+    );
+    await f.git("add", ".");
+    await f.git("-c", "commit.gpgsign=false", "commit", "-m", "add exception file");
+
+    // 同じ行数・削減なら警告で通過
+    await f.write(
+        "legacyException.ts",
+        315,
+        "// reason: structure-threshold-exception 既存の分割待ち",
+    );
+    const reduced = await f.check();
+    assert.equal(reduced.code, 0, reduced.stderr);
+
+    // 基準より増やすと失敗
+    await f.write(
+        "legacyException.ts",
+        321,
+        "// reason: structure-threshold-exception 既存の分割待ち",
+    );
+    const grown = await f.check();
+    assert.equal(grown.code, 1, grown.stderr);
+    assert.match(grown.stderr, /exception file\(s\) grew beyond previous line count/);
+});
+
+test("新規の寄せ集めファイル名（*Helpers/*Utils/*Common）を拒否し、既存編集は許可する", async (t) => {
+    const f = await fixture(t);
+    await f.write("legacyHelpers.ts", 20);
+    await f.git("add", ".");
+    await f.git("-c", "commit.gpgsign=false", "commit", "-m", "add legacy helpers");
+
+    // 既存ファイルの編集は許可
+    await f.write("legacyHelpers.ts", 25);
+    assert.equal((await f.check()).code, 0);
+
+    // 新規追加は拒否
+    for (const badName of ["trackerHelpers.ts", "audioUtils.ts", "common.ts"]) {
+        await f.write(badName, 10);
+        const res = await f.check();
+        assert.equal(res.code, 1, `${badName} should fail`);
+        assert.match(res.stderr, /forbidden catch-all name/);
+        await rm(join(f.cwd, sourceRoot, badName));
+    }
+});

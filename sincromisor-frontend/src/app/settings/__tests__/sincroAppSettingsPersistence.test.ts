@@ -288,3 +288,40 @@ it.each([
         characterMotionScale: 0.5,
     });
 });
+
+it("翻訳モードと方向・声色を保存して復元する", () => {
+    storage();
+    const persistence = new SincroAppSettingsPersistence("simple-vrm");
+    persistence.save({
+        talkMode: "translate",
+        translateDirection: "en2ja",
+        translateVoicePreset: "male",
+    });
+    expect(new SincroAppSettingsPersistence("simple-vrm").load()).toEqual({
+        talkMode: "translate",
+        translateDirection: "en2ja",
+        translateVoicePreset: "male",
+    });
+});
+
+it("旧保存値と不正な翻訳設定には既定値を適用する", () => {
+    const local = storage();
+    local.setItem(
+        sincroSettingsStorageKey("simple-vrm"),
+        JSON.stringify({
+            version: 1,
+            settings: {
+                talkMode: "translate",
+                translateDirection: "bad",
+                translateVoicePreset: "bad",
+            },
+        }),
+    );
+    const app = new SincroAppController();
+    app.restoreSettings("simple-vrm", {}, {});
+    expect(app.getSettingsSnapshot()).toMatchObject({
+        talkMode: "translate",
+        translateDirection: "ja2en",
+        translateVoicePreset: "self",
+    });
+});

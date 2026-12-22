@@ -25,7 +25,7 @@ CPU への置換が成り立つには、日本語の発話途中から字幕を�
 
 字幕サービスの試作へ進める。合成音声を500 msずつ実時間で渡すと、終端前に同じ発話の全文が更新された。末尾は端数を含めて再度復号する。発話ごとに音声と確定済みの接頭部分を作り直し、34秒の訂正の前後で「はい」の確定結果が一致した。
 
-[再生試験](../../../utils/asr-comparison/cpu_caption_probe.py)はモデルカードの5個のONNX関連ファイルのSHA-256を照合した版を使う。配布元の固定リビジョンは `71287e980fff51b1d185c9ab93d5597766aa4e05`。ONNX Runtime 1.31.1、NumPy 2.5.4、tokenizers 0.23.3、CPUExecutionProvider、演算内4・演算間1スレッドで実行した。生成した素材の一覧とPCMは[共通の生成手順](../../../utils/asr-comparison/README.md)を参照する。
+再生試験（旧 `utils/asr-comparison/cpu_caption_probe.py`）はモデルカードの5個のONNX関連ファイルのSHA-256を照合した版を使う。配布元の固定リビジョンは `71287e980fff51b1d185c9ab93d5597766aa4e05`。ONNX Runtime 1.31.1、NumPy 2.5.4、tokenizers 0.23.3、CPUExecutionProvider、演算内4・演算間1スレッドで実行した。生成した素材の一覧とPCMは共通の生成手順（旧 `utils/asr-comparison/README.md`）を参照する。
 
 ```sh
 hf download ayousanz/kodama-ja-streaming-small --revision 71287e980fff51b1d185c9ab93d5597766aa4e05 --include 'onnx/*' tokenizer.json --local-dir work.agents/kodama

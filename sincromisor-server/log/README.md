@@ -1,6 +1,6 @@
 # サーバーのログを探す
 
-標準のCompose構成では、コンテナの標準出力・標準エラーをホストのjournalに記録し、VictoriaLogsで検索する。会話の不調を調べるには、[ログの検索と保存](../../documents/guides/logging.md)にあるサービス名やセッションIDを使った検索例を参照する。
+標準のCompose構成では、コンテナの標準出力・標準エラーをDockerの`fluentd`ログドライバー経由で各ホストのVectorへ集約し、VictoriaLogsで検索する（Vector自身は`local`ドライバーと`internal_logs`で収集する）。会話の不調を調べるには、[ログの検索と保存](../../documents/guides/logging.md)にあるサービス名やセッションIDを使った検索例を参照する。
 
 ## 音声認識結果をファイルで確認する
 

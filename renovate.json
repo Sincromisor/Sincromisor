@@ -3,9 +3,13 @@
 	"extends": ["config:recommended"],
 	"timezone": "Asia/Tokyo",
 	"schedule": ["before 6am on monday"],
+	"minimumReleaseAge": "7 days",
 	"pinDigests": false,
 	"dockerfile": {
-		"managerFilePatterns": ["/^Docker/.*/Dockerfile$/"]
+		"managerFilePatterns": [
+			"/^Docker/.*/Dockerfile$/",
+			"/^sincromisor-server/japanese-analyzer/native/mecari_worker/Dockerfile\\.builder$/"
+		]
 	},
 	"docker-compose": {
 		"managerFilePatterns": ["/^compose\\.yml$/", "/^compose/.*\\.yml$/"]
@@ -18,13 +22,15 @@
 			"pinDigests": false
 		},
 		{
-			"description": "OS・CUDA・llama.cppのチャネルタグはpull/buildで追従するため自動PRの版固定対象外とする",
+			"description": "OS・llama.cppのチャネルタグはpull/buildで追従するため自動PRの版固定対象外とする",
 			"matchDatasources": ["docker"],
-			"matchPackageNames": [
-				"ubuntu",
-				"nvidia/cuda",
-				"ghcr.io/ggml-org/llama.cpp"
-			],
+			"matchPackageNames": ["ubuntu", "ghcr.io/ggml-org/llama.cpp"],
+			"enabled": false
+		},
+		{
+			"description": "CUDA基底イメージはPyTorchのCUDAランタイム・GPUドライバーとの整合検証が必要なため自動PR対象外とし計画更新する",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": ["nvidia/cuda"],
 			"enabled": false
 		},
 		{

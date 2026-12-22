@@ -1,6 +1,17 @@
 services:
     agent-server:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [chat]
         build:
             context: ../sincromisor-server/agent-server
@@ -23,7 +34,9 @@ services:
             - ../Docker/service-initializer/with-token.sh:/with-token.sh:ro
         networks: [sincromisor-net]
         depends_on:
-            consul-agent-chat:
+            consul-agent:
+                condition: service_healthy
+            consul-chat-registrar:
                 condition: service_healthy
             service-initializer:
                 condition: service_completed_successfully
@@ -37,33 +50,46 @@ services:
             timeout: 5s
             retries: 6
 
-    # 登録を設定ファイルで維持し、Consulやアプリの再起動順に依存させない。
-    consul-agent-chat:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+    # 登録を共有consul-agentへ反映し、停止後も登録を保持して復旧を追跡する。
+    consul-chat-registrar:
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [chat]
-        image: hashicorp/consul:2.1.0
+        image: hashicorp/consul:2.1.1
         restart: unless-stopped
+        entrypoint: [sh, /register-files.sh]
         command:
-            - agent
-            - -retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301
-            - -advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}
-            - -serf-lan-port=8319
-            - -client=0.0.0.0
+            - /consul/config/agent-server.json
+            - /consul/config/llama-server.json
+        environment:
+            CONSUL_HTTP_ADDR: http://consul-agent:8500
         volumes:
-            - consul-agent-chat-data:/consul/data
+            - ../Docker/consul/register-files.sh:/register-files.sh:ro
             - ../Docker/agent-server/consul-service.json:/consul/config/agent-server.json:ro
             # モデルロード中の503も検知し、停止後も登録を保持して復旧を追跡する。
             - ../Docker/agent-server/consul-llama-service.json:/consul/config/llama-server.json:ro
         networks: [sincromisor-net]
+        depends_on:
+            consul-agent:
+                condition: service_healthy
         healthcheck:
-            test: [CMD, consul, members]
-            interval: 10s
-            timeout: 5s
-            retries: 5
+            test: [CMD, test, -f, /tmp/registered]
+            interval: 2s
+            timeout: 1s
+            retries: 30
 
 volumes:
     agent-data:
-    consul-agent-chat-data:
 
 networks:
     sincromisor-net:

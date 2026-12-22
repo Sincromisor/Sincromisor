@@ -1,0 +1,13 @@
+id: task-261220142324-recognizer-nemo-dynamic-throttle-and-cpu-prewarm
+title: GPU音声認識の動的スロットルとCPU暫定併用時の先読みGPU復帰を導入する
+category: backend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-20
+closed_at: 2026-12-20
+legacy_ids: []

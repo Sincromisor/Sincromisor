@@ -7,6 +7,7 @@ import type { SincroFaceTracker } from "../faceTracking/sincroFaceTracker";
 import type { SincroGestureTracker } from "../gestureTracking/sincroGestureTracker";
 import type { SincroHandTracker } from "../handTracking/sincroHandTracker";
 import type { SincroPoseTracker } from "../poseTracking/sincroPoseTracker";
+import type { MediaPipeDelegatePreference } from "./mediaPipeDelegate";
 import { SincroTrackerWorkerClient } from "./sincroTrackerWorkerClient";
 
 type TrackerRuntimeEngineInitializerOptions = {
@@ -19,6 +20,7 @@ type TrackerRuntimeEngineInitializerOptions = {
     handTrackingEnabled: boolean;
     gestureTrackingEnabled: boolean;
     faceRoiTrackingEnabled: boolean;
+    delegatePreference?: MediaPipeDelegatePreference;
     preferWorker: boolean;
     assertCurrent: () => void;
     onWorkerFallback: (reason: string) => void;
@@ -38,6 +40,7 @@ export async function initializeTrackerRuntimeEngine(
                 options.handTrackingEnabled,
                 options.gestureTrackingEnabled,
                 options.faceRoiTrackingEnabled,
+                options.delegatePreference ?? "auto",
             );
             options.assertCurrent();
             return true;
@@ -61,13 +64,14 @@ export async function initializeTrackerRuntimeEngine(
 async function initializeMainThreadTrackers(
     options: TrackerRuntimeEngineInitializerOptions,
 ): Promise<void> {
-    await options.faceTracker.initVision();
+    const delegatePreference = options.delegatePreference ?? "auto";
+    await options.faceTracker.initVision(delegatePreference);
     options.assertCurrent();
     if (!options.poseTrackingEnabled) {
         return;
     }
     try {
-        await options.poseTracker.initVision();
+        await options.poseTracker.initVision(delegatePreference);
     } catch (error) {
         options.assertCurrent();
         frontendLogger.warn(
@@ -84,7 +88,7 @@ async function initializeMainThreadTrackers(
         return;
     }
     try {
-        await options.handTracker.initVision();
+        await options.handTracker.initVision(delegatePreference);
     } catch (error) {
         options.assertCurrent();
         frontendLogger.warn(
@@ -101,7 +105,7 @@ async function initializeMainThreadTrackers(
         return;
     }
     try {
-        await options.gestureTracker.initVision();
+        await options.gestureTracker.initVision(delegatePreference);
     } catch (error) {
         options.assertCurrent();
         frontendLogger.warn(

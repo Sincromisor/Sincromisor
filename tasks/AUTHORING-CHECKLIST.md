@@ -61,4 +61,4 @@
 
 ## 実装時に直接適用する規約
 
-コメント品質は `task.md` に監査表として複製せず、実装時に `documents/rules/source-comments.md` と対象言語の `documents/rules/coding-*.md` を直接適用する。文書だけのタスクにコード用の確認項目を追加しない。
+構造閾値とコメント品質は `task.md` に監査表として複製せず、実装時に `documents/rules/code-structure.md`・`documents/rules/source-comments.md` と対象言語の `documents/rules/coding-*.md` を直接適用する。文書だけのタスクにコード用の確認項目を追加しない。

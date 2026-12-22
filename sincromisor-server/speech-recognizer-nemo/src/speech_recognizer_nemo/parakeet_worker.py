@@ -23,19 +23,49 @@ from .confirmed_recognition import (
     ProperNounContextBiasingConfig,
     ProperNounNbestRerankingConfig,
 )
-from .nemo_decoder import EncodedAudio, NemoDecoder
+from .nemo_decoder import (
+    EncodedAudio,
+    NemoDecoder,
+    RecognizerPrecision,
+    apply_decoder_precision,
+    require_cuda_bf16,
+    validate_precision,
+)
+from .partial_session import PartialRecognitionConfig
 
 
 class ParakeetDecoder(NemoDecoder):
     """TDTの単一仮説とビーム探索の候補列を同じ内部形式へ揃える。"""
 
-    def __init__(self, asset: Path) -> None:
-        """照合済みの重みを一度だけ復元し、GPU上のTDT設定を再探索の基準にする。"""
+    def __init__(self, asset: Path, *, precision: RecognizerPrecision = "bf16") -> None:
+        """照合済みの重みをCPU経由で復元し、要求精度でGPU上のTDT設定を確定する。
+
+        `bf16`指定時はモデル読込前にCUDAのネイティブBF16対応を検証し、未対応環境で
+        暗黙にFP32へ戻さず起動失敗させる。未使用のCTC系層はCPUへ留めてVRAMを節約する。
+        """
+        validated_precision = validate_precision(precision)
+        if not torch.cuda.is_available():
+            raise RuntimeError("Parakeet requires a CUDA device")
+        if validated_precision in ("bf16", "int8"):
+            require_cuda_bf16()
+        # FP32の重みを直接GPUへ展開すると一時的に約2倍のVRAMを消費するため、
+        # まずCPUへ復元してから必要層だけを要求精度でCUDAへ移す。
         model = EncDecHybridRNNTCTCBPEModel.restore_from(
-            str(asset), map_location=torch.device("cuda:0")
+            str(asset), map_location=torch.device("cpu")
         ).eval()
+        self.model = model
+        self.precision = validated_precision
+        self.offload_ctc = True
+        self.cuda_device = torch.device("cuda:0")
+        self._offloaded_to_cpu = False
+        apply_decoder_precision(
+            model,
+            validated_precision,
+            device=self.cuda_device,
+            offload_ctc=True,
+        )
         if (
-            next(model.parameters()).device.type != "cuda"
+            self._inference_device().type != "cuda"
             or model.cur_decoder != "rnnt"
             or not model.decoding.durations
         ):
@@ -45,7 +75,6 @@ class ParakeetDecoder(NemoDecoder):
         config = OmegaConf.create(model.cfg.decoding)
         OmegaConf.update(config, "greedy.use_cuda_graph_decoder", False, force_add=True)
         model.change_decoding_strategy(config, verbose=False)
-        self.model = model
         self.default_decoding_config = OmegaConf.create(model.cfg.decoding)
 
     def encode(self, audio: np.ndarray) -> EncodedAudio:
@@ -55,7 +84,7 @@ class ParakeetDecoder(NemoDecoder):
     @torch.inference_mode()
     def decode_with_score(self, encoded: EncodedAudio) -> list[tuple[str, float]]:
         """一発話分の仮説を取り出す。スコアは辞書候補の採否にだけ使う。"""
-        with self._inference(encoded[0]):
+        with self._inference(encoded[0]), self._autocast_context(encoded[0].device):
             (hypotheses,) = self.model.decoding.rnnt_decoder_predictions_tensor(
                 *encoded, return_hypotheses=True
             )
@@ -80,14 +109,18 @@ class ParakeetWorker(ConfirmedRecognitionWorker):
         dictionary: ProperNounDictionary,
         context_biasing: ProperNounContextBiasingConfig,
         nbest_reranking: ProperNounNbestRerankingConfig,
+        *,
+        precision: RecognizerPrecision = "bf16",
+        partial_config: PartialRecognitionConfig | None = None,
     ) -> None:
         self.logger = logging.getLogger("sincro.ParakeetWorker")
         self.log_conversation = SincromisorLoggerConfig.conversation_enabled()
-        self.s2t = ParakeetDecoder(asset)
+        self.s2t = ParakeetDecoder(asset, precision=precision)
         self.proper_noun_dictionary = dictionary
         self.post_processor = RecognizerPostProcessor(dictionary)
         self.context_biasing_config = context_biasing
         self.nbest_reranking_config = nbest_reranking
+        self.partial_config = partial_config or PartialRecognitionConfig()
 
     def _biasing_phrases(
         self, corrected: RecognizerPostProcessorResult

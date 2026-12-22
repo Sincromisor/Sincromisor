@@ -24,7 +24,7 @@ func (s *Server) handleUpdateOffer(
 	}
 	requestID, revision, identityErr := decodeOfferIdentity(payload)
 	if payload.SDP == "" || payload.Type != "offer" ||
-		(payload.TalkMode != "chat" && payload.TalkMode != "sincro" && payload.TalkMode != "echo" && payload.TalkMode != "playback") ||
+		(payload.TalkMode != "chat" && payload.TalkMode != "sincro" && payload.TalkMode != "echo" && payload.TalkMode != "playback" && payload.TalkMode != "translate") ||
 		identityErr != nil {
 		writeError(writer, http.StatusBadRequest, "Invalid update offer fields.")
 		return

@@ -22,12 +22,13 @@ import {
     MotionDebugCameraRuntime,
     type MotionDebugCameraRuntimeStart,
 } from "./motionDebugCameraRuntime";
-import { createMotionDebugCanonicalReliabilityInput } from "./motionDebugCanonicalState";
 import { MotionDebugControls } from "./motionDebugControls";
+import { MotionDebugDerivedLayerStore } from "./motionDebugDerivedLayerStore";
 import { MotionDebugFrameCapture } from "./motionDebugFrameCapture";
 import { MotionDebugMetricsRuntime } from "./motionDebugMetricsRuntime";
 import { createMotionDebugLiveFinalPoseSnapshot } from "./motionDebugPhase6Snapshots";
 import { MotionDebugRecordingController } from "./motionDebugRecordingController";
+import { formatMotionDebugReplayLogText } from "./motionDebugReplayRawNormalizer";
 import { MotionDebugReplayRuntime } from "./motionDebugReplayRuntime";
 import { MotionDebugSceneRuntime } from "./motionDebugSceneRuntime";
 import { MotionDebugTrackerBridge } from "./motionDebugTrackerBridge";
@@ -70,6 +71,7 @@ export class MotionDebugApp implements MotionDebugApi {
     private readonly recording: MotionDebugRecordingController;
     private readonly tracker: MotionDebugTrackerBridge;
     private readonly scene: MotionDebugSceneRuntime;
+    private readonly derivedLayers = new MotionDebugDerivedLayerStore();
     private readonly replayRuntime: MotionDebugReplayRuntime;
     private readonly metricsRuntime: MotionDebugMetricsRuntime;
     private readonly replay: MotionReplayPlayer<MotionDebugSnapshot>;
@@ -103,13 +105,13 @@ export class MotionDebugApp implements MotionDebugApi {
             recording: this.recording,
             getAvatarMotionProfile: () => this.scene.getAvatarMotionProfile(),
             onLiveFrame: ({ state, postProcessing }) => {
-                this.replayRuntime.setCanonicalState(state.canonical);
-                this.replayRuntime.setCanonicalReliabilityInput(
-                    createMotionDebugCanonicalReliabilityInput(state.reliability),
-                );
-                this.replayRuntime.setTemporalState(state.temporal);
-                this.replayRuntime.setIntentState(state.intent);
-                this.replayRuntime.setPostProcessingState(postProcessing);
+                this.derivedLayers.setLiveFrame({
+                    canonical: state.canonical,
+                    reliability: state.reliability,
+                    temporal: state.temporal,
+                    intent: state.intent,
+                    postProcessing,
+                });
             },
             onError: (error) => {
                 this.handleError(error);
@@ -142,6 +144,7 @@ export class MotionDebugApp implements MotionDebugApi {
             behaviorState: this.behaviorState,
             debugConsole: this.debugConsole,
             scene: this.scene,
+            derivedLayers: this.derivedLayers,
             getSnapshot: () => this.getSnapshot(),
             setStatus: (status, message) => {
                 this.setStatus(status, message);
@@ -444,12 +447,7 @@ export class MotionDebugApp implements MotionDebugApi {
             replayManifest: () => this.replay.replayManifest(),
             replayFrames: () => this.replay.replayFrames(),
             createReplayLogText: (manifest) =>
-                [
-                    JSON.stringify({ recordType: "manifest", manifest }),
-                    ...this.replay
-                        .replayFrames()
-                        .map((frame) => JSON.stringify({ recordType: "frame", frame })),
-                ].join("\n"),
+                formatMotionDebugReplayLogText(manifest, this.replay.replayFrames()),
         });
     }
 

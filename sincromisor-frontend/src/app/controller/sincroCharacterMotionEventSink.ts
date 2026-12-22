@@ -20,6 +20,7 @@ import {
     formatSincroFaceDebug,
     formatSincroPoseDebug,
 } from "./sincroCharacterGazeDebugText";
+import { usesSincroTracking } from "./sincroCharacterGazeSettings";
 
 type SincroCharacterMotionEventSinkOptions = {
     calibrationController: InitialSincroCalibrationController;
@@ -198,7 +199,7 @@ export class SincroCharacterMotionEventSink {
     private isSincroTrackingEnabled(): boolean {
         return (
             this.settingsModel.getSetting("enableCharacterGaze") &&
-            this.settingsModel.getSetting("talkMode") === "sincro"
+            usesSincroTracking(this.settingsModel.getSetting("talkMode"))
         );
     }
 

@@ -1,4 +1,4 @@
-FROM golang:1.26.10-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 WORKDIR /src
 COPY main.go delivery.go ./
 RUN CGO_ENABLED=0 go build -o /log-observer main.go delivery.go

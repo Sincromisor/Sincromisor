@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/webrtc/v4"
@@ -16,6 +17,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc/datachannel"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
 // SessionDependencies は session 作成前に検証する遅延 pipeline、入力観測、deadline の依存境界である。
@@ -34,10 +36,12 @@ type SessionDependencies struct {
 // Close は closing を同期的に一度だけ確定して直ちに返す。resource close と join は cleanup goroutine が
 // 継続し、全 resource 終了後だけ closed、registry remove、Done channel closeへ進む。
 type Session struct {
-	id       string
-	talkMode string
-	pc       *webrtc.PeerConnection
-	pipeline *pipeline.Coordinator
+	translation     *translate.Bridge
+	translateFailed atomic.Bool
+	id              string
+	talkMode        string
+	pc              *webrtc.PeerConnection
+	pipeline        *pipeline.Coordinator
 	// echoは下流サービスを使わず、入力PCMをoutputへ直接渡す診断経路である。
 	echo bool
 	// playbackは下流を使わず、process共有の不変素材をsession単位で周回する診断経路である。

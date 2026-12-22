@@ -1,12 +1,23 @@
 services:
     seaweed-master:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles:
             - full
             - backend
             - external
             - s3
-        image: chrislusf/seaweedfs:4.48
+        image: chrislusf/seaweedfs:4.57
         command: 'master -ip=seaweed-master -ip.bind=0.0.0.0 -metricsPort=9324'
         volumes:
             - ../Docker/seaweedfs/healthcheck.sh:/healthcheck.sh:ro
@@ -18,7 +29,7 @@ services:
                 condition: any
                 delay: 10s
         depends_on:
-            consul-agent-s3:
+            consul-agent:
                 condition: service_healthy
         healthcheck:
             test: [CMD, sh, /healthcheck.sh, "http://127.0.0.1:9333/"]
@@ -27,13 +38,24 @@ services:
             retries: 30
 
     seaweed-volume:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles:
             - full
             - backend
             - external
             - s3
-        image: chrislusf/seaweedfs:4.48
+        image: chrislusf/seaweedfs:4.57
         command: 'volume -ip=seaweed-volume -master="seaweed-master:9333" -ip.bind=0.0.0.0 -port=8080 -metricsPort=9325'
         volumes:
             - ../Docker/seaweedfs/healthcheck.sh:/healthcheck.sh:ro
@@ -47,7 +69,7 @@ services:
         depends_on:
             seaweed-master:
                 condition: service_healthy
-            consul-agent-s3:
+            consul-agent:
                 condition: service_healthy
         healthcheck:
             test: [CMD, sh, /healthcheck.sh, "http://127.0.0.1:8080/status"]
@@ -56,13 +78,24 @@ services:
             retries: 30
 
     seaweed-filer:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles:
             - full
             - backend
             - external
             - s3
-        image: chrislusf/seaweedfs:4.48
+        image: chrislusf/seaweedfs:4.57
         command: 'filer -ip=seaweed-filer -master="seaweed-master:9333" -ip.bind=0.0.0.0 -metricsPort=9326'
         # オブジェクトの場所と認証設定をdown/up後も同じ領域から読み込む。
         volumes:
@@ -77,7 +110,7 @@ services:
                 condition: any
                 delay: 10s
         depends_on:
-            consul-agent-s3:
+            consul-agent:
                 condition: service_healthy
             seaweed-master:
                 condition: service_healthy
@@ -90,13 +123,24 @@ services:
             retries: 30
 
     sincro-s3:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles:
             - full
             - backend
             - external
             - s3
-        image: chrislusf/seaweedfs:4.48
+        image: chrislusf/seaweedfs:4.57
         command: 's3 -filer="seaweed-filer:8888" -ip.bind=0.0.0.0 -metricsPort=9327'
         volumes:
             - ../Docker/seaweedfs/healthcheck.sh:/healthcheck.sh:ro
@@ -120,55 +164,36 @@ services:
             timeout: 3s
             retries: 30
 
-    consul-agent-s3:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
-        profiles:
-            - full
-            - backend
-            - external
-            - s3
-        image: hashicorp/consul:2.1.0
-        command:
-            [
-                "agent",
-                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
-                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
-                "-serf-lan-port=8318",
-                "-client=0.0.0.0",
-            ]
-        volumes:
-            - consul-agent-s3-data:/consul/data
-        networks:
-            - sincromisor-net
-        deploy:
-            restart_policy:
-                condition: any
-                delay: 10s
-        healthcheck:
-            test: ["CMD", "consul", "members"]
-            interval: 10s
-            timeout: 5s
-            retries: 5
-
     consul-s3-registrar:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles:
             - full
             - backend
             - external
             - s3
-        image: curlimages/curl:8.23.0
+        image: curlimages/curl:8.24.0
         networks:
             - sincromisor-net
         depends_on:
-            consul-agent-s3:
+            consul-agent:
                 condition: service_healthy
             sincro-s3:
                 condition: service_healthy
         environment:
-            - CONSUL_HTTP_ADDR=http://consul-agent-s3:8500
+            - CONSUL_HTTP_ADDR=http://consul-agent:8500
             - SERVICE_NAME=SincroS3
-            - SERVICE_ID=seaweed-s3
+            - SERVICE_ID=seaweed-s3_${SINCRO_LOG_HOST:-local}
             - SERVICE_ADDRESS=sincro-s3
             - SERVICE_PORT=${SINCRO_S3_PUBLIC_BIND_PORT}
             - SERVICE_TAGS=s3,seaweedfs,tts-cache
@@ -179,13 +204,24 @@ services:
         restart: unless-stopped
 
     s3-bootstrap:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles:
             - full
             - backend
             - external
             - s3
-        image: chrislusf/seaweedfs:4.48
+        image: chrislusf/seaweedfs:4.57
         networks:
             - s3-internal-net
         depends_on:
@@ -208,7 +244,6 @@ services:
         restart: "no"
 
 volumes:
-    consul-agent-s3-data:
     sincro-s3-data:
     sincro-s3-master-data:
     sincro-s3-filer-data:

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { joinClassNames } from "./settingsClassNames";
 
 type SettingsHintProps = {
+    id?: string;
     children: ReactNode;
     tone?: "muted" | "info" | "warning";
     className?: string;
@@ -24,9 +25,10 @@ type SettingsSubsectionTitleProps = {
     actions?: ReactNode;
 };
 
-export function SettingsHint({ children, tone = "muted", className }: SettingsHintProps) {
+export function SettingsHint({ id, children, tone = "muted", className }: SettingsHintProps) {
     return (
         <div
+            id={id}
             className={joinClassNames(
                 "settingsPrimitiveHint",
                 `settingsPrimitiveHint--${tone}`,

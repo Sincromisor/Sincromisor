@@ -46,21 +46,23 @@ assert_eq!(.level, "unknown")
 assert_eq!(.stream, "stderr")
 '''
 
-# journal入力のComposeラベルだけを正規化境界へ渡す。本文に含まれる識別子は採用しない。
+# Fluent入力のComposeラベルだけを正規化境界へ渡す。本文に含まれる識別子は採用しない。
 [[tests]]
-name = "対象Composeのjournal属性を採用する"
+name = "対象ComposeのFluent属性を採用する"
 [[tests.inputs]]
-insert_at = "container_journal"
+insert_at = "container_fluent"
 type = "log"
 [tests.inputs.log_fields]
-message = '{"service":"forged"}'
+log = '{"service":"forged"}'
 timestamp = "2026-09-22T00:00:00Z"
-COM_DOCKER_COMPOSE_PROJECT = "fixture"
-COM_DOCKER_COMPOSE_SERVICE = "fixture"
-CONTAINER_ID_FULL = "trusted-container"
-PRIORITY = "3"
-__CURSOR = "trusted-cursor"
-_BOOT_ID = "0123456789abcdef0123456789abcdef"
+'"com.docker.compose.project"' = "fixture"
+'"com.docker.compose.service"' = "fixture"
+container_id = "trusted-container"
+source = "stderr"
+partial_message = "true"
+partial_id = "part-1"
+partial_ordinal = "1"
+partial_last = "false"
 [[tests.outputs]]
 extract_from = "normalize"
 [[tests.outputs.conditions]]
@@ -70,20 +72,72 @@ assert_eq!(.project, "fixture")
 assert_eq!(.service, "fixture")
 assert_eq!(.container_id, "trusted-container")
 assert_eq!(.stream, "stderr")
-assert_eq!(.journal_cursor, "trusted-cursor")
+assert_eq!(.partial_message, "true")
+assert_eq!(.partial_id, "part-1")
 '''
 
 [[tests]]
-name = "対象外Composeのjournal属性を除外する"
-no_outputs_from = ["container_journal"]
+name = "対象外ComposeのFluent属性を除外する"
+no_outputs_from = ["container_fluent"]
 [[tests.inputs]]
-insert_at = "container_journal"
+insert_at = "container_fluent"
 type = "log"
 [tests.inputs.log_fields]
-message = "対象外"
-COM_DOCKER_COMPOSE_PROJECT = "other-project"
-COM_DOCKER_COMPOSE_SERVICE = "fixture"
-CONTAINER_ID_FULL = "other-container"
+log = "対象外"
+'"com.docker.compose.project"' = "other-project"
+'"com.docker.compose.service"' = "fixture"
+container_id = "other-container"
+source = "stdout"
+
+[[tests]]
+name = "Fluent入力のvector偽装と識別子欠落を除外する"
+no_outputs_from = ["container_fluent"]
+[[tests.inputs]]
+insert_at = "container_fluent"
+type = "log"
+[tests.inputs.log_fields]
+log = "vector偽装"
+'"com.docker.compose.project"' = "fixture"
+'"com.docker.compose.service"' = "vector"
+container_id = "spoofed-vector"
+source = "stdout"
+[[tests.inputs]]
+insert_at = "container_fluent"
+type = "log"
+[tests.inputs.log_fields]
+log = "container_id欠落"
+'"com.docker.compose.project"' = "fixture"
+'"com.docker.compose.service"' = "fixture"
+source = "stdout"
+
+[[tests]]
+name = "Vector自身の内部ログを固定語彙のvector_runtimeへ変換する"
+[[tests.inputs]]
+insert_at = "vector_runtime"
+type = "log"
+[tests.inputs.log_fields]
+host = "vec123456789"
+message = "Request failed with HTTP 503; private-secret-body"
+timestamp = "2026-09-22T00:00:00Z"
+extra_secret = "private-token"
+[tests.inputs.log_fields.metadata]
+level = "ERROR"
+[[tests.outputs]]
+extract_from = "vector_runtime"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.host, "fixture")
+assert_eq!(.project, "fixture")
+assert_eq!(.service, "vector")
+assert_eq!(.container_id, "vec123456789")
+assert_eq!(.stream, "stderr")
+assert_eq!(.level, "error")
+assert_eq!(.event, "vector_runtime")
+assert_eq!(.reason, "delivery_failure")
+assert_eq!(.message, "delivery_failure")
+assert!(!contains(encode_json(.), "private-"))
+'''
 
 [[tests]]
 name = "構造付きテキストの本文・重大度・発生時刻を取り出す"

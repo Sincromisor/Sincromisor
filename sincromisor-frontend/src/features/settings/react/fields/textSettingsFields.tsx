@@ -33,6 +33,7 @@ export function TitleTextField({
 const normalModes = [
     ["chat", "キャラクターと話す"],
     ["sincro", "キャラクターになる"],
+    ["translate", "リアルタイム音声翻訳"],
 ] as const;
 const diagnosticModes = [
     ["echo", "入力音声を折り返す"],
@@ -50,15 +51,14 @@ export function TalkModeField({
     const inputId = useId();
     const modes = useConversationModes();
     const unavailable = Array.isArray(modes)
-        ? normalModes.find(([value]) => !modes.includes(value))
-        : undefined;
-    const availabilityHint = unavailable
-        ? unavailableConversationModeReasons[unavailable[0]]
-        : modes === "failed"
-          ? "会話モードを取得できませんでした。"
-          : modes === undefined
-            ? "利用できる会話モードを確認しています。"
-            : undefined;
+        ? normalModes.filter(([value]) => !modes.includes(value))
+        : [];
+    const availabilityHint =
+        modes === "failed"
+            ? "会話モードを取得できませんでした。"
+            : modes === undefined
+              ? "利用できる会話モードを確認しています。"
+              : undefined;
     const diagnostic = diagnosticModes.find(([value]) => value === settings.talkMode);
     const description =
         settings.talkMode === "echo"
@@ -67,20 +67,21 @@ export function TalkModeField({
               ? "サンプル音声（VOICEVOX:ずんだもん）を繰り返します。マイク入力は再生に影響しません。"
               : undefined;
     const choice = ([value, label]: readonly [string, string]) => (
-        <label key={value} className="talkModeField__choice">
+        <label key={value} htmlFor={`${inputId}-${value}`} className="talkModeField__choice">
             <input
+                id={`${inputId}-${value}`}
                 type="radio"
                 name={inputId}
                 value={value}
                 checked={settings.talkMode === value}
                 disabled={
                     uiState.talkModeDisabled ||
-                    ((value === "chat" || value === "sincro") &&
+                    ((value === "chat" || value === "sincro" || value === "translate") &&
                         (!Array.isArray(modes) || !modes.includes(value)))
                 }
                 aria-describedby={
-                    value === unavailable?.[0]
-                        ? `${inputId}-availability`
+                    unavailable.some(([mode]) => mode === value)
+                        ? `${inputId}-${value}-availability`
                         : settings.talkMode === value && description
                           ? `${inputId}-description`
                           : undefined
@@ -103,7 +104,17 @@ export function TalkModeField({
                     {availabilityHint}
                 </p>
             )}
-            {(unavailable || modes === "failed") && (
+            {unavailable.map(([value]) => (
+                <p
+                    key={value}
+                    id={`${inputId}-${value}-availability`}
+                    role="status"
+                    className="settingsPrimitiveFieldDescription"
+                >
+                    {unavailableConversationModeReasons[value]}
+                </p>
+            ))}
+            {(unavailable.length > 0 || modes === "failed") && (
                 <SettingsButton
                     type="button"
                     onClick={() => {

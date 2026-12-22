@@ -23,7 +23,7 @@ type chatMessagePayload struct {
 //
 // ExpressionCodeのnilはfield欠落、zeroは保持する。payloadはUTF-8 JSON textとして64 KiB以下に制限する。
 func (d *Dispatcher) EnqueueText(message protocol.ChatMessage) error {
-	payload, err := marshalDataChannelPayload(chatMessagePayload{
+	return d.EnqueueJSON(chatMessagePayload{
 		SpeechID:       message.SpeechID,
 		MessageID:      message.MessageID,
 		MessageType:    message.MessageType,
@@ -33,6 +33,11 @@ func (d *Dispatcher) EnqueueText(message protocol.ChatMessage) error {
 		Message:        message.Message,
 		CreatedAt:      message.CreatedAt,
 	})
+}
+
+// EnqueueJSON は信頼性のあるtext_chへJSONを追加する。
+func (d *Dispatcher) EnqueueJSON(message any) error {
+	payload, err := marshalDataChannelPayload(message)
 	if err != nil {
 		return err
 	}
@@ -51,6 +56,7 @@ func (d *Dispatcher) EnqueueText(message protocol.ChatMessage) error {
 		return ErrTextQueueFull
 	}
 	d.textQueue = append(d.textQueue, payload)
+	d.textEnqueued.Add(1)
 	d.recorder.QueueDepthDelta("text", 1)
 	d.mu.Unlock()
 	signal(d.textWake)

@@ -29,6 +29,24 @@ UID 1001にディレクトリの通過、モデルと辞書の読取り、ワー
 既定の `SINCRO_ANALYZER_MECARI_WORKER` は `/opt/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL` は `/opt/mecari/mecari_prons_pitch.bin`。
 資材はGitとイメージに含めず再作成時も再利用する。辞書を読めない場合は空辞書で続行するため、状態応答の版に辞書の指紋があることも確認する。
 
+## 音声翻訳モデル
+
+[音声翻訳サービス](../backend/services/speech-translator.md)は [tencent/LIVoice-Simul-4B](https://huggingface.co/tencent/LIVoice-Simul-4B) の固定リビジョン `a132ea1882f9787da1471b8dc01e9df801d59fed` を使用する。モデルカードの利用条件に同意してから取得する。配布元ライセンスにはEU域内での利用を意図しない旨の条件が含まれるため、利用者が利用条件を確認する。
+
+モデル一式の保存には約15GBの空き容量を確保する。既定の `bf16` 構成では、本体・補助モデル（CosyVoice Flow/HiFT・話者特徴抽出）・Dual Thinker/Talkerの静的キャッシュ・CUDA Graphを含めて、PyTorch予約VRAMで約14.6 GiB・起動前比の推論ピーク増分で約14.8 GiB（16 GB級GPUで全体約15.9〜16.0 GiB）を占有する。`SINCRO_TRANSLATOR_QUANTIZATION` で weight-only 量子化を有効化すると、`thinker-int8` でPyTorch予約約11.7 GiB（推論ピーク増分約12.1 GiB）、`thinker-int4` でPyTorch予約約9.8 GiB（推論ピーク増分約10.1 GiB、16 GB級GPUでブラウザー描画との併用余力を確保）、`int4` でPyTorch予約約7.8 GiB（推論ピーク増分約8.1 GiB・ロード時ピーク約5.4 GiB、12 GB級GPUでの単独運用目安）まで削減できる。なお `int4` でもチャット構成（Parakeet＋Gemma 4、約9.2 GiB）との合計は約17.3 GiBとなるため、16 GB級GPUでの同時常駐は行わず、`translate` 単独での運用または24 GB級以上のGPU・別GPUホストへの分散配置を前提とする。実際の必要VRAMは導入先でモデルのロードと推論を行って確認する。
+
+既定のホスト側保存先は `volumes/translator-models/`、コンテナ内は `/opt/sincromisor/models/translator` とする。`SINCRO_TRANSLATOR_MODEL_DIR` でホスト側の保存先を変更でき、相対パスは `compose/` 基準で解決する。固定版のモデル一式を事前配置するか、Hugging Faceの利用許可を得たアカウントで取得する。
+
+Hugging Face CLIを使って取得する場合はリポジトリのルートで次を実行する。ログイン時に取得許可のある読取用トークンを入力する。
+
+```sh
+uvx --from huggingface-hub hf auth login
+uvx --from huggingface-hub hf download tencent/LIVoice-Simul-4B --revision a132ea1882f9787da1471b8dc01e9df801d59fed --local-dir volumes/translator-models
+```
+
+配置先の直下に `config.json` とモデル資材一式があることを確認し、コンテナのUID 1001に各ディレクトリの通過とファイルの読取りを許可する。重みや認証トークンはGit・イメージへ含めない。
+起動時の自動取得は行わず、モデルが欠損している場合は起動を失敗させる。配置後は [起動確認](compose.md#任意の音声翻訳)を行う。
+
 ## CPU認識器のモデル
 
 CPU認識器はKodamaの固定資材をイメージ内の`/opt/sincromisor/models/kodama`へ配置する。
@@ -39,12 +57,8 @@ NeMoのキャッシュとは分離し、配置の切替でキャッシュを削�
 
 ## モデルキャッシュ
 
-ReazonSpeechを選択した認識サービスは `load_model()` → `from_pretrained()`でモデルを解決する。
-`refresh_cache=False`の既定動作により、Hugging Faceのキャッシュ内の
-`reazon-research/reazonspeech-nemo-v2`の `reazonspeech-nemo-v2.nemo`を先に調べ、
-見つかった場合は取得APIを呼ばない。見つからない場合だけNeMoとHugging Faceの取得処理へ進む。
-取得失敗や壊れたモデルの読み込みは例外で起動失敗となり、サービス登録より前に停止する。
-取得途中の `.incomplete`ファイルを正常なモデルとして扱わず、独自の完了印やキャッシュ削除は行わない。
+GPU認識器（Parakeet）はNVIDIAの日本語モデルをDeNAが追加学習した重みを使う。取得元・帰属・利用条件（CC BY 4.0）は[固定版のモデルカード](https://huggingface.co/dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue/blob/839ce2508439c6865394a18f0e0899eec925fe3d/README_JA.md)を参照する。
+初回はHubキャッシュに固定版の `parakeet-tdt_ctc-0.6b-ja-dialogue.nemo` を取得し、毎回[固定SHA-256](../../../sincromisor-server/speech-recognizer-nemo/src/speech_recognizer_nemo/parakeet_asset.py)と照合する。取得失敗や不一致・破損では起動を中止し、キャッシュを保持する。取得途中の `.incomplete` ファイルを正常なモデルとして扱わず、独自の完了印やキャッシュ削除は行わない。
 
 保存先はホストの `volumes/sincro-cache`、コンテナ内は `/opt/sincromisor/.cache`であり、
 モデルはその下の `huggingface/hub/`にある。実行ユーザーはUID 1001である。
@@ -52,8 +66,6 @@ ReazonSpeechを選択した認識サービスは `load_model()` → `from_pretra
 root以外が所有する既存キャッシュと配下のファイルの所有者・権限は変更しない。
 モデルの再帰的な所有者変更やキャッシュ削除は行わない。
 
-配布既定のParakeetはNVIDIAの日本語モデルをDeNAが追加学習した重みを使う。取得元・帰属・利用条件（CC BY 4.0）は[固定版のモデルカード](https://huggingface.co/dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue/blob/839ce2508439c6865394a18f0e0899eec925fe3d/README_JA.md)を参照する。
-初回はHubキャッシュに固定版の `parakeet-tdt_ctc-0.6b-ja-dialogue.nemo` を取得し、毎回[固定SHA-256](../../../sincromisor-server/speech-recognizer-nemo/src/speech_recognizer_nemo/parakeet_asset.py)と照合する。不一致なら起動を中止し、キャッシュを保持する。
 オフラインで使う場合は、接続可能な環境で同じ版を一度取得し、`huggingface/hub/models--dena-ai--parakeet-tdt_ctc-0.6b-ja-dialogue/` を `blobs/` と `snapshots/` のリンク関係を保って同じ位置へコピーする。事前配置後は外部接続を必要としない。
 
 S3のバケット・認証準備は `s3-bootstrap`が担い、認識と音声合成がその正常終了を待つ。
@@ -98,13 +110,13 @@ S3のバケット・認証準備は `s3-bootstrap`が担い、認識と音声合
 
 ## チャット用GGUF
 
-`llama-model-initializer`は選択したE2B/E4B Q4_0またはQwen3-14B Q4_K_Mを取得・照合する。固定リポジトリ、リビジョン、SHA-256、本体と投影器の対応表は[`model-assets.sh`](../../../Docker/service-initializer/model-assets.sh)に一元化する。ファイル名とAPI別名の組は[Compose設計](compose.md#チャット用llm)を参照する。
+`llama-model-initializer`は選択したE2B/E4B Q4_0またはQwen3-14B Q4_K_Mを取得・照合する。固定リポジトリ、リビジョン、SHA-256、API別名の対応表は[`model-assets.sh`](../../../Docker/service-initializer/model-assets.sh)に一元化する。ファイル名とAPI別名の組は[Compose設計](compose.md#チャット用llm)を参照する。
 
-返答用は`SINCRO_LLAMA_MODEL_DIR`（既定`volumes/llama-models`）、Gemma転写用は`SINCRO_GEMMA_RECOGNIZER_MODEL_DIR`（既定`volumes/gemma-recognizer-models`）を使う。相対パスは`compose/`を基準とし、Composeが保存先を作成する。各初期化コンテナだけに書込みを許可し、推論サービスには`/models`へ読み取り専用でマウントする。
+返答用モデルの保存先は`SINCRO_LLAMA_MODEL_DIR`（既定`volumes/llama-models`）を使う。相対パスは`compose/`を基準とし、Composeが保存先を作成する。初期化コンテナだけに書込みを許可し、推論サービスには`/models`へ読み取り専用でマウントする。なお旧`gemma-chat`配置で使っていた`volumes/gemma-recognizer-models`は撤去済みのため不要であり、既存ホストに残っている場合は利用者が任意で削除できる。
 
 取得中は`.part`へ保存し、固定SHA-256の一致後だけ最終名へ変更する。既存資産も同じ値で照合し、不一致・通信失敗・未登録ファイル・別名の不一致では起動を拒否する。破損した既存ファイルを上書きせず、途中ファイルは次回取得で置き換える。任意名のファイルの存在だけで起動する旧設定は受け入れない。
 
-文字返答では投影器の自動読込みを無効にする。音声比較の`SINCRO_LLAMA_AUDIO_PROBE=true`は選択したGemma本体と同じ固定版のQ8投影器を取得・照合して使い、Q14への指定は拒否する。転写用の初期化はE4B Q4_0と専用Q8投影器を必ず照合する。CPU補助モデルはGemmaサービスのイメージ内に含み、認識録音・結果の保存は共通契約に従う。
+`llama-server`は返答用テキストLLM専用とし、`--no-mmproj`でマルチモーダル投影器の自動読込みを無効にする。
 
 ## サービス間の認証
 
@@ -134,7 +146,7 @@ UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を�
 
 中央の保存・公開先・Consul登録は[ログの保存と検索](logging.md)を参照する。
 
-`victoria-logs-data`は中央保存、`vector-data`は送信待ち・確定cursor・原本消失marker・Vectorの収集状態、`observer-data`は配送の前回観測を保持する。Dockerログの原本はホストのjournalにあり、保存方式・容量・レート制限はホストの設定に従う。[原本からの回収範囲](logging.md#原本バッファ復旧)は、再起動やローテーション後に残る記録で決まる。原本とバッファを同時に失う物理故障には別ホスト保管が必要になる。
+`victoria-logs-data`は中央保存、`vector-data`は通常ログ・死活確認ログ（各約256MiB）の送信待ちディスクバッファとVectorの収集状態、`observer-data`は配送の前回観測を保持する。ホストのjournalへは依存せず、各コンテナのローカル原本はDockerのデュアルロギングキャッシュ（Vector自身は`local`ドライバー）が保持する。[原本からの回収範囲](logging.md#原本バッファ復旧)は、DockerのメモリバッファとVectorのディスクバッファに残る範囲で決まる。既存環境から移行する際も`victoria-logs-data`、`vector-data`、`observer-data`は維持し、旧`journal-gap.json`が残っていても手動削除は不要である。原本とバッファを同時に失う物理故障には別ホスト保管が必要になる。
 
 中央の整合バックアップは停止中に採取する。操作と隔離復元の確認は[ログ利用ガイド](../../guides/logging.md#バックアップと復元確認)を参照する。バックアップ後の受理済みログをVectorが必ず再送する保証はなく、中央のみの故障でもその区間を失い得る。
 

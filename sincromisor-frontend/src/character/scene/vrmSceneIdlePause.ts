@@ -1,7 +1,9 @@
 import type { Camera, Scene } from "three";
 import { Vector3 } from "three";
+import { isLookingGlassXrSession } from "../lookingGlass/lookingGlassXrBaseLayer";
 import type { VRMCharacterManager } from "../vrmCharacter/vrmCharacterManager";
 import type { VrmContactShadow } from "./vrmContactShadow";
+import { VrmFrameRateLimiter } from "./vrmFrameRateLimit";
 import type { VrmIndoorSceneEffects } from "./vrmIndoorSceneEffects";
 import type { VrmSceneQualityCoordinator } from "./vrmSceneQualityCoordinator";
 import type { RenderableSceneRenderer } from "./vrmSceneRendererLifecycle";
@@ -121,6 +123,54 @@ export function applyCharacterVisibilityState(params: {
     });
 }
 
+/** 1 フレーム分の FPS 上限・静止待機間引き・品質評価コールバックをまとめて決定する。 */
+function resolveLoopFramePacing(params: {
+    frameTimeMs: number | undefined;
+    xrMode: boolean;
+    renderer: RenderableSceneRenderer;
+    camera: Camera;
+    frameRateLimiter: VrmFrameRateLimiter;
+    quality?: Pick<
+        VrmSceneQualityCoordinator,
+        "isAutoEvaluating" | "onAnimationFrame" | "getTargetMaxFps"
+    > &
+        Partial<Pick<VrmSceneQualityCoordinator, "resolveIdleFrameRate" | "resetEvaluation">>;
+}): { shouldRender: boolean; onFrameStart?: (frameStartMs: number) => void } {
+    const isPresentingXr = Boolean(params.renderer.xr?.isPresenting);
+    const isLookingGlass = isLookingGlassXrSession(params.renderer.xr?.getSession?.());
+    const bypass = isPresentingXr || params.xrMode || isLookingGlass;
+    const sampleNowMs =
+        typeof params.frameTimeMs === "number" && Number.isFinite(params.frameTimeMs)
+            ? params.frameTimeMs
+            : performance.now();
+    const idleDecision = params.quality?.resolveIdleFrameRate?.({
+        nowMs: sampleNowMs,
+        bypass,
+        camera: params.camera,
+    });
+    // 静止待機から通常レートへ戻る瞬間は間隔制限と自動品質評価窓を初期化し、
+    // このフレームを即時描画しつつ 15fps 由来の一発目の間隔を GPU 負荷と誤認させない。
+    if (idleDecision?.exitedIdle) {
+        params.frameRateLimiter.reset();
+        params.quality?.resetEvaluation?.();
+    }
+    const targetMaxFps = idleDecision
+        ? idleDecision.effectiveMaxFps
+        : bypass
+          ? undefined
+          : params.quality?.getTargetMaxFps?.();
+    if (!params.frameRateLimiter.shouldRender(sampleNowMs, targetMaxFps)) {
+        return { shouldRender: false };
+    }
+    const idleThrottled = Boolean(idleDecision?.idleThrottled);
+    const onFrameStart =
+        !isPresentingXr && !idleThrottled && params.quality?.isAutoEvaluating()
+            ? (frameStartMs: number) =>
+                  params.quality?.onAnimationFrame(frameStartMs, isPresentingXr)
+            : undefined;
+    return { shouldRender: true, onFrameStart };
+}
+
 /**
  * 描画ループ開始時の非表示休止判定と、休止しない場合のループ登録・初回描画を一括で調停する。
  * `beginRenderLoop` と `setCharacterVisible` で非表示時の消去描画・停止ルールを一致させる。
@@ -133,7 +183,11 @@ export function startOrPauseSceneLoop(params: {
     scene: Scene;
     camera: Camera;
     vrmCharacterManager: Pick<VRMCharacterManager, "characterPosition">;
-    quality?: Pick<VrmSceneQualityCoordinator, "isAutoEvaluating" | "onAnimationFrame">;
+    quality?: Pick<
+        VrmSceneQualityCoordinator,
+        "isAutoEvaluating" | "onAnimationFrame" | "getTargetMaxFps"
+    > &
+        Partial<Pick<VrmSceneQualityCoordinator, "resolveIdleFrameRate" | "resetEvaluation">>;
     isCurrent: () => boolean;
     renderFrame: (onFrameStart?: (frameStartMs: number) => void) => void;
 }): { pausedForHidden: boolean; registration?: Promise<void> } {
@@ -141,19 +195,21 @@ export function startOrPauseSceneLoop(params: {
         pauseHiddenSceneRenderer(params.renderer, params.scene, params.camera);
         return { pausedForHidden: true };
     }
+    const frameRateLimiter = new VrmFrameRateLimiter();
     const registration = startRendererAnimationLoop(
         params.renderer,
-        () => {
+        (frameTimeMs) => {
             if (!params.isCurrent()) return;
-            const onFrameStart =
-                !params.renderer.xr?.isPresenting && params.quality?.isAutoEvaluating()
-                    ? (frameStartMs: number) =>
-                          params.quality?.onAnimationFrame(
-                              frameStartMs,
-                              Boolean(params.renderer.xr?.isPresenting),
-                          )
-                    : undefined;
-            params.renderFrame(onFrameStart);
+            const pacing = resolveLoopFramePacing({
+                frameTimeMs,
+                xrMode: params.xrMode,
+                renderer: params.renderer,
+                camera: params.camera,
+                frameRateLimiter,
+                quality: params.quality,
+            });
+            if (!pacing.shouldRender) return;
+            params.renderFrame(pacing.onFrameStart);
         },
         () => !params.isCurrent(),
     );

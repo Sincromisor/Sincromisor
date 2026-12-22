@@ -2,17 +2,42 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout } from "node:timers/promises";
-import { scopeJournalFixture } from "./log-journal-fixture.mjs";
 
 const docker = (...args) =>
 	execFileSync("docker", args, { encoding: "utf8", timeout: 120000 }).trim();
 
+// DockerデーモンのFluentd接続先をテストごとに分離する。
+const allocateLoopbackPort = () =>
+	new Promise((resolve, reject) => {
+		const server = createServer();
+		server.once("error", reject);
+		server.listen(0, "127.0.0.1", () => {
+			const { port } = server.address();
+			server.close((err) => (err ? reject(err) : resolve(port)));
+		});
+	});
+
+async function waitForVector(compose) {
+	const id = compose("ps", "-q", "vector");
+	assert.ok(id);
+	for (let attempt = 0; attempt < 60; attempt++) {
+		if (
+			docker("inspect", "--format", "{{.State.Health.Status}}", id) ===
+			"healthy"
+		)
+			return;
+		await setTimeout(1000);
+	}
+	assert.fail("Vectorの受信準備が時間切れ");
+}
+
 // Composeのホスト識別とプロジェクト選別をそれぞれ展開し、状態ボリュームは共有しない。
-function collector(dir, suffix) {
+function collector(dir, suffix, collectorPort) {
 	const project = `multihost-${process.pid}-${suffix}`;
 	const host = `fixture-${suffix}`;
 	const cfg = JSON.parse(
@@ -32,34 +57,45 @@ function collector(dir, suffix) {
 			],
 			{
 				encoding: "utf8",
-				env: { ...process.env, SINCRO_LOG_HOST: host },
+				env: {
+					...process.env,
+					SINCRO_LOG_HOST: host,
+					SINCRO_LOG_COLLECTOR_PORT: String(collectorPort),
+				},
 			},
 		),
 	);
 	const names = [
 		"sincro-consul-server",
-		"consul-agent-logs",
+		"consul-agent",
+		"consul-logs-registrar",
 		"vector",
 		"log-observer",
 		"log-router",
-		"consul-agent-logging",
+		"consul-logging-registrar",
 	];
 	if (suffix === "a") names.push("victoria-logs");
 	const services = Object.fromEntries(
 		names.map((name) => [name, cfg.services[name]]),
 	);
+	if (process.env.VECTOR_TEST_IMAGE)
+		services.vector.image = process.env.VECTOR_TEST_IMAGE;
+	if (process.env.LOG_OBSERVER_TEST_IMAGE)
+		services["log-observer"].image = process.env.LOG_OBSERVER_TEST_IMAGE;
 	const isolated = {
 		services,
 		volumes: {},
 		networks: { "sincromisor-net": {} },
 	};
-	for (const service of Object.values(services)) {
+	for (const [name, service] of Object.entries(services)) {
 		delete service.profiles;
-		delete service.ports;
+		if (name !== "vector") delete service.ports;
 		delete service.build;
 		service.pull_policy = "never";
 		for (const volume of service.volumes ?? []) {
-			assert.ok(!String(volume.source).includes("docker.sock"));
+			assert.ok(!JSON.stringify(volume).includes("docker.sock"));
+			if (name === "vector")
+				assert.ok(!JSON.stringify(volume).includes("journal"));
 			if (volume.type === "volume") isolated.volumes[volume.source] = {};
 		}
 	}
@@ -67,10 +103,9 @@ function collector(dir, suffix) {
 		image: "busybox:latest",
 		command: ["sh", "-c", "sleep 600"],
 		networks: ["sincromisor-net"],
-		logging: services.vector.logging,
+		logging: services["log-router"].logging,
 	};
 	const file = join(dir, `${suffix}.json`);
-	scopeJournalFixture(services.vector, dir);
 	writeFileSync(file, JSON.stringify(isolated));
 	const compose = (...args) =>
 		docker("compose", "-p", project, "-f", file, ...args);
@@ -80,14 +115,19 @@ function collector(dir, suffix) {
 test("独立した2収集元の識別と中央保存先の共有", {
 	timeout: 300000,
 }, async () => {
+	const [firstPort, secondPort] = await Promise.all([
+		allocateLoopbackPort(),
+		allocateLoopbackPort(),
+	]);
+	assert.notEqual(firstPort, secondPort);
 	const dir = mkdtempSync(join(tmpdir(), "multihost-test-"));
-	const first = collector(dir, "a");
-	const second = collector(dir, "b");
+	const first = collector(dir, "a", firstPort);
+	const second = collector(dir, "b", secondPort);
 	const query = () => {
 		const output = first.compose(
 			"exec",
 			"-T",
-			"consul-agent-logs",
+			"consul-agent",
 			"wget",
 			"-T",
 			"5",
@@ -109,6 +149,10 @@ test("独立した2収集元の識別と中央保存先の共有", {
 			`${second.project}_sincromisor-net`,
 			first.compose("ps", "-q", "victoria-logs"),
 		);
+		await Promise.all([
+			waitForVector(first.compose),
+			waitForVector(second.compose),
+		]);
 		for (const source of [first, second]) {
 			source.compose(
 				"exec",
@@ -149,7 +193,7 @@ test("独立した2収集元の識別と中央保存先の共有", {
 			}
 		}
 	} catch (error) {
-		// テスト用構成の診断を後始末前に保存し、実ホストのjournal本文は取り出さない。
+		// テスト用構成の診断を後始末前に保存し、収集元のログを確認する。
 		for (const source of [first, second]) {
 			console.error(
 				source.compose(

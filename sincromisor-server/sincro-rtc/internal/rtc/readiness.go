@@ -74,8 +74,8 @@ func (s *Session) transportReady() {
 			// PionがReadを解除しない経路があるため、output clock、単一generation consumer、
 			// text/synth consumer、RTCP drainを同じeventで予約する。
 			workers := 5
-			if s.echo {
-				// echoは送信時計とRTCP drainだけを使い、下流出力の3 workerを開始しない。
+			if s.echo || s.translation != nil {
+				// echoとtranslateは送信時計とRTCP drainだけを使い、下流出力の3 workerを開始しない。
 				workers = 2
 			} else if s.playback != nil {
 				// playbackは送信時計、RTCP drain、素材周回だけを使い、下流出力workerを開始しない。
@@ -228,7 +228,7 @@ func (s *Session) promoteMediaReadyLocked(event string) bool {
 // 診断経路は下流へ接続せずrunningへ進む。通常経路のCloseはsession contextとCoordinator.Closeで接続を中断する。Start failureが
 // closing より先なら同じ close-onceへ通知し、成功時だけ running を公開する。
 func (s *Session) launchPipeline() {
-	if s.echo || s.playback != nil {
+	if s.echo || s.playback != nil || s.translation != nil {
 		// promoteMediaReadyLockedが予約したWaitGroupを消費し、診断経路も通常経路と同じ終了待機へ載せる。
 		s.goReserved("diagnostic_start", func(context.Context) {
 			s.lifecycle.mu.Lock()

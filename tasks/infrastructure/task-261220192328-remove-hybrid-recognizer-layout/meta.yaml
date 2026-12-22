@@ -1,0 +1,14 @@
+id: task-261220192328-remove-hybrid-recognizer-layout
+title: hybridレイアウトを撤去し認識器配置をcurrentとcpu-chatへ整理する
+category: infrastructure
+status: done
+depends_on:
+  - task-261220192322-remove-gemma-chat-and-audio-probe
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-20
+closed_at: 2026-12-20
+legacy_ids: []

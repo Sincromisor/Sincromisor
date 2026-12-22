@@ -37,7 +37,7 @@ const CHAT_VOWEL_PEAK: Record<MouthPreset, number> = {
  *
  * キャラクターの発話中は合成音声と同期する母音口形を優先し、母音未着時もカメラ口形へ戻さない。
  * 発話中の各母音重みは臨界減衰スプリングで速度連続に追従させ、モーラ境目や短音でのカタつきを防ぐ。
- * 発話していない間だけカメラ口形を適用する。
+ * chat / sincro では発話していない間だけカメラ口形を適用する。translate では受信音声が口形を所有する。
  */
 export class FaceMorphController {
     private readonly expressionManager: VRMExpressionManager;
@@ -75,6 +75,16 @@ export class FaceMorphController {
     /** キャラクター全体と同じ描画ループで、現在の優先入力に応じた口形を適用する。 */
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         const dtMs = this.advanceClock(snapshot.nowMs);
+        // 翻訳ではカメラ追従中も受信音声が口形を所有し、無音時は閉口する。
+        if (snapshot.talkMode === "translate") {
+            this.clearMoraState();
+            this.resetVelocities();
+            const frame = snapshot.audioLipSyncFrame;
+            for (const preset of this.weights.keys()) {
+                this.writeWeight(preset, frame?.speaking ? frame[preset] : 0);
+            }
+            return;
+        }
         const speech = snapshot.aiSpeech;
         if (this.sessionGeneration !== speech.sessionGeneration) {
             // 同じ描画フレームで次の発話が始まっても長音としてつなげない。重みと速度は維持する。

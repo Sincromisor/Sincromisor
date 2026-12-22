@@ -14,6 +14,7 @@ type SincroControllerOptions = {
     calibrationController: InitialSincroCalibrationController;
     settingsModel: SincroAppSettingsModel;
     emitEvent: (event: SincroAppEvent) => void;
+    endExperience?: () => void;
 };
 
 /** アプリの音声・追跡・RTCを接続する。追跡終了だけを較正へ返し、音声・RTC失敗は独立して扱う。 */
@@ -63,6 +64,8 @@ export class SincroController {
             talkManager,
             rtcConfigManager,
             (state) => this.emitEvent({ type: "rtc_start_state", state }),
+            () => this.settingsModel.getSettings(),
+            options.endExperience,
         );
         this.audioInputController.setUsageCallback((microphone) =>
             this.updateMediaState({ microphone }),
@@ -78,6 +81,16 @@ export class SincroController {
             if (!this.settingsModel.getSetting("enableAutoMute"))
                 this.rtcSessionController.setAutoMute(false);
         });
+    }
+
+    /** 明示開始時に翻訳音声の再生を準備する。 */
+    prepareTranslation(signal?: AbortSignal): void {
+        this.rtcSessionController.prepareTranslation(signal);
+    }
+
+    /** 翻訳音声の排出を待つ終了要求を送る。 */
+    finishTranslation(): void {
+        this.rtcSessionController.finishTranslation();
     }
 
     /** 通常設定確定後、音声取得を開始する前に保存された診断調整を適用する。 */

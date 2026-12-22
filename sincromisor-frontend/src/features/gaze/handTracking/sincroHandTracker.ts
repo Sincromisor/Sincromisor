@@ -3,6 +3,10 @@
 import { HandLandmarker, type HandLandmarkerResult } from "@mediapipe/tasks-vision";
 import type { SincroPoseMotionSnapshot } from "../poseTracking/sincroPoseMotionSnapshot";
 import {
+    type MediaPipeDelegatePreference,
+    MediaPipeModelSlot,
+} from "../trackingRuntime/mediaPipeDelegate";
+import {
     serializeHandLandmarkerResult,
     type TrackerRuntimeMediaPipeRawResult,
 } from "../trackingRuntime/mediaPipeRawResultSerializer";
@@ -52,8 +56,7 @@ export type SincroHandTrackerOptions = {
 
 /** 手の推論から低次元特徴を返す。手首は左右割当と信頼度にだけ使い、腕IKの目標はPoseが所有する。 */
 export class SincroHandTracker {
-    private handLandmarker?: SincroHandLandmarkerLike;
-    private initPromise?: Promise<void>;
+    private readonly landmarkerSlot: MediaPipeModelSlot<SincroHandLandmarkerLike>;
     private lastInferenceEndedAtMs?: number;
     private lastRawResult?: TrackerRuntimeMediaPipeRawResult["hand"];
     private snapshot: SincroHandMotionSnapshot = createSincroHandFallbackSnapshot({
@@ -63,8 +66,8 @@ export class SincroHandTracker {
 
     constructor(options: SincroHandTrackerOptions = {}) {
         this.createCropFrame = options.createCropFrame ?? createDefaultHandRoiCropFrame;
+        this.landmarkerSlot = new MediaPipeModelSlot(options.handLandmarker);
         if (options.handLandmarker) {
-            this.handLandmarker = options.handLandmarker;
             this.snapshot = createSincroHandFallbackSnapshot({
                 trackingEnabled: true,
                 nowMs: performance.now(),
@@ -72,26 +75,45 @@ export class SincroHandTracker {
         }
     }
 
-    async initVision(): Promise<void> {
-        if (this.handLandmarker) {
-            return;
-        }
-        if (!this.initPromise) {
-            this.initPromise = this.createHandLandmarker().catch((error) => {
-                this.initPromise = undefined;
+    /**
+     * HandLandmarkerを要求delegateで初期化する。
+     * 委譲先切替や `dispose()` と並行した旧世代初期化は完了時に自動 close して破棄する。
+     */
+    async initVision(delegatePreference: MediaPipeDelegatePreference = "auto"): Promise<void> {
+        await this.landmarkerSlot.init(
+            delegatePreference,
+            async (delegate) => {
+                const vision = await loadMediaPipeVisionFileset();
+                return HandLandmarker.createFromOptions(vision, {
+                    baseOptions: {
+                        modelAssetPath: HAND_LANDMARKER_MODEL_PATH,
+                        delegate,
+                    },
+                    runningMode: "VIDEO",
+                    numHands: 2,
+                    minHandDetectionConfidence: 0.5,
+                    minHandPresenceConfidence: 0.5,
+                    minTrackingConfidence: 0.5,
+                });
+            },
+            () => {
+                this.snapshot = createSincroHandFallbackSnapshot({
+                    trackingEnabled: true,
+                    nowMs: performance.now(),
+                });
+            },
+            () => {
                 this.snapshot = createSincroHandFallbackSnapshot({
                     reason: "HandLandmarker の初期化に失敗しました。",
                     nowMs: performance.now(),
                     warnings: ["model_not_loaded"],
                 });
-                throw error;
-            });
-        }
-        await this.initPromise;
+            },
+        );
     }
 
     modelIsLoaded(): boolean {
-        return this.handLandmarker !== undefined;
+        return this.landmarkerSlot.isLoaded();
     }
 
     /** 映像時刻で手を推論する。モデル未読込・推論失敗は理由付きの未検出スナップショットへ変換する。 */
@@ -102,7 +124,7 @@ export class SincroHandTracker {
         options: SincroHandDetectOptions = {},
     ): SincroHandMotionSnapshot {
         void options;
-        if (!this.handLandmarker) {
+        if (!this.landmarkerSlot.current) {
             this.snapshot = createSincroHandFallbackSnapshot({
                 reason: "HandLandmarker model is not loaded.",
                 nowMs: timestampMs,
@@ -147,34 +169,10 @@ export class SincroHandTracker {
         return this.getSnapshot();
     }
 
+    /** 保持中のHandLandmarkerを解放し、進行中の初期化も無効化する。 */
     dispose(): void {
-        this.handLandmarker?.close();
-        this.handLandmarker = undefined;
-        this.initPromise = undefined;
+        this.landmarkerSlot.dispose();
         this.stop("HandLandmarker disposed.");
-    }
-
-    private async createHandLandmarker(): Promise<void> {
-        const vision = await loadMediaPipeVisionFileset();
-        this.handLandmarker = await HandLandmarker.createFromOptions(vision, {
-            baseOptions: {
-                modelAssetPath: HAND_LANDMARKER_MODEL_PATH,
-                delegate: this.selectHandLandmarkerDelegate(),
-            },
-            runningMode: "VIDEO",
-            numHands: 2,
-            minHandDetectionConfidence: 0.5,
-            minHandPresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5,
-        });
-        this.snapshot = createSincroHandFallbackSnapshot({
-            trackingEnabled: true,
-            nowMs: performance.now(),
-        });
-    }
-
-    private selectHandLandmarkerDelegate(): "CPU" | "GPU" {
-        return navigator.userAgent.toLowerCase().includes("firefox") ? "CPU" : "GPU";
     }
 
     // 有効な左右ROIを順に推論し、両側とも利用不可の場合だけ全画面へ切り替える。
@@ -339,7 +337,7 @@ export class SincroHandTracker {
         timestampMs: number,
     ): SincroHandLandmarkerInference {
         const inferenceStartedAtMs = performance.now();
-        const result = this.handLandmarker?.detectForVideo(videoFrame, timestampMs);
+        const result = this.landmarkerSlot.current?.detectForVideo(videoFrame, timestampMs);
         const inferenceEndedAtMs = performance.now();
         if (result === undefined) {
             throw new Error("HandLandmarker model is not loaded.");

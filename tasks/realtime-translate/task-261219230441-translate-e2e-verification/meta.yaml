@@ -1,0 +1,15 @@
+id: task-261219230441-translate-e2e-verification
+title: translate モードの結合検証（疑似エンジンおよび実モデルによる翻訳・声色・テロップ・口形確認）
+category: realtime-translate
+status: done
+depends_on:
+  - task-261219230428-frontend-translate-ui-and-telop
+  - task-261219230434-compose-translate-profile
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 2
+created_at: 2026-12-19
+closed_at: 2026-12-20
+legacy_ids: []

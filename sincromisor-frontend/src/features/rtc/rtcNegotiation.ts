@@ -1,4 +1,5 @@
 import type { DebugConsoleManager } from "../debug/model/debugConsoleManager";
+import { normalizeTranslateOffer, type TranslateOfferSettings } from "../translate/translateTypes";
 import {
     type OfferResponse,
     parseOfferResponse,
@@ -15,6 +16,7 @@ type RtcOfferPayload = {
     sdp: string;
     session_id?: string;
     talk_mode: string;
+    translate?: TranslateOfferSettings;
     type: RTCSdpType;
 };
 
@@ -27,6 +29,7 @@ type RtcNegotiationParams = {
     signal?: AbortSignal;
     sincroConfig: Pick<SincroRTCConfig, "offerURL">;
     talkMode: string;
+    translate?: TranslateOfferSettings;
 };
 
 /**
@@ -82,6 +85,9 @@ async function postOffer(
     } else if (params.previousSessionId !== undefined) {
         offerPayload.previous_session_id = params.previousSessionId;
     }
+    if (params.talkMode === "translate" && params.identity.sessionId === undefined) {
+        offerPayload.translate = normalizeTranslateOffer(params.translate);
+    }
     params.logger.addRtcEventLog(
         `send offer: operation=${params.identity.sessionId ? "update" : "initial"}, revision=${params.identity.revision}`,
     );
@@ -101,7 +107,9 @@ async function postOffer(
             error instanceof RtcSignalingHttpError &&
             error.operation === "initial-offer" &&
             error.status === 422 &&
-            (params.talkMode === "sincro" || params.talkMode === "chat")
+            (params.talkMode === "sincro" ||
+                params.talkMode === "chat" ||
+                params.talkMode === "translate")
         ) {
             void rtcConfigManager.getConfig().catch(() => {});
             throw new RtcSignalingHttpError(unavailableConversationModeReasons[params.talkMode], {

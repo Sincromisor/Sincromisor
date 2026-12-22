@@ -19,10 +19,7 @@ import type {
  * 利用不可時は前回の結果を返さず、適用側と診断が古い姿勢を現在フレームと誤認することを防ぐ。
  */
 export type SincroVrmPoseComposerStatus =
-    | "available"
-    | "not_ready"
-    | "invalid_input"
-    | "missing_profile";
+    "available" | "not_ready" | "invalid_input" | "missing_profile";
 
 /**
  * 本番の姿勢合成に使う追跡フレーム、プロファイル、意味に基づく動作・指の入力。

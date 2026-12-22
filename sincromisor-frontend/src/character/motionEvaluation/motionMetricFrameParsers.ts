@@ -90,9 +90,7 @@ export type AppliedMetricInput = z.infer<typeof appliedSchema>;
 export type QuaternionMetricInput = z.infer<typeof quaternionSchema>;
 
 export type ParsedIntentFrame =
-    | { status: "missing" }
-    | { status: "invalid" }
-    | { status: "valid"; intent: MotionIntentState };
+    { status: "missing" } | { status: "invalid" } | { status: "valid"; intent: MotionIntentState };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);

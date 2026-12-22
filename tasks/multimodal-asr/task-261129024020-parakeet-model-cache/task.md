@@ -6,7 +6,7 @@
 
 ## 変更範囲と完了条件
 
-- [x] [比較に使用した版・SHA-256](../../../utils/asr-comparison/parakeet_trial.py)を基準に、[GPU認識サービス](../../../sincromisor-server/speech-recognizer-nemo)で固定リビジョンの重みを解決する。取得元、モデル名、版、利用条件と帰属をたどれるようにする。
+- [x] 比較に使用した版・SHA-256（旧 `utils/asr-comparison/parakeet_trial.py`）を基準に、[GPU認識サービス](../../../sincromisor-server/speech-recognizer-nemo)で固定リビジョンの重みを解決する。取得元、モデル名、版、利用条件と帰属をたどれるようにする。
 - [x] [既存のモデルキャッシュ](../../../documents/design/infrastructure/storage.md#モデルキャッシュ)を使い、ローカルに正しい重みがあれば外部への接続なしで返し、欠損時だけ固定版を取得する。不完全なダウンロードやハッシュ不一致を推論へ渡さず、他のモデルのキャッシュを保つ。
 - [x] 初回取得と事前配置後のオフライン利用を保存領域設計に記載する。認識サービスの起動設定への接続は[モデル選択タスク](../task-261129024021-parakeet-selection/task.md)が担当する。
 

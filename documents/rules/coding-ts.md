@@ -101,7 +101,7 @@ PoCでは下記2軸を最優先する。
 - 配置は対象コードと同階層の `__tests__/`、または対象ファイルに隣接するテストとする（例: `sincromisor-frontend/src/features/rtc/diagnostics/__tests__/rtcIceDiagnostics.test.ts`）。AgentServerは `sincromisor-server/agent-server/src/mastra/__tests__/`に置く。
 - ファイル名: `<対象>.test.ts`
 - フィクスチャは `__tests__/fixtures/`に置く。プロダクションコードからimportしない
-- テストのためだけに内部要素を `export`しない — 必要な時点で純粋関数や境界処理を別ファイル化する
+- テストのためだけに内部要素を `export` せず、`Object.create`・`["private"]` 等で非公開状態へ直接介入してテストを固定化しない — 検証したい純粋計算や境界処理は独立モジュールへ抽出する
 
 **理由**: PoCではテスト網羅率より、「壊れたら気付ける場所」を堅く守るほうがデバッグコストを下げる。
 

@@ -1,6 +1,17 @@
 services:
     japanese-analyzer:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [analyzer]
         build:
             context: ..
@@ -19,7 +30,7 @@ services:
             SINCRO_ANALYZER_PORT: ${SINCRO_ANALYZER_PORT:-8008}
             SINCRO_ANALYZER_PUBLIC_BIND_HOST: ${SINCRO_ANALYZER_PUBLIC_BIND_HOST:-japanese-analyzer}
             SINCRO_ANALYZER_PUBLIC_BIND_PORT: ${SINCRO_ANALYZER_PUBLIC_BIND_PORT:-${SINCRO_ANALYZER_PORT:-8008}}
-            SINCRO_CONSUL_AGENT_HOST: ${SINCRO_ANALYZER_CONSUL_AGENT_HOST:-consul-agent-synthesizer}
+            SINCRO_CONSUL_AGENT_HOST: ${SINCRO_ANALYZER_CONSUL_AGENT_HOST:-consul-agent}
             SINCRO_CONSUL_AGENT_PORT: ${SINCRO_ANALYZER_CONSUL_AGENT_PORT:-8500}
             SINCRO_ANALYZER_MODE: ${SINCRO_ANALYZER_MODE:-voicevox}
             SINCRO_ANALYZER_MECARI_WORKER: ${SINCRO_ANALYZER_MECARI_WORKER:-/opt/mecari/mecari_worker}
@@ -27,7 +38,7 @@ services:
             SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY: ${SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY:-}
             SINCRO_ANALYZER_NORMALIZATION_RULES: ${SINCRO_ANALYZER_NORMALIZATION_RULES:-true}
         depends_on:
-            consul-agent-synthesizer:
+            consul-agent:
                 condition: service_healthy
             sincro-voicevox:
                 condition: service_healthy

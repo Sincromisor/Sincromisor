@@ -37,8 +37,6 @@
 通常のPion `sincro-rtc`の`statuses`は`{sessions, session_limit, ready, draining}`を返し、GET以外を
 405とする。セッション終了時に登録簿から自動除去するため、状態変更を行う`cleanup` GETは通常契約に含めない。
 
-`gemma-chat`配置が返す会話モードは`chat`だけであり、`sincro`のOfferは拒否する。`text_ch`の利用者メッセージはCPUの暫定字幕からGemmaの確定文へ同じ発言として更新する。チャネル名とJSON形式は変えず、確定字幕と後段へ渡す認識文を一致させる。
-
 ## DataChannelの接続交渉
 
 - フロントエンドが `RTCPeerConnection.createDataChannel()`を呼び出す開始側であり、バックエンドは同一通信路内の接続交渉で作成されたチャネルを受理する。
@@ -109,9 +107,9 @@
 }
 ```
 
-`conversationModes`はこの配置で受理する通常の会話モードを返す。現行と試作両モードは上例の両方、試作チャット専用は `["chat"]` である。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。診断用の `echo` と `playback` はこの一覧に含めない。
+`conversationModes`はこの配置で受理する通常の会話モードを返す。現行と試作両モードは上例の両方、試作チャット専用は `["chat"]` である。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。リアルタイム音声翻訳が有効かつ提供可能な配置では、ここに `"translate"` を追加して返す（例: `["chat", "sincro", "translate"]` または `["chat", "translate"]`）。診断用の `echo` と `playback` はこの一覧に含めない。
 
-この必須フィールドの追加は破壊的変更であり、Goとフロントを同時に更新する。設定応答は `Cache-Control: no-store` とし、新しい接続では配置を再確認する。保存したモードが利用できなければ、その理由を表示して利用者の選び直しを待つ。
+この必須フィールドおよび `"translate"` の追加は破壊的変更であり、Goとフロントを同時に更新する。設定応答は `Cache-Control: no-store` とし、新しい接続では配置を再確認する。保存したモードが利用できなければ、その理由を表示して利用者の選び直しを待つ。
 
 ### Offer要求
 
@@ -126,9 +124,9 @@
 }
 ```
 
-`talk_mode`への`playback`追加は公開通信契約の破壊的変更であり、対応するフロントとRTCサーバーを同時に更新する。
+`talk_mode`への`playback`および`translate`の追加は公開通信契約の破壊的変更であり、対応するフロントとRTCサーバーを同時に更新する。
 
-初回Offerでは`session_id`を送らず、`talk_mode`は`chat`、`sincro`、診断用の`echo`、または既定素材を再生する`playback`、
+初回Offerでは`session_id`を送らず、`talk_mode`は`chat`、`sincro`、`translate`、診断用の`echo`、または既定素材を再生する`playback`、
 `offer_request_id`はフロントエンド発行UUID、`offer_revision`は`1`を必須とする。
 ただしPionは互換性のため、`session_id`、`offer_request_id`、`offer_revision`をすべて省略した
 旧形式の初回Offerだけを受理し、サーバー側でUUIDと改訂番号 `1`を生成する。旧形式は要求IDを
@@ -148,7 +146,66 @@
 
 更新Offerでは初回と同じ`offer_request_id`、既存の厳格な形式のULID `session_id`、
 現在値より1大きい`offer_revision`、セッション作成時と同じ`talk_mode`を必須とする。
-`previous_session_id`は更新では送らない。
+`previous_session_id`と`translate`は更新では送らない。`translate`セッションの更新Offer（ICE再起動）では初回に確定した翻訳方向と声色設定を維持し、声色見本を再送しない。
+
+### リアルタイム音声翻訳（`translate`）の拡張契約
+
+**破壊的変更**: `conversationModes` への `"translate"` 追加、初回 Offer の `translate` オブジェクト、`text_ch` 上の翻訳専用 JSON メッセージは公開通信契約の破壊的変更であり、フロントエンドと `sincro-rtc` を同時に更新する。
+
+#### 提供判定と初回 Offer の `translate` オブジェクト
+
+- 提供可否は `sincro-rtc` の `--translate-mode` / `SINCRO_TRANSLATE_MODE`（`off` / `auto` / `on`、優先順位の詳細は [SpeechTranslatorサービス設計](../backend/services/speech-translator.md#設定と配備) を参照）で決める。無効または提供不能な配置では `config.json` の `conversationModes` に `"translate"` を含めず、初回 Offer の `talk_mode: "translate"` はセッション作成前に HTTP `422` で拒否する。
+- 初回 Offer では `talk_mode: "translate"` のときに限り任意オブジェクト `translate` を指定できる。他モードへの付与、更新 Offer への付与、`translate` への `null` やオブジェクト以外の値、および未知キーは HTTP `400` とする。`translate` 自体を省略した場合は `direction: "ja2en"`、`voice_preset: "self"`（見本なし）として正規化する。
+
+```json
+{
+    "sdp": "...",
+    "type": "offer",
+    "talk_mode": "translate",
+    "offer_request_id": "8e0e18a9-243b-4c72-8e97-a1b103854e42",
+    "offer_revision": 1,
+    "translate": {
+        "direction": "ja2en",
+        "voice_preset": "female",
+        "voice_sample": "<Base64 PCM>"
+    }
+}
+```
+
+| フィールド     | 型     | 制約と意味                                                                                                                              |
+| -------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `direction`    | 文字列 | `translate` 指定時は必須。初期対応は `ja2en`、`en2ja`、`ja2ja`、`en2en`。`null`・空文字・未知値は HTTP `400`                            |
+| `voice_preset` | 文字列 | 任意。`self`、`female`、`male`、`custom` のいずれか。`null`・空文字・未知値は HTTP `400`                                                |
+| `voice_sample` | 文字列 | 任意。空白を含まない標準 Base64 符号化の 16 kHz モノラル 16 bit s16le 生 PCM。復号後 32,000〜320,000 バイト（1〜10 秒）かつ偶数バイト長 |
+
+- 声色指定の正規化と整合規則（Go と TypeScript で統一する）:
+    - `voice_preset` 省略かつ `voice_sample` 省略は `voice_preset: "self"`（見本なし）へ正規化する。
+    - `voice_preset` 省略かつ有効な `voice_sample` 指定は `voice_preset: "custom"` へ正規化する。
+    - `voice_preset: "self"` と `voice_sample` の同時指定は HTTP `400` とする。
+    - `voice_preset` が `"female"` / `"male"` / `"custom"` のときは有効な `voice_sample` を必須とし、欠落・`null`・空文字・Base64 不正・長さ範囲外・奇数バイトは HTTP `400` とする。同梱プリセット音声はフロントエンド側で PCM 化して `voice_sample` に載せる。
+- HTTP 本文全体は既存の 1 MiB 上限内に収める（最大 320,000 バイトの Base64 は 426,668 バイト ≒ 約 417 KiB）。1 MiB 超過は HTTP `413` とする。
+- `sincro-rtc` は訳文テキスト、入出力音声、`voice_sample` の内容、ファイル名、SDP をログに記録しない。
+
+#### `translate` モードの DataChannel 送受信（`text_ch`）
+
+- `translate` でも既存の DataChannel 確立手順に従い `text_ch` と `telop_ch` を作成する。`sincro-rtc` は `text_ch` 確立後に下流 `SpeechTranslator` へ接続し、初期状態の `ready` / `error` を取りこぼさず配送する。モーラ列は存在しないため `telop_ch` は使用せず、翻訳後テロップと状態通知は信頼性・順序保証のある `text_ch`（UTF-8 JSON、64 KiB 以下）で送受信する。
+- 翻訳メッセージは識別キー `"type"` を持ち、既存の `ChatMessage` 形式と明確に区別する。
+
+| 方向            | `type`             | JSON 形式と意味                                                                                       |
+| --------------- | ------------------ | ----------------------------------------------------------------------------------------------------- |
+| サーバー → 端末 | `translate_text`   | `{"type":"translate_text","sequence":1,"text":"Hello"}`。音声送出位置に同期した訳文増分（空白保持）   |
+| サーバー → 端末 | `translate_status` | `{"type":"translate_status","status":"ready"}`。下流 `SpeechTranslator` の準備完了                    |
+| サーバー → 端末 | `translate_status` | `{"type":"translate_status","status":"late","late":true}`。遅延警告の発生（`true`）と回復（`false`）  |
+| サーバー → 端末 | `translate_status` | `{"type":"translate_status","status":"done"}`。話し終え後の残音声・残訳文送出完了                     |
+| サーバー → 端末 | `translate_status` | `{"type":"translate_status","status":"error","code":"translator_busy"}`。固定コードによる異常終了通知 |
+| 端末 → サーバー | `translate_finish` | `{"type":"translate_finish"}`。話し終え通知（冪等）。残余フラッシュ後にサーバーから `done` を返す     |
+
+- `translate_text.sequence` は `sincro-rtc` がセッション単位で `1` から `+1` ずつ連続採番する（内部 `SpeechTranslatorEvent.sequence` とは独立する）。
+- 同期基準と再生終了条件:
+    - 訳文と訳音声の順序同期は `sincro-rtc` の 20 ms RTP 送出時計を基準とし、先行する音声フレームを RTP トラックへ書き出した時点で後続の `translate_text` を送出する（内部キューおよび 20 ms 未満端数の扱いは [音声翻訳のWebSocket契約](speech-translator-websocket.md#音声サンプルレート変換と訳文同期規則) を参照）。
+    - ブラウザー実再生にはネットワーク遅延・ジッターバッファ・口形同期用の約 60 ms スピーカー遅延が加わるため、フロントエンドは `translate_text` 受信時にそのまま描画し、`done` 受信後は末尾音声の途切れを防ぐため短い再生排出待ち（200 ms 目安）または利用者の明示終了をもって接続を閉じる。
+- `code` の固定エラーコード一覧は [音声翻訳のWebSocket契約](speech-translator-websocket.md#固定エラーコード) を正本とし、例外原文や訳文を含めない。
+- `translate` モードの口形同期は、フロントエンドが受信した WebRTC 返却音声トラックからリアルタイムに推定する。
 
 ```json
 {
@@ -172,8 +229,8 @@
 }
 ```
 
-同じ要求IDと同じSDPバイト列の直列・並行再試行は、候補収集済みの同じAnswerとセッションIDを返す。
-要求IDは受信したSDPバイト列のSHA-256へ結び付け、異なるSDPへの再利用を受理しない。
+同じ要求IDと同じ条件の直列・並行再試行は、候補収集済みの同じAnswerとセッションIDを返す。
+要求IDは受信したSDPバイト列のSHA-256へ結び付け（`translate` の初回Offerではさらに `talk_mode` と正規化済み `translate` 設定［`direction`・`voice_preset`・復号後 `voice_sample` のSHA-256］も指紋に含める）、異なるSDPや異なる翻訳設定への再利用をHTTP 409で拒否する。
 完了済みAnswerと終了セッションの終了を示す記録は2分保持し、両者と処理中のものを合計1000件まで保持する。
 期限内項目を容量の都合で削除しない。有効セッションは作成予約を含めプロセス当たり100件までとする。
 

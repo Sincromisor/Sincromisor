@@ -4,6 +4,7 @@ import type { SincroFaceMotionSnapshot } from "../faceTracking/sincroFaceMotionS
 import type { SincroGestureMotionSnapshot } from "../gestureTracking/sincroGestureMotionSnapshot";
 import type { SincroHandMotionSnapshot } from "../handTracking/sincroHandMotionSnapshot";
 import type { SincroPoseMotionSnapshot } from "../poseTracking/sincroPoseMotionSnapshot";
+import type { MediaPipeDelegatePreference } from "./mediaPipeDelegate";
 import type { TrackerRuntimeMediaPipeRawResult } from "./mediaPipeRawResultSerializer";
 import type {
     SincroTrackerWorkerOutputMessage,
@@ -59,11 +60,20 @@ export class SincroTrackerWorkerClient {
         handEnabled: boolean,
         gestureEnabled: boolean,
         faceRoiEnabled: boolean,
+        delegatePreference: MediaPipeDelegatePreference = "auto",
     ): Promise<void> {
         if (!SincroTrackerWorkerClient.isSupported()) {
             throw new Error("Sincro tracker worker is not supported in this browser.");
         }
         this.ensureWorker();
+        const message = {
+            type: "init",
+            poseEnabled,
+            handEnabled,
+            gestureEnabled,
+            faceRoiEnabled,
+            delegatePreference,
+        } as const;
         if (!this.initPromise) {
             this.stats = { ...this.stats, status: "loading", fallbackReason: undefined };
             this.publishStats();
@@ -71,21 +81,9 @@ export class SincroTrackerWorkerClient {
                 this.pendingInitResolve = resolve;
                 this.pendingInitReject = reject;
             });
-            this.worker?.postMessage({
-                type: "init",
-                poseEnabled,
-                handEnabled,
-                gestureEnabled,
-                faceRoiEnabled,
-            });
+            this.worker?.postMessage(message);
         } else if (poseEnabled || handEnabled || gestureEnabled || faceRoiEnabled) {
-            this.worker?.postMessage({
-                type: "init",
-                poseEnabled,
-                handEnabled,
-                gestureEnabled,
-                faceRoiEnabled,
-            });
+            this.worker?.postMessage(message);
         }
         await this.initPromise;
     }

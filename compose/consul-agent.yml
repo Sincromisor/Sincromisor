@@ -1,0 +1,52 @@
+# 各ホストで1つだけ起動し、同一ホスト上の全サービスから共有されるConsulクライアントエージェント。
+services:
+    consul-agent:
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
+        profiles:
+            - full
+            - backend
+            - external
+            - rtc
+            - frontend
+            - chat
+            - s3
+            - logs
+            - analyzer
+            - translate
+        image: hashicorp/consul:2.1.1
+        restart: unless-stopped
+        entrypoint: [sh, /start-consul-agent.sh]
+        command:
+            - -retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301
+            - -advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}
+            - -serf-lan-port=8311
+            - -client=0.0.0.0
+        environment:
+            SINCRO_LOG_HOST: ${SINCRO_LOG_HOST:-local}
+        volumes:
+            - consul-agent-data:/consul/data
+            - ../Docker/consul/start-agent.sh:/start-consul-agent.sh:ro
+        networks:
+            - sincromisor-net
+        healthcheck:
+            test: ["CMD", "consul", "members"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+
+volumes:
+    consul-agent-data:
+
+networks:
+    sincromisor-net:

@@ -22,8 +22,6 @@ func TestLayoutSelectsRecognizerOnEveryConnection(t *testing.T) {
 	}{
 		{"current", "chat", false, false}, {"current", "sincro", false, false},
 		{"cpu-chat", "chat", true, false}, {"cpu-chat", "sincro", false, true},
-		{"gemma-chat", "chat", true, false}, {"gemma-chat", "sincro", false, true},
-		{"hybrid", "chat", true, false}, {"hybrid", "sincro", false, false},
 	} {
 		t.Run(row.layout+"/"+row.mode, func(t *testing.T) {
 			var nemoCount, cpuCount atomic.Int32
@@ -44,14 +42,7 @@ func TestLayoutSelectsRecognizerOnEveryConnection(t *testing.T) {
 			cpu, cpuEndpoint := websocketServer(t, makeHandler(&cpuCount))
 			defer cpu.Close()
 			resolver := resolverFunc(func(_ context.Context, service discovery.Service) (discovery.Endpoint, error) {
-				if service == discovery.ServiceRecognizerCPU || service == discovery.ServiceRecognizerGemma {
-					expected := discovery.ServiceRecognizerCPU
-					if row.layout == "gemma-chat" {
-						expected = discovery.ServiceRecognizerGemma
-					}
-					if service != expected {
-						t.Errorf("resolved recognizer %s, want %s", service, expected)
-					}
+				if service == discovery.ServiceRecognizerCPU {
 					return cpuEndpoint, nil
 				}
 				return nemoEndpoint, nil

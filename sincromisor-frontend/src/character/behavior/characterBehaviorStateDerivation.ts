@@ -1,3 +1,4 @@
+import type { AudioLipSyncFrame } from "../../features/audio/audioLipSync/audioLipSyncFrame";
 import type { SincroFaceMotionSnapshot } from "../../features/gaze/faceTracking/sincroFaceMotionSnapshot";
 import type { SincroPoseMotionSnapshot } from "../../features/gaze/poseTracking/sincroPoseMotionSnapshot";
 import {
@@ -13,6 +14,7 @@ import {
 type DeriveCharacterInteractionStateOptions = {
     talkMode: CharacterTalkMode;
     errorMessage?: string;
+    audioLipSyncFrame?: AudioLipSyncFrame;
     aiSpeech: CharacterBehaviorAiSpeechSnapshot;
     vad: CharacterBehaviorVadSnapshot;
     gaze: CharacterBehaviorGazeSnapshot;
@@ -34,7 +36,11 @@ export function deriveCharacterInteractionState(
     if (options.errorMessage) {
         return "error_or_disconnected";
     }
-    if (options.aiSpeech.isSpeaking && options.talkMode === "chat") {
+    const speaking =
+        options.talkMode === "translate"
+            ? options.audioLipSyncFrame?.speaking
+            : options.talkMode === "chat" && options.aiSpeech.isSpeaking;
+    if (speaking) {
         return "ai_speaking";
     }
     if (options.vad.isSpeech) {
@@ -47,7 +53,7 @@ export function deriveCharacterInteractionState(
         return "face_lost";
     }
     if (
-        options.talkMode === "sincro" &&
+        options.talkMode !== "chat" &&
         options.faceMotion.trackingEnabled &&
         !options.faceMotion.detected
     ) {
@@ -56,7 +62,7 @@ export function deriveCharacterInteractionState(
     if (options.talkMode === "chat" && options.gaze.detected) {
         return "attending";
     }
-    if (options.talkMode === "sincro" && options.faceMotion.detected) {
+    if (options.talkMode !== "chat" && options.faceMotion.detected) {
         return "attending";
     }
     return "idle";
@@ -68,9 +74,9 @@ export function buildCharacterMotionPolicy(
 ): CharacterMotionPolicySnapshot {
     const neutralTransition =
         options.nowMs - options.talkModeChangedAtMs <= BEHAVIOR_TIMING.modeNeutralTransitionMs;
-    if (options.talkMode === "sincro") {
+    if (options.talkMode !== "chat") {
         return {
-            talkMode: "sincro",
+            talkMode: options.talkMode,
             primaryInput: "faceMotion",
             neutralTransition,
             allowGazeMotion: false,
@@ -78,7 +84,7 @@ export function buildCharacterMotionPolicy(
             allowPoseRetarget:
                 options.poseMotion.trackingEnabled && !options.poseMotion.degradedToFaceOnly,
             allowAiSpeechGesture: false,
-            allowAiLipSync: true,
+            allowAiLipSync: options.talkMode === "sincro",
             allowAiEmotion: false,
             allowThinkingAversion: false,
             idleMotionScale: neutralTransition ? 0.25 : 0.42,

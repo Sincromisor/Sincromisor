@@ -40,6 +40,9 @@ func (s *Session) handleDataChannel(channel *webrtc.DataChannel) {
 	if !s.registerDataChannel(channel) {
 		return
 	}
+	if label == textChannelLabel && s.translation != nil {
+		s.registerTranslateControl(channel)
+	}
 	channel.OnOpen(func() {
 		s.SafeCallback("data_channel_open", func() {
 			if !s.dataChannelOpened(channel) {
@@ -50,6 +53,9 @@ func (s *Session) handleDataChannel(channel *webrtc.DataChannel) {
 				err = s.dispatcher.AttachText(channel)
 			} else {
 				err = s.dispatcher.AttachTelop(channel)
+			}
+			if err == nil && label == textChannelLabel && s.translation != nil {
+				s.startTranslation()
 			}
 			if err != nil {
 				s.logger.Error("data channel dispatcher attach failed",

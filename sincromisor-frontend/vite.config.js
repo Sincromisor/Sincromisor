@@ -175,6 +175,10 @@ export default defineConfig({
                                 if (id.includes("/@microsoft/fetch-event-source/")) {
                                     return "vendor_network";
                                 }
+                                // AudioWorklet非対応端末でも通常ページを起動できるよう遅延読み込みを維持する。
+                                if (id.includes("/wlipsync/")) {
+                                    return "vendor_wlipsync";
+                                }
                                 if (id.includes("/hls.js/")) {
                                     return "vendor_hls";
                                 }

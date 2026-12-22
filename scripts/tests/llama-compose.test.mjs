@@ -1,7 +1,9 @@
 /** chat専用の起動範囲と、初期化完了を待つ内部API構成を確認する。 */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 test("llama-serverはchat専用でCUDA 13チャネルイメージと読み取り専用モデルを使う", () => {
@@ -30,13 +32,22 @@ test("llama-serverはchat専用でCUDA 13チャネルイメージと読み取り
 		}
 		assert.equal(llama.image, "ghcr.io/ggml-org/llama.cpp:server-cuda13");
 		assert(!llama.image.includes("@sha256:"));
-		for (const name of ["llama-server", "agent-server", "consul-agent-chat"])
+		for (const name of [
+			"llama-server",
+			"agent-server",
+			"consul-agent",
+			"consul-chat-registrar",
+		])
 			assert.equal(services[name].restart, "unless-stopped");
 		assert.equal(
-			services["agent-server"].depends_on["consul-agent-chat"].condition,
+			services["agent-server"].depends_on["consul-agent"].condition,
 			"service_healthy",
 		);
-		const registration = services["consul-agent-chat"].volumes.find(
+		assert.equal(
+			services["agent-server"].depends_on["consul-chat-registrar"].condition,
+			"service_healthy",
+		);
+		const registration = services["consul-chat-registrar"].volumes.find(
 			(volume) => volume.target === "/consul/config/llama-server.json",
 		);
 		assert.equal(registration.read_only, true);
@@ -56,7 +67,7 @@ test("llama-serverはchat専用でCUDA 13チャネルイメージと読み取り
 		assert.deepEqual(Object.keys(llama.networks), ["sincromisor-net"]);
 		const models = llama.volumes.find((mount) => mount.target === "/models");
 		assert.equal(models.read_only, true);
-		assert.equal(llama.environment.SINCRO_LLAMA_AUDIO_PROBE, "false");
+		assert.equal(llama.environment.SINCRO_LLAMA_AUDIO_PROBE, undefined);
 
 		assert.equal(
 			llama.depends_on["llama-model-initializer"].condition,
@@ -115,7 +126,7 @@ for (const [file, model] of [
 	});
 }
 
-test("SINCRO_LLAMA_IMAGEの上書きがllama-serverとllama-transcriberの両方へ反映される", () => {
+test("SINCRO_LLAMA_IMAGEの上書きがllama-serverへ反映される", () => {
 	const customImage = "ghcr.io/ggml-org/llama.cpp:server-cuda13-custom";
 	const { services } = JSON.parse(
 		execFileSync(
@@ -133,18 +144,51 @@ test("SINCRO_LLAMA_IMAGEの上書きがllama-serverとllama-transcriberの両方
 				env: {
 					...process.env,
 					COMPOSE_PROFILES: "full,chat",
-					SINCRO_RECOGNIZER_LAYOUT: "gemma-chat",
 					SINCRO_LLAMA_IMAGE: customImage,
 				},
 			},
 		),
 	);
 	assert.equal(services["llama-server"].image, customImage);
-	assert.equal(services["llama-transcriber"].image, customImage);
 });
 
-test("gemma-chatのllama-transcriberも既定のCUDA 13チャネルイメージを使う", () => {
-	const { services } = JSON.parse(
+test("省VRAM推論の既定値とCPUオフロード上書きがllama-serverへ反映される", () => {
+	const flagValue = (command, flag) => command[command.indexOf(flag) + 1];
+	const cleanEnv = { ...process.env };
+	for (const key of Object.keys(cleanEnv)) {
+		if (key.startsWith("SINCRO_LLAMA_")) delete cleanEnv[key];
+	}
+	const defaultConfig = JSON.parse(
+		execFileSync(
+			"docker",
+			[
+				"compose",
+				"--env-file",
+				"examples/compose.env",
+				"config",
+				"--format",
+				"json",
+			],
+			{
+				encoding: "utf8",
+				env: {
+					...cleanEnv,
+					COMPOSE_PROFILES: "full,chat",
+				},
+			},
+		),
+	);
+	const svc = defaultConfig.services["llama-server"];
+	assert.equal(flagValue(svc.command, "--flash-attn"), "on");
+	assert.equal(flagValue(svc.command, "--cache-type-k"), "q8_0");
+	assert.equal(flagValue(svc.command, "--cache-type-v"), "q8_0");
+	assert.equal(flagValue(svc.command, "--batch-size"), "512");
+	assert.equal(flagValue(svc.command, "--ubatch-size"), "256");
+	assert.equal(flagValue(svc.command, "--n-gpu-layers"), "99");
+	assert.equal(svc.environment.SINCRO_LLAMA_NO_KV_OFFLOAD, "false");
+	assert.equal(svc.environment.SINCRO_LLAMA_SLEEP_IDLE_SECONDS, "300");
+
+	const customConfig = JSON.parse(
 		execFileSync(
 			"docker",
 			[
@@ -159,15 +203,126 @@ test("gemma-chatのllama-transcriberも既定のCUDA 13チャネルイメージ�
 				encoding: "utf8",
 				env: {
 					...process.env,
-					COMPOSE_PROFILES: "full",
-					SINCRO_RECOGNIZER_LAYOUT: "gemma-chat",
+					COMPOSE_PROFILES: "full,chat",
+					SINCRO_LLAMA_GPU_LAYERS: "16",
+					SINCRO_LLAMA_NO_KV_OFFLOAD: "true",
+					SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "0",
 				},
 			},
 		),
 	);
-	assert.equal(
-		services["llama-transcriber"].image,
-		"ghcr.io/ggml-org/llama.cpp:server-cuda13",
-	);
-	assert(!services["llama-transcriber"].image.includes("@sha256:"));
+	const llama = customConfig.services["llama-server"];
+	assert.equal(flagValue(llama.command, "--n-gpu-layers"), "16");
+	assert.equal(llama.environment.SINCRO_LLAMA_NO_KV_OFFLOAD, "true");
+	assert.equal(llama.environment.SINCRO_LLAMA_SLEEP_IDLE_SECONDS, "0");
+});
+
+test("start-llama.shが不正値を拒否し条件付きフラグを組み立てる", () => {
+	const dir = mkdtempSync(join(tmpdir(), "start-llama-test-"));
+	try {
+		const fakeBin = join(dir, "fake-llama-server");
+		writeFileSync(
+			fakeBin,
+			'#!/bin/sh\nfor arg in "$@"; do printf "%s\\n" "$arg"; done\n',
+			"utf8",
+		);
+		chmodSync(fakeBin, 0o755);
+
+		const script = readFileSync("Docker/logging/start-llama.sh", "utf8")
+			.replace(
+				". /model-assets.sh",
+				`. "${join(process.cwd(), "Docker/service-initializer/model-assets.sh")}"`,
+			)
+			.replaceAll("/app/llama-server", `"${fakeBin}"`);
+		const scriptPath = join(dir, "start-llama.sh");
+		writeFileSync(scriptPath, script, "utf8");
+
+		const run = (env, args = ["--host", "0.0.0.0"]) =>
+			spawnSync("sh", [scriptPath, ...args], {
+				encoding: "utf8",
+				env: { PATH: process.env.PATH, ...env },
+			});
+
+		// 既定: --no-kv-offload は付与されず --no-mmproj と --sleep-idle-seconds 300 が付く。
+		const okDefault = run({});
+		assert.equal(okDefault.status, 0, okDefault.stderr);
+		const defaultArgs = okDefault.stdout.trim().split("\n");
+		assert(defaultArgs.includes("--no-mmproj"));
+		assert(!defaultArgs.includes("--no-kv-offload"));
+		assert.equal(
+			defaultArgs[defaultArgs.indexOf("--sleep-idle-seconds") + 1],
+			"300",
+		);
+
+		// SLEEP_IDLE_SECONDS=0 のときは --sleep-idle-seconds を付与しない。
+		const okNoSleep = run({ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "0" });
+		assert.equal(okNoSleep.status, 0, okNoSleep.stderr);
+		const noSleepArgs = okNoSleep.stdout.trim().split("\n");
+		assert(!noSleepArgs.includes("--sleep-idle-seconds"));
+
+		// 正の秒数を指定した場合はそのまま --sleep-idle-seconds へ渡す。
+		const okCustomSleep = run({ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "60" });
+		assert.equal(okCustomSleep.status, 0, okCustomSleep.stderr);
+		const customSleepArgs = okCustomSleep.stdout.trim().split("\n");
+		assert.equal(
+			customSleepArgs[customSleepArgs.indexOf("--sleep-idle-seconds") + 1],
+			"60",
+		);
+
+		// NO_KV_OFFLOAD=true かつ GPU_LAYERS=0 でも --no-mmproj と --no-kv-offload が付く。
+		const okCpuOffload = run({
+			SINCRO_LLAMA_MODEL_FILE: "gemma-4-E4B-it-Q4_0.gguf",
+			SINCRO_AGENT_LLM_MODEL: "gemma-4-E4B-it",
+			SINCRO_LLAMA_GPU_LAYERS: "0",
+			SINCRO_LLAMA_NO_KV_OFFLOAD: "true",
+		});
+		assert.equal(okCpuOffload.status, 0, okCpuOffload.stderr);
+		const cpuOffloadArgs = okCpuOffload.stdout.trim().split("\n");
+		assert(cpuOffloadArgs.includes("--no-kv-offload"));
+		assert(cpuOffloadArgs.includes("--no-mmproj"));
+		assert(!cpuOffloadArgs.includes("--mmproj"));
+
+		// Flash Attention off + 非量子化 V キャッシュ(f16) は許可される。
+		const okFaOff = run({
+			SINCRO_LLAMA_FLASH_ATTN: "off",
+			SINCRO_LLAMA_CACHE_TYPE_V: "f16",
+		});
+		assert.equal(okFaOff.status, 0, okFaOff.stderr);
+
+		// 不正値と非互換な組み合わせは configuration_invalid で拒否される。
+		for (const invalidEnv of [
+			{ SINCRO_LLAMA_FLASH_ATTN: "invalid" },
+			{ SINCRO_LLAMA_FLASH_ATTN: "" },
+			{ SINCRO_LLAMA_FLASH_ATTN: "off" },
+			{ SINCRO_LLAMA_CACHE_TYPE_K: "int2" },
+			{ SINCRO_LLAMA_CACHE_TYPE_V: "" },
+			{ SINCRO_LLAMA_BATCH_SIZE: "0" },
+			{ SINCRO_LLAMA_BATCH_SIZE: "999999999999999999999999" },
+			{ SINCRO_LLAMA_UBATCH_SIZE: "-1" },
+			{ SINCRO_LLAMA_BATCH_SIZE: "128", SINCRO_LLAMA_UBATCH_SIZE: "256" },
+			{ SINCRO_LLAMA_GPU_LAYERS: "-1" },
+			{ SINCRO_LLAMA_GPU_LAYERS: "999999999999999999999999" },
+			{ SINCRO_LLAMA_NO_KV_OFFLOAD: "yes" },
+			{ SINCRO_LLAMA_NO_KV_OFFLOAD: "" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "-1" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "abc" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "86401" },
+			{ SINCRO_LLAMA_SLEEP_IDLE_SECONDS: "999999999999999999999999" },
+			{ SINCRO_LOG_CONVERSATION_ENABLED: "maybe" },
+		]) {
+			const res = run(invalidEnv);
+			assert.notEqual(
+				res.status,
+				0,
+				`expected failure for ${JSON.stringify(invalidEnv)}`,
+			);
+			assert(
+				res.stderr.includes("configuration_invalid"),
+				`expected configuration_invalid for ${JSON.stringify(invalidEnv)}: ${res.stderr}`,
+			);
+		}
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

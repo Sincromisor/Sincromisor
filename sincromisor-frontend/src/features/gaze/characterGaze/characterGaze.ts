@@ -1,5 +1,9 @@
 import { type Detection, FaceDetector } from "@mediapipe/tasks-vision";
 import { frontendLogger } from "../../../shared/logging/appLogger";
+import {
+    type MediaPipeDelegatePreference,
+    MediaPipeModelSlot,
+} from "../trackingRuntime/mediaPipeDelegate";
 import { loadMediaPipeVisionFileset } from "../trackingRuntime/mediaPipeVisionFileset";
 import { CharacterGazeKeypointSmoother } from "./characterGazeKeypointSmoother";
 import { CharacterGazePredictionLoop } from "./characterGazePredictionLoop";
@@ -12,7 +16,7 @@ import { FaceTargetSelector } from "./faceTargetSelector";
 export class CharacterGaze {
     private static instance: CharacterGaze;
     private readonly videoElement: HTMLVideoElement;
-    private faceDetector?: FaceDetector;
+    private readonly faceDetectorSlot = new MediaPipeModelSlot<FaceDetector>();
     arriveCallback: () => void = () => {};
     leaveCallback: () => void = () => {};
     private readonly faceTargetSelector = new FaceTargetSelector();
@@ -41,7 +45,7 @@ export class CharacterGaze {
             videoElement: this.videoElement,
             keypointSmoother: this.keypointSmoother,
             faceTargetSelector: this.faceTargetSelector,
-            getFaceDetector: () => this.faceDetector,
+            getFaceDetector: () => this.faceDetectorSlot.current,
             getArriveCallback: () => this.arriveCallback,
             getLeaveCallback: () => this.leaveCallback,
         });
@@ -100,28 +104,31 @@ export class CharacterGaze {
         return this.predictionLoop.detecting();
     }
 
-    // MediaPipe FaceDetector のロード。
-    // 実際のカメラ開始(initCamera)とは分離し、モデル読込完了待ちリトライを上位 controller で制御する。
-    async initVision(): Promise<void> {
-        // https://developers.google.com/mediapipe/api/solutions/js/tasks-vision.facedetector
-        // https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm/vision_wasm_internal.js
-        // https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm/vision_wasm_internal.wasm
-        const vision = await loadMediaPipeVisionFileset();
-        this.faceDetector = await FaceDetector.createFromOptions(vision, {
-            baseOptions: {
-                modelAssetPath: "/3rd_party/blaze_face_short_range.tflite",
-                delegate: this.selectFaceDetectorDelegate(),
-            },
-            runningMode: "VIDEO",
+    /**
+     * MediaPipe FaceDetector を要求された delegate で初期化する。
+     * 委譲先変更や破棄と並行した旧世代の初期化結果はスロット側で自動 close される。
+     */
+    async initVision(delegatePreference: MediaPipeDelegatePreference = "auto"): Promise<void> {
+        await this.faceDetectorSlot.init(delegatePreference, async (delegate) => {
+            const vision = await loadMediaPipeVisionFileset();
+            return FaceDetector.createFromOptions(vision, {
+                baseOptions: {
+                    modelAssetPath: "/3rd_party/blaze_face_short_range.tflite",
+                    delegate,
+                },
+                runningMode: "VIDEO",
+            });
         });
     }
 
-    // 上位の開始リトライ制御用。FaceDetector 生成完了のみを判定する。
-    modelIsLoaded(): boolean {
-        if (!this.faceDetector) {
-            return false;
-        }
-        return true;
+    /** 保持中の FaceDetector を閉じて GPU リソースを解放し、進行中の初期化も無効化する。 */
+    disposeVision(): void {
+        this.faceDetectorSlot.dispose();
+    }
+
+    // 上位の開始リトライ制御用。要求した委譲先での FaceDetector 生成完了を判定する。
+    modelIsLoaded(delegatePreference?: MediaPipeDelegatePreference): boolean {
+        return this.faceDetectorSlot.isLoaded(delegatePreference);
     }
 
     // 既存の video#characterGazeVideo にトラックを接続し、検出ループを開始する。
@@ -135,7 +142,7 @@ export class CharacterGaze {
             frontendLogger.error("This browser does not support getUserMedia.");
             return false;
         }
-        if (!this.faceDetector) {
+        if (!this.faceDetectorSlot.current) {
             frontendLogger.warn("Character gaze model is still loading.");
             return false;
         }
@@ -159,11 +166,5 @@ export class CharacterGaze {
     // Gaze の OFF -> ON 切替時に使う。
     resumePredictionLoop(): void {
         this.predictionLoop.resumePredictionLoop();
-    }
-
-    private selectFaceDetectorDelegate(): "CPU" | "GPU" {
-        // MediaPipe GPU delegate may fail inside Firefox's wasm/WebGL pipeline with
-        // RuntimeError: index out of bounds, so Firefox uses the more stable CPU path.
-        return navigator.userAgent.toLowerCase().includes("firefox") ? "CPU" : "GPU";
     }
 }

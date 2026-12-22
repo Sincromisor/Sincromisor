@@ -1,7 +1,18 @@
 # 初期化コンテナが取得・検証した会話用モデルを読み込む。
 services:
     llama-server:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [chat]
         restart: unless-stopped
         image: ${SINCRO_LLAMA_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda13}
@@ -9,7 +20,14 @@ services:
         environment:
             SINCRO_LLAMA_MODEL_FILE: ${SINCRO_LLAMA_MODEL_FILE:-gemma-4-E2B-it-Q4_0.gguf}
             SINCRO_AGENT_LLM_MODEL: ${SINCRO_AGENT_LLM_MODEL:-gemma-4-E2B-it}
-            SINCRO_LLAMA_AUDIO_PROBE: ${SINCRO_LLAMA_AUDIO_PROBE:-false}
+            SINCRO_LLAMA_FLASH_ATTN: ${SINCRO_LLAMA_FLASH_ATTN-on}
+            SINCRO_LLAMA_CACHE_TYPE_K: ${SINCRO_LLAMA_CACHE_TYPE_K-q8_0}
+            SINCRO_LLAMA_CACHE_TYPE_V: ${SINCRO_LLAMA_CACHE_TYPE_V-q8_0}
+            SINCRO_LLAMA_BATCH_SIZE: ${SINCRO_LLAMA_BATCH_SIZE-512}
+            SINCRO_LLAMA_UBATCH_SIZE: ${SINCRO_LLAMA_UBATCH_SIZE-256}
+            SINCRO_LLAMA_GPU_LAYERS: ${SINCRO_LLAMA_GPU_LAYERS-99}
+            SINCRO_LLAMA_NO_KV_OFFLOAD: ${SINCRO_LLAMA_NO_KV_OFFLOAD-false}
+            SINCRO_LLAMA_SLEEP_IDLE_SECONDS: ${SINCRO_LLAMA_SLEEP_IDLE_SECONDS-300}
             SINCRO_LOG_CONVERSATION_ENABLED: ${SINCRO_LOG_CONVERSATION_ENABLED-true}
         command:
             - --host
@@ -25,7 +43,17 @@ services:
             - --threads
             - ${SINCRO_LLAMA_THREADS:-6}
             - --n-gpu-layers
-            - "99"
+            - ${SINCRO_LLAMA_GPU_LAYERS-99}
+            - --flash-attn
+            - ${SINCRO_LLAMA_FLASH_ATTN-on}
+            - --cache-type-k
+            - ${SINCRO_LLAMA_CACHE_TYPE_K-q8_0}
+            - --cache-type-v
+            - ${SINCRO_LLAMA_CACHE_TYPE_V-q8_0}
+            - --batch-size
+            - ${SINCRO_LLAMA_BATCH_SIZE-512}
+            - --ubatch-size
+            - ${SINCRO_LLAMA_UBATCH_SIZE-256}
             - --parallel
             - "1"
             - --jinja

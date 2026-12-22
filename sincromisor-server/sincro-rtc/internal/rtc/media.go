@@ -111,7 +111,9 @@ func ntpMiddle32(value time.Time) uint32 {
 func (s *Session) startInbound(reader inputmedia.RTPReader) {
 	s.goReserved("inbound_processor", func(context.Context) {
 		submit := s.pipelineSubmit
-		if s.echo {
+		if s.translation != nil {
+			submit = s.translation.Submit
+		} else if s.echo {
 			submit = s.submitEchoPCM
 		} else if s.playback != nil {
 			// playbackは入力を再生へ混入させず、RTP readerを継続消費して送信側の詰まりを防ぐ。

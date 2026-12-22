@@ -82,9 +82,7 @@ export type MotionIntentState = {
 };
 
 export type MotionIntentParseErrorCode =
-    | "unknown_schema_version"
-    | "invalid_state"
-    | "out_of_range";
+    "unknown_schema_version" | "invalid_state" | "out_of_range";
 
 export type MotionIntentParseError = {
     code: MotionIntentParseErrorCode;
@@ -93,8 +91,7 @@ export type MotionIntentParseError = {
 };
 
 export type MotionIntentParseResult =
-    | { ok: true; state: MotionIntentState }
-    | { ok: false; errors: MotionIntentParseError[] };
+    { ok: true; state: MotionIntentState } | { ok: false; errors: MotionIntentParseError[] };
 
 type PlainRecord = Record<string, unknown>;
 

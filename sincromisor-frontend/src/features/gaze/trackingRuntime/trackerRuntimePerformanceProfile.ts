@@ -8,10 +8,7 @@ export const TRACKER_RUNTIME_PERFORMANCE_PROFILE_SCHEMA_VERSION =
     "sincro.tracker-performance-profile.v1" as const;
 
 export type TrackerRuntimePerformanceProfileId =
-    | "high-end-desktop"
-    | "standard-laptop"
-    | "mobile-safari"
-    | "debug";
+    "high-end-desktop" | "standard-laptop" | "mobile-safari" | "debug";
 
 export type TrackerRuntimePerformanceProfile = {
     schemaVersion: typeof TRACKER_RUNTIME_PERFORMANCE_PROFILE_SCHEMA_VERSION;

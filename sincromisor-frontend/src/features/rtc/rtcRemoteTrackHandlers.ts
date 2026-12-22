@@ -5,10 +5,13 @@ type RtcRemoteTrackParams = {
     logger: Pick<DebugConsoleManager, "addRtcEventLog" | "setRemoteAudioTrack">;
     peerConnection: RTCPeerConnection;
     signal: AbortSignal;
+    /** trueを返した場合は受信音声の再生をアダプターが所有する。 */
+    onRemoteAudioTrack?: (track: MediaStreamTrack, signal: AbortSignal) => Promise<boolean>;
 };
 
 /** 現接続の受信トラックを再生要素へ接続し、世代終了時は購読を解除する。 */
 export function setupRtcRemoteTrackHandlers(params: RtcRemoteTrackParams): void {
+    let audioEvents: AbortController | undefined;
     params.peerConnection.addEventListener(
         "track",
         (evt: RTCTrackEvent) => {
@@ -24,7 +27,15 @@ export function setupRtcRemoteTrackHandlers(params: RtcRemoteTrackParams): void 
                 attachRemoteVideoTrack(evt);
                 return;
             }
-            attachRemoteAudioTrack(evt, params.logger);
+            if (params.onRemoteAudioTrack) {
+                // 差し替え前の非同期初期化が遅れて通常再生へ戻ることを防ぐ。
+                audioEvents?.abort();
+                audioEvents = new AbortController();
+                void routeRemoteAudioTrack(evt, {
+                    ...params,
+                    signal: AbortSignal.any([params.signal, audioEvents.signal]),
+                });
+            } else attachRemoteAudioTrack(evt, params.logger);
         },
         { signal: params.signal },
     );
@@ -51,4 +62,31 @@ function attachRemoteAudioTrack(
     rtcAudio.srcObject = evt.streams[0];
     logger.setRemoteAudioTrack(evt.track);
     logger.addRtcEventLog(`remote track received: ${evt.track.kind}`);
+}
+
+/** 任意の音声解析経路へ委譲し、利用できない場合は既存の再生要素へ戻す。 */
+async function routeRemoteAudioTrack(
+    evt: RTCTrackEvent,
+    params: RtcRemoteTrackParams,
+): Promise<void> {
+    let handled = false;
+    try {
+        handled = (await params.onRemoteAudioTrack?.(evt.track, params.signal)) ?? false;
+    } catch (error) {
+        frontendLogger.warn("Remote audio routing failed.", { error });
+    }
+    try {
+        if (params.signal.aborted) return;
+        if (handled) {
+            // 前のトラックが通常再生されていた場合も二重再生を残さない。
+            const rtcAudio = document.querySelector<HTMLAudioElement>("audio#rtcAudio");
+            if (rtcAudio?.srcObject) rtcAudio.srcObject = new MediaStream();
+            params.logger.setRemoteAudioTrack(evt.track);
+            params.logger.addRtcEventLog(`remote track received: ${evt.track.kind}`);
+        } else {
+            attachRemoteAudioTrack(evt, params.logger);
+        }
+    } catch (error) {
+        frontendLogger.warn("Remote audio routing failed.", { error });
+    }
 }

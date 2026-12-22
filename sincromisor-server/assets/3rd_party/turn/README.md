@@ -4,7 +4,7 @@
 
 | 資材                | 固定版                                             | ライセンス                                                          |
 | ------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
-| Silero VAD ONNX     | v6.2 / be95df9152c0d7618fa1edfeb296fc3dae32376f    | [MIT](SILERO-LICENSE)                                               |
+| Silero VAD ONNX     | v6.3（公式リリースタグ）                           | [MIT](SILERO-LICENSE)                                               |
 | Smart Turn CPU ONNX | v3.2 / f766f81d3cfdf7737ac64aad813d91bbfd56bf93    | [BSD-2-Clause](SMART-TURN-LICENSE)                                  |
 | Whisper特徴量処理   | Pipecat / 3b2dccd843c65d1632631ceac248a5128fb32242 | [BSD-2-Clause](PIPECAT-LICENSE)、派生部分は[Apache-2.0](APACHE-2.0) |
 

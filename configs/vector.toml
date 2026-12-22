@@ -1,44 +1,57 @@
-# 管理対象Composeのjournal原本とVector内部ログを取り込み、中央停止中は専用ディスクへ保持する。
+# 管理対象ComposeのFluent転送ログとVector内部ログを取り込み、中央停止中は専用ディスクへ保持する。
 data_dir = "/var/lib/vector"
 
 [api]
 enabled = true
 address = "0.0.0.0:8686"
 
-# 両journalをnativeの既定探索で読む。入力名を維持しvector-data内のcursorを再利用する。
-[sources.host_journal]
-type = "journald"
-extra_args = ["--merge"]
-current_boot_only = false
-since_now = false
-emit_cursor = true
-remap_priority = false
-[sources.host_journal.include_matches]
-COM_DOCKER_COMPOSE_PROJECT = ["${SINCRO_LOG_PROJECT}"]
+# Dockerのfluentdログドライバーからローカルループバック経由で受け取る。
+[sources.docker_fluent]
+type = "fluent"
+mode = "tcp"
+address = "0.0.0.0:24224"
+
+# Vector自身の稼働診断は標準出力経由で循環させず、internal_logsから一度だけ取り込む。
+[sources.vector_internal]
+type = "internal_logs"
 
 [sources.metrics]
 type = "internal_metrics"
 
-# Dockerが付けたjournal属性を既存の正規化境界へ渡す。本文の偽装値は採用しない。
-[transforms.container_journal]
+# Dockerのfluentdドライバーが付与したラベル・識別子だけを既存の正規化境界へ渡す。
+# 対象外プロジェクト、識別子欠落、およびvector自身を名乗る外部入力は破棄する。
+[transforms.container_fluent]
 type = "remap"
-inputs = ["host_journal"]
+inputs = ["docker_fluent"]
 drop_on_abort = true
 source = '''
-if .COM_DOCKER_COMPOSE_PROJECT != get_env_var!("SINCRO_LOG_PROJECT") || !exists(.CONTAINER_ID_FULL) { abort }
-stream = if .PRIORITY == "3" { "stderr" } else { "stdout" }
-. = {"message": .message, "timestamp": .timestamp, "container_id": .CONTAINER_ID_FULL,
-     "label": {"com.docker.compose.project": .COM_DOCKER_COMPOSE_PROJECT,
-               "com.docker.compose.service": .COM_DOCKER_COMPOSE_SERVICE},
-     "stream": stream,
-     "journal_cursor": .__CURSOR, "journal_boot_id": ._BOOT_ID,
-     "partial_message": .CONTAINER_PARTIAL_MESSAGE}
+project = string(."com.docker.compose.project") ?? ""
+service = string(."com.docker.compose.service") ?? ""
+container_id = string(.container_id) ?? ""
+if project != get_env_var!("SINCRO_LOG_PROJECT") || service == "" || service == "vector" || container_id == "" { abort }
+stream = if .source == "stderr" { "stderr" } else { "stdout" }
+message = string(.log) ?? ""
+out = {
+    "message": message,
+    "timestamp": .timestamp,
+    "container_id": container_id,
+    "label": {
+        "com.docker.compose.project": project,
+        "com.docker.compose.service": service,
+    },
+    "stream": stream,
+}
+if exists(.partial_message) { out.partial_message = .partial_message }
+if exists(.partial_id) { out.partial_id = .partial_id }
+if exists(.partial_ordinal) { out.partial_ordinal = .partial_ordinal }
+if exists(.partial_last) { out.partial_last = .partial_last }
+. = out
 '''
 
 # 分類用の印は収集側で付ける。通常ログの本文が付けた同名属性では分岐しない。
 [transforms.probe_classify]
 type = "remap"
-inputs = ["container_journal"]
+inputs = ["container_fluent"]
 source = '''
 service = .label."com.docker.compose.service"
 target = null
@@ -60,8 +73,7 @@ if service == "sincro-frontend" {
 if target != null && is_string(.container_id) && status >= 100 && status <= 599 {
     . = {"probe_target": target, "http_status": status, "timestamp": .timestamp,
          "observed_at": now(), "host": get_env_var!("SINCRO_LOG_HOST"), "project": .label."com.docker.compose.project",
-         "service": service, "container_id": .container_id, "stream": .stream,
-         "journal_cursor": .journal_cursor, "journal_boot_id": .journal_boot_id}
+         "service": service, "container_id": .container_id, "stream": .stream}
 }
 '''
 
@@ -71,13 +83,13 @@ inputs = ["probe_classify"]
 route.probe = 'exists(.probe_target)'
 
 # Lua v1は直前のイベントをグローバル変数に保持する。後続の入力が止まっても
-# 配送済みの原本を解放できるよう、入力と同じ順序で解放用の印を渡す。
+# 配送済みのイベントを解放できるよう、入力と同じ順序で解放用の印を渡す。
 [transforms.probe_pair]
 type = "remap"
 inputs = ["probe_route.probe"]
 source = '. = [., {"release": true}]'
 
-# 固定版では非推奨のLua v1が元のイベントを編集し、配送確認をreduceへ引き継ぐ。
+# 固定版ではLua v1が元のイベントを編集し、配送確認をreduceへ引き継ぐ。
 # Lua v2はイベントを作り直すため、更新時は中断・再送試験で配送確認を再検証する。
 [transforms.probe_state]
 type = "lua"
@@ -133,8 +145,6 @@ if .outcome == "summary" {
     .period_start = .timestamp
     .period_end = .timestamp
     del(.http_status)
-    del(.journal_cursor)
-    del(.journal_boot_id)
 }
 """
 
@@ -177,9 +187,10 @@ if err == null && is_object(parsed) { . = merge(., object!(parsed)) }
 .service = original.label."com.docker.compose.service"
 .container_id = original.container_id
 .stream = original.stream
-.journal_cursor = original.journal_cursor
-.journal_boot_id = original.journal_boot_id
-.partial_message = original.partial_message
+if exists(original.partial_message) { .partial_message = original.partial_message }
+if exists(original.partial_id) { .partial_id = original.partial_id }
+if exists(original.partial_ordinal) { .partial_ordinal = original.partial_ordinal }
+if exists(original.partial_last) { .partial_last = original.partial_last }
 .observed_at = now()
 .timestamp = parse_timestamp(parsed.timestamp, format: "%+") ?? parse_timestamp(parsed.time, format: "%+") ?? original.timestamp
 .message = string(parsed.message) ?? string(parsed.msg) ?? string(original.message) ?? ""
@@ -227,23 +238,6 @@ if .service == "sincro-voicevox" && (wrapper || (get_env_var("SINCRO_LOG_SYNTHES
         if http_error == null { .http_method = http.method; .http_status = to_int!(http.status) }
     }
 }
-# Vector自身も同じ原本から一度だけ回収する。診断が原本を含んでも固定語彙以外を送らない。
-if original.label."com.docker.compose.service" == "vector" {
-    prefix, prefix_error = parse_regex(string!(original.message), r'^\S+\s+(?P<level>TRACE|DEBUG|INFO|WARN|ERROR)\b')
-    if prefix_error == null { .level = downcase(string!(prefix.level)) }
-    detail = downcase(string!(original.message))
-    reason = "vector_event"
-    if contains(detail, "configuration error") { reason = "configuration_failed" }
-    else if contains(detail, "journalctl") { reason = "journal_input_event" }
-    else if match(detail, r'request.*(failed|error)|retry|http.*[45][0-9]{2}') { reason = "delivery_failure" }
-    else if contains(detail, "discard") { reason = "discarded" }
-    else if match(detail, r'shut.*down|stopp') { reason = "stopped" }
-    else if contains(detail, "started") { reason = "started" }
-    . = {"timestamp": .timestamp, "observed_at": .observed_at, "host": .host,
-         "project": .project, "service": "vector", "container_id": .container_id,
-         "journal_cursor": .journal_cursor, "journal_boot_id": .journal_boot_id,
-         "level": .level, "event": "vector_runtime", "reason": reason, "message": reason}
-}
 del(.label)
 del(.host_key)
 del(.source_type)
@@ -257,9 +251,49 @@ del(.source_type)
 .message = replace(string!(.message), r'(?i)bearer\s+[A-Za-z0-9._~+/=-]+', "Bearer [REDACTED]")
 '''
 
+# Vector自身の内部ログは固定語彙だけを残し、任意本文や秘密属性を中央へ送らない。
+[transforms.vector_runtime]
+type = "remap"
+inputs = ["vector_internal"]
+source = '''
+raw_level = downcase(string(.metadata.level) ?? string(.level) ?? "info")
+raw_level = replace(raw_level, "\"", "")
+if raw_level == "warning" { raw_level = "warn" }
+if !includes(["trace","debug","info","warn","error","fatal"], raw_level) { raw_level = "unknown" }
+detail = downcase(string(.message) ?? "")
+reason = "vector_event"
+if contains(detail, "configuration error") { reason = "configuration_failed" }
+else if contains(detail, "fluent") { reason = "fluent_input_event" }
+else if match(detail, r'request.*(failed|error)|retry|http.*[45][0-9]{2}') { reason = "delivery_failure" }
+else if contains(detail, "discard") { reason = "discarded" }
+else if match(detail, r'shut.*down|stopp') { reason = "stopped" }
+else if contains(detail, "started") { reason = "started" }
+. = {
+    "timestamp": .timestamp,
+    "observed_at": now(),
+    "host": get_env_var!("SINCRO_LOG_HOST"),
+    "project": get_env_var!("SINCRO_LOG_PROJECT"),
+    "service": "vector",
+    "container_id": get_env_var("SINCRO_VECTOR_CONTAINER_ID") ?? string(.host) ?? "vector",
+    "stream": "stderr",
+    "level": raw_level,
+    "event": "vector_runtime",
+    "reason": reason,
+    "message": reason,
+}
+'''
+
+# 中央停止時の再試行ログ等で送信待ちディスクバッファを圧迫しないよう、理由別に頻度制限する。
+[transforms.vector_runtime_throttle]
+type = "throttle"
+inputs = ["vector_runtime"]
+window_secs = 60
+threshold = 10
+key_field = "{{ reason }}"
+
 [sinks.central]
 type = "http"
-inputs = ["normalize"]
+inputs = ["normalize", "vector_runtime_throttle"]
 uri = "http://log-router:8080/insert/jsonline?_time_field=timestamp&_msg_field=message&_stream_fields=host,project,service"
 method = "post"
 encoding.codec = "json"
@@ -267,16 +301,16 @@ framing.method = "newline_delimited"
 compression = "gzip"
 # 中央不在でも収集プロセスを起動し、HTTPの失敗は既存の再試行へ返す。
 healthcheck.enabled = false
-# ディスクへ渡したログはバッファから再送する。
-acknowledgements.enabled = true
+# Dockerのfluentd-request-ackに対しVector受信時点で即時ACKを返すため、送信先のエンドツーエンドACKは無効にする。
+acknowledgements.enabled = false
 batch.timeout_secs = 1
 buffer.type = "disk"
 buffer.max_size = 268435488
 buffer.when_full = "block"
 request.headers.Content-Type = "application/stream+json"
 
-# 死活確認の原本はjournalに残る。メモリバッファを使い、ディスク書き込み時点で
-# 配送済みになることを避けて、要約を含むHTTP要求の受理まで原本のcursorを保留する。
+# 死活確認の異常・復旧・要約もディスクバッファへ保持し、中央停止やVector再起動後に再送する。
+# 5分間のreduce集約がFluent受信を滞留させないよう、エンドツーエンドACKは無効にする。
 [sinks.probe_central]
 type = "http"
 inputs = ["probe_output._unmatched", "probe_period"]
@@ -286,9 +320,10 @@ encoding.codec = "json"
 framing.method = "newline_delimited"
 compression = "gzip"
 healthcheck.enabled = false
-acknowledgements.enabled = true
+acknowledgements.enabled = false
 batch.timeout_secs = 1
-buffer.type = "memory"
+buffer.type = "disk"
+buffer.max_size = 268435488
 buffer.when_full = "block"
 request.headers.Content-Type = "application/stream+json"
 

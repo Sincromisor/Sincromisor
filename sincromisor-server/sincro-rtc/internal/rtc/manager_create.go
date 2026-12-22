@@ -11,6 +11,7 @@ import (
 
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/media/playback"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
 // Create は initial Offer から session を作り、half-trickle Answer を返す。
@@ -25,8 +26,8 @@ func (m *Manager) Create(ctx context.Context, offer Offer) (result Answer, retur
 	if strings.TrimSpace(offer.SDP) == "" {
 		return Answer{}, errors.New("offer sdp is required")
 	}
-	if offer.TalkMode != "chat" && offer.TalkMode != "sincro" && offer.TalkMode != "echo" && offer.TalkMode != "playback" {
-		return Answer{}, errors.New("talk mode must be chat, sincro, echo, or playback")
+	if offer.TalkMode != "chat" && offer.TalkMode != "sincro" && offer.TalkMode != "echo" && offer.TalkMode != "playback" && offer.TalkMode != "translate" {
+		return Answer{}, errors.New("talk mode must be chat, sincro, echo, playback, or translate")
 	}
 	requestID, err := uuid.Parse(offer.OfferRequestID)
 	if err != nil {
@@ -65,13 +66,21 @@ func (m *Manager) Create(ctx context.Context, offer Offer) (result Answer, retur
 			return Answer{}, loadErr
 		}
 		playbackMaterial = &material
-	} else if offer.TalkMode != "echo" {
+	} else if offer.TalkMode != "echo" && offer.TalkMode != "translate" {
 		coordinator, err = pipeline.NewCoordinator(m.config.PipelineFactory, m.config.Logger)
 		if err != nil {
 			return Answer{}, err
 		}
 	}
 	sessionID := ulid.Make().String()
+	var translation *translate.Bridge
+	if offer.TalkMode == "translate" {
+		settings := offer.Translate
+		if settings.Direction == "" {
+			settings, _ = translate.ParseSettings(nil)
+		}
+		translation = translate.NewBridge(m.config.Translator, sessionID, settings)
+	}
 	gatherTimeout := time.Duration(0)
 	if deadline, ok := ctx.Deadline(); ok {
 		gatherTimeout = time.Until(deadline)
@@ -83,6 +92,7 @@ func (m *Manager) Create(ctx context.Context, offer Offer) (result Answer, retur
 		}
 	}
 	session, err = m.buildSession(sessionBuildRequest{
+		translation:   translation,
 		id:            sessionID,
 		talkMode:      offer.TalkMode,
 		gatherTimeout: gatherTimeout,

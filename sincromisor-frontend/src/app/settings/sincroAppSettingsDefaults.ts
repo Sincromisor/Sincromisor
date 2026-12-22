@@ -12,6 +12,8 @@ import type {
 /** 通常設定モデルが所有するキー。別所有のLooking Glass実行時設定を除く。 */
 export type SincroAppSettingKey =
     | "talkMode"
+    | "translateDirection"
+    | "translateVoicePreset"
     | "titleText"
     | "audioInputDeviceId"
     | "videoInputDeviceId"
@@ -26,6 +28,8 @@ export type SincroAppSettingKey =
     | "enableCharacterGaze"
     | "enableSincroPoseTracking"
     | "forceSincroPoseTracking"
+    | "mediaPipeDelegate"
+    | "vrmQualityMode"
     | "enableAutoMute"
     | "enableNoiseSuppression"
     | "enableEchoCancellation"
@@ -74,6 +78,8 @@ export const defaultSincroAppLookingGlassRuntimeConfig: LookingGlassRuntimeConfi
 /** 初回起動と保存値のない設定に使う通常設定の既定値。 */
 export const defaultSincroAppSettings: SincroAppSettings = {
     talkMode: "chat",
+    translateDirection: "ja2en",
+    translateVoicePreset: "self",
     titleText: "Sincromisor",
     audioInputDeviceId: undefined,
     videoInputDeviceId: undefined,
@@ -83,6 +89,8 @@ export const defaultSincroAppSettings: SincroAppSettings = {
     enableCharacterGaze: true,
     enableSincroPoseTracking: true,
     forceSincroPoseTracking: false,
+    mediaPipeDelegate: "auto",
+    vrmQualityMode: "auto",
     enableAutoMute: false,
     enableNoiseSuppression: true,
     enableEchoCancellation: true,
@@ -162,6 +170,8 @@ export const defaultSincroAppDialogVrmUiState: SincroAppDialogVrmUiState = {
 export const defaultSincroAppSettingsDisabledState: Record<SincroAppSettingKey, boolean> = {
     titleText: false,
     talkMode: false,
+    translateDirection: false,
+    translateVoicePreset: false,
     audioInputDeviceId: false,
     videoInputDeviceId: false,
     // Character/Gaze/AutoMute は runtime controller から利用可否が届くまで無効として扱う。
@@ -171,6 +181,8 @@ export const defaultSincroAppSettingsDisabledState: Record<SincroAppSettingKey, 
     enableCharacterGaze: true,
     enableSincroPoseTracking: false,
     forceSincroPoseTracking: false,
+    mediaPipeDelegate: false,
+    vrmQualityMode: false,
     enableAutoMute: true,
     enableNoiseSuppression: false,
     enableEchoCancellation: false,

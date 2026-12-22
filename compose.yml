@@ -12,14 +12,15 @@ include:
     - path:
           - compose/speech-recognizer.yml
           - compose/speech-recognizer-cpu.yml
-          - compose/speech-recognizer-gemma.yml
           - compose/recognizer-layouts/${SINCRO_RECOGNIZER_LAYOUT:-current}.yml
     - compose/text-processor.yml
     - compose/llama-server.yml
     - compose/agent-server.yml
     - compose/voice-synthesizer.yml
     - compose/japanese-analyzer.yml
+    - compose/speech-translator.yml
     - compose/consul-server.yml
+    - compose/consul-agent.yml
     - compose/logging.yml
     - compose/log-collector.yml
     - compose/s3.yml

@@ -9,8 +9,8 @@ TextProcessorのchat入口はこのサービスへ接続し、Mastraのストリ
 ## 構成と起動
 
 実装は `sincromisor-server/agent-server/`、配備は `Docker/agent-server/`と `compose/agent-server.yml`。
-Mastra CLI 1.39.0、core 1.83.0、Editor 0.17.1、Memory 1.41.1、libSQL 1.30.0、MCPClient 2.9.0をロックし、
-`mastra build --studio`の本番成果物をNode 24.22.1で実行する。
+Mastra CLI 1.43.0、core 1.89.0、Editor 0.18.1、Memory 1.44.0、libSQL 1.34.0、MCPClient 2.13.0をロックし、
+`mastra build --studio`の本番成果物をNode 24.24.0で実行する。
 StudioのAPI接続先は `MASTRA_AUTO_DETECT_URL=true`によりページと同一オリジンにする。
 待受アドレス `0.0.0.0`をブラウザー向けURLとして使わない。
 
@@ -22,7 +22,7 @@ AgentServer・llama-server・専用Consulエージェントは `restart: unless-
 
 - `SINCRO_AGENT_ADMIN_TOKEN`: 管理者トークン。未指定なら初期化コンテナが生成・保存した値を使う。明示する場合は32文字以上を必須とする。
 - `SINCRO_AGENT_LLM_URL`: `http://llama-server:8080/v1`。
-- `SINCRO_AGENT_LLM_MODEL`: 既定は`gemma-4-E2B-it`。配布構成でE4B/Q14へ変更する際は[本体とAPI別名の対応](../../infrastructure/compose.md#チャット用llm)に従う。
+- `SINCRO_AGENT_LLM_MODEL`: 既定は`gemma-4-E2B-it`。配布構成でE4B/Q14へ変更する際は[本体とAPI別名の対応](../../infrastructure/compose.md#チャット用llm)に従う。接続先 `llama-server` の省VRAM推論設定（Flash Attention・KVキャッシュ `q8_0`・バッチ `512/256`）、アイドル時VRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS`、既定 `300` 秒・`0` で無効。スリープ明け初回はモデル再読込みで遅延が生じるが、E2B実測では約1.4秒で `MastraClient` の無受信30秒上限内に自動復帰する。大きいモデルや低速ストレージで遅延を避けたい場合は `0` で常駐維持する）およびCPUオフロード（`SINCRO_LLAMA_GPU_LAYERS` / `SINCRO_LLAMA_NO_KV_OFFLOAD`）は [チャット用LLM](../../infrastructure/compose.md#チャット用llm) で調整する。
 - `SINCRO_AGENT_DB_URL`: Compose内で `file:/data/mastra.db`に固定する。
 
 既定の `.env`は `full,chat`を選び、`docker compose up`でモデル取得と認証準備を自動実行する。

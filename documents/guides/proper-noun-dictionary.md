@@ -64,7 +64,7 @@ SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH=/opt/sincromisor/proper-noun-dictionarie
 | コンテナから読むCSV（`.env` に指定） | `/opt/sincromisor/proper-noun-dictionaries/proper_nouns.csv` |
 
 コンテナはホストの辞書ディレクトリを読み取り専用で参照する。`.env` にホスト側の相対パスを書かない。
-ParakeetとReazonSpeechのどちらでも、辞書で表記を決められなかった確定発話には次の2機能を個別に追加できる。
+GPU認識器（Parakeet）では、辞書で表記を決められなかった確定発話には次の2機能を個別に追加できる。
 
 ```dotenv
 SINCRO_RECOGNIZER_PROPER_NOUN_CONTEXT_BIASING_ENABLE=true
@@ -106,5 +106,5 @@ Proper noun dictionary loaded: path=... rows=... enabled=... disabled=... skippe
 | 読みと曖昧語 | 発話の読みが登録と一致するか。同じ読みの別表記や曖昧語指定で、自動置換を抑えていないか。                               |
 
 `Proper noun dictionary is unavailable` や `Proper noun dictionary load failed` の原文を含むログがある場合は、その理由を確認する。
-有効にしたCSVを読めないと、Parakeetは起動に失敗する。ReazonSpeechは辞書を無効にして認識を続けるため、読込み件数をログで確認する。
+有効にしたCSVを読めない場合、認識サービスは起動に失敗する。
 実辞書や認識結果を共有資料へ転載せず、必要なら架空の小さな例で再現する。

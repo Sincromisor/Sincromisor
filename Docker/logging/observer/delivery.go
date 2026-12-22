@@ -1,4 +1,5 @@
-// 配送の累計と原本消失を観測し、読取位置やログ本文そのものは所有しない。
+// delivery.go は Vector の配送メトリクスから通常・死活確認ログの受理、滞留、破棄、再起動を観測する。
+// 過去の欠落マーカー（旧 journal-gap.json 等）に依存せず、現在の配送状態だけで正常性を判定する。
 package main
 
 import (
@@ -17,7 +18,7 @@ import (
 	"time"
 )
 
-// deliveryStateは監視再作成をまたぐ観測時刻、累計と送信先別の再試行状態を保存し、ログ本文を持たない。
+// deliveryState は observer 再作成をまたいで前回観測時刻、送信先別の累計と再試行状態を永続化する。
 type deliveryState struct {
 	LastObserved, LastSuccess, VectorStarted string
 	Sent, Discarded, Errors                  float64
@@ -25,7 +26,8 @@ type deliveryState struct {
 	Retrying, ProbeRetrying                  bool
 }
 
-// deliveryMetricsは固定版Vectorの通常・死活確認用の送信先だけを読む。任意labelや指標名は出力しない。
+// deliveryMetrics は Vector の通常送信先（central）と死活確認送信先（probe_central）の指標だけを集計する。
+// 両送信先のバッファ上限指標が揃わなければ欠損（metrics_missing）とし、任意の Prometheus ラベル値は取り込まない。
 func deliveryMetrics(reader io.Reader) (map[string]float64, error) {
 	names := map[string]string{
 		"vector_buffer_size_bytes": "buffer_bytes", "vector_buffer_max_size_events": "buffer_limit_events",
@@ -65,65 +67,47 @@ func deliveryMetrics(reader io.Reader) (map[string]float64, error) {
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("metrics_invalid")
 	}
-	if _, ok := values["buffer_limit_bytes"]; !ok {
-		if _, ok := values["buffer_limit_events"]; !ok {
-			return nil, fmt.Errorf("metrics_missing")
-		}
+	if !hasBufferLimit(values, "") || !hasBufferLimit(values, "probe_") {
+		return nil, fmt.Errorf("metrics_missing")
 	}
 	return values, nil
 }
 
-// deliveryは中央受理・滞留・破棄と観測不在を記録し、不明な欠落を0と推測しない。
+func hasBufferLimit(values map[string]float64, prefix string) bool {
+	if _, ok := values[prefix+"buffer_limit_bytes"]; ok {
+		return true
+	}
+	_, ok := values[prefix+"buffer_limit_events"]
+	return ok
+}
+
+// delivery は現在の配送正常性を判定し、再起動・破棄・滞留・未計測境界を構造化イベントとして記録する。
+// Vector 内部で観測できた破棄件数は logging_discarded.count に記録し、Vector 受信前の Docker 非同期バッファや
+// 受信先停止中に失われた未観測件数は推測せず loss_count=nil として扱う。
 func (o *observer) delivery(ctx context.Context) error {
 	now := observerNow().UTC().Format(time.RFC3339Nano)
 	startID := o.vectorStarted
 	if startID == "" {
 		return fmt.Errorf("collector_unavailable")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://vector:9598/metrics", nil)
-	if err != nil {
-		return fmt.Errorf("metrics_request_invalid")
-	}
-	response, err := o.vector.Do(req)
-	if err != nil {
-		return fmt.Errorf("collector_metrics_unavailable")
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("collector_metrics_unavailable")
-	}
-	values, err := deliveryMetrics(response.Body)
+	values, err := o.fetchDeliveryMetrics(ctx, startID)
 	if err != nil {
 		return err
 	}
-	// metrics取得中のVector再作成を検出する。先に読んだ旧start_idへ新プロセスの累計を保存しない。
-	if err := o.collectorHealth(observerNow().UTC()); err != nil || o.vectorStarted != startID {
-		return fmt.Errorf("collector_restarted_during_metrics")
-	}
-	prior := o.deliveryState
-	// 保存済みStartedAtはRFC3339、現在の起動識別子はUUIDである。旧形式も安全側で再起動扱いにする。
-	if prior.VectorStarted != "" && prior.VectorStarted != o.vectorStarted {
-		o.changed("delivery:restart", map[string]any{"event": "logging_recovery", "reason": "collector_restarted", "from": prior.LastObserved, "to": now, "loss_count": nil, "replay_possible": true})
-		prior.Sent = 0
-		prior.Discarded = 0
-		prior.Errors = 0
-		prior.ProbeSent, prior.ProbeDiscarded, prior.ProbeErrors = 0, 0, 0
-		prior.Retrying, prior.ProbeRetrying = false, false
-		o.reportSince = time.Time{}
-	}
+	prior := o.resetOnCollectorRestart(now)
 	if values["sent_events"] > prior.Sent || values["probe_sent_events"] > prior.ProbeSent {
 		o.deliveryState.LastSuccess = now
 	}
 	if prior.LastObserved == "" {
-		// Dockerのnon-blockingメモリバッファには破棄数の公開指標がない。原本以前は常に未計測と明示する。
+		// Docker の non-blocking / fluentd-async バッファでの破棄数は公開されないため、未計測であることを初回に明示する。
 		o.changed("delivery:unmeasured", map[string]any{"event": "logging_loss_unknown", "reason": "docker_buffer_unmeasured", "from": now, "loss_count": nil})
 	}
-	// 二つの送信先を別々に比較し、一方の送信成功で他方の滞留を隠さない。
+	// 二つの送信先を別々に比較し、一方の送信成功で他方の滞留や破棄を隠さない。
 	discarded := max(0, values["discarded_events"]-prior.Discarded) + max(0, values["probe_discarded_events"]-prior.ProbeDiscarded)
 	if discarded > 0 {
 		o.emit(map[string]any{"event": "logging_discarded", "level": "error", "count": discarded, "from": prior.LastObserved, "to": now})
 	}
-	// 送信先ごとに、エラー増加から次の受理・破棄までを追う。復旧済みの累計は新しい滞留の根拠にしない。
+	// 送信先ごとに、エラー増加から次の受理または破棄が増えるまでを再試行中として追跡する。
 	retrying := (prior.Retrying || values["errors"] > prior.Errors) &&
 		values["sent_events"] <= prior.Sent && values["discarded_events"] <= prior.Discarded
 	probeRetrying := (prior.ProbeRetrying || values["probe_errors"] > prior.ProbeErrors) &&
@@ -136,21 +120,71 @@ func (o *observer) delivery(ctx context.Context) error {
 	if err := o.saveDelivery(); err != nil {
 		return err
 	}
-	err = o.gapError()
-	if err == nil {
-		switch {
-		case discarded > 0:
-			err = errors.New("delivery_discarded")
-			// 死活確認はHTTP要求の送信中にメモリバッファが空になる。通常ログだけ滞留も条件にする。
-		case retrying && values["buffer_events"] > 0, probeRetrying:
-			err = errors.New("delivery_retrying")
-		}
-	}
-	o.reportDelivery(observerNow().UTC(), values, err)
-	return err
+	problem := classifyDeliveryProblem(discarded, retrying, probeRetrying, values)
+	o.reportDelivery(observerNow().UTC(), values, problem)
+	return problem
 }
 
-// reportDeliveryは観測を5秒ごとに続け、初回・状態変化と5分間の差分だけを出力する。
+// fetchDeliveryMetrics は Vector metrics を取得し、取得中の Vector 再作成による累計混同を拒否する。
+func (o *observer) fetchDeliveryMetrics(ctx context.Context, startID string) (map[string]float64, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://vector:9598/metrics", nil)
+	if err != nil {
+		return nil, fmt.Errorf("metrics_request_invalid")
+	}
+	response, err := o.vector.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("collector_metrics_unavailable")
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("collector_metrics_unavailable")
+	}
+	values, err := deliveryMetrics(response.Body)
+	if err != nil {
+		return nil, err
+	}
+	// 指標取得の途中で Vector が再起動した場合は、旧 start_id の状態へ新累計を保存しない。
+	if err := o.collectorHealth(observerNow().UTC()); err != nil || o.vectorStarted != startID {
+		return nil, fmt.Errorf("collector_restarted_during_metrics")
+	}
+	return values, nil
+}
+
+// resetOnCollectorRestart は起動 ID が変わった場合に累計を初期化し、再起動による不明区間を記録する。
+func (o *observer) resetOnCollectorRestart(now string) deliveryState {
+	prior := o.deliveryState
+	if prior.VectorStarted != "" && prior.VectorStarted != o.vectorStarted {
+		o.restartedThisRun = true
+		o.changed("delivery:restart", map[string]any{
+			"event":           "logging_recovery",
+			"reason":          "collector_restarted",
+			"from":            prior.LastObserved,
+			"to":              now,
+			"loss_count":      nil,
+			"replay_possible": true,
+		})
+		prior.Sent, prior.Discarded, prior.Errors = 0, 0, 0
+		prior.ProbeSent, prior.ProbeDiscarded, prior.ProbeErrors = 0, 0, 0
+		prior.Retrying, prior.ProbeRetrying = false, false
+		o.reportSince = time.Time{}
+	}
+	return prior
+}
+
+// classifyDeliveryProblem は破棄の増分と送信先別の再試行状態から現在の配送異常を判定する。
+// 復旧後にバッファ残量が一時的に残るだけの状態では異常へ戻さない。
+func classifyDeliveryProblem(discarded float64, retrying, probeRetrying bool, values map[string]float64) error {
+	switch {
+	case discarded > 0:
+		return errors.New("delivery_discarded")
+	case retrying && values["buffer_events"] > 0, probeRetrying:
+		return errors.New("delivery_retrying")
+	default:
+		return nil
+	}
+}
+
+// reportDelivery は観測を 5 秒ごとに続け、初回・状態変化と平常時 5 分間の要約だけを出力する。
 func (o *observer) reportDelivery(now time.Time, values map[string]float64, problem error) {
 	status := "available"
 	if problem != nil {
@@ -182,31 +216,7 @@ func (o *observer) reportDelivery(now time.Time, values map[string]float64, prob
 	o.reportSince, o.reportSent, o.reportStatus = now, sent, status
 }
 
-// gapErrorは保持できなかった原本の区間を独立して記録し、解除されるまで異常を返す。
-func (o *observer) gapError() error {
-	// cursor消失は再読取開始前またはhealthcheckで残す。確認後の手動解除まで異常を維持する。
-	gap, err := os.ReadFile(journalGapPath)
-	if err == nil {
-		var interval struct{ From, To string }
-		if len(gap) > 1024 || json.Unmarshal(gap, &interval) != nil {
-			return fmt.Errorf("journal_gap_state_invalid")
-		}
-		if _, err := time.Parse(time.RFC3339Nano, interval.From); err != nil {
-			interval.From = "unknown"
-		}
-		if _, err := time.Parse(time.RFC3339Nano, interval.To); err != nil {
-			interval.To = "unknown"
-		}
-		o.changed("delivery:gap", map[string]any{"event": "logging_loss_unknown", "reason": "journal_cursor_missing", "from": interval.From, "to": interval.To, "loss_count": nil})
-		return fmt.Errorf("journal_cursor_missing")
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("journal_gap_state_unreadable")
-	}
-	return nil
-}
-
-// saveDeliveryは最終観測を同じボリューム内で原子的に更新する。書込不能も監視異常とする。
+// saveDelivery は最終観測状態を同一ボリューム内で原子的に保存する。書込失敗は監視異常とする。
 func (o *observer) saveDelivery() error {
 	path := deliveryStatePath
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {

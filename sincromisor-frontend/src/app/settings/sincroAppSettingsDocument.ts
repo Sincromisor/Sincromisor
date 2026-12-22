@@ -2,8 +2,14 @@
 
 import { z } from "zod";
 import { savedSceneId, sceneFromTransparency } from "../../character/scene/conversationScenes";
+import { VRM_RENDER_QUALITY_PRESETS } from "../../character/scene/vrmAdaptiveQualityTiers";
 import { windowQualityModes, windowWeatherTypes } from "../../character/scene/windowEnvironment";
+import { MEDIA_PIPE_DELEGATE_PREFERENCES } from "../../features/gaze/trackingRuntime/mediaPipeDelegate";
 import { DEFAULT_FILTER_PROFILE } from "../../features/media/userMedia/userMediaAudioProfiles";
+import {
+    translateDirectionSchema,
+    translateVoicePresetSchema,
+} from "../../features/translate/translateTypes";
 import {
     type SincroAppNumericSettingKey,
     sincroAppNumericSettingConstraints,
@@ -20,7 +26,12 @@ function numeric(key: SincroAppNumericSettingKey) {
 }
 /** 利用者が保存できる通常設定。機器IDのnullはブラウザー既定への復帰を表す。 */
 export const settingsSchema = z.object({
-    talkMode: z.enum(["chat", "sincro", "echo", "playback"]).optional().catch(undefined),
+    talkMode: z
+        .enum(["chat", "sincro", "translate", "echo", "playback"])
+        .optional()
+        .catch(undefined),
+    translateDirection: translateDirectionSchema.optional().catch(undefined),
+    translateVoicePreset: translateVoicePresetSchema.optional().catch(undefined),
     titleText: z.string().optional().catch(undefined),
     audioInputDeviceId: z.string().nullable().optional().catch(undefined),
     videoInputDeviceId: z.string().nullable().optional().catch(undefined),
@@ -39,6 +50,8 @@ export const settingsSchema = z.object({
     enableCharacterGaze: flag,
     enableSincroPoseTracking: flag,
     forceSincroPoseTracking: flag,
+    mediaPipeDelegate: z.enum(MEDIA_PIPE_DELEGATE_PREFERENCES).optional().catch(undefined),
+    vrmQualityMode: z.enum(VRM_RENDER_QUALITY_PRESETS).optional().catch(undefined),
     enableAutoMute: flag,
     enableNoiseSuppression: flag,
     enableEchoCancellation: flag,

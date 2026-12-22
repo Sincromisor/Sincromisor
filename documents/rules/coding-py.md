@@ -46,7 +46,7 @@ PoCでは下記2軸を最優先する。
     2. `uv run --group dev ruff format --check <変更対象...>`
     3. `uv run --group dev --group <対象サービス> ty check <変更対象...>`
     4. `uv run --group dev --group <対象サービス> pytest <対象テスト...>`
-- [pyproject.toml](../../pyproject.toml) は `default-groups = []`のため、開発ツールには `--group dev`を指定する。サービス依存が必要な型検査・テストでは `speech-extractor`、`speech-recognizer-nemo`、`text-processor`、`voice-synthesizer`から必要なグループを追加する。サービス依存が不要な確認は `--group dev`だけでよい。
+- [pyproject.toml](../../pyproject.toml) は `default-groups = []`のため、開発ツールには `--group dev`を指定する。サービス依存が必要な型検査・テストでは `sincro-recognizer`、`speech-extractor`、`speech-recognizer-nemo`、`speech-translator`、`japanese-analyzer`、`text-processor`、`voice-synthesizer`から必要なグループを追加する。サービス依存が不要な確認は `--group dev`だけでよい。
 - 全体確認を選ぶ場合はRuffとtyの対象を `.`へ、pytestの対象を関連するテストディレクトリ群へ広げる。全サービスの依存が必要なら `--group full`を使う。
 - 静的検査警告を局所的に抑制する場合は `# noqa: <rule>  # reason: <理由>`を付ける(本書 §0の `# reason:`ルールに準ずる)
 - tyの警告を局所的に抑制する場合は `# ty: ignore[rule]  # reason: <理由> / 解消条件: <条件>`を付ける
@@ -112,7 +112,7 @@ PoCでは下記2軸を最優先する。
 - 配置はパッケージ直下の `tests/`を基本とする(例: `sincromisor-server/speech-recognizer-nemo/tests/`)
 - ファイル名: `test_<対象>.py`
 - フィクスチャは `tests/fixtures/`に置く。プロダクションコードからimportしない
-- テストのためだけに内部要素を公開しない — 必要な時点で純粋関数や境界処理を別ファイル化する
+- テストのためだけに内部要素を公開せず、`__new__` や非公開属性への直接注入でテストを固定化しない — 検証したい純粋計算や境界処理は独立モジュールへ抽出する
 - 外部サービス / GPU / 音声デバイス / ネットワークに依存するテストは印を付け、通常の単体テストから分離する
 - msgpack / JSON / Pydanticモデルの契約を変えた場合は、相互変換の往復テストを追加または更新する
 

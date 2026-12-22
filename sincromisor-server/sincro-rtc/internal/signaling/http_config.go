@@ -1,6 +1,9 @@
 package signaling
 
-import "net/http"
+import (
+	"context"
+	"net/http"
+)
 
 type iceServerResponse struct {
 	URLs string `json:"urls"`
@@ -23,9 +26,17 @@ func (s *Server) handleConfig(writer http.ResponseWriter, request *http.Request)
 	// 配置切替後の再取得に古い候補が残らないよう、中継側にも保存させない。
 	writer.Header().Set("Cache-Control", "no-store")
 	writeJSON(writer, http.StatusOK, configResponse{
-		ConversationModes: s.layout.ConversationModes(),
+		ConversationModes: s.conversationModes(request.Context()),
 		OfferURL:          offerPath,
 		CandidateURL:      candidatePath,
 		ICEServers:        s.iceServers,
 	})
+}
+
+func (s *Server) conversationModes(ctx context.Context) []string {
+	modes := s.layout.ConversationModes()
+	if s.translator.Available(ctx) {
+		modes = append(modes, "translate")
+	}
+	return modes
 }

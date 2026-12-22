@@ -32,7 +32,7 @@ generate_secret() {
     test "$(wc -c < "$1")" -ge 32
 }
 
-# 固定版の本体・投影器は既存ファイルも照合し、取得したファイルは照合後に配置する。
+# 固定版のモデル本体は既存ファイルも照合し、取得したファイルは照合後に配置する。
 verify_asset() {
     if [ ! -e "$1" ]; then
         stage=model_download
@@ -73,13 +73,7 @@ case "${1:?初期化対象が必要です}" in
         stage=model_name
         . /model-assets.sh
         select_model_assets "$model"
-        audio=${SINCRO_LLAMA_AUDIO_PROBE:-false}
-        case "$audio" in true|false) ;; *) exit 1 ;; esac
-        if [ "$audio" = true ]; then test -n "$asset_projector"; fi
         verify_asset "$model" "$asset_sha" "$asset_repo" "$asset_revision"
-        if [ "$audio" = true ]; then
-            verify_asset "$asset_projector" "$asset_projector_sha" "$asset_repo" "$asset_revision"
-        fi
         ;;
     *) echo '初期化対象が不正です。' >&2; exit 1 ;;
 esac

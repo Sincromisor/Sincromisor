@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:26.12.1 AS frontend-builder
+FROM node:26.15.1 AS frontend-builder
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
@@ -18,7 +18,6 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} package.json package-lock.json .npmrc ${SINCRO_USER_DIR}/
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} scripts/check-node-version.mjs ${SINCRO_USER_DIR}/scripts/
-RUN npm install --global npm@11.21.1
 
 USER ${SINCRO_USER_ID}
 RUN --mount=type=cache,target=${SINCRO_USER_DIR}/.npm,uid=1001,gid=1001 \
@@ -40,10 +39,14 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-frontend/scripts \
     ${SINCRO_USER_DIR}/sincromisor-frontend/scripts
+# フロントエンドの型検査に含まれる会話テストの共通フィクスチャを配置する。
+COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
+    ./sincromisor-server/sincro-rtc/assets/playback/default/synthesis.json \
+    ${SINCRO_USER_DIR}/sincromisor-server/sincro-rtc/assets/playback/default/
 
 RUN npm run build
 
-FROM golang:1.26.10-bookworm AS pion-builder
+FROM golang:1.27.5-bookworm AS pion-builder
 
 WORKDIR /src/sincromisor-server/sincro-rtc
 

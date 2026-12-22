@@ -86,6 +86,10 @@ func (s *Session) cleanup(reason string) {
 		outcome = "failed"
 	}
 	s.metrics().SessionClosed(outcome, normalizeCloseReason(reason))
+	if s.translation != nil {
+		s.recordTranslate("closed", normalizeCloseReason(reason))
+		s.logger.Info("translate session closed", "session_id", s.id, "reason", normalizeCloseReason(reason))
+	}
 	s.recordCloseDuration("success")
 	s.logger.Info("rtc session closed",
 		"session_id", s.id,
@@ -131,7 +135,7 @@ func normalizeCloseReason(reason string) string {
 	case "normal", "process_shutdown", "offer_failed", "pre_connect_timeout", "media_readiness_timeout",
 		"duplicate_media", "pipeline_start_error", "codec_error", "media_read_error", "media_write_error",
 		"invalid_data_channel", "data_channel_error", "output_backpressure", "ice_failed",
-		"ice_disconnected_timeout", "restart_timeout", "panic":
+		"ice_disconnected_timeout", "restart_timeout", "panic", "translator_busy", "translator_unavailable", "engine_error", "protocol_error", "invalid_request", "session_timeout":
 		return reason
 	case "media_error", "unexpected_track":
 		return "media_read_error"

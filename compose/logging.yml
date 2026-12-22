@@ -1,10 +1,21 @@
 services:
     victoria-logs:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [full, logs]
         build:
             context: ../Docker/logging
-        image: ${SINCRO_REGISTRY_NAME}/victoria-logs:v1.53.0
+        image: ${SINCRO_REGISTRY_NAME}/victoria-logs:v1.56.0
         pull_policy: build
         restart: unless-stopped
         command:
@@ -22,35 +33,42 @@ services:
             timeout: 5s
             retries: 3
 
-    # 中央停止中も登録を保持する。業務サービスはこのエージェントを起動条件にしない。
-    consul-agent-logs:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+    # 中央停止中も登録を保持する。業務サービスはこの登録処理を起動条件にしない。
+    consul-logs-registrar:
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [full, logs]
-        image: hashicorp/consul:2.1.0
+        image: hashicorp/consul:2.1.1
         restart: unless-stopped
-        entrypoint: [sh, /start-consul.sh]
-        command:
-            - -retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301
-            - -advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}
-            - -serf-lan-port=8321
-            - -client=0.0.0.0
-            - -node=logs-${SINCRO_LOG_HOST:-local}
+        entrypoint: [sh, /register-logs.sh]
         environment:
+            CONSUL_HTTP_ADDR: http://consul-agent:8500
             SINCRO_LOG_HOST: ${SINCRO_LOG_HOST:-local}
             SINCRO_LOG_PUBLIC_HOST: ${SINCRO_LOG_PUBLIC_HOST:-victoria-logs}
         volumes:
-            - consul-agent-logs-data:/consul/data
-            - ../Docker/logging/start-consul.sh:/start-consul.sh:ro
+            - ../Docker/logging/register-logs.sh:/register-logs.sh:ro
         networks: [sincromisor-net]
+        depends_on:
+            consul-agent:
+                condition: service_healthy
         healthcheck:
-            test: [CMD, consul, members]
-            interval: 10s
-            timeout: 5s
-            retries: 5
+            test: [CMD, test, -f, /tmp/registered]
+            interval: 2s
+            timeout: 1s
+            retries: 30
 
 volumes:
     victoria-logs-data:
-    consul-agent-logs-data:
 
 networks:
     sincromisor-net:

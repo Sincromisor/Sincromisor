@@ -55,7 +55,7 @@ docker compose up -d --no-deps speech-extractor speech-recognizer text-processor
 変更後の短い確認会話を期間で絞り、本文の有無と通常の処理・失敗ログが残ることを確認する。確認内容にも秘密を使わない。
 
 停止しても保存済みログ、Mastraの会話履歴、認識音声・結果の保存、Redis・S3の音声キャッシュは消えない。
-音声生成の記録を止めても、VOICEVOXの要求URLはDockerのjournal原本に残り得る。中央では除去されるが、原本の保持期限・容量による削除までは管理者が読める。
+音声生成の記録を止めても、VOICEVOXの要求URLはDockerのローカルログキャッシュに残り得る。中央では除去されるが、ローテーションやコンテナ削除までは管理者が`docker compose logs`等で読める。
 LLMやVOICEVOX内部の詳細診断も減るため、コンテナの状態や周辺サービスの処理結果と合わせて調べる。
 
 ## 字幕が出ないとき
@@ -109,18 +109,17 @@ _time:1h (event:="service_discovery" OR event:="service_registration" OR event:=
 
 ## 中央ログが途切れたとき
 
-中央を利用できない場合は、**出力元ホスト**で稼働中と同じCompose設定を使い、収集・転送と原本を確認する。
+中央を利用できない場合は、**出力元ホスト**で稼働中と同じCompose設定を使い、収集・転送と各コンテナのローカルログを確認する。
 
 ```sh
-docker compose ps --all vector log-observer log-router consul-agent-logging
+docker compose ps --all vector log-observer log-router consul-agent consul-logging-registrar
 docker compose logs --tail 100 vector log-observer log-router
-journalctl --merge --since '1 hour ago' COM_DOCKER_COMPOSE_PROJECT='example-project'
+docker compose logs --tail 100 <対象サービス名>
 ```
 
-最後のコマンドは `example-project` を実際の値に置き換えて実行する。コンテナのログがjournalに残っていれば、Vectorの読み取り権限、バッファの空き容量、転送先のConsul登録を調べる。中央ホストでは `docker compose ps victoria-logs` と検索画面のURL・保持期間を確認する。
+Dockerのデュアルロギングキャッシュ（Vector自身は`local`ドライバー）により、収集先や中央が停止している間も通常の範囲で各コンテナのローカルログを`docker compose logs`で確認できる（ドライバー書込失敗時などの欠落を除く）。コンテナのログが出ていれば、Vectorの稼働状態とループバック待受ポート（既定`127.0.0.1:24224`）、バッファの空き容量、転送先のConsul登録を調べる。中央ホストでは `docker compose ps victoria-logs` と検索画面のURL・保持期間を確認する。
 
-Vectorは既定で `/var/log/journal` と `/run/log/journal` を読み取る。保存場所が異なる場合は、ルート `.env` の `SINCRO_LOG_JOURNAL_DIR` と `SINCRO_LOG_RUNTIME_JOURNAL_DIR` を実際のパスに合わせ、`docker compose up -d --no-deps vector` で反映する。
-Vectorが原本を読めないとログ収集は異常になる。会話サービスの起動はログ収集の正常性に依存しない。
+ループバックの24224番ポートがホスト上の他サービスと競合する場合は、ルート `.env` の `SINCRO_LOG_COLLECTOR_PORT` を空きポートへ変更し、全サービスを再作成して反映する。Vectorが停止していても会話サービスや初期化コンテナの起動・処理は継続する。
 
 中央を参照できる場合は、まず次の検索で異常を探す。以前の `level=info` の異常も同じ条件で見つかる。
 
@@ -128,7 +127,7 @@ Vectorが原本を読めないとログ収集は異常になる。会話サー�
 _time:1h event:="observer_query" status:="critical"
 ```
 
-見つけた行の `host`、`service=log-observer`、`source`（`collector_state` または `logging_delivery`）で対象を絞り、時刻順に前後の状態を見る。次の例では配送監視の最後の `passing`、最初の `critical` と同じ対象の次の `passing` が復旧の手掛かりになる。記録が途絶えたままなら出力元のjournalへ戻る。
+見つけた行の `host`、`service=log-observer`、`source`（`collector_state` または `logging_delivery`）で対象を絞り、時刻順に前後の状態を見る。次の例では配送監視の最後の `passing`、最初の `critical` と同じ対象の次の `passing` が復旧の手掛かりになる。記録が途絶えたままなら出力元ホストの`docker compose logs`へ戻る。
 
 ```logsql
 _time:1h service:="log-observer" event:="observer_query" source:="logging_delivery" | sort by (_time)
@@ -136,7 +135,7 @@ _time:1h service:="log-observer" event:="observer_query" source:="logging_delive
 
 - `delivery_retrying` は配送の滞留を示す。`logging_delivery` のバッファ件数・送信エラー・最終成功観測時刻を見て、転送先と中央の受理を確認する。
 - `delivery_discarded` は破棄の増加を示す。同じ期間の `event=logging_discarded` の `count` で確認する。
-- `collector_metrics_unavailable`、期限切れ、`journal_cursor_missing` は観測・原本の問題を示す。`logging_loss_unknown` の区間を調べる。`loss_count=null` は件数不明である。再起動の `logging_recovery` と、実際の `passing` への復旧を照合する。
+- `collector_metrics_unavailable`、`collector_unavailable`、`collector_state_stale` はVectorの停止・Fluent受信異常・観測不能を示す。`logging_loss_unknown` の区間を調べる。`loss_count=null` は件数不明である。再起動の `logging_recovery` と、実際の `passing` への復旧を照合する。
 
 サービス・イベント・重大度別の行数は次の検索で比較できる。変更前後で期間の長さ、ホスト、サービスを揃える。要約1行は監視1回とは限らない。死活確認・登録の成功回数は `success_count`、配送の件数は `sent_count` と個別の状態変化行を確認する。
 
@@ -152,21 +151,32 @@ _time:1h | stats by (service, event, level) count() as rows
 
 ## 停止中のログを回収する
 
-中央が停止している間は、各ホストのjournalとVectorの送信待ち領域がログを保持する。
-中央と収集サービスの復旧後、残っている原本を確定済みの読取位置から自動回収する。停止中の時刻で検索し、回収できた範囲を確認する。
-ホストがjournalをメモリー上だけに保存している場合、ホストの再起動で失われた未収集のログは回収できない。
-journalの容量制限・レート制限、Dockerの非同期バッファ満杯、原本の消失による欠落は回収できず、再送による重複もあり得る。
+中央が停止している間は、各ホストのVectorが `vector-data` のディスクバッファ（通常ログ・死活確認ログ各約256MiB）へ受理済みログを保持する。
+中央の復旧後、保持されていたログは自動で再配送される。停止中の時刻で検索し、回収できた範囲を確認する。
+
+Vector自身が一時停止・再作成された場合、稼働中コンテナのログはDockerデーモンの非同期バッファ（`fluentd-buffer-limit=4096`件と `non-blocking` 4MiB）が保持し、Vector再開後に自動再送される。
+一方、ホストのjournalへ依存しない構成のため、次の区間は中央へ自動回収できない。
+
+- Vector停止中や起動完了前に終了・削除された短命コンテナのログ、およびDocker非同期モード終了時の未送信残余（`restart: "no"`の初期化コンテナは通常 `docker compose logs <サービス名>` でローカル確認できる）
+- Dockerの非同期バッファ上限を超過した分や、Dockerデーモン停止・ホスト再起動前にVectorへ未到達だった分
+- Vector自身の起動前エラー（`docker compose logs vector` でローカル確認する）
 
 `logging_loss_unknown`、`logging_discarded`、`logging_recovery`、`logging_delivery` を検索し、欠落の可能性と配送の回復を調べる。
-原本cursor消失で監視が異常のままなら、まず不明区間を記録し、原本を戻せる場合は戻す。
-その後、管理者が確認済みのmarkerだけを解除する。
+収集・配送が復旧すればConsulチェック（`SincroLogCollector` / `SincroLogObserver`）とbandogは自動で正常（`passing`）へ戻る。過去の欠落記録や旧 `journal-gap.json` の残存による手動解除は不要である。
+`vector-data` を消して復旧を試みない。保持・回収の限界は [ログ基盤設計](../design/infrastructure/logging.md#原本バッファ復旧) を参照する。
 
-```sh
-docker compose exec vector rm /var/lib/vector/journal-gap.json
-```
+### 旧journald方式からの移行
 
-これは欠落検知の印の解除であり、失われたログの復元ではない。中央の診断履歴は残る。
-`vector-data`、読取位置、journalを消して復旧を試みない。保持・回収の限界は [ログ基盤設計](../design/infrastructure/logging.md#原本バッファ復旧) を参照する。
+既存の `victoria-logs-data`、`vector-data`、`observer-data` ボリュームを保持したまま移行できる（`docker compose down -v` は実行しない）。
+
+1. 旧方式でホストjournalに残っている未配送ログが必要な場合は、コンテナ再作成前にホスト側で退避する。移行後のVectorはホストjournalを読み取らないため、未配送分は自動回収されない。
+2. ルート `.env` から廃止された `SINCRO_LOG_JOURNAL_DIR` と `SINCRO_LOG_RUNTIME_JOURNAL_DIR` を削除する。`127.0.0.1:24224` が他サービスと競合する場合だけ `SINCRO_LOG_COLLECTOR_PORT` を指定する。
+3. 先に収集基盤（`vector`・`log-observer`）を更新・起動し、その後に対象プロファイルの他コンテナを再作成する。
+    ```sh
+    docker compose up -d --build --no-deps vector log-observer
+    docker compose up -d
+    ```
+4. `docker compose ps` とConsulチェックで `vector`・`log-observer`・`bandog` が正常であることを確認する。`vector-data` に旧 `journal-gap.json` が残っていても監視を阻害せず、中央の既存ログと過去の欠落履歴はそのまま検索できる。
 
 ## バックアップと復元確認
 
@@ -184,7 +194,7 @@ sh scripts/logging/backup.sh /backup/sincromisor-logs.tar --env-file .env -f com
 復元確認は、バックアップ元と同じ版の中央イメージがあるDockerホストで実行する。
 
 ```sh
-sh scripts/logging/restore-check.sh /backup/sincromisor-logs.tar ghcr.io/sincromisor/victoria-logs:v1.53.0
+sh scripts/logging/restore-check.sh /backup/sincromisor-logs.tar ghcr.io/sincromisor/victoria-logs:v1.56.0
 ```
 
 コマンドは毎回、公開ポートを持たないコンテナと専用の一時ボリュームを用意する。

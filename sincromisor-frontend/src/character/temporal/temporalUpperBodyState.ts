@@ -116,9 +116,7 @@ export type TemporalUpperBodyState = {
 };
 
 type TemporalUpperBodyStateParseErrorCode =
-    | "unknown_schema_version"
-    | "invalid_state"
-    | "out_of_range";
+    "unknown_schema_version" | "invalid_state" | "out_of_range";
 
 type TemporalUpperBodyStateParseError = {
     code: TemporalUpperBodyStateParseErrorCode;

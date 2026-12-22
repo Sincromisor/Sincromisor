@@ -17,6 +17,8 @@
     - フロントエンドと `sincro-rtc`のWebRTCシグナリング、ICE再起動・再試行、DataChannel契約
 - [音声パイプラインのWebSocket](contracts/audio-pipeline-websocket.md)
     - Goパイプライン調停器と下流音声処理サービス間のWebSocket / msgpack契約
+- [音声翻訳のWebSocket](contracts/speech-translator-websocket.md)
+    - `sincro-rtc` と `speech-translator` 間のリアルタイム音声翻訳 WebSocket / msgpack契約
 - [固有名詞辞書](contracts/proper-noun-dictionary.md)
     - SpeechRecognizer固有名詞補強で使うCSV辞書仕様
 
@@ -62,6 +64,8 @@
 - [JapaneseAnalyzer](backend/services/japanese-analyzer.md)
     - 日本語テキストからVOICEVOX向けクエリを生成する内部APIと標準解析契約
     - [Mecari実行環境](backend/services/japanese-analyzer-mecari.md): `google/mecari` の固定版取得・ビルド、常駐ワーカー呼出し契約、モデル更新手順
+- [SpeechTranslator](backend/services/speech-translator.md)
+    - リアルタイム音声翻訳（`translate`）専用サービス、推論エンジン境界、声色参照、配備方針、[利用者向けの導入手順](../guides/realtime-translate.md)
 
 ## インフラ
 
@@ -114,7 +118,7 @@
 
 ## 廃止予定と削除済み
 
-- 音声認識は[NeMo、Kodama、CPU補助付きGemma転写](backend/services/speech-recognizer.md)を別サービスとして提供し、入力・保存・表層補正を `sincro-recognizer` で共用する。
+- 音声認識は[NeMoとKodama](backend/services/speech-recognizer.md)を別サービスとして提供し、入力・保存・表層補正を `sincro-recognizer` で共用する。比較検証用に導入していた `gemma-chat`（`speech-recognizer-gemma` / `llama-transcriber`）は撤去済みである。
 - Babylon.jsの旧ページと関連実装・依存は削除済み。現行描画はThree.js + VRM 1.0を使う。
 - MinIOは利用対象から除外し、旧Compose・Docker定義も削除済み。S3には検証用構成を含めSeaweedFSを使う。現在の保存領域は[保存領域の設計](infrastructure/storage.md)を参照する。
 

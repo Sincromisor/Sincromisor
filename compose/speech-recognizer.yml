@@ -1,15 +1,24 @@
 services:
     speech-recognizer:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
+        logging:
+            driver: fluentd
+            options:
+                fluentd-address: "127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}"
+                fluentd-async: "true"
+                fluentd-buffer-limit: "4096"
+                fluentd-retry-wait: "1s"
+                fluentd-sub-second-precision: "true"
+                fluentd-request-ack: "true"
+                mode: non-blocking
+                max-buffer-size: "4m"
+                labels: "com.docker.compose.project,com.docker.compose.service"
         profiles:
             - full
             - backend
         build:
             context: ..
             dockerfile: ./Docker/speech-recognizer-nemo/Dockerfile
-            args:
-                SINCRO_RECOGNIZER_MODEL: ${SINCRO_RECOGNIZER_MODEL-parakeet}
-        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-${SINCRO_RECOGNIZER_MODEL-parakeet}:latest
+        image: ${SINCRO_REGISTRY_NAME}/speech-recognizer-parakeet:latest
         pull_policy: build
         entrypoint: [sh, /with-s3-secret.sh]
         command: [uv, run, --no-sync, speech-recognizer-nemo/SpeechRecognizerNemoProcess.py]
@@ -26,13 +35,18 @@ services:
         networks:
             - sincromisor-net
         environment:
-            - SINCRO_RECOGNIZER_MODEL=${SINCRO_RECOGNIZER_MODEL-parakeet}
+            - SINCRO_RECOGNIZER_PRECISION=${SINCRO_RECOGNIZER_PRECISION-bf16}
+            - SINCRO_RECOGNIZER_PARTIAL_MODE=${SINCRO_RECOGNIZER_PARTIAL_MODE-throttled}
+            - SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS=${SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS-600}
+            - SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS=${SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS-300}
+            - SINCRO_CPU_RECOGNIZER_MODEL_DIR=${SINCRO_CPU_RECOGNIZER_MODEL_DIR:-/opt/sincromisor/models/kodama}
+            - PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
             - SINCRO_LOG_CONVERSATION_ENABLED=${SINCRO_LOG_CONVERSATION_ENABLED-true}
             - SINCRO_RECOGNIZER_HOST=${SINCRO_RECOGNIZER_HOST}
             - SINCRO_RECOGNIZER_PORT=${SINCRO_RECOGNIZER_PORT}
             - SINCRO_RECOGNIZER_PUBLIC_BIND_HOST=${SINCRO_RECOGNIZER_PUBLIC_BIND_HOST}
             - SINCRO_RECOGNIZER_PUBLIC_BIND_PORT=${SINCRO_RECOGNIZER_PUBLIC_BIND_PORT}
-            - SINCRO_CONSUL_AGENT_HOST=consul-agent-recognizer
+            - SINCRO_CONSUL_AGENT_HOST=consul-agent
             - SINCRO_CONSUL_AGENT_PORT=8500
             - SINCRO_S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY}
             - SINCRO_S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY}
@@ -59,7 +73,7 @@ services:
             # バケットと認証の準備を待つ。モデル取得の完了とは独立して扱う。
             s3-bootstrap:
                 condition: service_completed_successfully
-            consul-agent-recognizer:
+            consul-agent:
                 condition: service_healthy
         healthcheck:
             test:
@@ -73,37 +87,6 @@ services:
             interval: 10s
             timeout: 5s
             retries: 15
-
-    consul-agent-recognizer:
-        logging: {driver: journald, options: {mode: non-blocking, max-buffer-size: "4m", labels: "com.docker.compose.project,com.docker.compose.service"}}
-        profiles:
-            - full
-            - backend
-        image: hashicorp/consul:2.1.0
-        command:
-            [
-                "agent",
-                "-retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301",
-                "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
-                "-serf-lan-port=8314",
-                "-client=0.0.0.0",
-            ]
-        volumes:
-            - consul-agent-recognizer-data:/consul/data
-        networks:
-            - sincromisor-net
-        deploy:
-            restart_policy:
-                condition: any
-                delay: 10s
-        healthcheck:
-            test: ["CMD", "consul", "members"]
-            interval: 10s
-            timeout: 5s
-            retries: 5
-
-volumes:
-    consul-agent-recognizer-data:
 
 networks:
     sincromisor-net:
