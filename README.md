@@ -3,7 +3,7 @@
 Webブラウザーで、かわいいキャラクターになっておしゃべりしたり、キャラクターと会話したりできます。
 
 ![Sincromisor](documents/images/sincromisor.jpg)
-![配信画面の例](documents/images/sincromisor-example.png)
+![配信画面の例](documents/images/sincromisor-example.webp)
 
 ## 必要なもの
 
