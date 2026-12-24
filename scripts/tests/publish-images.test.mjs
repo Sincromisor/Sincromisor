@@ -23,6 +23,29 @@ const expectedRefs = [
   "agent-server:latest",
 ].map((ref) => `ghcr.io/sincromisor/${ref}`);
 
+test("全Dockerfileの最終ステージがSincromisorのソースラベルを持つ", () => {
+  const dockerfiles = execFileSync(
+    "git",
+    ["ls-files", "-z", "Docker/**/Dockerfile"],
+    {
+      encoding: "utf8",
+    },
+  )
+    .split("\0")
+    .filter(Boolean);
+  assert(dockerfiles.length > 0);
+  for (const dockerfile of dockerfiles) {
+    const finalStage = readFileSync(dockerfile, "utf8")
+      .split(/^FROM\s+/im)
+      .at(-1);
+    assert.match(
+      finalStage,
+      /^LABEL[ \t]+org\.opencontainers\.image\.source="?https:\/\/github\.com\/Sincromisor\/Sincromisor"?(?:\s|$)/m,
+      dockerfile,
+    );
+  }
+});
+
 /** テストごとに外部コマンドと呼出し記録を隔離し、終了時に一時ファイルを回収する。 */
 function mockCli(t) {
   const dir = mkdtempSync(join(tmpdir(), "sincromisor-publish-test-"));

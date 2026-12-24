@@ -12,6 +12,7 @@ COPY preserve-dependency-overrides.mjs ./
 RUN npm run build
 
 FROM node:24.24.0-bookworm-slim
+LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 WORKDIR /app
 # Studioはページと同じURLを使い、コンテナの待受アドレスへブラウザーを接続させない。
 ENV NODE_ENV=production \

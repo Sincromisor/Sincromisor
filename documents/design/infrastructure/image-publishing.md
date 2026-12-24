@@ -8,6 +8,8 @@
 VOICEVOXもローカルコンテキスト内のDockerfileを入力とし、固定した公式Engineの取得とローカルパッチ適用はDockerビルド内で行う。
 Engineの採用版タグは `dev.sincromisor.voicevox.engine.version`ラベル（実コミットSHAはイメージ内の `/opt/voicevox_engine/ENGINE_REVISION`）に保持し、公開処理が付与する
 Sincromisorソースの `org.opencontainers.image.revision`と区別する。
+全自作イメージのDockerfileは最終ステージに `org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor` を設定する。
+通常のComposeビルドでもGitHub Packagesとリポジトリを関連付けられるようにし、基底イメージ由来のソースラベルは上書きする。
 
 初期化用の `service-initializer`と `llama-model-initializer`は既存のcurlイメージを使い、専用イメージを配布しない。公開スクリプトはComposeの `build`定義から対象を抽出するため、対象一覧の追加修正は不要である。全プロファイルを選択するため、chat専用のAgentServerも含む。
 
