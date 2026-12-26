@@ -336,3 +336,40 @@ test("Python 5サービスのDockerfileがuv専用キャッシュマウントと
 		);
 	}
 });
+
+test("Python 7サービスがワークスペースのメタデータを外部依存導入前にまとめて配置する", () => {
+	for (const service of [
+		"japanese-analyzer",
+		"speech-extractor",
+		"speech-recognizer-cpu",
+		"speech-recognizer-nemo",
+		"speech-translator",
+		"text-processor",
+		"voice-synthesizer",
+	]) {
+		const content = readFileSync(
+			resolve(`Docker/${service}/Dockerfile`),
+			"utf8",
+		);
+		assert.match(content, /^# syntax=docker\/dockerfile:1\n/, service);
+		const metadata = content.match(
+			/^COPY --parents --chown=\S+ sincromisor-server\/\*\/pyproject\.toml sincromisor-server\/\*\/README\.md \S+\/$/m,
+		);
+		assert.ok(metadata, service);
+		const externalSync = content.indexOf(
+			"uv sync --locked --no-install-workspace",
+		);
+		assert.ok(externalSync > metadata.index, service);
+		assert.match(content.slice(0, metadata.index), /\.python-version/, service);
+		assert.doesNotMatch(
+			content,
+			/sincromisor-server\/[^/\s]+\/\.python-version/,
+			service,
+		);
+		assert.doesNotMatch(
+			content,
+			/sincromisor-server\/(?!\*\/)[^/\s]+\/(?:pyproject\.toml|README\.md)/,
+			service,
+		);
+	}
+});

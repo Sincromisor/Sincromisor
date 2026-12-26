@@ -46,66 +46,8 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./README.md \
     ${SINCRO_USER_DIR}/
 
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/sincro-config/pyproject.toml \
-    ./sincromisor-server/sincro-config/README.md \
-    ./sincromisor-server/sincro-config/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/sincro-config/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/sincro-models/pyproject.toml \
-    ./sincromisor-server/sincro-models/README.md \
-    ./sincromisor-server/sincro-models/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/sincro-models/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/speech-extractor/pyproject.toml \
-    ./sincromisor-server/speech-extractor/README.md \
-    ./sincromisor-server/speech-extractor/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/speech-extractor/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/speech-recognizer-nemo/pyproject.toml \
-    ./sincromisor-server/speech-recognizer-nemo/README.md \
-    ./sincromisor-server/speech-recognizer-nemo/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-nemo/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/text-processor/pyproject.toml \
-    ./sincromisor-server/text-processor/README.md \
-    ./sincromisor-server/text-processor/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/text-processor/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/voice-synthesizer/pyproject.toml \
-    ./sincromisor-server/voice-synthesizer/README.md \
-    ./sincromisor-server/voice-synthesizer/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/voice-synthesizer/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/sincro-recognizer/pyproject.toml \
-    ./sincromisor-server/sincro-recognizer/README.md \
-    ./sincromisor-server/sincro-recognizer/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/sincro-recognizer/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/speech-recognizer-cpu/pyproject.toml \
-    ./sincromisor-server/speech-recognizer-cpu/README.md \
-    ./sincromisor-server/speech-recognizer-cpu/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-cpu/
-
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/japanese-analyzer/pyproject.toml \
-    ./sincromisor-server/japanese-analyzer/README.md \
-    ./sincromisor-server/japanese-analyzer/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/japanese-analyzer/
-
-COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/speech-translator/pyproject.toml \
-    ./sincromisor-server/speech-translator/README.md \
-    ./sincromisor-server/speech-translator/.python-version \
-    ${SINCRO_USER_DIR}/sincromisor-server/speech-translator/
+# 全ワークスペースのメタデータを先に配置し、依存の導入層を再利用する。
+COPY --parents --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} sincromisor-server/*/pyproject.toml sincromisor-server/*/README.md ${SINCRO_USER_DIR}/
 
 # ロックの整合性を検証し、外部依存だけを導入する。
 # ソース未配置のワークスペースは後段で導入する。
