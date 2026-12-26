@@ -254,7 +254,7 @@ def test_received_tail_speech_invalidates_completed_prediction(models, probabili
         token, _ = state.candidate()
 
         async def completed():
-            return TurnPrediction(token, probability, 1)
+            return TurnPrediction(token, probability, 1, 0.0)
 
         worker.pending = asyncio.create_task(completed())
         await worker.pending
@@ -281,5 +281,58 @@ def test_received_tail_speech_invalidates_completed_prediction(models, probabili
                 assert not outgoing.get_nowait().confirmed
         finally:
             await stop(task)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    "reason", ["model_complete", "inference_failed", "silence_limit"]
+)
+def test_endpoint_latency(models, monkeypatch, caplog, reason):
+    """完了済み推論を整列境界まで保留し、無音上限の優先も確認する。"""
+    from importlib import import_module
+    from types import SimpleNamespace
+
+    module = import_module("speech_extractor.SpeechExtractor.SpeechExtractorWorker")
+    clock = SimpleNamespace(now=10.0)
+    monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: clock.now))
+    caplog.set_level("INFO")
+
+    async def run():
+        worker = SpeechExtractorWorker("latency")
+        state = TurnState("latency", 600)
+        state.feed(np.ones(512, np.int16), 0.9)
+        for _ in range(19):
+            state.feed(np.zeros(512, np.int16), 0.01)
+        token, _ = state.candidate()
+
+        async def completed():
+            return TurnPrediction(
+                token, None if reason == "inference_failed" else 0.9, 25.0, 10.0
+            )
+
+        worker.pending = asyncio.create_task(completed())
+        await worker.pending
+        outgoing = asyncio.Queue()
+        worker._endpoint(state, outgoing, allow_confirmation=False)  # noqa: SLF001  # reason: 整列前の採用禁止を直接検証する。
+        assert outgoing.empty()
+        count = 75 if reason == "silence_limit" else 5
+        for _ in range(count):
+            state.feed(np.zeros(512, np.int16), 0.01)
+        clock.now += 0.160
+        worker._endpoint(state, outgoing)  # noqa: SLF001  # reason: 整列確定時点のログを検証する。
+        assert outgoing.get_nowait().confirmed
+        assert state.silence == 0
+        record = next(
+            r for r in caplog.records if getattr(r, "event", None) == "speech_endpoint"
+        )
+        assert record.reason == reason
+        assert record.silence_samples == (19 + count) * 512
+        assert record.silence_ms == (19 + count) * 32
+        if reason == "silence_limit":
+            assert record.turn_inference_ms is record.alignment_wait_ms is None
+        else:
+            assert record.turn_inference_ms == 25.0
+            assert record.alignment_wait_ms == pytest.approx(160.0)
 
     asyncio.run(run())

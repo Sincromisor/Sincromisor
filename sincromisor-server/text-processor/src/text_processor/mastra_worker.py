@@ -63,6 +63,8 @@ class MastraTextProcessorWorker(TextProcessorWorker):
             ),
         ) as texts:
             async for text in texts:
+                if text:
+                    self._mark_first_token()
                 for sentence in phrases.feed(text):
                     if response.append_response_message(sentence):
                         yield response

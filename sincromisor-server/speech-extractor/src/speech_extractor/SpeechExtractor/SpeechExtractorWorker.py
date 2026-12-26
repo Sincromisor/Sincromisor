@@ -24,7 +24,9 @@ class TurnPrediction:
 
     token: tuple[int, int]
     probability: float | None
+    # 推論待ちを含む所要時間（ms）と単調時計上の完了時刻（秒）。
     elapsed_ms: float
+    completed_at: float
 
 
 class SpeechExtractorWorker:
@@ -158,6 +160,7 @@ class SpeechExtractorWorker:
     ) -> None:
         """結果採用、無音上限、次推論の順に判断する。発話状態の更新はこのイベントループだけが行う。"""
         reason: str | None = None
+        prediction: TurnPrediction | None = None
         if allow_confirmation and self.pending is not None and self.pending.done():
             prediction = self.pending.result()
             self.pending = None
@@ -182,7 +185,7 @@ class SpeechExtractorWorker:
         if state.active and state.silence >= state.MAX_SILENCE:
             reason = "silence_limit"
         if reason is not None:
-            self._finish(state, outgoing, reason)
+            self._finish(state, outgoing, reason, prediction)
         # 古い実行中要求も1接続1件まで。再開後の候補は完了回収後に投入する。
         if self.pending is None:
             candidate = state.candidate()
@@ -195,8 +198,15 @@ class SpeechExtractorWorker:
         state: TurnState,
         outgoing: asyncio.Queue[SpeechExtractorResult],
         reason: str,
+        prediction: TurnPrediction | None = None,
     ) -> None:
-        """確定理由とPCM位置を残し、送信は別タスクへ渡す。"""
+        """状態確定前の無音長と、採用した推論の所要時間・整列待ちを記録する。"""
+        # 無音上限による確定では推論を採用しないため、両時間は None とする。
+        inference_ms = alignment_ms = None
+        if prediction is not None and reason in {"model_complete", "inference_failed"}:
+            confirmed_at = time.monotonic()
+            inference_ms = prediction.elapsed_ms
+            alignment_ms = max(0.0, (confirmed_at - prediction.completed_at) * 1000)
         self.logger.info(
             "Speech endpoint confirmed",
             extra={
@@ -205,6 +215,10 @@ class SpeechExtractorWorker:
                 "speech_id": state.result.speech_id,
                 "sample_offset": state.position,
                 "reason": reason,
+                "silence_samples": state.silence,
+                "silence_ms": state.silence / state.SAMPLE_RATE * 1000,
+                "turn_inference_ms": inference_ms,
+                "alignment_wait_ms": alignment_ms,
             },
         )
         outgoing.put_nowait(state.finish())
@@ -228,4 +242,7 @@ class SpeechExtractorWorker:
                 },
             )
             probability = None
-        return TurnPrediction(token, probability, (time.monotonic() - started) * 1000)
+        completed_at = time.monotonic()
+        return TurnPrediction(
+            token, probability, (completed_at - started) * 1000, completed_at
+        )

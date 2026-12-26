@@ -133,7 +133,7 @@ def test_worker_two_requests_use_one_session(endpoint, monkeypatch, fail):
         manager.vsynth.version()
         if fail:
             state.status = 503
-        yield SimpleNamespace(to_msgpack=lambda: b"audio")
+        yield SimpleNamespace(sequence=0, final=False, to_msgpack=lambda: b"audio")
 
     monkeypatch.setattr(module.VoiceCacheManager, "stream_voice", stream_voice)
     request = TextProcessorRequest(

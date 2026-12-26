@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Iterator
 from dataclasses import dataclass
+from time import perf_counter
 
 from fastapi import WebSocket
 from sincro_models import VoiceSynthesizerChunk
@@ -49,6 +50,13 @@ async def deliver_stream(
             context.operation = "send"
             async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
                 await ws.send_bytes(result.chunk.to_msgpack())
+                # 生成・キャッシュ読取りと送信待ちを含む先頭データの送出時間を保持する。
+                if (
+                    result.chunk.sequence == 0
+                    and not result.chunk.final
+                    and context.ttfa_ms is None
+                ):
+                    context.ttfa_ms = (perf_counter() - context.started) * 1000
     finally:
         context.cancelled.set()
         if pending is not None:

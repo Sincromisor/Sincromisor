@@ -32,6 +32,8 @@ SpeechExtractorは16kHzモノラル音声から発話区間を抽出し、Silero
 
 `turn_inference`は採用可否・完了確率・待ち行列を含む推論時間、`speech_endpoint`は確定理由・発話ID・入力サンプル位置を記録する。音声や認識本文は含めない。
 
+`speech_endpoint` の `silence_samples` は最終発話位置から確定までの無音サンプル数、`silence_ms` は16kHzで換算したミリ秒である。`turn_inference_ms` は待ち行列を含む推論所要時間、`alignment_wait_ms` は推論完了から160ms整列境界での確定までの経過時間（いずれもミリ秒）を表す。`model_complete` と `inference_failed` で推論を採用した場合に記録し、`silence_limit` では両項目を `null` とする。
+
 ## 準備と検証
 
 Python 3.14、ONNX Runtime、NumPyを用い、`uv.lock`で実際の採用版を固定する。MediaPipeは旧方式比較用の`endpoint-evaluation`グループだけに残す。モデルとライセンスは[資材一覧](../../../../sincromisor-server/assets/3rd_party/turn/README.md)、準備・評価は[サービスREADME](../../../../sincromisor-server/speech-extractor/README.md)を参照する。Dockerビルド時に固定モデルを取得・検証し、起動時には依存更新もモデル取得も行わない。

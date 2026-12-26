@@ -213,12 +213,14 @@ def test_delivery_bounds_read_ahead_and_recovers(outcome, monkeypatch):
         assert context.cancelled.is_set()
         assert closed == [True]
         assert reads == [1]
+        assert context.ttfa_ms is None
 
     asyncio.run(run())
 
 
 @pytest.mark.parametrize(
-    "outcome", ["complete", "cancel", "truncated", "http_error", "disconnect"]
+    "outcome",
+    ["complete", "cancel", "early_cancel", "truncated", "http_error", "disconnect"],
 )
 @pytest.mark.parametrize("detailed", [False, True])
 def test_production_worker_streams_before_http_eof(
@@ -310,6 +312,8 @@ def test_production_worker_streams_before_http_eof(
             first.set()
             if outcome == "disconnect":
                 raise ConnectionError("send disconnected")
+            if outcome == "early_cancel":
+                raise asyncio.CancelledError
             sent.append(chunk)
 
         task = asyncio.create_task(
@@ -321,7 +325,10 @@ def test_production_worker_streams_before_http_eof(
                 assert not http_done
                 assert not s3.put_object.called
                 assert not redis.set.called
-                assert outcome == "disconnect" or sent[0].sample_offset == 0
+                assert (
+                    outcome in {"disconnect", "early_cancel"}
+                    or sent[0].sample_offset == 0
+                )
                 if outcome == "cancel":
                     task.cancel()
                     await asyncio.sleep(0)
@@ -347,7 +354,9 @@ def test_production_worker_streams_before_http_eof(
                 redis.set.assert_called_once()
             else:
                 with pytest.raises(
-                    asyncio.CancelledError if outcome == "cancel" else Exception
+                    asyncio.CancelledError
+                    if outcome in {"cancel", "early_cancel"}
+                    else Exception
                 ):
                     await asyncio.wait_for(task, 3)
                 assert not any(c.final for c in sent)
@@ -384,11 +393,18 @@ def test_production_worker_streams_before_http_eof(
     assert processing[0]["outcome"] == "started"
     assert processing[-1]["cache"] == "generated"
     assert processing[-1]["duration_ms"] >= 0
+    delivery = next(r for r in rows if r.get("event") == "synthesis_delivery")
+    assert delivery["cache"] == "generated"
+    assert delivery["ttfa_ms"] == processing[-1]["ttfa_ms"]
+    if outcome in {"http_error", "disconnect", "early_cancel"}:
+        assert delivery["ttfa_ms"] is None
+    else:
+        assert delivery["ttfa_ms"] >= 0
     assert processing[-1]["outcome"] == (
         "success"
         if outcome == "complete"
         else "cancelled"
-        if outcome in {"cancel", "disconnect"}
+        if outcome in {"cancel", "disconnect", "early_cancel"}
         else "failed"
     )
     if not detailed:

@@ -19,7 +19,12 @@ if TYPE_CHECKING:
 def stream_log(
     manager: VoiceCacheManager, request: VoiceSynthesizerRequest, context: StreamContext
 ) -> Generator[None]:
-    """要求単位の開始・終了を記録する。区間や口形を通常ログへ混ぜない。"""
+    """要求単位の開始・終了を記録する。区間や口形を通常ログへ混ぜない。
+
+    配信側は送信完了後に次の区間を読み、終了時は読取りを回収してから
+    iteratorを閉じるため、終了ログで先頭区間の送信時間（ms）を参照できる。
+    未送信の場合は None を記録する。
+    """
     started = perf_counter()
     ids = context.ids
     manager.logger.info({"event": "synthesis_processing", **ids, "outcome": "started"})
@@ -48,6 +53,7 @@ def stream_log(
                 else "failed",
                 "duration_ms": (perf_counter() - started) * 1000,
                 "cache": context.cache_source,
+                "ttfa_ms": context.ttfa_ms,
                 "stage": "synthesis",
                 "peer": "japanese_analyzer"
                 if isinstance(error, AnalyzerError)
@@ -79,6 +85,7 @@ def stream_log(
             **ids,
             "outcome": "success",
             "cache": context.cache_source,
+            "ttfa_ms": context.ttfa_ms,
             "duration_ms": (perf_counter() - started) * 1000,
         }
     )

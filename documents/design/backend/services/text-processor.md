@@ -76,6 +76,8 @@ Poke・Mastraとも共通ワーカーが新規入力、送信済み応答断片�
 
 `agent_stream`はHTTP応答、SSEの正常終端、予期しないEOF、リモートエラー/中断、取消、時間切れを区別し、会話IDと処理時間を残す。WebSocket送信の失敗は処理段階 `send`と相手 `rtc`を付ける。URL、認証値、外部応答や例外の自由文は記録しない。失敗の伝播と会話内容の記録切替は維持する。
 
+`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。Mastra以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
+
 ## 参照
 
 - `documents/design/contracts/audio-pipeline-websocket.md`

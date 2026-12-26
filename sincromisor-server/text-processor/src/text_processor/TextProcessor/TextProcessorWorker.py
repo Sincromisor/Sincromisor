@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 """Goから届く要求を直列処理し、結果をWebSocketへ返す。接続が受信・応答処理の生存期間を所有する。"""
 
 import asyncio
@@ -25,6 +26,8 @@ class TextProcessorWorker:
         """接続ごとの話者情報と、処理時間の記録先を初期化する。"""
         self.logger: Logger = logging.getLogger("sincro." + self.__class__.__name__)
 
+        # 要求ごとの初回トークン時刻（単調時計の秒）。未到達は None。
+        self._first_token_at: float | None = None
         self.log_conversation = SincromisorLoggerConfig.conversation_enabled()
 
         self.message_type: str = "system"
@@ -97,8 +100,9 @@ class TextProcessorWorker:
     ) -> None:
         """応答の送信と終了記録を一つの取消可能な処理として所有する。"""
         start_t = perf_counter()
+        self._first_token_at = None
         response_t = -1.0
-        ids = {
+        ids: dict[str, object] = {
             "session_id": request.session_id,
             "speech_id": request.request_message.speech_id,
             "sequence_id": request.sequence_id,
@@ -122,24 +126,13 @@ class TextProcessorWorker:
                     with self.diagnostic.operation("send"):
                         await ws.send_bytes(response.to_msgpack())
                     stage = "generate"
+                    # 句集約後の初回送信完了を秒単位で記録する。TTFTとは起点を共有する。
                     if response_t < 0:
                         response_t = perf_counter()
                     # 送信に成功した確定だけを完了とする。途中失敗で本文を再出力しない。
                     if response.end_of_response:
                         outcome = "success"
-                    if self.log_conversation:
-                        self.logger.info(
-                            {
-                                "event": "conversation_final"
-                                if response.end_of_response
-                                else "conversation_fragment",
-                                **ids,
-                                "confirmed": response.end_of_response,
-                                "text": response.response_message.message
-                                if response.end_of_response
-                                else response.voice_text,
-                            }
-                        )
+                    self._log_response(response, ids)
         except asyncio.CancelledError:
             outcome = "cancelled"
             raise
@@ -158,8 +151,34 @@ class TextProcessorWorker:
                     "outcome": outcome,
                     "response_time": response_t - start_t if response_t >= 0 else None,
                     "query_time": perf_counter() - start_t,
+                    "ttft_ms": (self._first_token_at - start_t) * 1000
+                    if self._first_token_at is not None
+                    else None,
                 }
             )
+
+    def _log_response(
+        self, response: TextProcessorResult, ids: dict[str, object]
+    ) -> None:
+        """送信済みの応答本文は内容記録が有効な場合だけ記録する。"""
+        if self.log_conversation:
+            self.logger.info(
+                {
+                    "event": "conversation_final"
+                    if response.end_of_response
+                    else "conversation_fragment",
+                    **ids,
+                    "confirmed": response.end_of_response,
+                    "text": response.response_message.message
+                    if response.end_of_response
+                    else response.voice_text,
+                }
+            )
+
+    def _mark_first_token(self) -> None:
+        """句の集約前に初回の非空トークンの到達時刻を保持する。"""
+        if self._first_token_at is None:
+            self._first_token_at = perf_counter()
 
     async def __cancel_all(self, *tasks: asyncio.Task[object]) -> None:
         """全ての子処理を先に取消し、元の例外を隠さず後始末だけを完了する。"""

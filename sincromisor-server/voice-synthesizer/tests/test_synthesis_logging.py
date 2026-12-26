@@ -260,7 +260,8 @@ def test_synthesis_setting(monkeypatch, value):
         assert "private-input" not in str(error.value)
 
 
-def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog):
+@pytest.mark.parametrize("source", ["generated", "redis", "s3"])
+def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog, source):
     caplog.set_level(logging.INFO)
     from sincro_models import (
         ChatHistory,
@@ -273,9 +274,12 @@ def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog):
     )
 
     calls = []
-    voice = SimpleNamespace(speech_id=-1, to_msgpack=lambda: b"audio")
+    voice = SimpleNamespace(
+        speech_id=-1, sequence=0, final=False, to_msgpack=lambda: b"audio"
+    )
 
     def stream_voice(request, context):
+        context.cache_source = source
         calls.append({"vs_request": request, **context.ids})
         yield voice
 
@@ -336,3 +340,6 @@ def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog):
     events = [r.msg for r in caplog.records if isinstance(r.msg, dict)]
     assert [e["request_number"] for e in events] == [1, 1, 1, 2, 2, 2]
     assert len({e["connection_id"] for e in events}) == 1
+
+    deliveries = [e for e in events if e["event"] == "synthesis_delivery"]
+    assert all(e["cache"] == source and e["ttfa_ms"] >= 0 for e in deliveries)

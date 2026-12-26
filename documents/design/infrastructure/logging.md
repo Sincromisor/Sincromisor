@@ -192,6 +192,10 @@ Uvicornのアクセス記録は各プロセスで一度だけ分類する。Spee
 `session_id`、`speech_id`、`sequence_id`と`confirmed`で途中・確定を区別する。入力は新規要求だけを記録し、累積履歴を再出力しない。
 応答はWebSocket送信成功後に記録し、取消・生成／送信失敗は最終結果として扱わない。
 本文が無効でも`recognition_processing`、`conversation_processing`の処理時間・結果は残る。
+
+`speech_endpoint` の `silence_samples` は最終発話位置から確定までの無音サンプル数、`silence_ms` は16kHzで換算したミリ秒である。`turn_inference_ms` は待ち行列を含む推論所要時間、`alignment_wait_ms` は推論完了から160ms整列境界での確定までの経過時間（いずれもミリ秒）を表す。`model_complete` と `inference_failed` で推論を採用した場合に記録し、`silence_limit` では両項目を `null` とする。
+
+`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。Mastra以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
 PokeとMastraは同じ対話ワーカーを通る。NeMo補正の詳細追跡は機能用保存にのみ渡す。
 
 **破壊的変更**: Pythonの標準出力と`--log-file`は従来のテキストからJSONLへ変わる。
@@ -250,6 +254,8 @@ llamaのJSONLの`time`は経過時間なので、中央の発生時刻にはDock
 本文設定によらず`synthesis_processing`で開始と成功・失敗を記録し、結果へ取得元と`duration_ms`を付ける。`synthesis_operation`は`audio_query`、`synthesis`（WAVと時刻の整形を含む）、`encode`の結果と所要時間を残す。`voice_cache_operation`の所要時間は読取（復号を含む）または書込全体を表す。失敗は例外型と取得できるHTTP状態を使い、要求URL・理由句・例外本文を出さない。
 
 合成ワーカーの`synthesis_received`、`synthesis_generated`、`synthesis_delivery`は、接続IDと接続内の`request_number`、保持する会話・系列・発話IDで照合する。連番は他プロセスと共有せず、音声の通信形式へ追加しない。配送結果は`operation=process/send`と`outcome=success/failed/cancelled`を持つ。生成中に取り消された場合も同期処理を回収し、生成できた結果は生成完了として残すが送信しない。送信成功は`send_bytes`の完了を表し、RTCの受信やブラウザーの再生完了を保証しない。本文設定によらず記録する。
+
+逐次配信の `synthesis_delivery` と `synthesis_processing` の終了結果には、取得元 `cache`（`generated`、`redis`、`s3`）と、要求受理から先頭データ区間（`sequence=0`、`final=false`）のWebSocket送信完了までのミリ秒 `ttfa_ms` を記録する。先頭データ送信完了前の失敗・取消では `null`、送信完了後の失敗・取消では計測済みの値を保持する。本文ログ設定によらず記録する。
 
 Dockerサービス `sincro-voicevox` のクエリなしの `GET /version` は両設定で `event=health_probe`、`probe_target=VOICEVOX` として記録する。正常件数と期間、異常・復旧・状態不明の個別応答は[死活確認の集約](#死活確認の集約)と同じである。通常の合成要求や解析不能な行は詳細記録設定に従う。
 

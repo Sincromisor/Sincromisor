@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 """会話増分を接続内の要求番号へ結び、完成を待たずPCM区間を返す。"""
 
 import asyncio
@@ -101,35 +102,48 @@ class VoiceSynthesizerWorker:
             }
             diagnostic.logger.info({"event": "synthesis_received", **fields})
             context = StreamContext(request_number, Event(), fields)
-            try:
-                iterator = self.__vvox.stream_voice(request, context)
-                await deliver_stream(ws, iterator, context)
-                diagnostic.logger.info({"event": "synthesis_generated", **fields})
-            except (Exception, asyncio.CancelledError) as error:
-                outcome = (
-                    "cancelled"
-                    if isinstance(error, asyncio.CancelledError)
-                    else "failed"
-                )
-                diagnostic.logger.log(
-                    logging.INFO if outcome == "cancelled" else logging.WARNING,
-                    {
-                        "event": "synthesis_delivery",
-                        **fields,
-                        "operation": context.operation,
-                        "outcome": outcome,
-                        **failure_fields(error),
-                    },
-                )
-                # 逐次生成では読取りと送信が交互に進むため、失敗した境界を保持する。
-                with diagnostic.operation(context.operation):
-                    raise
-            # send_bytes完了だけを表す。RTCでの受信やブラウザー再生の完了ではない。
-            diagnostic.logger.info(
+            await self._deliver(ws, request, context, diagnostic)
+
+    async def _deliver(
+        self,
+        ws: WebSocket,
+        request: VoiceSynthesizerRequest,
+        context: StreamContext,
+        diagnostic: WebSocketDiagnostics,
+    ) -> None:
+        """要求の逐次配信を完了まで所有し、取得元と初回送信時間を終了結果に残す。"""
+        fields = context.ids
+        try:
+            iterator = self.__vvox.stream_voice(request, context)
+            await deliver_stream(ws, iterator, context)
+            diagnostic.logger.info({"event": "synthesis_generated", **fields})
+        except (Exception, asyncio.CancelledError) as error:
+            outcome = (
+                "cancelled" if isinstance(error, asyncio.CancelledError) else "failed"
+            )
+            diagnostic.logger.log(
+                logging.INFO if outcome == "cancelled" else logging.WARNING,
                 {
                     "event": "synthesis_delivery",
                     **fields,
-                    "operation": "send",
-                    "outcome": "success",
-                }
+                    "operation": context.operation,
+                    "cache": context.cache_source,
+                    "ttfa_ms": context.ttfa_ms,
+                    "outcome": outcome,
+                    **failure_fields(error),
+                },
             )
+            # 逐次生成では読取りと送信が交互に進むため、失敗した境界を保持する。
+            with diagnostic.operation(context.operation):
+                raise
+        # send_bytes完了だけを表す。RTCでの受信やブラウザー再生の完了ではない。
+        diagnostic.logger.info(
+            {
+                "event": "synthesis_delivery",
+                **fields,
+                "operation": "send",
+                "cache": context.cache_source,
+                "ttfa_ms": context.ttfa_ms,
+                "outcome": "success",
+            }
+        )

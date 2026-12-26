@@ -81,6 +81,8 @@ class MastraClient:
     async def chat(self, query: str, session_id: str) -> AsyncGenerator[str]:
         """HTTP/SSEの正常終端・取消・失敗を区別し、URL・要求・応答は記録しない。"""
         started = perf_counter()
+        # 初回の非空本文までの時間（ms）。未到達は None。
+        ttft_ms: float | None = None
         diagnostic: dict[str, object] = {
             "event": "agent_stream",
             "peer": "agent_server",
@@ -91,6 +93,8 @@ class MastraClient:
         try:
             async with aclosing(self._chat(query, session_id)) as stream:
                 async for text in stream:
+                    if text and ttft_ms is None:
+                        ttft_ms = (perf_counter() - started) * 1000
                     yield text
         except asyncio.CancelledError, GeneratorExit:
             diagnostic.update(outcome="cancelled", reason="cancelled")
@@ -104,6 +108,7 @@ class MastraClient:
                 diagnostic["reason"] = error.reason
             raise
         finally:
+            diagnostic["ttft_ms"] = ttft_ms
             diagnostic["duration_ms"] = (perf_counter() - started) * 1000
             logging.getLogger("sincro.MastraClient").info(diagnostic)
 

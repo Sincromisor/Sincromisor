@@ -1,8 +1,9 @@
 """完成WAVキャッシュと逐次PCMを同じ区間契約へ接続する。保存は正常EOF後に限る。"""
 
 from collections.abc import Generator, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from threading import Event
+from time import perf_counter
 from typing import TYPE_CHECKING
 
 from sincro_models import (
@@ -32,6 +33,10 @@ class StreamContext:
     query: VoiceVoxQuery | None = None
     speaking_time: float = 0.0
     analysis: AnalysisCache | None = None
+    # 要求受理時の単調時計（秒）と先頭データ送信完了までの時間（ms）。
+    # 先頭データが未送信の場合は ttfa_ms が None のまま残る。
+    started: float = field(default_factory=perf_counter)
+    ttfa_ms: float | None = None
 
 
 def _cached_pcm(
