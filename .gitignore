@@ -1,4 +1,5 @@
 .DS_Store
+*:Zone.Identifier
 *.log
 *.tar.gz
 *.tar.xz
@@ -23,10 +24,6 @@ work/private-artifacts/
 .agents/skills/*
 !.agents/skills/new-task/
 !.agents/skills/new-task/**
-!.agents/skills/review-task/
-!.agents/skills/review-task/**
-!.agents/skills/next-task/
-!.agents/skills/next-task/**
 !.agents/skills/run-task/
 !.agents/skills/run-task/**
 !.agents/skills/playwright-cli/
@@ -39,6 +36,7 @@ samples
 volumes/consul-data
 volumes/sincro-cache
 volumes/llama-models
+volumes/translator-models/
 volumes/mecari/
 volumes/proper-noun-dictionaries/
 # 廃止済みMinIOの保存データも誤って公開しない。
