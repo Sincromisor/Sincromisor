@@ -1,9 +1,8 @@
-/** CLI境界で公開順序・入力検証を確認し、実Composeとの差異も読み取りで検出する。 */
+/** CLI境界で公開順序と入力検証を確認する。 */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -214,76 +213,6 @@ test("固定タグを含む現行パッケージと他リポジトリの削除�
     inventory.result.stdout,
     /"name": "vector",[\s\S]*?"current": true/,
   );
-});
-
-test("コミット済み実Composeの全プロファイルから得た対象とplanが一致する", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "sincromisor-compose-test-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const source = join(dir, "source");
-  mkdirSync(source);
-  execFileSync("git", [
-    "archive",
-    "--format=tar",
-    `--output=${join(dir, "source.tar")}`,
-    "HEAD",
-  ]);
-  execFileSync("tar", ["-xf", join(dir, "source.tar"), "-C", source]);
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) =>
-        !key.startsWith("SINCRO_") &&
-        !key.startsWith("COMPOSE_") &&
-        key !== "DOCKER_DEFAULT_PLATFORM",
-    ),
-  );
-  // 実設定を表示せず、コミット済みサンプルからbuildとimageだけを比較する。
-  const config = JSON.parse(
-    execFileSync(
-      "docker",
-      [
-        "compose",
-        "--project-directory",
-        source,
-        "--env-file",
-        join(source, "examples/compose.env"),
-        "-f",
-        join(source, "compose.yml"),
-        "--profile",
-        "*",
-        "config",
-        "--format",
-        "json",
-      ],
-      { env, encoding: "utf8" },
-    ),
-  );
-  const expected = Object.entries(config.services)
-    .filter(([, service]) => service.build)
-    .map(
-      ([name, service]) =>
-        `${name}: ${service.image.includes(":") ? service.image : `${service.image}:latest`}`,
-    )
-    .sort();
-  const result = spawnSync(process.execPath, [script, "plan"], {
-    env: {
-      ...env,
-      SINCRO_REGISTRY_NAME: "invalid.example/private",
-      COMPOSE_PROFILES: "rtc",
-      NODE_TEST_CONTEXT: undefined,
-    },
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 0, result.stderr);
-  const actual = result.stdout.trim().split("\n").slice(2).sort();
-  assert.deepEqual(actual, expected);
-  for (const name of [
-    "agent-server",
-    "log-observer",
-    "vector",
-    "victoria-logs",
-  ])
-    assert(actual.some((line) => line.startsWith(`${name}: `)));
-  assert(!actual.some((line) => line.startsWith("llama-server:")));
 });
 
 test("--prune-local指定時は全件の匿名取得確認後だけローカル履歴タグを削除する", (t) => {

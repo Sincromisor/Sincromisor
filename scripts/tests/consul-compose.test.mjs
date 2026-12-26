@@ -52,11 +52,12 @@ function ports(services) {
 		.sort();
 }
 
-test("標準fullはWeb・RTCを公開し、ログ検索をループバックに限定する", () => {
+test("標準fullはWeb・RTCを公開し、ログ収集と検索をループバックに限定する", () => {
 	const full = config("full");
 	assert.deepEqual(ports(full), [
 		"sincro-frontend *:8086:80/tcp",
 		"sincro-rtc *:3479:3479/udp",
+		"vector 127.0.0.1:24224:24224/tcp",
 		"victoria-logs 127.0.0.1:9428:9428/tcp",
 	]);
 	for (const [name, prefix] of [
@@ -119,6 +120,7 @@ test("管理用ポートをループバックに限定し、分散rtcにはロ�
 			"sincro-rtc *:3479:3479/udp",
 			"sincro-rtc 127.0.0.1:8001:8001/tcp",
 			`sincro-rtc ${managementHost}:8001:8001/tcp`,
+			"vector 127.0.0.1:24224:24224/tcp",
 		].sort(),
 	);
 	assert.deepEqual(ports(config("full", ["management"])), [
@@ -126,6 +128,7 @@ test("管理用ポートをループバックに限定し、分散rtcにはロ�
 		"sincro-frontend *:8086:80/tcp",
 		"sincro-rtc *:3479:3479/udp",
 		"sincro-rtc 127.0.0.1:8001:8001/tcp",
+		"vector 127.0.0.1:24224:24224/tcp",
 		"victoria-logs 127.0.0.1:9428:9428/tcp",
 	]);
 });

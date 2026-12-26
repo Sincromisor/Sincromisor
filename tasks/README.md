@@ -179,6 +179,22 @@ Gitで追跡するすべてのファイル（タスク名・`meta.yaml`・索引
 - タスク管理のみの変更では `npm run tasks:check`、`npm run tasks:index:check`、スクリプト変更時は `npm run tasks:test` を実行する。
 - Compose の確認・起動は [Docker Compose管理ルール](../documents/rules/docker-compose.md) に従い、文書の確認だけのためにサービスを起動しない。
 
+### インフラ補助スクリプトとテスト
+
+`scripts/` はリポジトリの開発・検査・配布・運用管理を自動化する共通の入口とし、インフラ関連のテストは `scripts/tests/` に置く。利用者や開発者が個別の準備・素材生成に使うツールは `utils/` に置く。
+
+- `npm run infra:test` はDocker CLIもデーモンも不要な単体テストを実行する。
+- `npm run infra:test:compose` はDocker Compose CLIを使って構成を検査する。デーモンへの接続は不要。
+- `npm run infra:test:integration` は実コンテナを使う結合テストを順次実行する。Dockerデーモンへの接続、各テストが指定するイメージや補助ツールなどを準備する。実行前に [Docker Compose管理ルール](../documents/rules/docker-compose.md) を確認する。
+
+テストを追加するときは必要な実行環境を確認し、対応する [package.json](../package.json) の明示リストへ追加する。
+
+現役の個別ツールは以下の手順から利用する。
+
+- [再生サンプルの書き出し](../sincromisor-server/sincro-rtc/README.md)（`utils/export_playback_sample.py`）
+- [固有名詞辞書の権限調整](../documents/guides/proper-noun-dictionary.md)（`utils/setup/proper_noun_dictionary.sh`）
+- [WSL2開発環境の導入](../utils/setup-devenv/README.md)（`utils/setup-devenv/`）
+
 ### Biomeの警告の扱い
 
 Biomeの `warn` はコードを見直すための助言であり、警告があることだけを理由に必須確認の失敗や残リスクとは扱わない。変更箇所で新規・増加した警告は内容を確認し、理解や変更のしやすさを改善できる場合に整理する。数値を下げるだけの関数分割や、警告を消すためだけの抑制・閾値変更は行わない。具体的な不具合・契約違反・保守上の支障がなければ、警告の有無や件数をコミット本文・最終報告・タスク成果物へ毎回記載する必要はなく、警告だけを理由とする別タスク起票も不要とする（検査を失敗させるエラーや必須要件違反は従来どおり修正し、検査結果を偽って警告ゼロと報告しない）。

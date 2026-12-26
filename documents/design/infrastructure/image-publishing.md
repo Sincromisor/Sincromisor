@@ -123,10 +123,11 @@ node scripts/publish-images.mjs delete-retired retired-image
 ## 確認方法
 
 ```sh
-node --test scripts/tests/publish-images.test.mjs
+node --test scripts/tests/publish-images.test.mjs scripts/tests/publish-images-compose.test.mjs
 node scripts/publish-images.mjs plan
 ```
 
 外部コマンドの模擬実行でパス解決・逸脱拒否、固定タグを含む削除保護、失敗時の停止、送信前のソース・アーキテクチャ一致、公開順序を確認する。
+単体テストは `npm run infra:test`、Compose CLIが必要な構成検査は `npm run infra:test:compose` でも実行できる。
 実Composeのコミット済みサンプルを読み取り、全プロファイルのビルド対象と `plan`を照合する。Docker・GitHubへの書込みは模擬し、実設定は表示しない。
 実公開時はスクリプトのダイジェスト確認と匿名取得確認を使う。

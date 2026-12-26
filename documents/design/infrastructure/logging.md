@@ -167,6 +167,9 @@ Vectorはホストのjournal・Dockerソケット・ホストファイルシス�
 
 ### 収集の確認
 
+ログ監視のGo単体テストはリポジトリルートで `(cd Docker/logging/observer && go test ./...)` を実行する。監視ツールは独立したGoモジュールとしてDockerfileと同じソースからビルドする。
+ログ関連のCompose構成検査は `npm run infra:test:compose`、実コンテナを使う結合テストは `npm run infra:test:integration` に含まれる。各テストの前提条件は [確認コマンド](../../../tasks/README.md#確認コマンド) を参照する。
+
 `vector test`で`configs/vector.toml`と`configs/vector-tests.toml`を読み、Fluent入力のプロジェクト選別・`vector`偽装拒否・`vector_runtime`変換・識別子偽装防止・秘密属性除去を確認する。
 `node --test scripts/tests/log-collector.test.mjs`はテスト用ログだけの隔離Composeを使い、ホストjournalなしで受信先停止中の起動、短命初期化コンテナ、Vector自身ログ、中央・Vector停止復旧、旧`journal-gap.json`残存時の自動復旧を確認する。
 `node --test scripts/tests/log-diagnostics.test.mjs`はGoのテスト用WebSocketサーバーとPythonのテスト用HTTP合成・配送失敗サーバーから本番JSONLを生成し、同じFluent入力・Vector設定・VictoriaLogs検索へ通す。本文無効で切断原因、再接続、未受信・破棄件数、合成後の配送失敗を確認する。保存は専用tmpfsで、既存のサービス・ボリュームを変更しない。複数ホスト間の到達や実GPU推論はこの試験の対象外。
