@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 3 件）
+## 進行中タスク（open 2 件 / blocked 3 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
-| カテゴリ                                      | タスク                                                                                                                                                       | タイトル                                                                   | 依存状況                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)                 | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                                       | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)                 | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                                       | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [task-management](./task-management/index.md) | [task-261227043814-cover-github-and-playwright-skill-in-check-md](./task-management/task-261227043814-cover-github-and-playwright-skill-in-check-md/task.md) | check:mdの対象にCopilot指示書と手書きスキル文書を追加する                  | なし（着手可）                                            |
+| カテゴリ                      | タスク                                                                                                                 | タイトル                                                                   | 依存状況                                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md) | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md) | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
 
 ### blocked（停止中） — 3 件
 
@@ -51,6 +50,6 @@
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 10   | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
 | [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 72   | 78   |
-| [task-management](./task-management/index.md)                               | 1    | 0      | 48   | 49   |
+| [task-management](./task-management/index.md)                               | 0    | 0      | 49   | 49   |
 
 <!-- AUTOGEN:tasks END -->

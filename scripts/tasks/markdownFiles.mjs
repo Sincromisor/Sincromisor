@@ -59,9 +59,12 @@ export async function selectMarkdownFiles({ all = false } = {}) {
 	const files = new Set(
 		[
 			...markdownFiles("."),
+			...markdownFiles(".github", true),
 			".agents/CUSTOMIZATIONS.md",
 			".agents/skills/new-task/SKILL.md",
 			".agents/skills/run-task/SKILL.md",
+			// 外部スキル由来の参照資料を除き、保守対象の入口文書だけを検査する。
+			".agents/skills/playwright-cli/SKILL.md",
 			...markdownFiles(".claude/agents"),
 			...markdownFiles(".claude/commands"),
 		].filter(existsSync),

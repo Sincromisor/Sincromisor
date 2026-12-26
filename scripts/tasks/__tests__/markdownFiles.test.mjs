@@ -39,6 +39,12 @@ test("通常検査は進行中と変更済みのタスクを選び、全量検�
 		put(`${base}/index.md`, "# 索引\n");
 		put("tasks/README.md", "# 説明\n");
 		put("documents/README.md", "# 説明\n");
+		put(".github/copilot-instructions.md", "# 指示書\n");
+		put(".agents/skills/playwright-cli/SKILL.md", "# スキル\n");
+		put(
+			".agents/skills/playwright-cli/references/playwright-tests.md",
+			"#  参照資料\n",
+		);
 		put("documents/node_modules/excluded.md", "#  除外\n");
 		put("sincromisor-server/speech-translator/vendor/excluded.md", "#  除外\n");
 		// Git の NUL 区切り出力を再現し、実リポジトリのステージや履歴に触れずに検証する。
@@ -83,6 +89,15 @@ test("通常検査は進行中と変更済みのタスクを選び、全量検�
 			),
 		);
 		const all = select(true);
+		for (const files of [normal, all]) {
+			assert.ok(files.includes(".github/copilot-instructions.md"));
+			assert.ok(files.includes(".agents/skills/playwright-cli/SKILL.md"));
+			assert.ok(
+				!files.some((path) =>
+					path.startsWith(".agents/skills/playwright-cli/references/"),
+				),
+			);
+		}
 		assert.ok(all.includes(`${base}/task-clean/task.md`));
 		assert.ok(!all.some((path) => path.includes("excluded")));
 
