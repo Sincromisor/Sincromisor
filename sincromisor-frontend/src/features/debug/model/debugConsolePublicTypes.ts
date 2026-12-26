@@ -84,6 +84,7 @@ export const CHARACTER_GAZE_TRACKING_TUNING_PRESETS: Record<
     },
 };
 
+/** RTC診断の表示項目を識別するキー。 */
 export type DebugConsoleMetricKey =
     | "rtcRoundTripTime"
     | "rtcAvailableOutgoingBitrate"
@@ -96,7 +97,8 @@ export type DebugConsoleMetricKey =
     | "outboundPacketsSent"
     | "inboundPacketsLost"
     | "inboundPacketLossRate"
-    | "inboundJitter";
+    | "inboundJitter"
+    | "inboundJitterBufferDelay";
 
 export type DebugConsoleTrendKey =
     | "trendOutboundAudioBitrate"

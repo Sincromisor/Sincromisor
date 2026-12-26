@@ -8,6 +8,8 @@ export type RtcStatsRecord = RTCStats & {
     packetsLost?: number;
     packetsReceived?: number;
     jitter?: number;
+    jitterBufferDelay?: number;
+    jitterBufferEmittedCount?: number;
     transportId?: string;
     selectedCandidatePairId?: string;
     state?: string;
@@ -23,14 +25,24 @@ export type RtcStatsRecord = RTCStats & {
     port?: number | string;
 };
 
-type RawRtcStatsRecord = Omit<RtcStatsRecord, "port"> & {
+type RawRtcStatsRecord = Omit<
+    RtcStatsRecord,
+    "port" | "jitterBufferDelay" | "jitterBufferEmittedCount"
+> & {
     port?: number | string | null;
+    jitterBufferDelay?: number | null;
+    jitterBufferEmittedCount?: number | null;
 };
 
-/** ブラウザー境界のnullポートを、アプリ内の欠損表現へ揃える。 */
+/** ブラウザー境界のポートとジッターバッファ統計のnullを、アプリ内の欠損表現へ揃える。 */
 export function normalizeRtcStatsRecord(stats: RTCStats): RtcStatsRecord {
     const record: RawRtcStatsRecord = stats;
-    return { ...record, port: record.port ?? undefined };
+    return {
+        ...record,
+        port: record.port ?? undefined,
+        jitterBufferDelay: record.jitterBufferDelay ?? undefined,
+        jitterBufferEmittedCount: record.jitterBufferEmittedCount ?? undefined,
+    };
 }
 
 /**

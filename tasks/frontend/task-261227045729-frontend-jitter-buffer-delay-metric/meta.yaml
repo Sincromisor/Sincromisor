@@ -1,0 +1,13 @@
+id: task-261227045729-frontend-jitter-buffer-delay-metric
+title: フロントエンドのWebRTC診断にジッターバッファ平均遅延を追加する
+category: frontend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-27
+closed_at: 2026-12-27
+legacy_ids: []

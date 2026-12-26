@@ -62,6 +62,10 @@ function RtcMetricGrid({ snapshot }: { snapshot: DebugConsoleSnapshot }) {
                 { label: "Inbound Packets Lost", value: snapshot.rtc.metrics.inboundPacketsLost },
                 { label: "Inbound Packet Loss", value: snapshot.rtc.metrics.inboundPacketLossRate },
                 { label: "Inbound Jitter", value: snapshot.rtc.metrics.inboundJitter },
+                {
+                    label: "Inbound Jitter Buffer Delay",
+                    value: snapshot.rtc.metrics.inboundJitterBufferDelay,
+                },
             ]}
         />
     );

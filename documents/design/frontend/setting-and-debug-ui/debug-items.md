@@ -210,21 +210,22 @@ VAD方式・閾値・学習VADの調整は `echo` / `playback`だけで表示す
 
 `RTC`タブ。提供元は `snapshot.rtc`。値は通信側で整形され、未取得の統計は `-`になる。
 
-| 画面上の項目                                      | 内容                         |
-| ------------------------------------------------- | ---------------------------- |
-| `ICE Gathering`                                   | ICE候補収集状態              |
-| `ICE Connection`                                  | ICE接続状態                  |
-| `Signaling`                                       | シグナリング状態             |
-| `Round Trip Time`                                 | 往復時間                     |
-| `Available Out Bitrate`                           | 利用可能な送信ビットレート   |
-| `Selected Candidate`                              | 選択された候補ペア           |
-| `Transport Protocol`                              | 使用中の転送プロトコル       |
-| `Local Endpoint`、`Remote Endpoint`               | ローカル・リモートの候補情報 |
-| `Outbound Audio Bitrate`、`Inbound Audio Bitrate` | 音声の送信・受信ビットレート |
-| `Outbound Packets Sent`                           | 送信パケット数               |
-| `Inbound Packets Lost`                            | 受信側の欠落パケット数       |
-| `Inbound Packet Loss`                             | 受信パケット損失率           |
-| `Inbound Jitter`                                  | 受信ジッター                 |
+| 画面上の項目                                      | 内容                                                                                               |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `ICE Gathering`                                   | ICE候補収集状態                                                                                    |
+| `ICE Connection`                                  | ICE接続状態                                                                                        |
+| `Signaling`                                       | シグナリング状態                                                                                   |
+| `Round Trip Time`                                 | 往復時間                                                                                           |
+| `Available Out Bitrate`                           | 利用可能な送信ビットレート                                                                         |
+| `Selected Candidate`                              | 選択された候補ペア                                                                                 |
+| `Transport Protocol`                              | 使用中の転送プロトコル                                                                             |
+| `Local Endpoint`、`Remote Endpoint`               | ローカル・リモートの候補情報                                                                       |
+| `Outbound Audio Bitrate`、`Inbound Audio Bitrate` | 音声の送信・受信ビットレート                                                                       |
+| `Outbound Packets Sent`                           | 送信パケット数                                                                                     |
+| `Inbound Packets Lost`                            | 受信側の欠落パケット数                                                                             |
+| `Inbound Packet Loss`                             | 受信パケット損失率                                                                                 |
+| `Inbound Jitter`                                  | 受信ジッター                                                                                       |
+| `Inbound Jitter Buffer Delay`                     | 受信音声の区間平均ジッターバッファ遅延（ms）。未取得・初回・カウンター未増加またはリセット時は `-` |
 
 使用経路は音声RTP統計の`transportId`から`transport.selectedCandidatePairId`を辿って取得し、通常表示と障害時診断で同じ規則を使う。RTP統計がない場合だけ、一意に特定できる`transport`を使う。複数の音声経路、選択IDなし、参照先欠落は旧候補の`nominated`や非標準の`selected`で補わず、取得できない項目だけ`-`（診断では省略）とする。候補の総数・成功数は選択経路とは独立に集計する。
 

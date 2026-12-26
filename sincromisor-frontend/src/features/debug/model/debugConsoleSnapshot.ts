@@ -124,6 +124,7 @@ const DEFAULT_GAZE_TUNING: CharacterGazeTrackingTuningUiConfig = {
     ...CHARACTER_GAZE_TRACKING_TUNING_PRESETS.balanced,
 };
 
+/** RTC統計の初期表示値。 */
 export const DEFAULT_RTC_METRICS: Record<DebugConsoleMetricKey, string> = {
     rtcRoundTripTime: "-",
     rtcAvailableOutgoingBitrate: "-",
@@ -137,6 +138,7 @@ export const DEFAULT_RTC_METRICS: Record<DebugConsoleMetricKey, string> = {
     inboundPacketsLost: "-",
     inboundPacketLossRate: "-",
     inboundJitter: "-",
+    inboundJitterBufferDelay: "-",
 };
 
 export function createDefaultSnapshot(): DebugConsoleSnapshot {

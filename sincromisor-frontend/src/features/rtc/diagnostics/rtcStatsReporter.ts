@@ -1,5 +1,10 @@
 import type { DebugConsoleManager } from "../../debug/model/debugConsoleManager";
 import {
+    calcJitterBufferDelay,
+    formatJitterBufferDelayMs,
+    type RtcJitterBufferCounter,
+} from "./rtcJitterBufferDelay";
+import {
     normalizeRtcStatsRecord,
     type RtcStatsRecord,
     selectedAudioCandidatePair,
@@ -12,11 +17,15 @@ type RtcBitrateResult = {
     next: RtcByteCounter | undefined;
 };
 
-// RTCStatsReport をデバッグ UI の metric/trend 表示へ変換する。
-// RTCTalkClient 本体は接続制御に集中させ、統計の差分計算と表示文字列化をここへ閉じる。
+/**
+ * RTCStatsReportをデバッグUIの表示値と推移グラフへ変換する。
+ * 接続単位で前回値を保持し、区間統計の差分計算へ渡す。
+ */
 export class RtcStatsReporter {
     private previousOutboundAudio: RtcByteCounter | undefined;
     private previousInboundAudio: RtcByteCounter | undefined;
+    private previousInboundJitterBuffer: RtcJitterBufferCounter | undefined;
+    private collectionGeneration = 0;
     private currentRouteSignature?: string;
 
     constructor(
@@ -26,14 +35,20 @@ export class RtcStatsReporter {
         >,
     ) {}
 
+    /** 接続終了時に計測基準を破棄し、処理中の旧接続の統計も無効化する。 */
     reset(): void {
+        this.collectionGeneration += 1;
+        this.previousInboundJitterBuffer = undefined;
         this.previousOutboundAudio = undefined;
         this.previousInboundAudio = undefined;
         this.currentRouteSignature = undefined;
     }
 
-    async collectAndRender(peerConnection: RTCPeerConnection): Promise<void> {
+    /** 受信・送信統計を取得し、現在の接続の診断表示を更新する。 */
+    async collectAndRender(peerConnection: Pick<RTCPeerConnection, "getStats">): Promise<void> {
+        const generation = this.collectionGeneration;
         const report = await peerConnection.getStats();
+        if (generation !== this.collectionGeneration) return;
         const summary = collectRtcStatsSummary(report);
         const outboundResult = calcBitrate(
             summary.outboundAudio?.bytesSent,
@@ -72,6 +87,12 @@ export class RtcStatsReporter {
         this.logger.updateMetricValue("inboundAudioBitrate", formatBitrate(bitrate));
         this.logger.pushTrendPoint("trendInboundAudioBitrate", bitrate);
         this.renderInboundPacketLoss(inboundAudio);
+        const jitterBuffer = calcJitterBufferDelay(inboundAudio, this.previousInboundJitterBuffer);
+        this.previousInboundJitterBuffer = jitterBuffer.next;
+        this.logger.updateMetricValue(
+            "inboundJitterBufferDelay",
+            formatJitterBufferDelayMs(jitterBuffer.delayMs),
+        );
 
         if (inboundAudio?.jitter === undefined) {
             this.logger.updateMetricValue("inboundJitter", "-");
