@@ -1,7 +1,7 @@
 # run-task-agentsの独自変更
 
 本書は、`/Users/aki/projects/run-task-agents` に対するSincromisor固有の差分を記録する。
-作業手順キットを更新するときは、Codex用成果物の再生成前に各項目を確認する。
+作業手順キットを更新するときは、Codex用成果物の再生成前に各項目を確認する。生成手順と対応関係は [Codex CLI対応](../tasks/codex-cli.md) を参照する。
 
 ## タスクのメタデータ互換性
 

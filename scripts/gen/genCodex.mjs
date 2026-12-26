@@ -10,7 +10,7 @@
  *   .claude/commands/<name>.md    → .agents/skills/<name>/SKILL.md      （スラッシュコマンド相当）
  *   .claude/settings.json の hook → .codex/hooks.json                  （SubagentStop メトリクス）
  *
- * 対応関係（詳細は README「Codex 対応」を参照）:
+ * 対応関係（詳細は tasks/codex-cli.md を参照）:
  *   - Claude の agent `tools:` には粒度の対応物が Codex に無いため、`sandbox_mode`
  *     （read-only / workspace-write）+ 本文の禁止事項で境界を担保する。
  *   - Claude のモデル名 → Codex モデルは package.json `codexGen.modelMap` で対応づける

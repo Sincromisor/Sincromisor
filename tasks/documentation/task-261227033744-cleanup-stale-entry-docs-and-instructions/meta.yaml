@@ -1,0 +1,13 @@
+id: task-261227033744-cleanup-stale-entry-docs-and-instructions
+title: 陳腐化した入口文書と孤立メモを整理する
+category: documentation
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-27
+closed_at: 2026-12-27
+legacy_ids: []

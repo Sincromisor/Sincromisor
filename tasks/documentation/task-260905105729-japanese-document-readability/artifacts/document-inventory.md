@@ -14,7 +14,7 @@
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------- |
 | [AGENTS.md](../../../../AGENTS.md)：153                                                                      | 「compose environment」                                 | Composeの環境変数設定                                    |
 | [.github/copilot-instructions.md](../../../../.github/copilot-instructions.md)：10                           | 「React app shell」                                     | Reactによるアプリの共通枠組み                            |
-| [README_Codex.md](../../../../README_Codex.md)：35                                                           | 「source（command / agent）」                           | 生成元（コマンド定義・エージェント定義）                 |
+| [README_Codex.md](../../../codex-cli.md)（移設済み）：35                                                     | 「source（command / agent）」                           | 生成元（コマンド定義・エージェント定義）                 |
 | [.agents/CUSTOMIZATIONS.md](../../../../.agents/CUSTOMIZATIONS.md)：3                                        | 「This file records Sincromisor-specific differences」  | 上流との差分と、その理由・更新時の確認を日本語で説明する |
 | [documents/rules/code-structure.md](../../../../documents/rules/code-structure.md)：17                       | 「options object / request model / config model」       | 設定オブジェクト・要求モデル・設定モデル                 |
 | [documents/rules/coding-go.md](../../../../documents/rules/coding-go.md)：103                                | 「loop 内 resource は iteration」                       | ループ内のリソースは反復処理ごとに解放する               |
@@ -24,7 +24,7 @@
 | [documents/design/documentation-guide.md](../../../../documents/design/documentation-guide.md)：171          | 「compose / Consul / ストレージ」                       | Docker Compose・Consul・ストレージ                       |
 | [documents/design/templates/current-design.md](../../../../documents/design/templates/current-design.md)：28 | 「compose:」                                            | Docker Composeの設定                                     |
 | [documents/design/template.md](../../../../documents/design/template.md)：14                                 | 「Draft / Active / Deprecated」                         | 下書き・有効・廃止予定（文書内の呼称）                   |
-| [documents/tasks/README.md](../../../../documents/tasks/README.md)：6                                        | 「review / implementation / evaluation」                | レビュー・実装・評価                                     |
+| `documents/tasks/README.md`（廃止済み）：6                                                                   | 「review / implementation / evaluation」                | レビュー・実装・評価                                     |
 | [tasks/README.md](../../../README.md)：368                                                                   | 「差分を生まない build / type check」                   | 差分を生まないビルド・型検査                             |
 | [tasks/AUTHORING-CHECKLIST.md](../../../AUTHORING-CHECKLIST.md)：28                                          | 「bind address・公開 address・port mapping・interface」 | 待受アドレス・公開アドレス・ポート対応・インターフェース |
 
