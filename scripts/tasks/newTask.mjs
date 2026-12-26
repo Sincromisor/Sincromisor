@@ -12,6 +12,7 @@
  *   日本語タイトルなど英数字を含まない場合は --slug=<英数とハイフン> が必須。
  * - 既存の `tasks/<category>` に存在しないカテゴリを指定した場合は、表記ゆれによる重複カテゴリ増殖を防ぐため
  *   エラー終了する。意図的に新設するときだけ `--allow-new-category` を付ける。
+ * - 凍結カテゴリは既存参照のために維持し、新規起票では標準カテゴリを案内する。
  * - status=open / created_at=当日 で meta.yaml を作成する。
  */
 
@@ -27,6 +28,42 @@ import {
 } from "./lib.mjs";
 
 const CATEGORY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// 新規起票の標準カテゴリ。分類は tasks/README.md と同期する。
+const STANDARD_CATEGORIES = [
+    "backend",
+    "frontend",
+    "sincro-rtc",
+    "infrastructure",
+    "documentation",
+    "task-management",
+    "performance",
+    "bug",
+    "dependency-security",
+];
+
+// 旧カテゴリの参照を維持しつつ、新規起票を標準カテゴリに集約する。
+const FROZEN_CATEGORIES = new Map(
+    Object.entries({
+        "character-sincro-motion": "frontend",
+        "design-documents": "documentation",
+        docs: "documentation",
+        "failure-diagnostics": "bug",
+        "frontend-coding-standards": "frontend",
+        "frontend-directory-restructure": "frontend",
+        "frontend-maintenance": "frontend",
+        "frontend-tooling": "frontend",
+        "frontend-ui-guidance": "frontend",
+        "media-device-selection": "frontend",
+        "multimodal-asr": "backend",
+        "proper-noun-biasing": "backend",
+        "python-tooling": "backend",
+        "realtime-translate": "backend",
+        rtc: "sincro-rtc",
+        "rtc-maintenance": "sincro-rtc",
+        server: "backend",
+    }),
+);
 
 function fail(msg) {
     console.error(`エラー: ${msg}`);
@@ -83,15 +120,23 @@ async function main() {
         fail("タイトルは、固有名詞だけでなく内容を説明する日本語を含めてください。");
     }
 
+    // 明示的なカテゴリ新設オプションでも、凍結済みカテゴリへの起票は拒否する。
+    const recommended = FROZEN_CATEGORIES.get(category);
+    if (recommended) {
+        fail(`カテゴリ "${category}" は新規起票を凍結しています。推奨カテゴリ: ${recommended}`);
+    }
+
     const categoryDir = join(TASKS_ROOT, category);
     if (!existsSync(categoryDir) && !allowNewCategory) {
-        const existingCategories = (await listDirs(TASKS_ROOT)).sort();
+        const existingCategories = (await listDirs(TASKS_ROOT))
+            .filter((name) => !FROZEN_CATEGORIES.has(name))
+            .sort();
         const hint =
             existingCategories.length > 0
                 ? `\n既存のカテゴリ (${existingCategories.length} 件): ${existingCategories.join(", ")}`
                 : "\n既存のカテゴリはまだありません。";
         fail(
-            `カテゴリ "${category}" は ${TASKS_ROOT}/ 配下に存在しません。既存カテゴリを使うか、意図的な新設時は --allow-new-category を指定してください。${hint}`,
+            `カテゴリ "${category}" は ${TASKS_ROOT}/ 配下に存在しません。既存カテゴリを使うか、意図的な新設時は --allow-new-category を指定してください。${hint}\n標準カテゴリ: ${STANDARD_CATEGORIES.join(", ")}`,
         );
     }
 

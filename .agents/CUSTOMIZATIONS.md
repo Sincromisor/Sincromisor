@@ -106,3 +106,10 @@
 - 理由: 公開リポジトリの作業記録が、取得元のアクセス制限を超える情報共有にならないようにするため。
 - 開発用デプロイ環境の記録は、伏字化、役割名への置換、集計を行っても公開しない。ルートREADMEは利用検討者向けとし、文書整理の依頼を公開の許可とは解釈しない。起票前とステージ後に本文・参照先・メタデータ・コミット文面を点検する。
 - 更新時の確認: 起票・実装・独立確認・完了処理の各手順が `tasks/publication-boundary.md`（およびアンカー互換の `tasks/README.md#公開成果物と非公開検証原本`）を参照し、通常の直接コミット（`npm run tasks:check`）と専用ワークツリー経路（`npm run tasks:close`）の双方に同じ基準が適用されることを確認する。生成後は `npm run gen:codex:check` で同期を検証する。
+
+## Markdown検査と新規起票カテゴリ
+
+- 対象ファイル: `package.json`、`scripts/tasks/checkMarkdown.mjs`、`scripts/tasks/markdownFiles.mjs`、`scripts/tasks/newTask.mjs`
+- 上流との差分: 通常のMarkdown検査・整形は進行中タスク、変更されたタスク文書、索引とタスク外の従来対象に絞り、全量モードを別途提供する。旧17カテゴリへの新規起票を拒否し、標準カテゴリを案内する。
+- 理由: 完了済みタスクの参照を維持しながらMarkdown検査の所要時間と分類の重複を減らす。
+- 更新時の確認: `npm run tasks:test` と `npm run check:md` を実行し、対象選定と凍結カテゴリの拒否を確認する。

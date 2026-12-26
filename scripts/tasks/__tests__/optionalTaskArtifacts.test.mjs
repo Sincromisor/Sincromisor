@@ -71,3 +71,22 @@ test("最小構成で生成・検査でき、未登録カテゴリの誤作成�
         rmSync(root, { recursive: true, force: true });
     }
 });
+
+test("凍結カテゴリは新設許可付きでも拒否し、推奨カテゴリを案内する", () => {
+    const root = mkdtempSync(join(tmpdir(), "sincromisor-frozen-category-"));
+    const env = { ...process.env, TASKS_ROOT: root };
+    try {
+        mkdirSync(join(root, "frontend-tooling"));
+        const script = new URL("../newTask.mjs", import.meta.url).pathname;
+        for (const flags of [[], ["--allow-new-category"]]) {
+            const result = spawnSync(process.execPath, [
+                script, "frontend-tooling", "凍結カテゴリの確認", "--slug=frozen", ...flags,
+            ], { env, encoding: "utf8" });
+            assert.equal(result.status, 1, result.stderr);
+            assert.match(result.stderr, /推奨カテゴリ: frontend/);
+            assert.deepEqual(readdirSync(join(root, "frontend-tooling")), []);
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
