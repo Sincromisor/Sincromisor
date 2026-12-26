@@ -152,6 +152,7 @@ func newSession(params sessionBuildParams) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	output.SetSessionID(params.id)
 	session.output = output
 	session.closers = sessionResourceClosers{
 		peer:       pc.Close,

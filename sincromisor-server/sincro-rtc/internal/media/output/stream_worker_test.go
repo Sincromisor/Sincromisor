@@ -39,7 +39,7 @@ func TestRecordedWorkerShortAudio(t *testing.T) {
 		samples += len(chunk.PCM) / 2
 		final = chunk.Final
 		if !final {
-			frame, _, _ := p.nextFrame()
+			frame, _, _, _, _ := p.nextFrame()
 			if !allZero(frame) {
 				t.Fatal("short audio started without final")
 			}

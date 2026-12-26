@@ -24,7 +24,7 @@ func (p *Processor) writeFrame() error {
 	if pendingDrops > math.MaxUint16 {
 		return fmt.Errorf("outbound dropped slot count %d exceeds Pion packetizer limit", pendingDrops)
 	}
-	frame, telop, speechID := p.nextFrame()
+	frame, telop, speechID, firstAudio, hasFirstAudio := p.nextFrame()
 	packet, err := p.encoder.Encode(frame)
 	if err != nil {
 		p.observer.CodecError("encode_out")
@@ -45,6 +45,9 @@ func (p *Processor) writeFrame() error {
 	}); err != nil {
 		return &medialog.OperationError{Operation: "write_rtp", Err: fmt.Errorf("write outbound audio: %w", err), SpeechID: speechID}
 	}
+	if hasFirstAudio {
+		p.logFirstAudio(firstAudio, p.clock.Now())
+	}
 	p.observer.AudioFrame("out", "sent")
 	// Pionがdrop metadataを受理した成功点だけでpending countを消費する。
 	// track error時はRunが終了するため、不完全なclock stateで次packetを送らない。
@@ -63,8 +66,9 @@ func (p *Processor) writeFrame() error {
 // frame内で始まるmoraは次frameまで切り替えず、frame開始sampleを含むactive moraだけを返す。
 // 最終audio frameはsilence paddingするが、itemのsample accountingは実PCM分だけを消費する。
 // 発話IDは最終frameでキューから除去しても診断へ渡し、無音と診断PCMではnilを返す。
+// 初回音声の計測値は値で返し、送信成功後にロック外で記録する。
 // 返すPCMは次の呼出しまで有効な借用であり、呼出元はsendMuで符号化まで直列化する。
-func (p *Processor) nextFrame() ([]int16, *TelopPayload, *int64) {
+func (p *Processor) nextFrame() ([]int16, *TelopPayload, *int64, firstAudioTiming, bool) {
 	p.mu.Lock()
 	frame := p.frame[:]
 	// 無音・不足待ち・末尾の端数へ前の音声を混ぜないよう、再利用前に全枠を消す。
@@ -75,17 +79,18 @@ func (p *Processor) nextFrame() ([]int16, *TelopPayload, *int64) {
 		copy(p.echoPCM, p.echoPCM[consumed:])
 		p.echoPCM = p.echoPCM[:len(p.echoPCM)-consumed]
 		p.mu.Unlock()
-		return frame, nil, nil
+		return frame, nil, nil, firstAudioTiming{}, false
 	}
 	if len(p.queue) == 0 {
 		p.mu.Unlock()
-		return frame, nil, nil
+		return frame, nil, nil, firstAudioTiming{}, false
 	}
 	item := p.queue[0]
 	if item.stream != nil && !streamReady(item) {
 		p.mu.Unlock()
-		return frame, nil, nil
+		return frame, nil, nil, firstAudioTiming{}, false
 	}
+	firstAudio, hasFirstAudio := p.takeFirstAudio(item)
 	start := item.offset
 	position := start
 	if item.stream != nil {
@@ -116,12 +121,13 @@ func (p *Processor) nextFrame() ([]int16, *TelopPayload, *int64) {
 	}
 	if item.offset == len(item.speech.PCM) && (item.stream == nil || item.stream.complete) {
 		p.queue = p.queue[1:]
+		p.markQueueHead()
 		p.mu.Unlock()
 		p.observer.QueueDepthDelta("speech", -1)
-		return frame, payload, &item.speech.SpeechID
+		return frame, payload, &item.speech.SpeechID, firstAudio, hasFirstAudio
 	}
 	p.mu.Unlock()
-	return frame, payload, &item.speech.SpeechID
+	return frame, payload, &item.speech.SpeechID, firstAudio, hasFirstAudio
 }
 
 func stringValue(value *string) string {

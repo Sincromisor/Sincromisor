@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"time"
 
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/media/synthdecode"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
@@ -21,6 +22,13 @@ type streamSpeech struct {
 	complete bool
 	ready    bool
 	dropped  bool
+	// 初回受理からの各段階を同じ時計で計測する。未到達の時刻はゼロ値とする。
+	requestID      int64
+	generation     uint64
+	receivedAt     time.Time
+	readyAt        time.Time
+	headAt         time.Time
+	firstFrameSent bool
 }
 
 // EnqueueChunk は要求ごとに受信PCMを追記し、同じ再生項目の時刻とモーラ位置を維持する。
@@ -56,15 +64,7 @@ func (p *Processor) EnqueueChunk(value protocol.SynthesizerChunk) error {
 			return err
 		}
 		p.streamLastSamples = item.stream.base + uint64(value.SampleOffset)
-		if item.offset == len(item.speech.PCM) && !item.stream.dropped {
-			for index, queued := range p.queue {
-				if queued == item {
-					p.queue = append(p.queue[:index], p.queue[index+1:]...)
-					p.observer.QueueDepthDelta("speech", -1)
-					break
-				}
-			}
-		}
+		p.removeFinishedStream(item)
 	} else if !item.stream.dropped {
 		if p.queuedSamples+len(value.PCM)/2 > SpeechQueueSampleCapacity {
 			return ErrSpeechQueueFull
@@ -79,8 +79,32 @@ func (p *Processor) EnqueueChunk(value protocol.SynthesizerChunk) error {
 		item.speech.PCM, item.offset = pcm, 0
 		p.queuedSamples += len(value.PCM) / 2
 	}
+	// 再生時計の起床を待たず、受信側で初めて条件を満たした時刻を固定する。
+	if !item.stream.dropped && item.stream.readyAt.IsZero() &&
+		(len(item.speech.PCM)-item.offset >= StreamBufferSamples || item.stream.complete) {
+		item.stream.readyAt = p.clock.Now()
+	}
 	p.streamSequence = sequence
 	return nil
+}
+
+// removeFinishedStream は終端を受理した要求のPCMが残っていなければキューから除く。
+// 中止済みの要求は既に除去されている。呼び出し元はmuを保持する。
+func (p *Processor) removeFinishedStream(item *queuedSpeech) {
+	if item.offset != len(item.speech.PCM) || item.stream.dropped {
+		return
+	}
+	for index, queued := range p.queue {
+		if queued != item {
+			continue
+		}
+		p.queue = append(p.queue[:index], p.queue[index+1:]...)
+		if index == 0 {
+			p.markQueueHead()
+		}
+		p.observer.QueueDepthDelta("speech", -1)
+		return
+	}
 }
 
 // beginStream は先頭メタデータを一度だけ再生項目へ固定し、本文増分間の発話時刻を連結する。
@@ -104,9 +128,12 @@ func (p *Processor) beginStream(value protocol.SynthesizerChunk) error {
 	item := &queuedSpeech{
 		message: value.Message, lastMoraSent: -1,
 		speech: synthdecode.DecodedSpeech{SpeechID: value.SpeechID, Mora: mora},
-		stream: &streamSpeech{base: base},
+		stream: &streamSpeech{base: base, requestID: value.RequestID, generation: p.generation, receivedAt: p.clock.Now()},
 	}
 	p.queue = append(p.queue, item)
+	if len(p.queue) == 1 {
+		item.stream.headAt = item.stream.receivedAt
+	}
 	p.incoming = item
 	p.streamLastSpeech = value.SpeechID
 	p.observer.QueueDepthDelta("speech", 1)

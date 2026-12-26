@@ -206,6 +206,17 @@ PokeとMastraは同じ対話ワーカーを通る。NeMo補正の詳細追跡は
 
 ## RTC・AgentServer・LLM
 
+逐次合成要求の初回有効音声フレームをトラックへ正常に書き出した直後に、`event=outbound_first_audio_sent`（info）を要求ごとに1回記録する。
+`session_id`、`speech_id`、`request_id`、`generation`で要求を識別する。
+経過時間は先頭データ区間（`sequence=0`）の受理を基準に単調時計で計測し、ミリ秒で記録する。
+
+- `buffer_ready_ms` は300msのPCM蓄積または短音声の正常終端までの時間。
+- `queue_wait_ms` は先行発話の完了・除去によりキュー先頭になるまでの時間。受理時に先頭なら0となる。
+- `first_rtp_ms` は最初の有効音声20msフレームのトラックへの書き込み成功までの時間。
+
+バッファ待ちとキュー待ちは重複し得る。無音、エコー、完成音声再生、再生前の破棄、空PCMの終端、符号化・テロップ投入・書き込み失敗では出力しない。
+本文、音声、モーラ内容は記録しない。
+
 RTCの接続試行の失敗は `event=pipeline_connect_failed`（warn）、最終結果は `event=pipeline_connect_result`（failedはerror、success / cancelledはinfo）、稼働中の中断は `event=pipeline_interrupted`（warn）で検索する。以前のログを含めるときは中央の `_msg` を同じ名前で検索する。試行・最終結果には同名の `stage` も残る。
 
 RTCは標準`slog.JSONHandler`を使い、時刻・レベル・本文キーを出力元で共通名へ揃える。

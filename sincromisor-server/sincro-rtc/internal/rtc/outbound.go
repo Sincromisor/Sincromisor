@@ -230,6 +230,8 @@ func (s *Session) applyGeneration(generation uint64, action func() error) (bool,
 	}
 	if generation > s.outboundGeneration {
 		s.output.Purge()
+		// 新世代の要求を受理する前に、出力側の計測用世代も更新する。
+		s.output.SetGeneration(generation)
 		s.dispatcher.Purge()
 		s.outboundGeneration = generation
 	}

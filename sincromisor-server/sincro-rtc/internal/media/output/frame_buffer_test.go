@@ -10,7 +10,7 @@ func BenchmarkNextFrameSilence(b *testing.B) {
 	processor := &Processor{}
 	b.ReportAllocs()
 	for b.Loop() {
-		frame, _, _ := processor.nextFrame()
+		frame, _, _, _, _ := processor.nextFrame()
 		if len(frame) != frameSamples {
 			b.Fatal("unexpected frame size")
 		}
@@ -26,11 +26,11 @@ func TestNextFrameClearsPreviousAudio(t *testing.T) {
 	if err := processor.Enqueue("fixture", synthdecode.DecodedSpeech{SpeechID: 1, PCM: pcm}); err != nil {
 		t.Fatal(err)
 	}
-	first, _, _ := processor.nextFrame()
+	first, _, _, _, _ := processor.nextFrame()
 	if first[frameSamples-1] != 123 {
 		t.Fatal("full frame lost audio")
 	}
-	tail, _, _ := processor.nextFrame()
+	tail, _, _, _, _ := processor.nextFrame()
 	if tail[0] != 123 {
 		t.Fatal("tail sample lost audio")
 	}
@@ -39,7 +39,7 @@ func TestNextFrameClearsPreviousAudio(t *testing.T) {
 			t.Fatal("tail contains previous audio")
 		}
 	}
-	silence, _, _ := processor.nextFrame()
+	silence, _, _, _, _ := processor.nextFrame()
 	for _, value := range silence {
 		if value != 0 {
 			t.Fatal("silence contains previous audio")

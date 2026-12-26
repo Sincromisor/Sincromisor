@@ -64,6 +64,8 @@ type Processor struct {
 	queue         []*queuedSpeech
 	queuedSamples int
 	// 以下の逐次受信状態もmuで守る。incomingは再生終了・中止後もterminal検証まで参照を保つ。
+	sessionID         string
+	generation        uint64
 	streamSequence    protocol.ChunkSequence
 	incoming          *queuedSpeech
 	streamLastSpeech  int64

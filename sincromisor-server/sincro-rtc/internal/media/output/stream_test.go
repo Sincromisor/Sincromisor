@@ -21,7 +21,7 @@ func TestStreamBuffersAndResumesWithoutLosingPartialFrameOrMora(t *testing.T) {
 	chunk := streamChunk(1, 7, 0, 0, samples[:4801])
 	chunk.MoraQueue = []protocol.SynthesizerMora{{Vowel: &vowel, Text: &text, Length: .6}}
 	enqueueChunk(t, p, chunk)
-	frame, telop, _ := p.nextFrame()
+	frame, telop, _, _, _ := p.nextFrame()
 	if !allZero(frame) || telop != nil {
 		t.Fatal("played before initial buffer")
 	}
@@ -29,32 +29,32 @@ func TestStreamBuffersAndResumesWithoutLosingPartialFrameOrMora(t *testing.T) {
 	enqueueChunk(t, p, streamChunk(1, 7, 2, 9602, samples[9602:14403]))
 	var actual []int16
 	for index := range 15 {
-		frame, telop, _ = p.nextFrame()
+		frame, telop, _, _, _ = p.nextFrame()
 		actual = append(actual, frame...)
 		if telop == nil || telop.NewText != (index == 0) || telop.Timestamp != float64(index*960)/SampleRate {
 			t.Fatalf("mora reset at frame %d: %+v", index, telop)
 		}
 	}
 	for range 3 {
-		frame, telop, _ = p.nextFrame()
+		frame, telop, _, _, _ = p.nextFrame()
 		if !allZero(frame) || telop != nil {
 			t.Fatal("underflow did not pause PCM and mora")
 		}
 	}
 	enqueueChunk(t, p, streamChunk(1, 7, 3, 14403, samples[14403:24003]))
-	frame, _, _ = p.nextFrame()
+	frame, _, _, _, _ = p.nextFrame()
 	if !allZero(frame) {
 		t.Fatal("resumed before buffer replenished")
 	}
 	enqueueChunk(t, p, streamChunk(1, 7, 4, 24003, samples[24003:]))
-	frame, telop, _ = p.nextFrame()
+	frame, telop, _, _, _ = p.nextFrame()
 	actual = append(actual, frame...)
 	if telop == nil || telop.NewText || telop.Timestamp != .3 {
 		t.Fatalf("resumed mora = %+v", telop)
 	}
 	enqueueChunk(t, p, streamEnd(1, 7, 5, len(samples)))
 	for p.Stats().QueuedSpeeches > 0 {
-		frame, _, _ = p.nextFrame()
+		frame, _, _, _, _ = p.nextFrame()
 		actual = append(actual, frame...)
 	}
 	if !reflect.DeepEqual(actual[:len(samples)], samples) || !allZero(actual[len(samples):]) {
@@ -73,7 +73,7 @@ func TestStreamShortFinalAndSameSpeechTextIncrementKeepSampleClock(t *testing.T)
 		value.MoraQueue = []protocol.SynthesizerMora{{Vowel: &vowel, Length: float64(count) / SampleRate}}
 		enqueueChunk(t, p, value)
 		enqueueChunk(t, p, streamEnd(int64(requestID+1), 7, 1, count))
-		_, telop, _ := p.nextFrame()
+		_, telop, _, _, _ := p.nextFrame()
 		expected := 0.0
 		if requestID == 1 {
 			expected = 1001.0 / SampleRate

@@ -25,7 +25,7 @@ func TestStreamBackpressurePreservesChunkUntilPlaybackMakesRoom(t *testing.T) {
 	if got := p.Stats(); got != before {
 		t.Fatalf("waiting changed queue: before=%+v after=%+v", before, got)
 	}
-	frame, _, _ := p.nextFrame()
+	frame, _, _, _, _ := p.nextFrame()
 	actual := append([]int16(nil), frame...)
 	enqueueChunk(t, p, chunk)
 	if got := p.Stats().QueuedSamples; got >= StreamBufferSamples+SampleRate/2 {
@@ -34,7 +34,7 @@ func TestStreamBackpressurePreservesChunkUntilPlaybackMakesRoom(t *testing.T) {
 	// 終端は未再生量にかかわらず受理し、短い音声も完成状態へ進める。
 	enqueueChunk(t, p, streamEnd(1, 7, 2, len(first)+len(second)))
 	for p.Stats().QueuedSpeeches > 0 {
-		frame, _, _ = p.nextFrame()
+		frame, _, _, _, _ = p.nextFrame()
 		actual = append(actual, frame...)
 	}
 	if want := append(first, second...); !reflect.DeepEqual(actual, want) {

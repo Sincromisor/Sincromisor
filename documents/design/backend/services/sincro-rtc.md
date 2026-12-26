@@ -89,6 +89,17 @@
 
 ## 運用ログ
 
+逐次合成要求の初回有効音声フレームをトラックへ正常に書き出した直後に、`event=outbound_first_audio_sent`（info）を要求ごとに1回記録する。
+`session_id`、`speech_id`、`request_id`、`generation`で要求を識別する。
+経過時間は先頭データ区間（`sequence=0`）の受理を基準に単調時計で計測し、ミリ秒で記録する。
+
+- `buffer_ready_ms` は300msのPCM蓄積または短音声の正常終端までの時間。
+- `queue_wait_ms` は先行発話の完了・除去によりキュー先頭になるまでの時間。受理時に先頭なら0となる。
+- `first_rtp_ms` は最初の有効音声20msフレームのトラックへの書き込み成功までの時間。
+
+バッファ待ちとキュー待ちは重複し得る。無音、エコー、完成音声再生、再生前の破棄、空PCMの終端、符号化・テロップ投入・書き込み失敗では出力しない。
+本文、音声、モーラ内容は記録しない。
+
 音声入出力の失敗は`operation`で`read_rtp`、`decode_opus`、`submit_pcm`、`encode_opus`、`write_rtp`、`read_rtcp`を区別し、`session_id`、安全な`exception_type`と固定分類の`reason`を記録する。出力枠が発話を保持するときだけ`speech_id`を付け、無音・入力枠へ推測のIDを付けない。合成音声の復号失敗は受信済みの`generation`も記録する。エラー原文や音声・SDP・候補アドレスは記録しない。入力EOF・取消と既存のセッション終了理由は変更しない。
 
 標準slogのJSONLで起動・セッション・終了を記録する。既存のsession_id・stage・reasonは構造付き項目のまま維持する。起動失敗は生の引数や設定値を出さず、共通形式で標準エラーへ残す。

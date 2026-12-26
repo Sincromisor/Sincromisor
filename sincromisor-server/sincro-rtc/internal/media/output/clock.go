@@ -86,6 +86,7 @@ func (p *Processor) skipSamplePositions(frames uint64) {
 	p.mu.Unlock()
 }
 
+// abortCurrentSpeech は遅延した先頭発話を破棄し、次の発話の先頭到達時刻を確定する。
 func (p *Processor) abortCurrentSpeech(lag time.Duration) {
 	p.mu.Lock()
 	// 折り返し診断も遅延前のPCMを再生せず、次に届く入力から再開する。
@@ -106,6 +107,7 @@ func (p *Processor) abortCurrentSpeech(lag time.Duration) {
 		item.offset = 0
 	}
 	p.queue = p.queue[1:]
+	p.markQueueHead()
 	p.mu.Unlock()
 	p.observer.QueueDepthDelta("speech", -1)
 	p.observer.PacingAbort("lag")

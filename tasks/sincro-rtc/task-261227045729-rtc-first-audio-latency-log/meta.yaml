@@ -1,0 +1,13 @@
+id: task-261227045729-rtc-first-audio-latency-log
+title: sincro-rtcに初回合成チャンク受理から初回RTP送出までの遅延ログを追加する
+category: sincro-rtc
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-27
+closed_at: 2026-12-27
+legacy_ids: []

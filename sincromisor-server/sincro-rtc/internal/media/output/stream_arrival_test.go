@@ -73,7 +73,7 @@ func TestRecordedEngineArrivals(t *testing.T) {
 			ended = true
 		}
 		before := p.Stats().QueuedSamples
-		frame, _, _ := p.nextFrame()
+		frame, _, _, _, _ := p.nextFrame()
 		consumed := before - p.Stats().QueuedSamples
 		if consumed > 0 {
 			started = true
@@ -116,13 +116,13 @@ func TestStreamStartAtExactBufferBoundary(t *testing.T) {
 			samples[i] = 1000
 		}
 		enqueueChunk(t, p, streamChunk(1, 7, 0, 0, samples))
-		frame, _, _ := p.nextFrame()
+		frame, _, _, _, _ := p.nextFrame()
 		if allZero(frame) != (count < StreamBufferSamples) {
 			t.Fatalf("start count=%d", count)
 		}
 		if count < StreamBufferSamples {
 			enqueueChunk(t, p, streamEnd(1, 7, 1, count))
-			frame, _, _ = p.nextFrame()
+			frame, _, _, _, _ = p.nextFrame()
 			if allZero(frame) {
 				t.Fatal("short final did not start")
 			}
