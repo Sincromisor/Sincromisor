@@ -39,7 +39,6 @@ USER ${SINCRO_USER_ID}
 COPY --from=ghcr.io/astral-sh/uv:0.13.15 --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     /uv /uvx ${SINCRO_USER_DIR}/.local/bin/
 
-USER ${SINCRO_USER_ID}
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./pyproject.toml \
     ./uv.lock \

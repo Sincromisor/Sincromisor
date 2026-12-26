@@ -1,6 +1,6 @@
-/** イメージ棚卸しCLIの分類ロジック・削除対象選定・引数検証を確認する。 */
+/** イメージ棚卸しCLI、Dockerfileの構造、インフラテストの登録を確認する。 */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 import {
@@ -297,7 +297,29 @@ Last used:    1 day ago
 	);
 });
 
-test("Python 5サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {
+test("インフラテストの全ファイルが実行入口に一度ずつ登録されている", () => {
+	const { scripts } = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
+	const actualFiles = readdirSync(resolve("scripts/tests"), {
+		withFileTypes: true,
+	})
+		.filter((entry) => entry.isFile() && entry.name.endsWith(".test.mjs"))
+		.map((entry) => `scripts/tests/${entry.name}`);
+
+	// 各入口は node --test に明示的なファイル一覧を渡す。
+	// 重複数も比較するため、登録一覧は集合に変換せずに照合する。
+	const registeredFiles = [
+		"infra:test",
+		"infra:test:compose",
+		"infra:test:integration",
+	].flatMap((name) => {
+		const args = scripts[name].trim().split(/\s+/);
+		assert.deepEqual(args.slice(0, 2), ["node", "--test"], name);
+		return args.slice(2).filter((arg) => !arg.startsWith("--"));
+	});
+	assert.deepEqual(registeredFiles.sort(), actualFiles.sort());
+});
+
+test("Python 7サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {
 	const nemo = readFileSync(
 		resolve("Docker/speech-recognizer-nemo/Dockerfile"),
 		"utf8",
@@ -315,6 +337,7 @@ test("Python 5サービスのDockerfileがuv専用キャッシュマウントと
 	);
 
 	for (const service of [
+		"japanese-analyzer",
 		"speech-recognizer-cpu",
 		"speech-extractor",
 		"text-processor",
@@ -335,6 +358,21 @@ test("Python 5サービスのDockerfileがuv専用キャッシュマウントと
 			`${service}: 広域な ~/.cache マウントを残さない`,
 		);
 	}
+
+	const translator = readFileSync(
+		resolve("Docker/speech-translator/Dockerfile"),
+		"utf8",
+	);
+	assert.match(translator, /COPY --link --from=builder --chown=1001:1001/);
+	assert.match(translator, /ENV UV_LINK_MODE=copy/);
+	assert.match(
+		translator,
+		/--mount=type=cache,id=sincro-uv-translator,target=\$\{SINCRO_USER_DIR\}\/\.cache\/uv,uid=1001,gid=1001/,
+	);
+	assert(
+		!translator.includes("target=${SINCRO_USER_DIR}/.cache,"),
+		"speech-translator: 広域な ~/.cache マウントを残さない",
+	);
 });
 
 test("Python 7サービスがワークスペースのメタデータを外部依存導入前にまとめて配置する", () => {
