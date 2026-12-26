@@ -132,7 +132,7 @@ func runPlaywright(
 	t.Helper()
 	playwright := testprocess.New(testprocess.Command{
 		Path: environment.Node.Path,
-		Args: []string{filepath.Join(environment.RepositoryRoot, "node_modules", "@playwright", "test", "cli.js"), "test", "--config", filepath.Join(environment.RepositoryRoot, "playwright.rtc-integration.config.ts")},
+		Args: []string{filepath.Join(environment.RepositoryRoot, "node_modules", "@playwright", "test", "cli.js"), "test", "--config", filepath.Join(environment.RepositoryRoot, "configs", "playwright", "rtc-integration.config.ts")},
 		Env: append(os.Environ(),
 			"SINCRO_RTC_INTEGRATION_BASE_URL="+baseURL,
 			"SINCRO_RTC_INTEGRATION_AUDIO_FIXTURE="+environment.AudioFixture,

@@ -47,7 +47,7 @@ JavaScriptのOBS検知・機器取得・通信処理は変更しない。
 
 ## 自動回帰試験と確認結果
 
-[実ページの試験](../../../sincromisor-frontend/tests/styles/obsCss.spec.ts)と[専用設定](../../../playwright.css.config.ts)を追加した。
+[実ページの試験](../../../sincromisor-frontend/tests/styles/obsCss.spec.ts)と当時の専用設定 `playwright.css.config.ts`を追加した。
 ルートで`npm run browser:test:css`を実行すると、専用の開発サーバーと本番ビルド・プレビューを起動し、試験後に終了する。
 起動済みの既存サービスは再利用しない。ポート競合は`--strictPort`で失敗させ、起動完了はViteの出力で待つ。
 

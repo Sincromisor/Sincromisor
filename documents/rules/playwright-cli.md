@@ -17,7 +17,7 @@ Playwrightが指定するChromiumと、システムChromeの更新は別であ�
 未導入の場合は `npm run browser:install` でChromeを導入する。このコマンドはシステムへ変更を加えるため、導入済みChromeの更新はOSのパッケージ管理やChromeの更新機能で行う。
 Linuxでは `google-chrome --version` で実行ファイルの版を確認する。
 
-テストの共通設定は [`playwright.browser.ts`](../../playwright.browser.ts) に置く。
+テストの共通設定は [`configs/playwright/browser.ts`](../../configs/playwright/browser.ts) に置く。
 通常・CSS・RTCのテストは `channel: "chrome"` と `chromiumSandbox: true` を共有する。
 ブラウザーの固定バージョン検査や、そのための追加起動は行わない。Chromeのセキュリティ更新はOS側で継続する。
 Chromeが未導入の環境や、サンドボックス付きで起動できない環境では起動が失敗する。この場合でも `--no-sandbox` による回避は行わない。

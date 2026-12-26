@@ -27,8 +27,8 @@ go test -tags=rtcintegration ./internal/rtcintegration/browser -run '^TestFronte
 ```
 
 Go試験が下流4サービス、Consul、Pion、Playwrightの順に起動し、逆順に停止・終了待機する。
-Pionは試験ごとの一時ディレクトリへビルドする。Playwrightはルートの
-[`playwright.rtc-integration.config.ts`](../../../../playwright.rtc-integration.config.ts)を明示指定して起動する。
+Pionは試験ごとの一時ディレクトリへビルドする。Playwrightは
+[`configs/playwright/rtc-integration.config.ts`](../../../../configs/playwright/rtc-integration.config.ts)を明示指定して起動する。
 `SINCRO_RTC_INTEGRATION_BASE_URL`と`SINCRO_RTC_INTEGRATION_AUDIO_FIXTURE`はGo試験が設定するため、手動設定は不要となる。
 
 現行`/simple-vrm/index.html`で`testdata/rtc-integration-input.wav`をマイク入力として使い、接続、
@@ -46,7 +46,7 @@ Pionは試験ごとの一時ディレクトリへビルドする。Playwrightは
 VSCodeでの設定読み込みとテスト一覧取得には環境変数を必要としない。リポジトリのルートで次を実行する。
 
 ```sh
-npm run browser:test -- --config playwright.rtc-integration.config.ts --list
+npm run browser:test -- --config configs/playwright/rtc-integration.config.ts --list
 ```
 
 必須入力の検査はPlaywrightの`globalSetup`で行い、実行環境が不足する場合はブラウザー起動前に停止する。

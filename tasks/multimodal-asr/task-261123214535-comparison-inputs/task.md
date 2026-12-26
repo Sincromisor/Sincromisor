@@ -17,7 +17,7 @@
 
 生成した音声の形式・長さ・区切り位置を機械的に確認する。同一素材を複数の試験で参照し、比較ごとに音声を収録し直す作業を省く。
 
-[検証に使う発話](../../../documents/migration/multimodal-asr/validation.md)・[既存のブラウザー音声入力](../../../playwright.rtc-integration.config.ts)
+[検証に使う発話](../../../documents/migration/multimodal-asr/validation.md)・[既存のブラウザー音声入力](../../../configs/playwright/rtc-integration.config.ts)
 
 ## 確認結果
 

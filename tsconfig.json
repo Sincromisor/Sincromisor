@@ -10,9 +10,6 @@
 	},
 	"include": [
 		"playwright.config.ts",
-		"playwright.browser.ts",
-		"playwright.css.config.ts",
-		"playwright.rtc-integration.config.ts",
-		"playwright.rtc-integration.env.ts"
+		"configs/playwright/*.ts"
 	]
 }

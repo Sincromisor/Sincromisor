@@ -6,7 +6,7 @@
     "scripts": {
         "assets:prepare": "node scripts/prepare-mediapipe-assets.js",
         "dev": "npm run assets:prepare && vite",
-        "typecheck": "tsc --noEmit -p tsconfig.modern.json",
+        "typecheck": "tsc --noEmit -p tsconfig.json",
         "typecheck:watch": "npm run typecheck -- --watch",
         "build": "npm run assets:prepare && npm run typecheck && vite build",
         "test": "vitest run",

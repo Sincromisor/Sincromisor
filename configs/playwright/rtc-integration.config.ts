@@ -1,12 +1,12 @@
 import { defineConfig } from "@playwright/test";
 
-import { browserTestUse } from "./playwright.browser";
-import { rtcIntegrationEnv } from "./playwright.rtc-integration.env";
+import { browserTestUse } from "./browser";
+import { rtcIntegrationEnv } from "./rtc-integration.env";
 
 // Go試験が起動したサーバーと固定音声を使う。サービスの起動・終了はGo側が所有する。
 export default defineConfig({
-	globalSetup: "./playwright.rtc-integration.env.ts",
-	testDir: "./sincromisor-frontend/tests/rtc-integration",
+	globalSetup: "./rtc-integration.env.ts",
+	testDir: "../../sincromisor-frontend/tests/rtc-integration",
 	timeout: 180_000,
 	reporter: "line",
 	workers: 1,
