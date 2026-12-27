@@ -30,6 +30,7 @@ const DEFAULT_MAX_QUEUE_RETRIES = 3 as const;
 
 /** 非同期記憶統合ワーカーの公開操作境界。 */
 export type FamilyMemoryConsolidationWorker = {
+	start: () => Promise<void>;
 	notifyActivity: () => void;
 	triggerNow: () => Promise<ConsolidationRunResult>;
 	stop: () => Promise<void>;
@@ -70,38 +71,79 @@ export function createFamilyMemoryConsolidationWorker(
 	let stopped = false;
 	let recoveredStale = false;
 	let idleTimer: NodeJS.Timeout | undefined;
+	let timerDueAt = 0;
+	let retryNotBefore = 0;
 	let activeRun: Promise<ConsolidationRunResult> | undefined;
-	let pendingFollowUp = false;
 
 	const clearIdleTimer = () => {
 		if (idleTimer !== undefined) {
 			clearTimeout(idleTimer);
 			idleTimer = undefined;
+			timerDueAt = 0;
 		}
 	};
 
 	const ensureRecovered = async (): Promise<void> => {
 		if (recoveredStale) return;
-		recoveredStale = true;
-		const staleItems = await config.repository.listConsolidationQueue({
-			status: "processing",
-			limit: 500,
-		});
-		if (staleItems.length === 0) return;
 		await config.repository.withTransaction(async (tx) => {
-			for (const item of staleItems) {
-				await tx.updateConsolidationStatus(item.id, "pending");
+			for (;;) {
+				const staleItems = await tx.listConsolidationQueue({
+					status: "processing",
+					limit: 500,
+				});
+				if (staleItems.length === 0) break;
+				for (const item of staleItems)
+					await tx.updateConsolidationStatus(item.id, "pending");
 			}
 		});
+		recoveredStale = true;
+	};
+
+	const schedule = (delayMs: number): void => {
+		if (stopped) return;
+		clearIdleTimer();
+		timerDueAt = Math.max(Date.now() + delayMs, retryNotBefore);
+		idleTimer = setTimeout(
+			() => {
+				idleTimer = undefined;
+				timerDueAt = 0;
+				void startRunIfIdle();
+			},
+			Math.max(1, timerDueAt - Date.now()),
+		);
+		idleTimer.unref();
+	};
+
+	const schedulePending = async (): Promise<void> => {
+		const pending = await config.repository.listConsolidationQueue({
+			status: "pending",
+			limit: 1,
+		});
+		if (stopped) return;
+		if (pending.length === 0) {
+			retryNotBefore = 0;
+			return;
+		}
+		// 一時失敗を即時再実行せず、キュー先頭の試行回数で有限のバックオフを取る。
+		const retry = pending[0].retryCount;
+		const delayMs =
+			retry > 0
+				? Math.max(idleDelayMs, 1000) * 2 ** Math.min(retry - 1, 3)
+				: idleDelayMs;
+		retryNotBefore = retry > 0 ? Date.now() + delayMs : 0;
+		if (!idleTimer || timerDueAt < retryNotBefore) {
+			schedule(Math.max(delayMs, timerDueAt - Date.now()));
+		}
 	};
 
 	const startRunIfIdle = (): Promise<ConsolidationRunResult> => {
 		if (stopped) {
-			return Promise.resolve(emptyConsolidationResult("cancelled", 0, "stopped"));
+			return Promise.resolve(
+				emptyConsolidationResult("cancelled", 0, "stopped"),
+			);
 		}
 		if (activeRun) {
-			// 有界キューとして後続実行要求を1件だけ予約し、無制限な積上げを防ぐ。
-			pendingFollowUp = true;
+			// 稼働中は同じ実行を共有し、残存キューの次回予約は終了時に確定する。
 			return activeRun;
 		}
 		const run = (async (): Promise<ConsolidationRunResult> => {
@@ -121,10 +163,20 @@ export function createFamilyMemoryConsolidationWorker(
 				});
 				return emptyConsolidationResult("failed", 0, "unexpected_error");
 			} finally {
-				activeRun = undefined;
-				if (pendingFollowUp && !stopped) {
-					pendingFollowUp = false;
-					void startRunIfIdle();
+				try {
+					if (!stopped) await schedulePending();
+				} catch (error) {
+					config.logger?.error(
+						"Family memory consolidation reschedule failed",
+						{
+							event: "family_memory_consolidate",
+							outcome: "failed",
+							...failureFields(error),
+						},
+					);
+					if (!stopped && !idleTimer) schedule(Math.max(idleDelayMs, 1000));
+				} finally {
+					activeRun = undefined;
 				}
 			}
 		})();
@@ -133,14 +185,13 @@ export function createFamilyMemoryConsolidationWorker(
 	};
 
 	return {
-		notifyActivity(): void {
+		async start(): Promise<void> {
 			if (stopped) return;
-			clearIdleTimer();
-			idleTimer = setTimeout(() => {
-				idleTimer = undefined;
-				void startRunIfIdle();
-			}, idleDelayMs);
-			idleTimer.unref();
+			await ensureRecovered();
+			await schedulePending();
+		},
+		notifyActivity(): void {
+			schedule(idleDelayMs);
 		},
 		async triggerNow(): Promise<ConsolidationRunResult> {
 			if (stopped) return emptyConsolidationResult("cancelled", 0, "stopped");
@@ -153,7 +204,6 @@ export function createFamilyMemoryConsolidationWorker(
 		},
 		async stop(): Promise<void> {
 			stopped = true;
-			pendingFollowUp = false;
 			clearIdleTimer();
 			if (!lifecycleController.signal.aborted) lifecycleController.abort();
 			if (activeRun) await activeRun;

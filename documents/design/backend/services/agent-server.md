@@ -136,7 +136,8 @@ working memory、semantic recall、observational memoryは無効で、セッシ�
 - `sincromisor-family` への要求（`POST /api/agents/sincromisor-family/stream`）では、HTTPヘッダー `X-Sincro-Speaker-Id`（英数字・`:`・`-`・`_` の1〜64文字、未指定・不正時は `local-default`）、`X-Sincro-Speaker-Name`（URLデコード・制御文字除去）、`X-Sincro-Speaker-Role`（`admin` / `member` / `guest`、未指定時は登録済みの `guest` を保持し、それ以外は `member`、未知の非空値は `guest`）を解析し、優先度順で `SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET` に収まるスナップショットを読み取り専用でシステムコンテキストへ注入する。`guest` ロールは家族共有記憶のみを参照し、統合キューへ書き込まない。自動作成されたプロフィールの表示名がIDと同じ場合はヘッダーの表示名を優先する。
 - 記憶読み取り障害時は構造化警告ログ（`family_memory_inject`、`outcome: "fallback_empty"`）を記録したうえで、空記憶スナップショットとして通常会話を継続する。
 - `streamMemory.ts` の同一thread直列化・未完了応答破棄・投機ステージング保護は `sincromisor-family` にも適用し、正常確定または投機コミット完了時のみ `family_consolidation_queue` へ確定発話ペアを追記する（`sincromisor-character` の会話および未確定・取消・破棄発話は混入しない）。
-- `family_consolidation_queue` へ積まれた確定発話ペアは、最終確定発話から `SINCRO_AGENT_MEMORY_IDLE_SECONDS`（既定 45 秒）経過した無発話アイドル時（または明示起動）に単一ワーカーが非同期統合する。会話ストリーム進行中は `streamMemory.ts` のアクティブストリーム監視で LLM 呼び出しを待機・延期し、単一スロット（`--parallel 1`）の会話レイテンシと競合させない。
+- `family_consolidation_queue` へ積まれた確定発話ペアは、最終確定発話から `SINCRO_AGENT_MEMORY_IDLE_SECONDS`（既定 45 秒）経過した無発話アイドル時（または管理 API の明示起動）に単一ワーカーが非同期統合する。会話用 LLM 共用時の会話ストリーム進行中は `streamMemory.ts` のアクティブストリーム監視で LLM 呼び出しを待機・延期し、単一スロット（`--parallel 1`）の会話レイテンシと競合させない。専用 LLM は会話ストリームを待たない。起動時の未処理・処理中の行も予約し、一時失敗は上限まで待機時間を増やして自動再試行する。
+- 統合入力は既定の4096トークンから出力1024・テンプレート128を予約した2944トークン以内（UTF-8バイト数による保守的な上限）とする。各本文を有限に切り詰め、優先順に記憶を添付し、収まらない発話は未処理のまま後続バッチへ回す。
 - 記憶統合用 LLM（未指定時は会話用 `SINCRO_AGENT_LLM_*` 共用、指定時は専用 OpenAI 互換 `/chat/completions` と Bearer 認証）からの応答は `zod` で厳格検証（`add` / `update` / `delete`、対象 `shared` / `member` / `episode` / `self_note` とロールを除く `member_profile`）し、検証成功時のみ単一トランザクションで LibSQL 反映とキュー行の `done` 化を行う。不正 JSON・スキーマ違反・存在しない ID 参照では既存記憶を変更せず `skipped`、HTTP 異常・接続失敗・タイムアウトではリトライ上限後に `failed` として記録し、プロセス終了時は `AbortSignal` で進行中の統合リクエストとタイマーを安全に中断・回収する。
 
 ## Pythonから使うHTTP契約
@@ -207,15 +208,16 @@ Pythonの生成API・認証・ストリーム契約は変更しない。
 
 小型ローカルモデルによる誤記憶の修正や家族メンバー情報の管理を行うため、`/api/sincro/family-memory/...` 名前空間に管理者向け REST JSON API を提供する。`127.0.0.1:4111` 限定公開および `SimpleAuth`（`Authorization: Bearer <管理者トークン>` または Studio ログイン Cookie）で保護し、公開フロントエンドからは転送しない。認可判定は [adminAuth.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminAuth.ts) の `authorizeFamilyMemoryAdmin` に集約しており、将来の Passkey 認証導入時はこの境界で `admin` ロール判定へ差し替える。
 
-| メソッドとパス                                     | 主な入力・クエリ                                                                                                    | 正常応答                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `GET /api/sincro/family-memory/items`              | `kind`、`category`、`user_id`、`query`（FTS5検索）、`limit`（既定50/上限100）、`offset`（上限400）                  | `200` `{ items, total, limit, offset }`   |
-| `POST /api/sincro/family-memory/items`             | `kind`（`shared` / `member` / `episode` / `self_note`）と種別ごとの必須項目                                         | `201` `{ item }`                          |
-| `PATCH /api/sincro/family-memory/items/:id`        | 種別に応じた更新項目（`category` / `content` / `importance` / `summary` / `keywords` / `occurred_at`、任意 `kind`） | `200` `{ item }`                          |
-| `DELETE /api/sincro/family-memory/items/:id`       | 任意クエリ `kind`                                                                                                   | `200` `{ deleted: true, id, kind }`       |
-| `GET /api/sincro/family-memory/members`            | `limit`（既定100/上限100）、`offset`（上限400）                                                                     | `200` `{ members, total, limit, offset }` |
-| `PUT /api/sincro/family-memory/members/:userId`    | `display_name`、任意 `nickname`・`relationship`・`role`（`admin` / `member` / `guest`）                             | 新規 `201` / 更新 `200` `{ member }`      |
-| `DELETE /api/sincro/family-memory/members/:userId` | クエリなし（配下のメンバー記憶と FTS5 索引も同一トランザクションで削除）                                            | `200` `{ deleted: true, user_id }`        |
+| メソッドとパス                                     | 主な入力・クエリ                                                                                                    | 正常応答                                   |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `GET /api/sincro/family-memory/items`              | `kind`、`category`、`user_id`、`query`（FTS5検索）、`limit`（既定50/上限100）、`offset`（上限400）                  | `200` `{ items, total, limit, offset }`    |
+| `POST /api/sincro/family-memory/items`             | `kind`（`shared` / `member` / `episode` / `self_note`）と種別ごとの必須項目                                         | `201` `{ item }`                           |
+| `PATCH /api/sincro/family-memory/items/:id`        | 種別に応じた更新項目（`category` / `content` / `importance` / `summary` / `keywords` / `occurred_at`、任意 `kind`） | `200` `{ item }`                           |
+| `DELETE /api/sincro/family-memory/items/:id`       | 任意クエリ `kind`                                                                                                   | `200` `{ deleted: true, id, kind }`        |
+| `GET /api/sincro/family-memory/members`            | `limit`（既定100/上限100）、`offset`（上限400）                                                                     | `200` `{ members, total, limit, offset }`  |
+| `PUT /api/sincro/family-memory/members/:userId`    | `display_name`、任意 `nickname`・`relationship`・`role`（`admin` / `member` / `guest`）                             | 新規 `201` / 更新 `200` `{ member }`       |
+| `POST /api/sincro/family-memory/consolidate`       | 空のJSONオブジェクト、または本文なし                                                                                | `200` 統合結果と件数（失敗・取消は `503`） |
+| `DELETE /api/sincro/family-memory/members/:userId` | クエリなし（配下のメンバー記憶と FTS5 索引も同一トランザクションで削除）                                            | `200` `{ deleted: true, user_id }`         |
 
 - **検証とエラー契約**: 全入力を [adminSchemas.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminSchemas.ts) の `zod` スキーマで厳格検証する（未知キー拒否、JSON 本文上限 32 KiB）。未認証・不正トークンは `401`、権限不足は `403`、不正 JSON・ID 形式不正・上限超過・種別不整合パッチは `400`、存在しない ID や未登録メンバー（`kind: "member"` 作成時を含む）は `404`、未対応メソッドは `405` を `{ "error": "..." }` で返す。
 - **更新操作の保護**: `POST`・`PATCH`・`PUT` は `Content-Type: application/json` が必要（不一致は `415`）。Cookie 認証時の更新・削除には同一オリジン（`Sec-Fetch-Site: same-origin` または `Origin` 一致）が必要で、非同一オリジンは `403` とする。メンバー更新時に `role` を省略すると既存値を保持し、新規作成時だけ `member` を既定とする。

@@ -85,7 +85,7 @@ flowchart LR
     AS -->|"ストリーム生成"| LLM["会話用 LLM (llama-server)"]
     AS -->|"streamMemory.ts 確定コミット時のみ追記"| Q["family_consolidation_queue"]
     Q -->|"非同期: アイドル/終了時・単一ワーカー"| W["記憶統合ワーカー"]
-    W -->|"会話進行中は待機・JSON検証"| MLLM["記憶統合用 LLM (未指定時は会話用共用)"]
+    W -->|"会話用LLM共用時は待機・JSON検証"| MLLM["記憶統合用 LLM (未指定時は会話用共用)"]
     W -->|"トランザクション反映 (add/update/delete)"| DB
 ```
 
@@ -102,9 +102,9 @@ flowchart LR
 
 ### 非同期パス（自律統合ジョブと最小構成保護）
 
-1. **起動契機**: セッションの最終確定発話から `SINCRO_AGENT_MEMORY_IDLE_SECONDS`（既定 45 秒）経過した時点、または管理 API からの明示実行で単一ワーカーが処理を開始する。`llama-server` のアイドルスリープ（既定 300 秒）より先に完了させ、不要な再起動待ちを避ける。
+1. **起動契機**: セッションの最終確定発話から `SINCRO_AGENT_MEMORY_IDLE_SECONDS`（既定 45 秒）経過した時点、または管理 API（`POST /api/sincro/family-memory/consolidate`）からの明示実行で単一ワーカーが処理を開始する。`llama-server` のアイドルスリープ（既定 300 秒）より先に完了させ、不要な再起動待ちを避ける。起動時の処理中行を未処理へ戻し、未処理行があれば自動予約する。一時失敗後も上限までバックオフ付きで処理を再予約する。
 2. **単一スロット競合回避**: 記憶統合用 LLM が会話用 `llama-server` と同一接続先の場合、`streamMemory.ts` の進行中ストリームが存在する間は統合の LLM 呼び出しを延期し、`--parallel 1` の会話応答を優先する。プロセス終了時は `AbortSignal` で進行中ジョブを中断・回収する。
-3. **自律的な追加・更新・削除**: 未処理発話と関連既存記憶（ID 付き）を記憶統合用 LLM へ渡し、`zod` で厳格検証する単純な JSON パッチ（`add` / `update` / `delete`、対象 `shared` / `member` / `episode` / `self_note`）を受け取る。検証成功時のみ単一トランザクションで LibSQL へ反映し、対象キュー行を `done` に更新する。
+3. **自律的な追加・更新・削除**: 未処理発話と関連既存記憶（ID 付き）を記憶統合用 LLM へ渡す。既定4096トークンのうち出力1024・テンプレート128を予約し、入力はUTF-8バイト数による保守的な上限2944以内とする。本文を有限に切り詰め、優先順に記憶を添付し、収まらない発話は後続バッチへ回す。応答は`zod` で厳格検証する単純な JSON パッチ（`add` / `update` / `delete`、対象 `shared` / `member` / `episode` / `self_note`）を受け取る。検証成功時のみ単一トランザクションで LibSQL へ反映し、対象キュー行を `done` に更新する。
 4. **小型モデル失敗時の安全フォールバック**: `gemma-4-E2B-it` 等で不正 JSON・スキーマ違反・接続失敗・タイムアウトが発生した場合、既存記憶を一切変更せず `skipped` または `failed`（上限リトライ超過）として記録し、通常会話とプロセス稼働を継続する。
 
 ## 管理者ロール向けの記憶メンテナンス境界
@@ -119,10 +119,11 @@ flowchart LR
 | `DELETE /api/sincro/family-memory/items/:id`       | 既存記憶の削除（論理削除および FTS5 からの即時除外）       |
 | `GET /api/sincro/family-memory/members`            | 家族メンバー一覧の取得                                     |
 | `PUT /api/sincro/family-memory/members/:userId`    | メンバーの表示名・呼び方・関係性・ロールの登録および更新   |
+| `POST /api/sincro/family-memory/consolidate`       | 管理者による単一ワーカーの明示実行と結果取得               |
 | `DELETE /api/sincro/family-memory/members/:userId` | メンバー登録の削除                                         |
 
 - 全操作は入力を `zod` で検証し、未認証は HTTP 401、不正入力は HTTP 400、対象不在は HTTP 404 を返す。
-- 構造化ログには操作種別・対象カテゴリ・対象 ID・成否のみを記録し、記憶本文や認証トークンを記録しない。
+- 構造化ログには実行主体 ID・操作種別・対象カテゴリ・対象 ID・成否を記録し、記憶本文や認証トークンを記録しない。
 
 ## 将来の Passkey 認証・ユーザー管理との接続境界
 

@@ -82,6 +82,15 @@ async function applyAddOperation(
 		return;
 	}
 	if (operation.kind === "episode") {
+		if (
+			!context.batchSpeakerIds.has(operation.speaker_user_id) &&
+			!(await tx.getMember(operation.speaker_user_id))
+		) {
+			throw new ConsolidationApplyError(
+				"unknown_member",
+				"Episode references an unknown speaker",
+			);
+		}
 		await tx.createEpisode({
 			sessionId: context.sourceSessionId,
 			speakerUserId: operation.speaker_user_id,

@@ -2,7 +2,7 @@
  * 記憶統合ワーカーが1バッチ分の未処理キューを処理する実行・エラー遷移ロジックを提供する。
  *
  * `family_consolidation_queue` から `pending` 行を `processing` として確保し、
- * 会話ストリームが静止した状態で LLM パッチ生成・スキーマ検証・トランザクション反映を行う。
+ * 会話用 LLM 共用時は会話ストリームの静止を待ち、LLM パッチ生成・スキーマ検証・トランザクション反映を行う。
  * 失敗種別に応じて `pending` 差し戻し（リトライ上限管理）・`skipped`・`failed` へ安全に遷移し、
  * 本文・秘密情報を含まない構造化ログ `family_memory_consolidate` を出力する。
  */
@@ -44,11 +44,7 @@ export type ConsolidationLogger = Pick<PinoLogger, "info" | "warn" | "error">;
 
 /** 1回の統合サイクル実行結果。 */
 export type ConsolidationRunOutcome =
-	| "noop"
-	| "success"
-	| "skipped"
-	| "failed"
-	| "cancelled";
+	"noop" | "success" | "skipped" | "failed" | "cancelled";
 
 /** 記憶統合サイクルの集計結果。本文・秘密情報を含まない。 */
 export type ConsolidationRunResult = {
@@ -235,48 +231,60 @@ async function runClaimedBatch(
 	signal: AbortSignal,
 	startedAt: number,
 ): Promise<ConsolidationRunResult> {
+	let processing = claimed;
 	config.logger?.info("Family memory consolidation started", {
 		event: "family_memory_consolidate",
-		processed_count: claimed.length,
+		processed_count: processing.length,
 		uses_dedicated_llm: config.usesDedicatedLlm,
 	});
 	try {
-		await waitUntilStreamsIdle(config.streamActivity, signal);
 		const existingContext = await loadExistingContext(
 			config.repository,
 			claimed,
 		);
-		const messages = buildConsolidationMessages(claimed, existingContext);
+		const prepared = buildConsolidationMessages(claimed, existingContext);
+		if (prepared.queueItems.length < claimed.length) {
+			// 予算外の発話はLLM未送信。試行回数を増やさず後続バッチへ戻す。
+			await config.repository.withTransaction(async (tx) => {
+				for (const item of claimed.slice(prepared.queueItems.length)) {
+					await tx.updateConsolidationStatus(item.id, "pending");
+				}
+			});
+			processing = prepared.queueItems;
+		}
+		if (!config.usesDedicatedLlm)
+			await waitUntilStreamsIdle(config.streamActivity, signal);
+		const messages = prepared.messages;
 		const rawPatch = await config.llmClient.generatePatch({ messages, signal });
 		const patch = parseConsolidationPatch(rawPatch);
 		const counts = await applyConsolidationPatch({
 			repository: config.repository,
 			patch,
-			queueItems: claimed,
+			queueItems: processing,
 		});
 		config.logger?.info("Family memory consolidation succeeded", {
 			event: "family_memory_consolidate",
 			outcome: "success",
-			processed_count: claimed.length,
+			processed_count: processing.length,
 			added_count: counts.added,
 			updated_count: counts.updated,
 			deleted_count: counts.deleted,
 			uses_dedicated_llm: config.usesDedicatedLlm,
 			duration_ms: performance.now() - startedAt,
 		});
-		return { outcome: "success", processedCount: claimed.length, ...counts };
+		return { outcome: "success", processedCount: processing.length, ...counts };
 	} catch (error) {
 		const durationMs = performance.now() - startedAt;
 		if (isAbortLike(error, signal)) {
-			return handleCancelledBatch(config, claimed, durationMs);
+			return handleCancelledBatch(config, processing, durationMs);
 		}
 		if (
 			error instanceof ConsolidationParseError ||
 			error instanceof ConsolidationApplyError
 		) {
-			return handleSkippedBatch(config, claimed, error.reason, durationMs);
+			return handleSkippedBatch(config, processing, error.reason, durationMs);
 		}
-		return handleFailedBatch(config, claimed, error, durationMs);
+		return handleFailedBatch(config, processing, error, durationMs);
 	}
 }
 
@@ -309,7 +317,8 @@ export async function runConsolidationCycle(
 		}
 		const startedAt = performance.now();
 		try {
-			await waitUntilStreamsIdle(config.streamActivity, signal);
+			if (!config.usesDedicatedLlm)
+				await waitUntilStreamsIdle(config.streamActivity, signal);
 		} catch (error) {
 			if (isAbortLike(error, signal)) {
 				return {

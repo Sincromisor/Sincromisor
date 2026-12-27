@@ -44,6 +44,7 @@ export type ParsedAdminRoute =
 	| { kind: "item_detail"; rawId: string }
 	| { kind: "members_collection" }
 	| { kind: "member_detail"; rawUserId: string }
+	| { kind: "consolidate" }
 	| { kind: "not_found" };
 
 /** 構造化監査ログ `family_memory_admin` へ記録するメタデータ。 */
@@ -74,6 +75,8 @@ export function parseAdminRoute(pathname: string): ParsedAdminRoute {
 	const prefix = `${FAMILY_MEMORY_ADMIN_BASE_PATH}/`;
 	if (!pathname.startsWith(prefix)) return { kind: "not_found" };
 	const segments = pathname.slice(prefix.length).split("/");
+	if (segments.length === 1 && segments[0] === "consolidate")
+		return { kind: "consolidate" };
 	if (segments.length === 1 && segments[0] === "items") {
 		return { kind: "items_collection" };
 	}
@@ -94,6 +97,8 @@ export function inferAdminAuditHints(
 	route: ParsedAdminRoute,
 	method: string,
 ): { action: string; targetKind: string } {
+	if (route.kind === "consolidate")
+		return { action: "consolidate", targetKind: "all" };
 	if (route.kind === "items_collection") {
 		if (method === "GET") return { action: "list_items", targetKind: "all" };
 		if (method === "POST")

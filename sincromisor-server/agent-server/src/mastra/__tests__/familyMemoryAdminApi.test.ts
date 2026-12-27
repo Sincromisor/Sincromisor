@@ -896,3 +896,59 @@ test("管理操作はJSONとCookieの同一オリジンを要求し、既存ロ�
 	);
 	assert.equal(denied.status, 403);
 });
+
+test("明示記憶統合APIは管理者とCSRFを検証し結果を監査する", async (t) => {
+	const repository = createFamilyMemoryRepository({ url: "file::memory:" });
+	t.after(() => repository.close());
+	await repository.initialize();
+	const auth = new SimpleAuth({
+		tokens: { [ADMIN_TOKEN]: { id: "consolidation-admin" } },
+	});
+	let calls = 0;
+	const records: unknown[] = [];
+	const deps = {
+		repository,
+		authorize: createSimpleAuthAdminAuthorizer(auth),
+		consolidation: {
+			async triggerNow() {
+				calls++;
+				return {
+					outcome: "success" as const,
+					processedCount: 2,
+					added: 1,
+					updated: 0,
+					deleted: 0,
+				};
+			},
+		},
+		logger: {
+			info: (_message: string, fields: unknown) => records.push(fields),
+			warn: () => {},
+			error: () => {},
+		},
+	};
+	const invoke = (headers: Record<string, string>) =>
+		handleFamilyMemoryAdminRequest(
+			makeAuthRequest("/consolidate", { method: "POST", body: "{}", headers }),
+			deps,
+		);
+	assert.equal((await invoke({})).status, 401);
+	assert.equal(
+		(
+			await invoke({
+				cookie: `mastra-token=${ADMIN_TOKEN}`,
+				origin: "https://elsewhere.test",
+			})
+		).status,
+		403,
+	);
+	assert.equal(calls, 0);
+	const result = await invoke({ authorization: `Bearer ${ADMIN_TOKEN}` });
+	assert.equal(result.status, 200);
+	assert.equal((await result.json()).processed_count, 2);
+	assert.equal(calls, 1);
+	assert(
+		JSON.stringify(records).includes('"actor_user_id":"consolidation-admin"'),
+	);
+	assert(JSON.stringify(records).includes('"action":"consolidate"'));
+});

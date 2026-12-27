@@ -98,6 +98,8 @@ export const familyMemoryConsolidation: FamilyMemoryConsolidationWorker =
 		logger,
 	});
 
+await familyMemoryConsolidation.start();
+
 // Mastra.shutdown() で進行中の記憶統合を先に安全停止してから LibSQL 接続を解放する。
 const closeDefaultStore = defaultStore.close.bind(defaultStore);
 defaultStore.close = async () => {
@@ -354,6 +356,7 @@ export const mastra = new Mastra({
 			// 管理者認可保護下で家族長期記憶とメンバー情報をメンテナンスする HTTP API。
 			createFamilyMemoryAdminMiddleware({
 				repository: familyMemory,
+				consolidation: familyMemoryConsolidation,
 				authorize: createSimpleAuthAdminAuthorizer(auth),
 				logger,
 			}),

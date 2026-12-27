@@ -238,3 +238,6 @@ export function isPatchCompatibleWithKind(
 		patch.occurred_at === undefined
 	);
 }
+
+/** 明示統合は設定を変更しない空のJSONオブジェクトだけを受理する。 */
+export const consolidateBodySchema = z.object({}).strict();

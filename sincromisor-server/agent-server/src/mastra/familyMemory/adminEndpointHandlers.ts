@@ -21,6 +21,7 @@ import {
 	upsertAdminMember,
 } from "./adminMemberOperations.js";
 import {
+	consolidateBodySchema,
 	createItemBodySchema,
 	deleteItemQuerySchema,
 	itemIdSchema,
@@ -31,6 +32,7 @@ import {
 	updateItemBodySchema,
 	upsertMemberBodySchema,
 } from "./adminSchemas.js";
+import type { FamilyMemoryConsolidationWorker } from "./consolidationWorker.js";
 import type { FamilyMemoryRepository } from "./repository.js";
 
 /** 各エンドポイントハンドラへ渡すリクエスト文脈。 */
@@ -38,6 +40,7 @@ export type AdminEndpointContext = {
 	request: Request;
 	url: URL;
 	repository: FamilyMemoryRepository;
+	consolidation?: Pick<FamilyMemoryConsolidationWorker, "triggerNow">;
 };
 
 /** エンドポイント処理結果。HTTP 応答と監査ログ用メタデータを対にして返す。 */
@@ -106,7 +109,11 @@ async function handleItemsCollection(
 			? listItemsQuerySchema.safeParse(rawQuery)
 			: { success: false as const };
 		if (!parsed.success) {
-			throw new AdminHttpError(400, "invalid_query", "Invalid query parameters");
+			throw new AdminHttpError(
+				400,
+				"invalid_query",
+				"Invalid query parameters",
+			);
 		}
 		return {
 			status: 200,
@@ -275,11 +282,58 @@ async function handleMemberDetail(
 	};
 }
 
+/** 明示統合は既存の単一ワーカーを利用し、結果の件数と安全な分類だけを返す。 */
+async function handleConsolidate(
+	ctx: AdminEndpointContext,
+): Promise<AdminEndpointOutcome> {
+	if (ctx.request.method !== "POST") return methodNotAllowed("all");
+	if (ctx.url.searchParams.size > 0)
+		throw new AdminHttpError(400, "invalid_query", "Invalid query parameters");
+	if (ctx.request.body !== null) {
+		const body = consolidateBodySchema.safeParse(
+			await readBoundedJson(ctx.request),
+		);
+		if (!body.success) {
+			throw new AdminHttpError(
+				400,
+				"validation_error",
+				"Invalid consolidation payload",
+			);
+		}
+	}
+	if (!ctx.consolidation) {
+		return {
+			status: 503,
+			body: { error: "Consolidation unavailable" },
+			action: "consolidate",
+			targetKind: "all",
+			reason: "unavailable",
+		};
+	}
+	const result = await ctx.consolidation.triggerNow();
+	return {
+		status:
+			result.outcome === "failed" || result.outcome === "cancelled" ? 503 : 200,
+		body: {
+			outcome: result.outcome,
+			processed_count: result.processedCount,
+			added_count: result.added,
+			updated_count: result.updated,
+			deleted_count: result.deleted,
+			...(result.reason ? { reason: result.reason } : {}),
+		},
+		action: "consolidate",
+		targetKind: "all",
+		reason: result.reason,
+	};
+}
+
 /** 解析済みルートに対応する管理者エンドポイント処理へ振り分ける。 */
 export async function dispatchAdminEndpoint(
 	ctx: AdminEndpointContext,
 	route: ParsedAdminRoute,
 ): Promise<AdminEndpointOutcome> {
+	if (route.kind === "consolidate") return handleConsolidate(ctx);
 	if (route.kind === "items_collection") return handleItemsCollection(ctx);
 	if (route.kind === "item_detail") return handleItemDetail(ctx, route.rawId);
 	if (route.kind === "members_collection") return handleMembersCollection(ctx);

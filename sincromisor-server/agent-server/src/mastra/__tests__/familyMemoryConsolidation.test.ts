@@ -35,6 +35,7 @@ import { protectStreamMemory } from "../streamMemory.js";
 
 const capturedBodySchema = z.object({
 	model: z.string(),
+	max_tokens: z.number(),
 	messages: z.array(
 		z.object({
 			role: z.string(),
@@ -158,7 +159,8 @@ test("確定済み会話から4層記憶の追加・更新・重複統合・削�
 	await repo.enqueueConsolidation({
 		sessionId: "sess-1",
 		userId: "user-taro",
-		userText: "来月の温泉は箱根に決まったよ！僕のこと『たろちゃん』って呼んでね。抹茶プリンも好き。",
+		userText:
+			"来月の温泉は箱根に決まったよ！僕のこと『たろちゃん』って呼んでね。抹茶プリンも好き。",
 		assistantText: "了解！たろちゃん、箱根の温泉楽しみだね。",
 	});
 	await repo.enqueueConsolidation({
@@ -344,7 +346,10 @@ test("無発話アイドルタイマーがデバウンス後に自動起動し�
 	}
 	assert.equal(stub.requests.length, 1);
 	assert.equal((await repo.listSharedMemories()).length, 1);
-	assert.equal((await repo.listConsolidationQueue({ status: "done" })).length, 1);
+	assert.equal(
+		(await repo.listConsolidationQueue({ status: "done" })).length,
+		1,
+	);
 });
 
 test("不正JSON・スキーマ違反・存在しないID・HTTP 500・タイムアウト時に既存記憶を破壊せず安全に継続する", async (t) => {
@@ -355,8 +360,12 @@ test("不正JSON・スキーマ違反・存在しないID・HTTP 500・タイム
 		importance: 5,
 	});
 
-	let mode: "invalid_json" | "schema_error" | "missing_id" | "http_500" | "timeout" =
-		"invalid_json";
+	let mode:
+		| "invalid_json"
+		| "schema_error"
+		| "missing_id"
+		| "http_500"
+		| "timeout" = "invalid_json";
 	const stub = await startStubLlmServer(async (req, res) => {
 		if (mode === "invalid_json") {
 			writeChatJson(res, "{壊れたJSON");
@@ -442,7 +451,10 @@ test("不正JSON・スキーマ違反・存在しないID・HTTP 500・タイム
 		(await repo.listConsolidationQueue({ sessionId: "s-bad-1" }))[0].status,
 		"skipped",
 	);
-	assert.equal(q1.id, (await repo.listConsolidationQueue({ sessionId: "s-bad-1" }))[0].id);
+	assert.equal(
+		q1.id,
+		(await repo.listConsolidationQueue({ sessionId: "s-bad-1" }))[0].id,
+	);
 
 	// 2. スキーマ違反 -> skipped
 	mode = "schema_error";
@@ -549,7 +561,9 @@ test("会話ストリーム進行中は統合ジョブが待機し、ストリ�
 	const sseStream = new ReadableStream<Uint8Array>({
 		async start(controller) {
 			controller.enqueue(
-				encoder.encode('data: {"type":"text-delta","payload":{"text":"途中"}}\n\n'),
+				encoder.encode(
+					'data: {"type":"text-delta","payload":{"text":"途中"}}\n\n',
+				),
 			);
 			await streamDoneGate;
 			controller.enqueue(
@@ -567,7 +581,11 @@ test("会話ストリーム進行中は統合ジョブが待機し、ストリ�
 		res: new Response(sseStream, { status: 200 }),
 	};
 
-	await guard.wrapStream(fakeContext, async () => {}, "sincromisor:active-chat");
+	await guard.wrapStream(
+		fakeContext,
+		async () => {},
+		"sincromisor:active-chat",
+	);
 	const reader = fakeContext.res.body?.getReader();
 	assert(reader);
 	await reader.read();
@@ -614,7 +632,9 @@ test("記憶用LLM未指定時は会話用へフォールバックし、明示�
 		"https://api.example.test/v1/chat/completions",
 	);
 	assert.equal(
-		buildChatCompletionsUrl("https://api.example.test/custom/v1/chat/completions"),
+		buildChatCompletionsUrl(
+			"https://api.example.test/custom/v1/chat/completions",
+		),
 		"https://api.example.test/custom/v1/chat/completions",
 	);
 
@@ -811,4 +831,182 @@ test("前回異常終了で残った processing 行を初回実行時に pending
 		(await repo.listConsolidationQueue({ sessionId: "s-stale" }))[0].status,
 		"done",
 	);
+});
+
+test("大きな記憶と会話を予算内に縮小し、専用LLMで全行を後続バッチ処理する", async (t) => {
+	const repo = await createTempRepo(t);
+	const { CONSOLIDATION_INPUT_BUDGET, CONSOLIDATION_OUTPUT_TOKENS } =
+		await import("../familyMemory/consolidationPrompt.js");
+	for (let i = 0; i < 7; i++) {
+		await repo.enqueueConsolidation({
+			sessionId: `long-${i}`,
+			userId: "local-default",
+			userText: `発話${i}:` + "長文".repeat(2000),
+			assistantText: "返答".repeat(2000),
+		});
+		await repo.createSharedMemory({
+			category: "fact",
+			content: "記憶".repeat(1000),
+			importance: 5,
+		});
+	}
+	const seen = new Set<string>();
+	const stub = await startStubLlmServer((_req, res, request) => {
+		assert.equal(request.body.max_tokens, CONSOLIDATION_OUTPUT_TOKENS);
+		assert(
+			request.body.messages.reduce(
+				(n, m) => n + Buffer.byteLength(m.content),
+				0,
+			) <= CONSOLIDATION_INPUT_BUDGET,
+		);
+		for (const match of request.body.messages[1].content.matchAll(
+			/session_id=(long-\d+)/g,
+		)) {
+			assert(!seen.has(match[1]));
+			seen.add(match[1]);
+		}
+		writeChatJson(res, JSON.stringify({ operations: [] }));
+	});
+	t.after(() => stub.close());
+	const worker = createFamilyMemoryConsolidationWorker({
+		repository: repo,
+		llmClient: createConsolidationLlmClient({ url: stub.url, model: "test" }),
+		idleSeconds: 45,
+		usesDedicatedLlm: true,
+		streamActivity: {
+			getActiveStreamCount: () => 1,
+			waitForIdleStreams: async () => {
+				throw new Error("dedicated LLM must not wait");
+			},
+		},
+	});
+	t.after(() => worker.stop());
+	assert.equal((await worker.triggerNow()).processedCount, 7);
+	assert(stub.requests.length > 1);
+	assert.equal(seen.size, 7);
+	assert.equal(
+		(await repo.listConsolidationQueue({ status: "done" })).length,
+		7,
+	);
+});
+
+test("起動残存行と一時失敗は追加の発話なしで自動再試行する", async (t) => {
+	const repo = await createTempRepo(t);
+	const stale = await repo.enqueueConsolidation({
+		sessionId: "startup",
+		userId: "local-default",
+		userText: "起動",
+		assistantText: "返答",
+	});
+	await repo.updateConsolidationStatus(stale.id, "processing");
+	let requests = 0;
+	const requestTimes: number[] = [];
+	const stub = await startStubLlmServer((_req, res) => {
+		requestTimes.push(performance.now());
+		if (++requests === 1) {
+			res.writeHead(503);
+			res.end();
+			return;
+		}
+		writeChatJson(res, JSON.stringify({ operations: [] }));
+	});
+	t.after(() => stub.close());
+	const worker = createFamilyMemoryConsolidationWorker({
+		repository: repo,
+		llmClient: createConsolidationLlmClient({
+			url: stub.url,
+			model: "test",
+			maxRetries: 0,
+		}),
+		idleSeconds: 0.01,
+		usesDedicatedLlm: true,
+	});
+	t.after(() => worker.stop());
+	await worker.start();
+	for (
+		let i = 0;
+		i < 200 &&
+		(await repo.listConsolidationQueue({ status: "done" })).length === 0;
+		i++
+	)
+		await delay(20);
+	assert.equal(requests, 2);
+	assert(requestTimes[1] - requestTimes[0] >= 990);
+	const [row] = await repo.listConsolidationQueue();
+	assert.equal(row.status, "done");
+	assert.equal(row.retryCount, 1);
+});
+
+test("未知エピソード話者のパッチは全操作を巻き戻し、バッチ内話者は受理する", async (t) => {
+	const repo = await createTempRepo(t);
+	await repo.enqueueConsolidation({
+		sessionId: "episode",
+		userId: "known-in-batch",
+		userText: "話",
+		assistantText: "返答",
+	});
+	const { applyConsolidationPatch } = await import(
+		"../familyMemory/consolidationApplier.js"
+	);
+	const { parseConsolidationPatch } = await import(
+		"../familyMemory/consolidationSchema.js"
+	);
+	const queueItems = await repo.listConsolidationQueue();
+	const shared = {
+		op: "add",
+		kind: "shared",
+		category: "fact",
+		content: "破棄対象",
+		importance: 3,
+	};
+	const episode = {
+		op: "add",
+		kind: "episode",
+		speaker_user_id: "unknown-id",
+		summary: "思い出",
+	};
+	await assert.rejects(
+		applyConsolidationPatch({
+			repository: repo,
+			queueItems,
+			patch: parseConsolidationPatch(
+				JSON.stringify({ operations: [shared, episode] }),
+			),
+		}),
+	);
+	assert.equal((await repo.listSharedMemories()).length, 0);
+	await applyConsolidationPatch({
+		repository: repo,
+		queueItems,
+		patch: parseConsolidationPatch(
+			JSON.stringify({
+				operations: [{ ...episode, speaker_user_id: "known-in-batch" }],
+			}),
+		),
+	});
+	assert.equal((await repo.listEpisodes()).length, 1);
+});
+
+test("記憶統合HTTPリダイレクト先へ接続しない", async (t) => {
+	const destination = await startStubLlmServer((_req, res) =>
+		writeChatJson(res, JSON.stringify({ operations: [] })),
+	);
+	const origin = await startStubLlmServer((_req, res) => {
+		res.writeHead(307, { location: destination.url + "/chat/completions" });
+		res.end();
+	});
+	t.after(async () => {
+		await origin.close();
+		await destination.close();
+	});
+	const client = createConsolidationLlmClient({
+		url: origin.url,
+		model: "test",
+		apiKey: "secret-test",
+		maxRetries: 0,
+	});
+	await assert.rejects(
+		client.generatePatch({ messages: [{ role: "user", content: "test" }] }),
+	);
+	assert.equal(destination.requests.length, 0);
 });

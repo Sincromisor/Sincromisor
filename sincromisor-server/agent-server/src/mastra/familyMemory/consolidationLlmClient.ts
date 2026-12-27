@@ -6,7 +6,10 @@
  * API キー・URL クエリ・応答本文はエラーメッセージやログへ一切露出させない。
  */
 import { z } from "zod";
-import type { ConsolidationChatMessage } from "./consolidationPrompt.js";
+import {
+	type ConsolidationChatMessage,
+	CONSOLIDATION_OUTPUT_TOKENS,
+} from "./consolidationPrompt.js";
 
 /** 記憶統合 LLM 呼出し1回あたりの既定タイムアウト（ミリ秒）。 */
 export const DEFAULT_CONSOLIDATION_TIMEOUT_MS = 30_000 as const;
@@ -249,11 +252,13 @@ async function executeSingleAttempt({
 	try {
 		const response = await fetchImpl(endpointUrl, {
 			method: "POST",
+			redirect: "error",
 			headers,
 			body: JSON.stringify({
 				model,
 				messages,
 				temperature: 0.1,
+				max_tokens: CONSOLIDATION_OUTPUT_TOKENS,
 				stream: false,
 				response_format: { type: "json_object" },
 			}),

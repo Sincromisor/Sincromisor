@@ -17,11 +17,13 @@ import {
 } from "./adminAudit.js";
 import type { FamilyMemoryAdminAuthorizer } from "./adminAuth.js";
 import { dispatchAdminEndpoint } from "./adminEndpointHandlers.js";
+import type { FamilyMemoryConsolidationWorker } from "./consolidationWorker.js";
 import type { FamilyMemoryRepository } from "./repository.js";
 
 /** 管理者向け記憶メンテナンスルートが依存する外部境界。 */
 export type FamilyMemoryAdminDeps = {
 	repository: FamilyMemoryRepository;
+	consolidation?: Pick<FamilyMemoryConsolidationWorker, "triggerNow">;
 	authorize: FamilyMemoryAdminAuthorizer;
 	logger?: FamilyMemoryAdminLogger;
 };
@@ -95,7 +97,12 @@ export async function handleFamilyMemoryAdminRequest(
 			authResult.principal.authenticatedByCookie ?? false,
 		);
 		const outcome = await dispatchAdminEndpoint(
-			{ request, url, repository: deps.repository },
+			{
+				request,
+				url,
+				repository: deps.repository,
+				consolidation: deps.consolidation,
+			},
 			route,
 		);
 		emitFamilyMemoryAdminAudit(deps.logger, {
@@ -103,7 +110,12 @@ export async function handleFamilyMemoryAdminRequest(
 			action: outcome.action,
 			targetKind: outcome.targetKind,
 			targetId: outcome.targetId,
-			outcome: outcome.status < 400 ? "success" : "rejected",
+			outcome:
+				outcome.status >= 500
+					? "failed"
+					: outcome.status < 400
+						? "success"
+						: "rejected",
 			statusCode: outcome.status,
 			reason: outcome.reason,
 			durationMs: performance.now() - startedAt,
