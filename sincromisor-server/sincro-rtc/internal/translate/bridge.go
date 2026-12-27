@@ -170,7 +170,10 @@ func (b *Bridge) sendInitialize(ctx context.Context, conn *websocket.Conn) error
 func (b *Bridge) readReadyEvent(ctx context.Context, conn *websocket.Conn) (protocol.SpeechTranslatorEvent, error) {
 	readyCtx, stopReady := context.WithTimeout(ctx, bridgeReadyTimeout)
 	kind, data, err := conn.Read(readyCtx)
-	stopReady()
+	defer stopReady()
+	if errors.Is(readyCtx.Err(), context.DeadlineExceeded) {
+		return protocol.SpeechTranslatorEvent{}, newError(CodeSessionTimeout, err)
+	}
 	if errors.Is(err, websocket.ErrMessageTooBig) {
 		return protocol.SpeechTranslatorEvent{}, newError(CodeProtocolError, err)
 	}
@@ -274,23 +277,44 @@ func (b *Bridge) send(ctx context.Context, conn *websocket.Conn) error {
 	for {
 		select {
 		case <-b.finish:
-			return b.writeFinish(ctx, conn)
+			return b.drainAndFinish(ctx, conn)
 		default:
 		}
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-b.finish:
-			return b.writeFinish(ctx, conn)
+			return b.drainAndFinish(ctx, conn)
 		case pcm := <-b.input:
-			if len(pcm) == 0 || len(pcm)%2 != 0 || len(pcm) > bridgeMaxPCMBytes {
-				return newError(CodeProtocolError, nil)
-			}
-			if err := write(ctx, conn, websocket.MessageBinary, pcm); err != nil {
-				return writeError(err, CodeEngineError)
+			if err := writePCM(ctx, conn, pcm); err != nil {
+				return err
 			}
 		}
 	}
+}
+
+// drainAndFinish はFinishで入力受付を閉じた後、残存PCMを送信順に排出する。
+func (b *Bridge) drainAndFinish(ctx context.Context, conn *websocket.Conn) error {
+	for {
+		select {
+		case pcm := <-b.input:
+			if err := writePCM(ctx, conn, pcm); err != nil {
+				return err
+			}
+		default:
+			return b.writeFinish(ctx, conn)
+		}
+	}
+}
+
+func writePCM(ctx context.Context, conn *websocket.Conn, pcm []byte) error {
+	if len(pcm) == 0 || len(pcm)%2 != 0 || len(pcm) > bridgeMaxPCMBytes {
+		return newError(CodeProtocolError, nil)
+	}
+	if err := write(ctx, conn, websocket.MessageBinary, pcm); err != nil {
+		return writeError(err, CodeEngineError)
+	}
+	return nil
 }
 
 func (b *Bridge) writeFinish(ctx context.Context, conn *websocket.Conn) error {
