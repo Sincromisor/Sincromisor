@@ -92,6 +92,8 @@ Poke・Mastraとも共通ワーカーが新規入力、送信済み応答断片�
 
 ## 参照
 
-- `documents/design/contracts/audio-pipeline-websocket.md`
-- `documents/design/contracts/frontend-rtc.md`
+- [音声パイプラインのWebSocket契約](../../contracts/audio-pipeline-websocket.md)
+- [フロントエンドのRTC契約](../../contracts/frontend-rtc.md)
+- [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md)（`specialist` / `family` / `worker` のデプロイ時切替と OpenAI 互換接続の目標設計）
+- [ADR-261228 3種のチャットバックエンド切替と家族キャラクター長期記憶](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md)
 - `documents/design/archive/legacy-flat/backend_text_processor.md`

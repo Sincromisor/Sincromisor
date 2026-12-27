@@ -161,6 +161,7 @@ LLM設定と管理者が指定したトークンは `.env`から渡す。トー�
 `with-token.sh`が読込み後に既存のサービスコマンドを `exec`し、死活確認も同じ読込みを使う。
 未選択のchat設定が空でも `full` / `backend` / `rtc`の構成確認は妨げない。
 死活確認は認証付きAPIを使う。認証・Editor・HTTP契約は[AgentServer](../backend/services/agent-server.md)を参照する。
+デプロイ時の 3 種チャットバックエンド切替（`specialist` / `family` / `worker`）と記憶統合用 LLM 設定の目標設計は [家族長期記憶と3種のチャットバックエンド](../backend/services/family-memory-and-chat-backends.md) および [ADR-261228](../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
 
 ## コンテナの依存導入
 

@@ -59,6 +59,8 @@
     - 応答テキスト、チャットメッセージ、テロップ生成
 - [AgentServer](backend/services/agent-server.md)
     - Mastra API、管理者用Studio、会話履歴と認証
+- [家族長期記憶と3種のチャットバックエンド](backend/services/family-memory-and-chat-backends.md)
+    - `specialist` / `family` / `worker` のデプロイ時切替、家族向け4層記憶モデルと非同期統合、管理者メンテナンス境界（目標設計）
 - [VoiceSynthesizer](backend/services/voice-synthesizer.md)
     - 応答テキストから音声フレームへの変換
 - [JapaneseAnalyzer](backend/services/japanese-analyzer.md)
@@ -82,6 +84,9 @@
     - Redis、SeaweedFS、保存データと認証の扱い
 
 ## 設計判断
+
+- [ADR-261228 3種のチャットバックエンド切替と家族キャラクター長期記憶](decisions/ADR-261228-chat-agent-backends-and-family-memory.md)
+    - 既定のスペシャリスト構成を維持しつつ、家族キャラクターの長期記憶層と作業エージェントの任意切替を導入する判断
 
 - [ADR-261214 日本語解析サービスとMecariの利用条件](decisions/ADR-261214-japanese-analyzer.md)
     - 直接接続を既定に保ち、用途に応じて解析方式を選ぶ提案と見直し条件

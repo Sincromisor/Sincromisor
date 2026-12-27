@@ -123,6 +123,8 @@ Pythonからの会話は固定resource `sincromisor-local`とthread `sincromisor
 working memory、semantic recall、observational memoryは無効で、セッション横断の記憶は作らない。
 失敗後はWebSocketを終了し、新セッションで中断threadを再利用しない。
 
+現行の既定構成（`specialist` / `sincromisor-character`）を維持したまま、別建ての家族キャラクター（`sincromisor-family`）で長期記憶と管理者メンテナンスを提供する目標設計は [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md) および [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
+
 ## Pythonから使うHTTP契約
 
 採用版の実HTTPで確認した標準APIを使う（2026-09-15）。
