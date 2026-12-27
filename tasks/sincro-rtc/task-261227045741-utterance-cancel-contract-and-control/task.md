@@ -65,23 +65,23 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `speech_id`・`attempt_id`・`PipelineCancelControl`・`VoiceSynthesizerChunk.cancelled` の契約を `sincro-models`・`sincro-rtc`・`text-processor`・`voice-synthesizer` で一貫して定義・実装し、双方向の契約固定データ（`generate_fixtures.py --check` および `generate_go_payloads.go` + `test_go_pipeline_protocol_compat.py`）が一致する。
-- [ ] `sincro-rtc`（`rtc.Session` / `internal/pipeline` / `internal/media/output` / `internal/rtc/datachannel`）で発話／試行をキャンセルしたとき、以下を満たす。
+- [x] `speech_id`・`attempt_id`・`PipelineCancelControl`・`VoiceSynthesizerChunk.cancelled` の契約を `sincro-models`・`sincro-rtc`・`text-processor`・`voice-synthesizer` で一貫して定義・実装し、双方向の契約固定データ（`generate_fixtures.py --check` および `generate_go_payloads.go` + `test_go_pipeline_protocol_compat.py`）が一致する。
+- [x] `sincro-rtc`（`rtc.Session` / `internal/pipeline` / `internal/media/output` / `internal/rtc/datachannel`）で発話／試行をキャンセルしたとき、以下を満たす。
     - 未送信の TTS 要求、受信途中の合成チャンク検証状態、再生キュー内の対象発話 PCM、および `Dispatcher` 内の対象発話の未送信テロップを選択破棄し、後続発話の表示・再生を壊さないこと。
     - キャンセル後に遅着した旧試行のテキスト・合成チャンク・キャンセル終端通知を世代再初期化せず安全に破棄・枠解放できること。
     - 確定済みチャット履歴（`Coordinator.history`）に未完了・キャンセル済みの応答を混入させないこと。
     - 初回 RTP 送信前に破棄された要求では `outbound_first_audio_sent` を出力しないこと。
     - キャンセル送信失敗時は既存の世代再初期化へフォールバックし、既完了・未知 ID のキャンセルは冪等に無視すること。
-- [ ] `TextProcessor` が `PipelineCancelControl` を受理したとき、接続を維持したまま進行中の `MastraClient` HTTP/SSE ストリームを即座に中止（`aclosing` / HTTP 切断）して生成スロットを解放し、キャンセルされた応答を確定履歴へ追加せず、後続要求を継続できること。
-- [ ] `VoiceSynthesizer` が `PipelineCancelControl` を受理したとき、接続を維持したまま進行中合成のチャンク境界停止または待機中スキップを行い、必ず `final=true, cancelled=true` 終端チャンクを返送し、不完全な音声をキャッシュ（Redis / S3）へ保存せず、次要求を正常に処理できること。
-- [ ] 本番用アダプター接続試験および自動テストで、以下の代表シナリオをすべて通過すること。
+- [x] `TextProcessor` が `PipelineCancelControl` を受理したとき、接続を維持したまま進行中の `MastraClient` HTTP/SSE ストリームを即座に中止（`aclosing` / HTTP 切断）して生成スロットを解放し、キャンセルされた応答を確定履歴へ追加せず、後続要求を継続できること。
+- [x] `VoiceSynthesizer` が `PipelineCancelControl` を受理したとき、接続を維持したまま進行中合成のチャンク境界停止または待機中スキップを行い、必ず `final=true, cancelled=true` 終端チャンクを返送し、不完全な音声をキャッシュ（Redis / S3）へ保存せず、次要求を正常に処理できること。
+- [x] 本番用アダプター接続試験および自動テストで、以下の代表シナリオをすべて通過すること。
     - 生成中キャンセル（実 HTTP/SSE 切断＋同一 `sincromisor:${session_id}` thread の Mastra Memory 履歴非汚染確認を含む）
     - 合成中キャンセル（キャッシュ非保存・次要求継続）
     - 待機中（先頭チャンク未送出）キャンセル（VOICEVOX HTTP 未発行・`sequence=0, final=true, cancelled=true`・`previous_speech_id` 非更新）
     - 先読み 300ms 待機中（`ErrSpeechQueueFull` 再試行中）キャンセル
     - 8 枠到達時のキャンセルによる枠解放と 9 件目要求の完了
     - 短時間の連続キャンセル後の通常発話応答継続（孤立タスク・ゴルーチン・リーク・デッドロックなし）
-- [ ] 破壊的変更の影響を含め、[audio-pipeline-websocket.md](../../../documents/design/contracts/audio-pipeline-websocket.md)、[sincro-rtc.md](../../../documents/design/backend/services/sincro-rtc.md)、[text-processor.md](../../../documents/design/backend/services/text-processor.md)、[voice-synthesizer.md](../../../documents/design/backend/services/voice-synthesizer.md)、[logging.md](../../../documents/design/infrastructure/logging.md)（および `agent-server` 変更時は [agent-server.md](../../../documents/design/backend/services/agent-server.md)）を同期する。
+- [x] 破壊的変更の影響を含め、[audio-pipeline-websocket.md](../../../documents/design/contracts/audio-pipeline-websocket.md)、[sincro-rtc.md](../../../documents/design/backend/services/sincro-rtc.md)、[text-processor.md](../../../documents/design/backend/services/text-processor.md)、[voice-synthesizer.md](../../../documents/design/backend/services/voice-synthesizer.md)、[logging.md](../../../documents/design/infrastructure/logging.md)（および `agent-server` 変更時は [agent-server.md](../../../documents/design/backend/services/agent-server.md)）を同期する。
 
 ## 設計判断
 
@@ -93,6 +93,18 @@
 
 - 対象: `sincro-models`、`sincro-rtc`（`internal/pipeline`、`internal/media/output`、`internal/rtc`、`internal/rtc/datachannel`、`internal/observability`）、`text-processor`、`voice-synthesizer`、`agent-server`（同一 thread の中断履歴検証および必要時の保護対応）、契約固定データ、単体・本番用アダプター接続テスト、設計文書同期。
 - 今回行わないこと: ユーザー発話再開による自動 Barge-in 発火（[後続タスク](../task-261227045747-utterance-barge-in-control/task.md)）、投機的 LLM 生成（[後続タスク](../../performance/task-261227045756-preemptive-llm-generation/task.md)）、フロントエンドの DataChannel 契約変更（既存 `text_ch` / `telop_ch` を維持）。
+
+## 確認結果
+
+- 実装ブランチ・コミット: `codex/task-261227045741-utterance-cancel-contract-and-control`（`820b4e379`）
+- 仕様レビュー: [review.md](review.md)（`APPROVED`）
+- 独立評価: [eval.md](eval.md)（`PASS`、試行 2 回）
+- 契約固定データ双方向検証: `generate_fixtures.py --check` および `generate_go_payloads.go` + `test_go_pipeline_protocol_compat.py` 通過。
+- Go: `gofmt -l .`、`go vet ./...`、`go test -count=1 -race ./internal/pipeline/... ./internal/media/output/... ./internal/rtc/... ./internal/observability/...`（Pion ローカルピア接続テストを含む全 9 パッケージ）通過。
+- Python: `ruff check`、`ruff format --check`、`ty check`、`pytest`（`sincro-models`・`text-processor`・`voice-synthesizer`、308 passed, 1 skipped）通過。
+- AgentServer 本番用アダプター接続試験: `npm test`（13/13 passed。同一 `sincromisor:${session_id}` thread の HTTP/SSE 切断で中断履歴が Mastra Memory へ混入する挙動を再現し、`streamMemory.ts` で正常終端まで保存保留する保護を実装・検証済み）。
+- 構造・ゲート・コミット・リンク: `npm run tasks:check:structure -- --base 48a42bd4d`、`npm run gate`（lint / check:md / build / frontend 1,083 tests）、`npm run commit:check`、`npm run tasks:fixlinks -- --check` 通過。
+- コメント点検: PASS。
 
 ## テスト
 
