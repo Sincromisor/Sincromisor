@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `agent-server` に家族記憶のメンテナンス用 HTTP API（共有記憶、メンバープロフィール・関係性、エピソード記憶、自己成長メモの一覧・検索・作成・更新・削除）を実装していること。
-- [ ] 全エンドポイントが既存の管理者認証（SimpleAuth）で保護されており、未認証要求を HTTP 401 で拒否すること。将来の Passkey 導入時に `admin` ロール判定へ差し替えやすい認可ヘルパー境界を設けていること。
-- [ ] 入力ペイロードを `zod` で検証し、不正 ID・形式不正・サイズ上限超過を HTTP 400、存在しない対象を HTTP 404 で返すこと。削除・編集後の状態が次回のプロンプト注入および検索結果へ即座に反映されること。
-- [ ] メンテナンス操作の監査ログ（操作種別・対象カテゴリ・対象 ID・成否）を、記憶本文や認証トークンを含めずに構造化ログへ記録すること。
-- [ ] API 仕様（エンドポイント・リクエスト/レスポンス例・管理者の運用手順）を [agent-server.md](../../../documents/design/backend/services/agent-server.md)（および関連設計文書）へ同期していること。
+- [x] `agent-server` に家族記憶のメンテナンス用 HTTP API（共有記憶、メンバープロフィール・関係性、エピソード記憶、自己成長メモの一覧・検索・作成・更新・削除）を実装していること。
+- [x] 全エンドポイントが既存の管理者認証（SimpleAuth）で保護されており、未認証要求を HTTP 401 で拒否すること。将来の Passkey 導入時に `admin` ロール判定へ差し替えやすい認可ヘルパー境界を設けていること。
+- [x] 入力ペイロードを `zod` で検証し、不正 ID・形式不正・サイズ上限超過を HTTP 400、存在しない対象を HTTP 404 で返すこと。削除・編集後の状態が次回のプロンプト注入および検索結果へ即座に反映されること。
+- [x] メンテナンス操作の監査ログ（操作種別・対象カテゴリ・対象 ID・成否）を、記憶本文や認証トークンを含めずに構造化ログへ記録すること。
+- [x] API 仕様（エンドポイント・リクエスト/レスポンス例・管理者の運用手順）を [agent-server.md](../../../documents/design/backend/services/agent-server.md)（および関連設計文書）へ同期していること。
 
 ## 設計判断
 
@@ -64,3 +64,10 @@ npm run build
 - 依存タスク: [agent-server家族長期記憶ストア](../task-261228000424-agent-server-family-memory-store/task.md)
 - 並列タスク: [家族キャラクター記憶の非同期・自律統合ジョブと記憶用LLM分離](../task-261228000432-agent-server-family-memory-consolidation/task.md)
 - 関連タスク: [Passkey認証とユーザー・ロール管理の統合設計](../../documentation/task-261228000424-passkey-user-auth-and-role-design/task.md)
+
+## 確認結果
+
+- `sincromisor-server/agent-server/` で `npm run check`（`tsc --noEmit`）通過。
+- `sincromisor-server/agent-server/` で `npm test` 通過（25/25 PASS、新設 `familyMemoryAdminApi.test.ts` の 4 テストを含む）。
+- `sincromisor-server/agent-server/` で `XDG_CONFIG_HOME=/tmp/sincro-xdg-config npm run build` 通過。
+- リポジトリルートで変更対象 Markdown への Prettier `--write` / `--check`、`npm run tasks:check:structure`、`npm run tasks:fixlinks -- --check` がすべて通過。

@@ -24,6 +24,8 @@ const messages = new Set([
 	"Family memory injection failed",
 	"Family memory queued",
 	"Family memory queue enqueue failed",
+	"Family memory admin operation",
+	"Family memory admin operation failed",
 ]);
 const diagnosticKeys = new Set([
 	"timestamp",
@@ -35,6 +37,10 @@ const diagnosticKeys = new Set([
 	"speculative",
 	"injected_count",
 	"estimated_tokens",
+	"action",
+	"target_kind",
+	"target_id",
+	"status_code",
 	"server",
 	"tool",
 	"outcome",

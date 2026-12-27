@@ -13,6 +13,8 @@ import { createCharacterAgent } from "./agents/character.js";
 import { createFamilyAgent, FAMILY_AGENT_ID } from "./agents/family.js";
 import { readConfig } from "./config.js";
 import { failureFields } from "./failureDiagnostics.js";
+import { createSimpleAuthAdminAuthorizer } from "./familyMemory/adminAuth.js";
+import { createFamilyMemoryAdminMiddleware } from "./familyMemory/adminRoutes.js";
 import { createConsolidationCommitHook } from "./familyMemory/consolidationHook.js";
 import {
 	createFamilyMemoryRepository,
@@ -304,6 +306,12 @@ export const mastra = new Mastra({
 				handler: (c: ContextWithMastra) =>
 					handleSpeculativeControl(c, guardMemory),
 			},
+			// 管理者認可保護下で家族長期記憶とメンバー情報をメンテナンスする HTTP API。
+			createFamilyMemoryAdminMiddleware({
+				repository: familyMemory,
+				authorize: createSimpleAuthAdminAuthorizer(auth),
+				logger,
+			}),
 			{
 				path: "/api/observability/feedback",
 				handler: async (c: ContextWithMastra, next: () => Promise<void>) => {

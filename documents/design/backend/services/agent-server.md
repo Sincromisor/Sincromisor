@@ -42,7 +42,7 @@ AgentServer・llama-server・専用Consulエージェントは `restart: unless-
 - [prompts/character.ts](../../../../sincromisor-server/agent-server/src/mastra/prompts/character.ts): スペシャリスト用初期プロンプト。会話指示だけを変更するときはこのファイルを編集する。
 - [agents/family.ts](../../../../sincromisor-server/agent-server/src/mastra/agents/family.ts): 家族キャラクター定義（`sincromisor-family`）。応答中の記憶書き込みツールを持たず、会話開始時に読み取り専用の長期記憶スナップショットを注入する。
 - [prompts/family.ts](../../../../sincromisor-server/agent-server/src/mastra/prompts/family.ts): 家族キャラクターの初期プロンプト（第1層: 人格の核）。Studioの公開済み設定がある場合はそちらが優先される。
-- `src/mastra/familyMemory/`: 単一LibSQL上の4層記憶スキーマ・FTS5検索（[schema.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/schema.ts)・[repository.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/repository.ts)）、話者ヘッダー解析（[speakerContext.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/speakerContext.ts)）、優先度順・予算内プロンプト注入（[promptSnapshot.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/promptSnapshot.ts)・[promptProcessor.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/promptProcessor.ts)）、および確定発話キュー連携（[consolidationHook.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/consolidationHook.ts)）。
+- `src/mastra/familyMemory/`: 単一LibSQL上の4層記憶スキーマ・FTS5検索（[schema.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/schema.ts)・[repository.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/repository.ts)）、話者ヘッダー解析（[speakerContext.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/speakerContext.ts)）、優先度順・予算内プロンプト注入（[promptSnapshot.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/promptSnapshot.ts)・[promptProcessor.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/promptProcessor.ts)）、確定発話キュー連携（[consolidationHook.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/consolidationHook.ts)）、および管理者向け記憶メンテナンス HTTP API（[adminAuth.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminAuth.ts)・[adminSchemas.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminSchemas.ts)・[adminRoutes.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminRoutes.ts)）。
 - [application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts): 接続先、保存領域、家族記憶リポジトリ、認証、MCP、Editorを組み立て、`sincromisor-character`と`sincromisor-family`を登録する。
 
 コード変更はビルドとサービス再作成で反映する。Studioの公開済み指示がある場合はそちらが優先されるため、稼働中の指示変更はEditorで編集・公開する。
@@ -197,12 +197,69 @@ Pythonの生成API・認証・ストリーム契約は変更しない。
 - [Editor](https://mastra.ai/docs/studio/editor)
 - [会話履歴](https://mastra.ai/docs/memory/message-history)
 
+## 家族記憶メンテナンスHTTP API（管理者向け）
+
+小型ローカルモデルによる誤記憶の修正や家族メンバー情報の管理を行うため、`/api/sincro/family-memory/...` 名前空間に管理者向け REST JSON API を提供する。`127.0.0.1:4111` 限定公開および `SimpleAuth`（`Authorization: Bearer <管理者トークン>` または Studio ログイン Cookie）で保護し、公開フロントエンドからは転送しない。認可判定は [adminAuth.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminAuth.ts) の `authorizeFamilyMemoryAdmin` に集約しており、将来の Passkey 認証導入時はこの境界で `admin` ロール判定へ差し替える。
+
+| メソッドとパス                                     | 主な入力・クエリ                                                                                                    | 正常応答                                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `GET /api/sincro/family-memory/items`              | `kind`、`category`、`user_id`、`query`（FTS5検索）、`limit`（既定50/上限100）、`offset`（上限400）                  | `200` `{ items, total, limit, offset }`   |
+| `POST /api/sincro/family-memory/items`             | `kind`（`shared` / `member` / `episode` / `self_note`）と種別ごとの必須項目                                         | `201` `{ item }`                          |
+| `PATCH /api/sincro/family-memory/items/:id`        | 種別に応じた更新項目（`category` / `content` / `importance` / `summary` / `keywords` / `occurred_at`、任意 `kind`） | `200` `{ item }`                          |
+| `DELETE /api/sincro/family-memory/items/:id`       | 任意クエリ `kind`                                                                                                   | `200` `{ deleted: true, id, kind }`       |
+| `GET /api/sincro/family-memory/members`            | `limit`（既定100/上限100）、`offset`（上限400）                                                                     | `200` `{ members, total, limit, offset }` |
+| `PUT /api/sincro/family-memory/members/:userId`    | `display_name`、任意 `nickname`・`relationship`・`role`（`admin` / `member` / `guest`）                             | 新規 `201` / 更新 `200` `{ member }`      |
+| `DELETE /api/sincro/family-memory/members/:userId` | クエリなし（配下のメンバー記憶と FTS5 索引も同一トランザクションで削除）                                            | `200` `{ deleted: true, user_id }`        |
+
+- **検証とエラー契約**: 全入力を [adminSchemas.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminSchemas.ts) の `zod` スキーマで厳格検証する（未知キー拒否、JSON 本文上限 32 KiB）。未認証・不正トークンは `401`、権限不足は `403`、不正 JSON・ID 形式不正・上限超過・種別不整合パッチは `400`、存在しない ID や未登録メンバー（`kind: "member"` 作成時を含む）は `404`、未対応メソッドは `405` を `{ "error": "..." }` で返す。
+- **即時反映と整合性**: すべての作成・更新・論理削除は `FamilyMemoryRepository.withTransaction` 内で本体テーブルと FTS5 索引を原子的に更新するため、直後のプロンプト注入および FTS5 検索結果へ即座に反映される。
+
+リクエスト例（`POST /api/sincro/family-memory/items`）:
+
+```json
+{
+    "kind": "shared",
+    "category": "event",
+    "content": "来月は家族で温泉旅行へ行く",
+    "importance": 5
+}
+```
+
+レスポンス例（`201 Created`）:
+
+```json
+{
+    "item": {
+        "kind": "shared",
+        "id": "<uuid>",
+        "category": "event",
+        "content": "来月は家族で温泉旅行へ行く",
+        "importance": 5,
+        "created_at": "2026-12-27T00:00:00.000Z",
+        "updated_at": "2026-12-27T00:00:00.000Z"
+    }
+}
+```
+
+管理者の運用手順（ホスト上から `127.0.0.1:4111` へ問い合わせて誤記憶を確認・修正・削除する）:
+
+```sh
+# 1. キーワード検索で対象 ID を特定する
+curl -sS -H "Authorization: Bearer <管理者トークン>" \
+  "http://127.0.0.1:4111/api/sincro/family-memory/items?query=%E6%B8%A9%E6%B3%89&limit=20"
+
+# 2. 内容を修正する（削除する場合は -X DELETE を指定）
+curl -sS -X PATCH -H "Authorization: Bearer <管理者トークン>" -H "Content-Type: application/json" \
+  -d '{"content":"来月は家族で箱根の温泉へ行く","importance":5}' \
+  "http://127.0.0.1:4111/api/sincro/family-memory/items/<対象ID>"
+```
+
 ## 運用ログ
 
 PinoのJSONLを使い、認証済みstream要求のmemory.threadからsession_idを対応付ける。本文はTextProcessorを主記録元とし、任意の要求・例外全文は記録しない。MCPはサーバーID・ツール名・開始・結果・所要時間を残し、未設定も明示する。配布起動はstart.mjsを経由する。
 内容切替と互換性は[ログ基盤](../../infrastructure/logging.md#rtcagentserverllm)を参照する。
 
-モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。503、接続失敗、時間切れは既知の型・コードで分類する。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。家族キャラクターの同期記憶注入では `family_memory_inject`（検証済み `speaker_id`・`injected_count`・`estimated_tokens`・`duration_ms`・成否）と確定キュー追記の `family_memory_queue` を記録し、記憶本文や会話本文・表示名は出力しない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
+モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。503、接続失敗、時間切れは既知の型・コードで分類する。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。家族キャラクターの同期記憶注入では `family_memory_inject`（検証済み `speaker_id`・`injected_count`・`estimated_tokens`・`duration_ms`・成否）と確定キュー追記の `family_memory_queue` を記録し、管理者メンテナンス API では `family_memory_admin`（`action`・`target_kind`・検証済み `target_id`・`outcome`・`status_code`・`duration_ms`）を記録する。いずれも記憶本文・会話本文・メンバー表示名・検索語・認証トークンは出力しない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
 
 AgentServerの失敗は最大4段の`cause`から既知原因を選び、認識した`exception_type`、既知の`error_code`、整数100〜599の`http_status`を添える。未知の型・コードは`unknown`とし、親・子ロガーとlibSQL内部ログでも同じ値の選別を行う。要求を終えるLLM・MCPツール・保存の失敗はerror、会話を継続できるMCP発見失敗はwarn、取消と成功はinfoとする。再試行と外部へ返す例外の契約は変えない。
 

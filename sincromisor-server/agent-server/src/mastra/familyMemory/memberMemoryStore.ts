@@ -26,6 +26,7 @@ export type MemberMemoryStore = {
 		userId: string,
 		limit?: number,
 	) => Promise<FamilyMemberMemory[]>;
+	listAllMemberMemories: (limit?: number) => Promise<FamilyMemberMemory[]>;
 	updateMemberMemory: (
 		id: string,
 		patch: UpdateMemberMemoryInput,
@@ -105,6 +106,21 @@ export function createMemberMemoryStore(
 		return result.rows.map(mapMemberMemoryRow);
 	};
 
+	const listAllMemberMemories = async (
+		limit?: number,
+	): Promise<FamilyMemberMemory[]> => {
+		const safeLimit = normalizeQueryLimit(limit);
+		const result = await executor.execute({
+			sql: `SELECT id, user_id, category, content, importance, source_session_id, created_at, updated_at, deleted_at
+			      FROM family_member_memories
+			      WHERE deleted_at IS NULL
+			      ORDER BY importance DESC, updated_at DESC, id ASC
+			      LIMIT ?`,
+			args: [safeLimit],
+		});
+		return result.rows.map(mapMemberMemoryRow);
+	};
+
 	const updateMemberMemory = async (
 		id: string,
 		patch: UpdateMemberMemoryInput,
@@ -159,6 +175,7 @@ export function createMemberMemoryStore(
 		createMemberMemory,
 		getMemberMemory,
 		listMemberMemories,
+		listAllMemberMemories,
 		updateMemberMemory,
 		deleteMemberMemory,
 	};

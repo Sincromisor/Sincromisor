@@ -122,6 +122,7 @@ export function createFamilyMemoryRepository({
 			withTransaction((tx) => tx.createMemberMemory(input)),
 		getMemberMemory: direct.getMemberMemory,
 		listMemberMemories: direct.listMemberMemories,
+		listAllMemberMemories: direct.listAllMemberMemories,
 		updateMemberMemory: (id, patch) =>
 			withTransaction((tx) => tx.updateMemberMemory(id, patch)),
 		deleteMemberMemory: (id) =>

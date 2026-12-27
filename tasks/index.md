@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 7 件 / blocked 3 件）
+## 進行中タスク（open 6 件 / blocked 3 件）
 
-### open（未完） — 7 件
+### open（未完） — 6 件
 
 | カテゴリ                                  | タスク                                                                                                                                       | タイトル                                                                   | 依存状況                                                  |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
 | [backend](./backend/index.md)             | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                       | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
 | [backend](./backend/index.md)             | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                       | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [backend](./backend/index.md)             | [task-261228000432-agent-server-family-memory-admin-api](./backend/task-261228000432-agent-server-family-memory-admin-api/task.md)           | 管理者ロール向けの家族記憶メンテナンスAPIを実装する                        | 解決済み（着手可）                                        |
 | [backend](./backend/index.md)             | [task-261228000432-agent-server-family-memory-consolidation](./backend/task-261228000432-agent-server-family-memory-consolidation/task.md)   | 家族キャラクター記憶の非同期・自律統合ジョブと記憶用LLM分離を実装する      | 解決済み（着手可）                                        |
 | [backend](./backend/index.md)             | [task-261228000432-chat-worker-backend-hermes-adapter](./backend/task-261228000432-chat-worker-backend-hermes-adapter/task.md)               | hermes-agent向け作業エージェントバックエンドと任意配備を追加する           | 解決済み（着手可）                                        |
 | [documentation](./documentation/index.md) | [task-261228000424-passkey-user-auth-and-role-design](./documentation/task-261228000424-passkey-user-auth-and-role-design/task.md)           | Passkey認証とユーザー・ロール管理の統合設計を作成する                      | 解決済み（着手可）                                        |
@@ -30,7 +29,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 5    | 0      | 72   | 77   |
+| [backend](./backend/index.md)                                               | 4    | 0      | 73   | 77   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 1      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
