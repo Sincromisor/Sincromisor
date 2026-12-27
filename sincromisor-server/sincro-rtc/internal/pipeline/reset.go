@@ -90,6 +90,8 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 	c.generation = next
 	discardedText := drain(c.textOut)
 	discardedAudio := drainSynthesis(c.synthOut)
+	clear(c.inFlightText)
+	clear(c.inFlightSynth)
 	c.notifyGeneration(next)
 	c.mu.Unlock()
 	c.outputMu.Unlock()

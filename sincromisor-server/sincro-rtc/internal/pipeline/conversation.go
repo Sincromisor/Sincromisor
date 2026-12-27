@@ -73,12 +73,16 @@ func (c *Coordinator) acceptExtraction(
 		c.mu.Unlock()
 		return protocol.ExtractorResult{}, true, errors.New("extractor session identity did not increase")
 	}
+	prevTracker := c.work.bargeIn
+	c.work.recordExtractionForBargeInLocked(value)
 	combined, err := conv.acceptExtraction(value)
 	if err == nil {
 		c.extraction = extractionIdentity{
 			seen: true, generation: generation,
 			speechID: value.SpeechID, sequenceID: value.SequenceID,
 		}
+	} else {
+		c.work.bargeIn = prevTracker
 	}
 	c.mu.Unlock()
 	return combined, true, err

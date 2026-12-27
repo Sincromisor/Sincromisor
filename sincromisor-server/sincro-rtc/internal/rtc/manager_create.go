@@ -106,6 +106,7 @@ func (m *Manager) Create(ctx context.Context, offer Offer) (result Answer, retur
 			}
 		},
 		recorder: m.config.Recorder,
+		bargeIn:  m.config.BargeIn,
 	})
 	if err != nil {
 		// 診断モードは下流Coordinatorを持たず、構築の失敗原因をそのまま返す。

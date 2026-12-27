@@ -339,3 +339,5 @@ Vectorのhealthcheckは`Docker/logging/check-vector.sh`を使い、Vector HTTP A
 ## 発話取消の観測
 
 調停器は `utterance_cancel_requested`（セッション、世代、発話、試行、理由）と `utterance_cancel_stale_dropped`（セッション、サービス、発話、試行、件数）を記録する。本文・音声は含めない。意図的な取消の `conversation_processing`、`synthesis_processing`、`synthesis_delivery`、`synthesis_operation` はINFOの `outcome="cancelled"` とする。再生中止理由に `cancelled` を追加し、取消終端も合成受信件数に含める。
+
+Barge-in により進行中の応答を割り込み停止したときは、RTCセッションが `barge_in_triggered`（`session_id`, `trigger_speech_id`, `cancelled_speech_ids`, `reason`［`partial_transcript` / `confirmed_transcript`］, `count`）を INFO で記録する。本文・音声は含めず、誤割り込み頻度の観測に用いる。

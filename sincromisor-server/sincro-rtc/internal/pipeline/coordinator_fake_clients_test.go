@@ -139,6 +139,7 @@ func (c *fakeRecognizer) Events() <-chan pclient.Event              { return c.e
 
 type fakeProcessor struct {
 	cancelError error
+	onCancel    func(protocol.PipelineCancelControl)
 	results     chan protocol.ProcessorResult
 	events      chan pclient.Event
 	onRequest   func(protocol.ProcessorRequest)
@@ -156,6 +157,7 @@ func (c *fakeProcessor) Events() <-chan pclient.Event             { return c.eve
 type fakeSynth struct {
 	sendError   error
 	cancelError error
+	onCancel    func(protocol.PipelineCancelControl)
 	results     chan protocol.SynthesizerChunk
 	events      chan pclient.Event
 	onResult    func(protocol.ProcessorResult)
@@ -173,9 +175,15 @@ func (c *fakeSynth) SendResult(_ context.Context, value protocol.ProcessorResult
 func (c *fakeSynth) Results() <-chan protocol.SynthesizerChunk { return c.results }
 func (c *fakeSynth) Events() <-chan pclient.Event              { return c.events }
 
-func (c *fakeProcessor) SendCancel(context.Context, protocol.PipelineCancelControl) error {
+func (c *fakeProcessor) SendCancel(_ context.Context, control protocol.PipelineCancelControl) error {
+	if c.onCancel != nil {
+		c.onCancel(control)
+	}
 	return c.cancelError
 }
-func (c *fakeSynth) SendCancel(context.Context, protocol.PipelineCancelControl) error {
+func (c *fakeSynth) SendCancel(_ context.Context, control protocol.PipelineCancelControl) error {
+	if c.onCancel != nil {
+		c.onCancel(control)
+	}
 	return c.cancelError
 }

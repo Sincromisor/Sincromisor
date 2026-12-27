@@ -89,6 +89,10 @@ func runWithBoundaries(
 		SynthDecoder:    synthDecoder,
 		Playback:        playbackSource,
 		Recorder:        metrics,
+		BargeIn: pipeline.BargeInConfig{
+			Enabled:     cfg.BargeIn.Enabled,
+			MinSpeechMS: cfg.BargeIn.MinSpeechMS,
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("create rtc manager: %w", err)

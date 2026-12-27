@@ -8,6 +8,7 @@ import {
     parseOfferResponse,
     parseSincroRTCConfig,
     parseTelopChannelPayload,
+    parseTextChannelPayload,
 } from "../rtcBoundarySchema";
 
 describe("parseSincroRTCConfig", () => {
@@ -171,4 +172,46 @@ it("翻訳モードの提供を受理する", () => {
             conversationModes: ["translate"],
         }).conversationModes,
     ).toEqual(["translate"]);
+});
+
+describe("parseTextChannelPayload", () => {
+    it("speech_cancelled 制御通知をチャット本文と区別して受理する", () => {
+        expect(
+            parseTextChannelPayload(
+                JSON.stringify({
+                    type: "speech_cancelled",
+                    speech_id: 3,
+                    reason: "barge_in",
+                }),
+            ),
+        ).toEqual({
+            kind: "speech_cancelled",
+            message: {
+                type: "speech_cancelled",
+                speech_id: 3,
+                reason: "barge_in",
+            },
+        });
+    });
+
+    it("未知の reason や負の speech_id の speech_cancelled を拒否する", () => {
+        expect(() =>
+            parseTextChannelPayload(
+                JSON.stringify({
+                    type: "speech_cancelled",
+                    speech_id: -1,
+                    reason: "barge_in",
+                }),
+            ),
+        ).toThrow();
+        expect(() =>
+            parseTextChannelPayload(
+                JSON.stringify({
+                    type: "speech_cancelled",
+                    speech_id: 1,
+                    reason: "unknown",
+                }),
+            ),
+        ).toThrow();
+    });
 });

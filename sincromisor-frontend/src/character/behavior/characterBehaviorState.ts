@@ -10,7 +10,7 @@ import {
 } from "../../features/gaze/faceTracking/sincroFaceMotionSnapshotClone";
 import type { SincroPoseMotionSnapshot } from "../../features/gaze/poseTracking/sincroPoseMotionSnapshot";
 import type { VadStateReport } from "../../features/media/userMedia/userMediaManager";
-import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
+import type { TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import {
     type LiveInputTiming,
     SincroMotionClock,
@@ -25,6 +25,7 @@ import {
     applyTextChannelMessageToAiSpeech,
     refreshAiSpeechFromCurrentMora,
 } from "./characterBehaviorAiSpeech";
+import { applySpeechCancelledToAiSpeech } from "./characterBehaviorAiSpeechCancel";
 import {
     applyCharacterBehaviorGazeState,
     refreshStaleCharacterBehaviorGaze,
@@ -271,8 +272,13 @@ export class CharacterBehaviorState {
     }
 
     update(nowMs: number = performance.now()): CharacterBehaviorSnapshot {
-        this.refreshGazeStaleness(nowMs);
-        this.refreshAiSpeechFromCurrentMora(nowMs);
+        this.gaze = refreshStaleCharacterBehaviorGaze(this.gaze, nowMs);
+        this.aiSpeech = refreshAiSpeechFromCurrentMora({
+            currentMora: TalkManager.getManager().currentMora(),
+            currentAiSpeech: this.aiSpeech,
+            expressionCodeBySpeechId: this.expressionCodeBySpeechId,
+            nowMs,
+        });
         if (
             this.errorMessage ||
             this.aiSpeech.isSpeaking ||
@@ -350,8 +356,22 @@ export class CharacterBehaviorState {
             };
             return;
         }
+        if (event.type === "speech_cancelled") {
+            this.aiSpeech = applySpeechCancelledToAiSpeech({
+                speechId: event.speechId,
+                currentAiSpeech: this.aiSpeech,
+                nowMs,
+            });
+            this.recordLiveInput("telop", nowMs);
+            return;
+        }
         if (event.type === "text_channel_message") {
-            this.applyTextChannelMessage(event.message, nowMs);
+            this.aiSpeech = applyTextChannelMessageToAiSpeech({
+                message: event.message,
+                currentAiSpeech: this.aiSpeech,
+                expressionCodeBySpeechId: this.expressionCodeBySpeechId,
+                nowMs,
+            });
             this.recordLiveInput("text", nowMs);
             return;
         }
@@ -359,28 +379,10 @@ export class CharacterBehaviorState {
         this.recordLiveInput("telop", nowMs);
     }
 
-    private applyTextChannelMessage(message: ChatMessage, nowMs: number): void {
-        this.aiSpeech = applyTextChannelMessageToAiSpeech({
-            message,
-            currentAiSpeech: this.aiSpeech,
-            expressionCodeBySpeechId: this.expressionCodeBySpeechId,
-            nowMs,
-        });
-    }
-
     private applyTelopChannelMessage(message: TelopChannelMessage, nowMs: number): void {
         this.replyWaitStartedAtMs = undefined;
         this.aiSpeech = applyTelopChannelMessageToAiSpeech({
             message,
-            currentMora: TalkManager.getManager().currentMora(),
-            currentAiSpeech: this.aiSpeech,
-            expressionCodeBySpeechId: this.expressionCodeBySpeechId,
-            nowMs,
-        });
-    }
-
-    private refreshAiSpeechFromCurrentMora(nowMs: number): void {
-        this.aiSpeech = refreshAiSpeechFromCurrentMora({
             currentMora: TalkManager.getManager().currentMora(),
             currentAiSpeech: this.aiSpeech,
             expressionCodeBySpeechId: this.expressionCodeBySpeechId,
@@ -414,10 +416,6 @@ export class CharacterBehaviorState {
 
     private normalizeTalkMode(mode: string): CharacterTalkMode {
         return mode === "sincro" || mode === "translate" ? mode : "chat";
-    }
-
-    private refreshGazeStaleness(nowMs: number): void {
-        this.gaze = refreshStaleCharacterBehaviorGaze(this.gaze, nowMs);
     }
 
     private currentErrorMessage(): string | undefined {

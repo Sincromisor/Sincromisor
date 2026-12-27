@@ -3,8 +3,9 @@ import type { DebugConsoleManager } from "../debug/model/debugConsoleManager";
 import { parseTranslateEvent, type TranslateEvent } from "../translate/translateTypes";
 import {
     type ChatMessage,
-    parseChatMessagePayload,
     parseTelopChannelPayload,
+    parseTextChannelPayload,
+    type SpeechCancelledMessage,
     type TelopChannelMessage,
 } from "./rtcMessage";
 
@@ -16,6 +17,7 @@ type RtcDataChannelParams = {
     onTelopMessage: (msg: TelopChannelMessage) => void;
     onTranslateEvent?: (event: TranslateEvent) => void;
     onTextMessage: (msg: ChatMessage) => void;
+    onSpeechCancelled?: (msg: SpeechCancelledMessage) => void;
     peerConnection: RTCPeerConnection;
     signal: AbortSignal;
 };
@@ -113,7 +115,12 @@ function createTextChannel(params: RtcDataChannelParams): RTCDataChannel {
             }
             params.logger.addTextChannelLog(`< [text_ch] ${evt.data}\n`);
             try {
-                params.onTextMessage(parseChatMessagePayload(String(evt.data)));
+                const payload = parseTextChannelPayload(String(evt.data));
+                if (payload.kind === "speech_cancelled") {
+                    params.onSpeechCancelled?.(payload.message);
+                } else {
+                    params.onTextMessage(payload.message);
+                }
             } catch (error) {
                 params.logger.addRtcEventLog(`invalid text_ch payload: ${error}`);
                 frontendLogger.warn("Invalid text channel payload.", { error });

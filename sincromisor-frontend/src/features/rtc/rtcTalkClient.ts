@@ -10,7 +10,7 @@ import { RtcBundleDiagnostics } from "./rtcBundleDiagnostics";
 import { handleRtcConnectionState, handleRtcIceConnectionState } from "./rtcConnectionStateHandler";
 import { RtcDisconnectedGraceTimer } from "./rtcDisconnectedGraceTimer";
 import { RtcIceCandidateFlight } from "./rtcIceCandidateFlight";
-import type { ChatMessage, TelopChannelMessage } from "./rtcMessage";
+import type { ChatMessage, SpeechCancelledMessage, TelopChannelMessage } from "./rtcMessage";
 import { negotiateRtcSession } from "./rtcNegotiation";
 import { RtcNegotiationStateMachine, type RtcOfferIdentity } from "./rtcNegotiationStateMachine";
 import {
@@ -74,6 +74,8 @@ export class RTCTalkClient {
     telopChannelCallback: (msg: TelopChannelMessage) => void = () => {};
     /** text_ch受信を上位conversation層へ通知する差し替え可能callback。 */
     textChannelCallback: (msg: ChatMessage) => void = () => {};
+    /** text_chの発話取消通知を上位conversation層へ渡す差し替え可能callback。 */
+    speechCancelledCallback: (msg: SpeechCancelledMessage) => void = () => {};
     /** 新しい接続世代の受信開始前に、上位の発話順序などセッション固有状態を破棄する。 */
     sessionResetCallback: () => void = () => {};
     /** 置換を開始できないときは最新の送信トラックを開始制御に返し、利用者の再試行を待つ。 */
@@ -451,8 +453,14 @@ export class RTCTalkClient {
             this.candidateFlight.clearPendingCount();
         }
         this.generationAbortController.abort();
-        if (options.stopSenderTracks) {
-            this.stopPendingAudioTrack();
+        // sender のトラックは bundle 解放へ任せ、差し替え待機中の新トラックだけを補完して停止する。
+        if (
+            options.stopSenderTracks &&
+            !this.bundle.peerConnection
+                .getSenders()
+                .some((sender) => sender.track === this.audioTrack)
+        ) {
+            this.audioTrack.stop();
         }
         this.bundleGeneration += 1;
         closeRtcPeerConnection(
@@ -480,22 +488,12 @@ export class RTCTalkClient {
                     ? (event) => this.receiveTranslateEvent(event)
                     : undefined,
             onTextMessage: (msg) => this.textChannelCallback(msg),
+            onSpeechCancelled: (msg) => this.speechCancelledCallback(msg),
             sendIceCandidate: (candidate) =>
                 this.candidateFlight.handleCandidate(generation, candidate),
             sincroConfig: this.sincroConfig,
             signal: this.generationAbortController.signal,
         });
-    }
-
-    /** sender のトラックは bundle 解放へ任せ、差し替え待機中の新トラックだけを補完して停止する。 */
-    private stopPendingAudioTrack(): void {
-        if (
-            !this.bundle.peerConnection
-                .getSenders()
-                .some((sender) => sender.track === this.audioTrack)
-        ) {
-            this.audioTrack.stop();
-        }
     }
 
     private isCurrentGeneration(generation: number): boolean {

@@ -103,3 +103,25 @@ func TestCancelSpeechPreservesOtherQueuedEvents(t *testing.T) {
 		t.Fatalf("queue stats = %+v", got)
 	}
 }
+
+func TestEnqueueSpeechCancelledSurvivesCancelSpeechAndActiveIDsTracked(t *testing.T) {
+	dispatcher := newDispatcherForTest(t, func(error) {})
+	if err := dispatcher.EnqueueTextConfirmed(protocol.ChatMessage{SpeechID: 2, MessageType: "system"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := dispatcher.EnqueueTelop(audiomedia.TelopPayload{SpeechID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	gotIDs := dispatcher.ActiveCancelableSpeechIDs()
+	if len(gotIDs) != 2 || gotIDs[0] != 1 || gotIDs[1] != 2 {
+		t.Fatalf("ActiveCancelableSpeechIDs() = %v; want [1 2]", gotIDs)
+	}
+	if err := dispatcher.EnqueueSpeechCancelled(1, "barge_in"); err != nil {
+		t.Fatal(err)
+	}
+	// CancelSpeech(1)を再度呼んでもspeech_cancelled通知自体はcancelable=falseのため保持される。
+	dispatcher.CancelSpeech(1)
+	if got := dispatcher.Stats(); got.TextQueued != 2 || got.TelopQueued != 0 {
+		t.Fatalf("queue stats after speech_cancelled = %+v; want text=2 telop=0", got)
+	}
+}

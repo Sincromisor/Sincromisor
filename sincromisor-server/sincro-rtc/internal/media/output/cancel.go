@@ -1,5 +1,27 @@
 package output
 
+import "slices"
+
+// ActiveSpeechIDs は未再生の発話キューに残っている発話IDを重複なしの昇順で返す。
+func (p *Processor) ActiveSpeechIDs() []int64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.queue) == 0 {
+		return nil
+	}
+	ids := make([]int64, 0, len(p.queue))
+	for _, item := range p.queue {
+		if item.stream != nil && item.stream.dropped {
+			continue
+		}
+		if !slices.Contains(ids, item.speech.SpeechID) {
+			ids = append(ids, item.speech.SpeechID)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
 // CancelUtterance は送信境界で対象の未再生PCMを破棄する。
 func (p *Processor) CancelUtterance(speechID int64, attemptID *int64) {
 	p.sendMu.Lock()

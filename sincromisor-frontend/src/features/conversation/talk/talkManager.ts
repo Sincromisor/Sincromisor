@@ -1,6 +1,10 @@
 import { frontendLogger } from "../../../shared/logging/appLogger";
 import { DebugConsoleManager } from "../../debug/model/debugConsoleManager";
-import type { ChatMessage, TelopChannelMessage } from "../../rtc/rtcMessage";
+import type {
+    ChatMessage,
+    SpeechCancelledMessage,
+    TelopChannelMessage,
+} from "../../rtc/rtcMessage";
 import type { TranslateEvent } from "../../translate/translateTypes";
 import { ChatMessageService } from "../chat/model/chatMessageService";
 import type { CurrentMora, TalkManagerEvent, TelopTextSegment } from "./talkManagerTypes";
@@ -19,6 +23,8 @@ export class TalkManager {
     private readonly debugConsoleManager: DebugConsoleManager;
     private readonly telopSegmentBuffer = new TalkTelopSegmentBuffer();
     private currentTelopChannelMessage: CurrentMora | undefined;
+    // Barge-in等で中断された発話IDをセッション内で記憶し、非順序telop_chの遅着で口形・テロップが復活するのを防ぐ。
+    private cancelledSpeechIds: number[] = [];
     private readonly translateListeners = new Set<
         (event: TranslateEvent, snapshot: TranslateConversationSnapshot) => void
     >();
@@ -55,6 +61,9 @@ export class TalkManager {
 
     /** 接続モードに沿って履歴を更新し、キャラクター動作と診断には元の受信内容を通知する。 */
     addTextChannelMessage(msg: ChatMessage, talkMode: string): void {
+        if (msg.message_type === "system" && this.isSpeechCancelled(msg.speech_id)) {
+            return;
+        }
         frontendLogger.debug("Text channel message received.", {
             messageId: msg.message_id,
             messageType: msg.message_type,
@@ -81,7 +90,17 @@ export class TalkManager {
         this.sessionGeneration += 1;
         this.translateState.reset();
         this.currentTelopChannelMessage = undefined;
+        this.cancelledSpeechIds = [];
         this.emitEvent({ type: "session_started", generation: this.sessionGeneration });
+    }
+
+    /** 発話取消通知を受け、対象発話の現在モーラを即時終了して以降の遅着イベントを遮断する。 */
+    cancelSpeech(speechId: number, reason: SpeechCancelledMessage["reason"]): void {
+        this.recordCancelledSpeechId(speechId);
+        if (this.currentTelopChannelMessage?.mora.speech_id === speechId) {
+            this.currentTelopChannelMessage = undefined;
+        }
+        this.emitEvent({ type: "speech_cancelled", speechId, reason });
     }
 
     /** 翻訳イベントと更新済み状態を購読する。 */
@@ -112,6 +131,9 @@ export class TalkManager {
 
     /** telop_chの受信から口形同期と件数制限付き文字列を更新し、全文保持せず購読者へ通知する。 */
     addTelopChannelMessage(msg: TelopChannelMessage): void {
+        if (this.isSpeechCancelled(msg.speech_id)) {
+            return;
+        }
         if (msg.new_text) {
             frontendLogger.debug("Telop channel segment received.", {
                 speechId: msg.speech_id,
@@ -166,6 +188,20 @@ export class TalkManager {
     private addTelopChar(speech_id: number, char: string): void {
         const normalizedChar = char === "" ? " " : char;
         this.telopSegmentBuffer.appendChar(this.sessionGeneration, speech_id, normalizedChar);
+    }
+
+    private isSpeechCancelled(speechId: number): boolean {
+        return this.cancelledSpeechIds.includes(speechId);
+    }
+
+    private recordCancelledSpeechId(speechId: number): void {
+        if (this.cancelledSpeechIds.includes(speechId)) {
+            return;
+        }
+        this.cancelledSpeechIds.push(speechId);
+        if (this.cancelledSpeechIds.length > 64) {
+            this.cancelledSpeechIds.shift();
+        }
     }
 
     // AppController が購読し、Control Panel / Telop React UI へ再配信するための通知。

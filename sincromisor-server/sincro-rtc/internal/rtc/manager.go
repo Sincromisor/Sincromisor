@@ -39,6 +39,8 @@ type ManagerConfig struct {
 	// Recorderは有限種類の生存期間イベントを受け取る。nilの場合は何もしない実装を使い、
 	// 下位試験がPrometheusレジストリを用意せずに済むようにする。
 	Recorder observability.Recorder
+	// BargeInはchatモードにおける応答生成・再生中の割り込み停止設定を保持する。
+	BargeIn pipeline.BargeInConfig
 }
 
 // sessionBuildRequest はadmission後にSession resource境界へ渡す検証済みの作成入力をまとめる。
@@ -54,6 +56,7 @@ type sessionBuildRequest struct {
 	playback      *playback.Material
 	onClosed      func(string)
 	recorder      observability.Recorder
+	bargeIn       pipeline.BargeInConfig
 }
 
 // sessionBuilder はadmission reservation後にだけ到達するPeerConnection/codec作成境界である。
@@ -120,7 +123,7 @@ func NewManager(stunURL string, config ManagerConfig) (*Manager, error) {
 			logger:        manager.config.Logger,
 			onClosed:      request.onClosed,
 			api:           config.API,
-			options:       sessionOptions{playback: request.playback, recorder: request.recorder, translation: request.translation},
+			options:       sessionOptions{playback: request.playback, recorder: request.recorder, translation: request.translation, bargeIn: request.bargeIn},
 		})
 	}
 	return manager, nil

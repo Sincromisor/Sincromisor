@@ -127,7 +127,7 @@ func newSession(params sessionBuildParams) (*Session, error) {
 		done:         make(chan struct{}),
 		recorder:     recorder,
 	}
-	if err := configureSessionPipeline(session, params.coordinator, recorder); err != nil {
+	if err := configureSessionPipeline(session, params.coordinator, recorder, params.options.bargeIn); err != nil {
 		return nil, err
 	}
 	dispatcher, err := newSessionDispatcher(session, recorder)
@@ -171,12 +171,13 @@ func configureSessionPipeline(
 	session *Session,
 	coordinator *pipeline.Coordinator,
 	recorder observability.Recorder,
+	bargeIn pipeline.BargeInConfig,
 ) error {
 	if coordinator == nil {
 		return nil
 	}
 	// 通知はrecoverのdeferから同期呼出しされるため、ここでも発生時のスタックを取得できる。
-	return coordinator.ConfigureRuntime(recorder, func(stage string) {
+	if err := coordinator.ConfigureRuntime(recorder, func(stage string) {
 		session.logger.Error(
 			"pipeline worker panic",
 			"session_id", session.id,
@@ -185,7 +186,13 @@ func configureSessionPipeline(
 			"panic_frames", diagnostics.CapturePanic().Frames,
 		)
 		_ = session.Close("panic")
-	})
+	}); err != nil {
+		return err
+	}
+	if bargeIn.Enabled {
+		return coordinator.ConfigureBargeIn(bargeIn, session.handleBargeIn)
+	}
+	return nil
 }
 
 func newSessionDispatcher(
@@ -220,6 +227,7 @@ type sessionOptions struct {
 	translation *translate.Bridge
 	playback    *playback.Material
 	recorder    observability.Recorder
+	bargeIn     pipeline.BargeInConfig
 }
 
 func closeCoordinator(coordinator *pipeline.Coordinator) func() error {

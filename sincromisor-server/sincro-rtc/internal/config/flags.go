@@ -36,6 +36,15 @@ func newFlags(cfg *Config) *flag.FlagSet {
 	flags.UintVar(&cfg.Translate.Port, "translator-port", 8009, "translator fallback port")
 	flags.IntVar(&cfg.ExtractorSilence.ChatMS, "extractor-chat-max-silence-ms", DefaultExtractorChatMaxSilenceMS, "Smart Turn initial silence wait in ms for chat mode (1..3000)")
 	flags.IntVar(&cfg.ExtractorSilence.SincroMS, "extractor-sincro-max-silence-ms", DefaultExtractorSincroMaxSilenceMS, "Smart Turn initial silence wait in ms for sincro mode (1..3000)")
+	cfg.BargeIn.Enabled = DefaultBargeInEnabled
+	flags.Func("barge-in-enabled", "enable barge-in interruption in chat mode: true or false (default false)", func(value string) error {
+		enabled, err := parseStrictBool(value)
+		if err == nil {
+			cfg.BargeIn.Enabled = enabled
+		}
+		return err
+	})
+	flags.IntVar(&cfg.BargeIn.MinSpeechMS, "barge-in-min-speech-ms", DefaultBargeInMinSpeechMS, "minimum continuous speech duration in ms for partial barge-in (0..5000)")
 	flags.StringVar(&cfg.HTTPAddress, "http", "127.0.0.1:8080", "HTTP listen address")
 	flags.StringVar(&cfg.FrontendDir, "frontend-dir", "", "required: built frontend directory")
 	flags.StringVar(&cfg.STUNURL, "stun", "", "optional STUN URL")

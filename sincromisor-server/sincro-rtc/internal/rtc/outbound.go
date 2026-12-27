@@ -108,12 +108,19 @@ func (s *Session) textOutputLoop() {
 			}
 			return
 		}
-		_, err := s.applyGeneration(output.Generation, func() error {
-			if !output.Confirmed && output.Value.MessageType != "user" && s.pipeline.IsCancelled(output.Generation, output.Value.SpeechID, output.AttemptID) {
+		trackable := !output.Confirmed && output.Value.MessageType != "user"
+		applied, err := s.applyGeneration(output.Generation, func() error {
+			if trackable {
+				defer s.pipeline.AckText(output.Value.SpeechID)
+			}
+			if trackable && s.pipeline.IsCancelled(output.Generation, output.Value.SpeechID, output.AttemptID) {
 				return nil
 			}
 			return s.dispatcher.EnqueueTextConfirmed(output.Value, output.Confirmed)
 		})
+		if !applied && trackable {
+			s.pipeline.AckText(output.Value.SpeechID)
+		}
 		if err != nil {
 			s.logger.Error("outbound text enqueue failed", "session_id", s.id, "reason", "output_backpressure")
 			_ = s.Close("output_backpressure")
@@ -147,18 +154,34 @@ func (s *Session) synthOutputLoop() {
 func (s *Session) handleSynthChunkOutput(value pipeline.Output[protocol.SynthesizerChunk]) error {
 	ticker := time.NewTicker(outputmedia.FrameDuration)
 	defer ticker.Stop()
+	acked := false
+	defer func() {
+		if !acked && s.pipeline != nil {
+			s.pipeline.AckSynth(value.Value.SpeechID)
+		}
+	}()
 	for {
 		var cancelled <-chan struct{}
-		_, err := s.applyGeneration(value.Generation, func() error {
+		applied, err := s.applyGeneration(value.Generation, func() error {
 			if s.outboundCancelled == nil {
 				s.outboundCancelled = make(chan struct{})
 			}
 			cancelled = s.outboundCancelled
 			if s.pipeline != nil && s.pipeline.IsCancelled(value.Generation, value.Value.SpeechID, value.Value.AttemptID) {
+				acked = true
+				s.pipeline.AckSynth(value.Value.SpeechID)
 				return nil
 			}
-			return s.output.EnqueueChunk(value.Value)
+			enqueueErr := s.output.EnqueueChunk(value.Value)
+			if !errors.Is(enqueueErr, outputmedia.ErrSpeechQueueFull) && s.pipeline != nil {
+				acked = true
+				s.pipeline.AckSynth(value.Value.SpeechID)
+			}
+			return enqueueErr
 		})
+		if !applied {
+			return nil
+		}
 		if errors.Is(err, outputmedia.ErrOutputClosed) {
 			return nil
 		}

@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
-| カテゴリ                              | タスク                                                                                                                 | タイトル                                                                         | 依存状況                                                  |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)         | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                         | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)         | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する       | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [performance](./performance/index.md) | [task-261227045756-preemptive-llm-generation](./performance/task-261227045756-preemptive-llm-generation/task.md)       | 資源上限とオプトイン制御を備えた投機的LLM生成を導入する                          | 解決済み（着手可）                                        |
-| [sincro-rtc](./sincro-rtc/index.md)   | [task-261227045747-utterance-barge-in-control](./sincro-rtc/task-261227045747-utterance-barge-in-control/task.md)      | 応答生成・再生中のユーザー発話再開で安全に割り込み停止するBarge-in制御を導入する | 解決済み（着手可）                                        |
+| カテゴリ                              | タスク                                                                                                                 | タイトル                                                                   | 依存状況                                                  |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md)         | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md)         | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| [performance](./performance/index.md) | [task-261227045756-preemptive-llm-generation](./performance/task-261227045756-preemptive-llm-generation/task.md)       | 資源上限とオプトイン制御を備えた投機的LLM生成を導入する                    | 解決済み（着手可）                                        |
 
 ### blocked（停止中） — 3 件
 
@@ -51,7 +50,7 @@
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 10   | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
-| [sincro-rtc](./sincro-rtc/index.md)                                         | 1    | 0      | 74   | 81   |
+| [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 75   | 81   |
 | [task-management](./task-management/index.md)                               | 0    | 0      | 49   | 49   |
 
 <!-- AUTOGEN:tasks END -->

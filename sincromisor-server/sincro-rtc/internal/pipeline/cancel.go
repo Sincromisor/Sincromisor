@@ -27,7 +27,9 @@ func (c *Coordinator) logCancelledDrop(service pclient.Service, speechID, attemp
 	c.logger.Info("utterance_cancel_stale_dropped", "session_id", c.sessionID, "service", service, "speech_id", speechID, "attempt_id", attemptID, "count", 1)
 }
 
-type cancelOperation struct {
+// CancelOperation はロック下で確定した取消対象と下流送信先を保持する。
+// Session側がoutboundMuを解放した後にDispatchCancelでネットワークI/Oを実行するために分離する。
+type CancelOperation struct {
 	work    *generationWork
 	set     ClientSet
 	control protocol.PipelineCancelControl
@@ -36,27 +38,15 @@ type cancelOperation struct {
 
 // CancelUtterance は出力の公開と直列化して対象を登録し、下流の枠待ちと独立して取消制御を送信する。
 func (c *Coordinator) CancelUtterance(speechID int64, attemptID *int64, reason string) error {
-	op, err := c.registerCancel(speechID, attemptID, reason)
+	op, err := c.RegisterCancel(speechID, attemptID, reason)
 	if err != nil || op == nil {
 		return err
 	}
-	c.logger.Info("utterance_cancel_requested", "session_id", op.control.SessionID, "generation", op.work.number, "speech_id", speechID, "attempt_id", op.control.AttemptID, "reason", reason)
-	if !op.active {
-		return nil
-	}
-	if err := op.set.Processor().SendCancel(op.work.ctx, op.control); err != nil {
-		c.runtimeFailure(op.work, pclient.ServiceProcessor, "send_cancel", "write_failed")
-		return err
-	}
-	if err := op.set.Synthesizer().SendCancel(op.work.ctx, op.control); err != nil {
-		c.runtimeFailure(op.work, pclient.ServiceSynthesizer, "send_cancel", "write_failed")
-		return err
-	}
-	return nil
+	return c.DispatchCancel(op)
 }
 
-// registerCancel は対象の照合、要求解放、出力の選択除去を一つの出力境界で確定する。
-func (c *Coordinator) registerCancel(speechID int64, attemptID *int64, reason string) (*cancelOperation, error) {
+// RegisterCancel は対象の照合、要求解放、出力の選択除去を出力ロック下で確定する。ネットワークI/Oは行わない。
+func (c *Coordinator) RegisterCancel(speechID int64, attemptID *int64, reason string) (*CancelOperation, error) {
 	c.outputMu.Lock()
 	defer c.outputMu.Unlock()
 	c.mu.Lock()
@@ -87,7 +77,27 @@ func (c *Coordinator) registerCancel(speechID int64, attemptID *int64, reason st
 	filterOutput(c.synthOut, func(value Output[protocol.SynthesizerChunk]) bool {
 		return control.Matches(value.Value.SpeechID, value.Value.AttemptID)
 	})
-	return &cancelOperation{work: work, set: set, control: control, active: active}, nil
+	return &CancelOperation{work: work, set: set, control: control, active: active}, nil
+}
+
+// DispatchCancel はRegisterCancelで確定した取消制御をロック外で下流サービスへ送信する。
+func (c *Coordinator) DispatchCancel(op *CancelOperation) error {
+	if op == nil {
+		return nil
+	}
+	c.logger.Info("utterance_cancel_requested", "session_id", op.control.SessionID, "generation", op.work.number, "speech_id", op.control.SpeechID, "attempt_id", op.control.AttemptID, "reason", op.control.Reason)
+	if !op.active {
+		return nil
+	}
+	if err := op.set.Processor().SendCancel(op.work.ctx, op.control); err != nil {
+		c.runtimeFailure(op.work, pclient.ServiceProcessor, "send_cancel", "write_failed")
+		return err
+	}
+	if err := op.set.Synthesizer().SendCancel(op.work.ctx, op.control); err != nil {
+		c.runtimeFailure(op.work, pclient.ServiceSynthesizer, "send_cancel", "write_failed")
+		return err
+	}
+	return nil
 }
 
 // cancelMatch は未完了試行と再生待ちになり得る直近完了試行を区別する。

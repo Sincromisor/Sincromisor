@@ -28,7 +28,8 @@ export class SincroRtcSessionController {
     private readonly talkManager: Pick<
         TalkManager,
         "addTextChannelMessage" | "addTelopChannelMessage" | "beginSession"
-    >;
+    > &
+        Partial<Pick<TalkManager, "cancelSpeech">>;
     private readonly rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">;
     private readonly characterBehaviorState: CharacterBehaviorState;
     private rtcc?: RTCTalkClient;
@@ -47,7 +48,8 @@ export class SincroRtcSessionController {
         talkManager: Pick<
             TalkManager,
             "addTextChannelMessage" | "addTelopChannelMessage" | "beginSession"
-        >,
+        > &
+            Partial<Pick<TalkManager, "cancelSpeech">>,
         rtcConfigManager: Pick<SincroRTCConfigManager, "getConfig">,
         private readonly onStartState: (state: SincroRtcStartState) => void = () => {},
         private readonly getSettings: () => Pick<
@@ -267,6 +269,9 @@ export class SincroRtcSessionController {
         this.talkManager.beginSession();
         rtcc.textChannelCallback = (chatMsg: ChatMessage) => {
             this.talkManager.addTextChannelMessage(chatMsg, talkMode);
+        };
+        rtcc.speechCancelledCallback = (cancelMsg) => {
+            this.talkManager.cancelSpeech?.(cancelMsg.speech_id, cancelMsg.reason);
         };
         // telop_ch は非順序・非再送のため、順不同の遅延パケットで旧発話や過去時刻の口形へ戻さない。
         let speechID = -1;

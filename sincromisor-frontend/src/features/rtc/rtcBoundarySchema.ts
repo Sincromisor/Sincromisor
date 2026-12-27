@@ -53,6 +53,12 @@ const telopChannelPayloadSchema = z.object({
     new_text: z.boolean(),
 });
 
+const speechCancelledPayloadSchema = z.object({
+    type: z.literal("speech_cancelled"),
+    speech_id: z.number().int().nonnegative(),
+    reason: z.enum(["barge_in", "superseded", "client_cancel"]),
+});
+
 export type IceServerConfig = z.infer<typeof iceServerConfigSchema>;
 /** 検証済みの設定応答。新規接続先・ICE設定と、設定画面で選択できる通常の会話モードを持つ。 */
 export type SincroRTCConfig = z.infer<typeof sincroRtcConfigSchema>;
@@ -64,6 +70,12 @@ export type ChatHistory = {
     messages: ChatMessage[];
 };
 export type TelopChannelMessage = z.infer<typeof telopChannelPayloadSchema>;
+/** Barge-in等の発話取消に伴う口形・テロップ即時停止の制御通知。 */
+export type SpeechCancelledMessage = z.infer<typeof speechCancelledPayloadSchema>;
+/** text_ch（通常会話モード）で受信するメッセージの共用体。 */
+export type TextChannelPayload =
+    | { kind: "chat"; message: ChatMessage }
+    | { kind: "speech_cancelled"; message: SpeechCancelledMessage };
 
 /** 接続先・ICE設定・提供する会話モードを接続開始前に検証する。 */
 export function parseSincroRTCConfig(value: unknown): SincroRTCConfig {
@@ -86,6 +98,23 @@ export function parseIceCandidateResponse(value: unknown): IceCandidateResponse 
 /** text_chのJSON文字列をChatMessageへ変換し、不正payloadをthrowする。 */
 export function parseChatMessagePayload(payload: string): ChatMessage {
     return chatMessagePayloadSchema.parse(JSON.parse(payload));
+}
+
+/**
+ * 通常会話モードのtext_ch JSONをチャット本文または発話取消通知へ判別・検証する。
+ * `type: "speech_cancelled"` を持つ制御通知と既存のChatMessageを厳格に区別する。
+ */
+export function parseTextChannelPayload(payload: string): TextChannelPayload {
+    const parsed: unknown = JSON.parse(payload);
+    if (
+        typeof parsed === "object" &&
+        parsed !== null &&
+        "type" in parsed &&
+        parsed.type === "speech_cancelled"
+    ) {
+        return { kind: "speech_cancelled", message: speechCancelledPayloadSchema.parse(parsed) };
+    }
+    return { kind: "chat", message: chatMessagePayloadSchema.parse(parsed) };
 }
 
 /** telop_chのJSON文字列を口形同期segmentへ変換し、不正payloadをthrowする。 */

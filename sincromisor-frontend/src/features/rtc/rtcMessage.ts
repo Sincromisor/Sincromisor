@@ -3,11 +3,14 @@ import type { ChatMessage } from "./rtcBoundarySchema";
 export type {
     ChatHistory,
     ChatMessage,
+    SpeechCancelledMessage,
     TelopChannelMessage,
+    TextChannelPayload,
 } from "./rtcBoundarySchema";
 export {
     parseChatMessagePayload,
     parseTelopChannelPayload,
+    parseTextChannelPayload,
 } from "./rtcBoundarySchema";
 
 export type ChatMessageBuilderOptions = {

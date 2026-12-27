@@ -71,6 +71,10 @@
     - `--translate-mode` / `SINCRO_TRANSLATE_MODE`（既定 `off`、`auto`、`on`）
     - `--translator-host` / `SINCRO_TRANSLATOR_HOST`（既定 `127.0.0.1`）
     - `--translator-port` / `SINCRO_TRANSLATOR_PORT`（既定 `8009`）
+    - `--extractor-chat-max-silence-ms` / `SINCRO_EXTRACTOR_CHAT_MAX_SILENCE_MS`（既定 `800`）
+    - `--extractor-sincro-max-silence-ms` / `SINCRO_EXTRACTOR_SINCRO_MAX_SILENCE_MS`（既定 `600`）
+    - `--barge-in-enabled` / `SINCRO_BARGE_IN_ENABLED`（既定 `false`、`true` または `false`）
+    - `--barge-in-min-speech-ms` / `SINCRO_BARGE_IN_MIN_SPEECH_MS`（既定 `200`、範囲 `0..5000`）
 - Docker Compose
     - `compose/sincro-rtc.yml`
 
@@ -143,8 +147,17 @@ Sessionは世代比較とキュー操作を同じ境界で適用し、`output.Pr
 話し終え後は新規音声を受け付けず、15秒以内に残余を送出する。接続と担当処理はSession終了時に回収する。
 提供判定と起動設定の詳細は [SpeechTranslatorサービス設計](speech-translator.md#設定と配備) を参照する。
 
-## 発話取消
+## 発話取消と割り込み停止（Barge-in）
 
-調停器は世代内の発話・生成試行の取消対象を保持し、文章処理・合成・再生・表示の未送信出力を選択破棄する。再生側は取消による合成要求連番の欠番を受理する。
+調停器は世代内の発話・生成試行の取消対象を保持し、文章処理・合成・再生・表示の未送信出力を選択破棄する。再生側は発話取消による合成要求連番の欠番を受理する。
 
-通信の破壊的変更は[音声パイプライン契約](../../contracts/audio-pipeline-websocket.md)を参照する。
+`chat` モードで `--barge-in-enabled=true`（`SINCRO_BARGE_IN_ENABLED=true`）を有効にすると、応答生成中または音声再生中の新規ユーザー発話再開を検知して、発話取消機構のみで進行中の旧応答（LLM生成・TTS合成・出力キュー・未送信テロップ）を割り込み停止する。`sincro` や診断モードでは発火しない。エコーキャンセラーが効きにくい端末での誤割り込みを防ぐため既定は無効（`false`）とする。
+
+誤割り込み抑止のため、次のいずれかを満たした時点で新規ユーザー発話の確定処理より前に同期的に割り込み停止を実行する。
+
+- 暫定認識（`partial_transcript`）: 空白・句読点・記号を除く有効文字数が2文字以上、かつ `SpeechExtractor` の初回パケット（`PRE_ROLL` を含む）を除いた2パケット目以降の累積発話PCMが `--barge-in-min-speech-ms`（既定 200ms）以上であること。
+- 確定認識（`confirmed_transcript`）: 有効文字数が1文字以上であること。
+
+アクティブな旧応答が1件以上ある場合のみ割り込み停止を発火し、`text_ch` へ `speech_cancelled` 通知を送ってフロントエンドの口形・テロップを即時停止する。同時に本文を含まない構造化ログ `barge_in_triggered`（`session_id`, `trigger_speech_id`, `cancelled_speech_ids`, `reason`, `count`）を記録する。
+
+通信の破壊的変更は[音声パイプライン契約](../../contracts/audio-pipeline-websocket.md)および[フロントエンドのRTC契約](../../contracts/frontend-rtc.md)を参照する。

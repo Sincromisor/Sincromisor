@@ -96,6 +96,27 @@
 - モーラ境界がフレーム内にある場合は次フレームの開始から新しいモーラへ切り替える。有効モーラがないフレームは音声だけを送る。
 - 処理工程世代変更時は、旧世代の未送信音声、`text_ch`、`telop_ch`イベントを一括破棄する。
 
+#### 発話取消通知（`text_ch` の `speech_cancelled`）
+
+**破壊的変更**: 通常会話モード（`chat` / `sincro`）の `text_ch` へ、Barge-in 等の発話単位キャンセルに伴う口形・テロップ即時停止のための制御メッセージを追加する。従来の `ChatMessage`（`type` キーなし）と `"type": "speech_cancelled"` で厳格に区別する。フロントエンドと `sincro-rtc` を同時更新する。
+
+```json
+{
+    "type": "speech_cancelled",
+    "speech_id": 1,
+    "reason": "barge_in"
+}
+```
+
+| フィールド  | 型     | 制約と意味                                                  |
+| ----------- | ------ | ----------------------------------------------------------- |
+| `type`      | 文字列 | 固定値 `"speech_cancelled"`                                 |
+| `speech_id` | 整数   | 中断された応答の発話識別子（0以上の整数）                   |
+| `reason`    | 文字列 | 固定語彙: `"barge_in"` / `"superseded"` / `"client_cancel"` |
+
+- `sincro-rtc` は対象発話の未再生PCM・未送信テロップ・未確定応答テキストを破棄した直後に `text_ch` へ送信する。
+- フロントエンドは `speech_cancelled` を受信したら、対象 `speech_id` の現在モーラと AI 発話保持期限（`aiSpeechHoldMs`）を即時終了して閉口へ遷移させ、同セッション内で後着する対象 `speech_id` の `telop_ch` および `system` 応答更新を破棄する（既表示のチャット履歴および別 `speech_id` は維持する）。
+
 ### 接続設定の応答
 
 ```json

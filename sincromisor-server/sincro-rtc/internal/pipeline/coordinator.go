@@ -86,12 +86,14 @@ func (discardObserver) QueueOverflow(string, string)     {}
 // Start contextがlifetimeを所有し、Closeはstable result channelを閉じる前に全producerをjoinする。
 // 別sessionを開始するcallerは新しいCoordinatorを作る。
 type Coordinator struct {
-	factory      ClientSetFactory
-	logger       *slog.Logger
-	jitter       jitterSource
-	wait         retryWaiter
-	observer     Observer
-	panicHandler func(stage string)
+	factory        ClientSetFactory
+	logger         *slog.Logger
+	jitter         jitterSource
+	wait           retryWaiter
+	observer       Observer
+	panicHandler   func(stage string)
+	bargeIn        BargeInConfig
+	bargeInHandler func(BargeInEvent) bool
 
 	mu         sync.Mutex
 	outputMu   sync.Mutex
@@ -116,6 +118,8 @@ type Coordinator struct {
 	textReady         chan struct{}
 	synthReady        chan struct{}
 	synthOut          chan Output[protocol.SynthesizerChunk]
+	inFlightText      map[int64]int
+	inFlightSynth     map[int64]int
 	generationChanges chan uint64
 	wg                sync.WaitGroup
 }
@@ -126,6 +130,7 @@ type generationWork struct {
 	cancelled []protocol.PipelineCancelControl
 	known     map[int64]*attemptState
 	recent    []attemptIdentity
+	bargeIn   bargeInTracker
 	ctx       context.Context
 	cancel    context.CancelFunc
 	input     *frameQueue
@@ -154,6 +159,8 @@ func newCoordinatorWithHooks(factory ClientSetFactory, logger *slog.Logger, jitt
 		textOut:   make(chan Output[protocol.ChatMessage], outputQueueCapacity),
 		textReady: make(chan struct{}, 1), synthReady: make(chan struct{}, 1),
 		synthOut:          make(chan Output[protocol.SynthesizerChunk], outputQueueCapacity),
+		inFlightText:      make(map[int64]int),
+		inFlightSynth:     make(map[int64]int),
 		generationChanges: make(chan uint64, 1),
 		staleDrops:        make(map[pclient.Service]uint64),
 		closeDone:         make(chan struct{}),

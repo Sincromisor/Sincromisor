@@ -74,6 +74,8 @@ func (c *Coordinator) recognizerLoop(work *generationWork, recognizer Recognizer
 				c.runtimeFailure(work, pclient.ServiceRecognizer, "recognition_message", "invalid_data", "speech_id", value.SpeechID)
 				return
 			}
+			// 新規ユーザー発話を確定履歴・下流へ流す前に、進行中の旧応答を割り込み停止させる。
+			c.maybeTriggerBargeIn(work, value, message.Message)
 			history, accepted, err := c.publishText(work.number, pclient.ServiceRecognizer, message, value.Confirmed)
 			if err != nil {
 				c.runtimeFailure(work, pclient.ServiceRecognizer, "publish_text", "backpressure_timeout", "speech_id", value.SpeechID)
@@ -173,11 +175,11 @@ func (c *Coordinator) synthLoop(work *generationWork, synth SynthesizerClient) {
 				c.runtimeFailure(work, pclient.ServiceSynthesizer, "validate_synthesis", "invalid_data", "speech_id", value.SpeechID)
 				return
 			}
-			if value.Final {
-				c.acceptSynthesisResult(work)
-				c.finishSynthesis(work, value.AttemptID)
-			}
 			if cancelled {
+				if value.Final {
+					c.acceptSynthesisResult(work)
+					c.finishSynthesis(work, value.AttemptID)
+				}
 				c.logCancelledDrop(pclient.ServiceSynthesizer, value.SpeechID, value.AttemptID)
 				continue
 			}
@@ -187,6 +189,11 @@ func (c *Coordinator) synthLoop(work *generationWork, synth SynthesizerClient) {
 			if err := c.publishSynth(work.number, value); err != nil {
 				c.runtimeFailure(work, pclient.ServiceSynthesizer, "publish_audio", "backpressure_timeout", "speech_id", value.SpeechID)
 				return
+			}
+			// 出力キューへの公開後に未完了試行から外し、knownとsynthOutの間の観測隙間をなくす。
+			if value.Final {
+				c.acceptSynthesisResult(work)
+				c.finishSynthesis(work, value.AttemptID)
 			}
 		}
 	}

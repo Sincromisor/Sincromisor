@@ -31,6 +31,7 @@ const (
 type Config struct {
 	Translate          TranslateConfig
 	ExtractorSilence   ExtractorSilenceConfig
+	BargeIn            BargeInConfig
 	HTTPAddress        string
 	FrontendDir        string
 	STUNURL            string
@@ -64,6 +65,7 @@ type Config struct {
 func Load(args []string) (Config, error) {
 	var cfg Config
 	envArgs := append(translateEnvArgs(args), extractorSilenceEnvArgs(args)...)
+	envArgs = append(envArgs, bargeInEnvArgs(args)...)
 	if err := parseFlags(&cfg, append(envArgs, args...)); err != nil {
 		return Config{}, err
 	}
@@ -71,6 +73,9 @@ func Load(args []string) (Config, error) {
 		return Config{}, err
 	}
 	if err := cfg.ExtractorSilence.Validate(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.BargeIn.Validate(); err != nil {
 		return Config{}, err
 	}
 	httpAddress, err := net.ResolveTCPAddr("tcp", cfg.HTTPAddress)

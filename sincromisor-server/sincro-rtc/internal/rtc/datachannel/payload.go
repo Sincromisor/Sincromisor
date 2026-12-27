@@ -19,6 +19,22 @@ type chatMessagePayload struct {
 	CreatedAt      float64 `json:"created_at"`
 }
 
+type speechCancelledPayload struct {
+	Type     string `json:"type"`
+	SpeechID int64  `json:"speech_id"`
+	Reason   string `json:"reason"`
+}
+
+// EnqueueSpeechCancelled は中断された応答の口形・テロップを即時停止させる制御通知をtext_chへ追加する。
+// 既存のChatMessageとはtypeキーの有無で区別し、取消通知自体は後続のCancelSpeechで破棄しない。
+func (d *Dispatcher) EnqueueSpeechCancelled(speechID int64, reason string) error {
+	return d.enqueueJSON(speechCancelledPayload{
+		Type:     "speech_cancelled",
+		SpeechID: speechID,
+		Reason:   reason,
+	}, false)
+}
+
 // EnqueueText はpipeline ChatMessageを明示的なFrontend JSON schemaへ変換してFIFOへ加える。
 //
 // ExpressionCodeのnilはfield欠落、zeroは保持する。payloadはUTF-8 JSON textとして64 KiB以下に制限する。
