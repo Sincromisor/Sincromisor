@@ -195,7 +195,7 @@ func configureSessionPipeline(
 			return err
 		}
 	}
-	if preemptive.Enabled {
+	if preemptive.Enabled && session.talkMode == "chat" {
 		return coordinator.ConfigurePreemptive(preemptive)
 	}
 	return nil

@@ -46,7 +46,7 @@ func (s *Session) handleBargeIn(event pipeline.BargeInEvent) bool {
 	}
 	count := s.bargeInCount.Add(1)
 	s.logger.Info(
-		"barge_in_triggered",
+		"barge_in_triggered", "event", "barge_in_triggered",
 		"session_id", s.id,
 		"trigger_speech_id", event.TriggerSpeechID,
 		"cancelled_speech_ids", targets,

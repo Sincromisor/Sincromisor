@@ -139,7 +139,7 @@ func (c *Coordinator) scheduleSpeculativeCandidate(
 			work.spec.hasSkipLogged = true
 			work.spec.skipLoggedSpeechID = value.SpeechID
 			count := c.preemptiveSkipped.Add(1)
-			c.logger.Info("preemptive_llm_skipped",
+			c.logger.Info("preemptive_llm_skipped", "event", "preemptive_llm_skipped",
 				"session_id", c.sessionID, "generation", work.number,
 				"speech_id", value.SpeechID, "reason", "already_attempted", "count", count)
 		}
@@ -168,7 +168,7 @@ func (c *Coordinator) startSpeculativeAttempt(work *generationWork, processor Pr
 	if work.spec.hasAttempted && work.spec.attemptedSpeechID == cand.speechID {
 		count := c.preemptiveSkipped.Add(1)
 		c.mu.Unlock()
-		c.logger.Info("preemptive_llm_skipped",
+		c.logger.Info("preemptive_llm_skipped", "event", "preemptive_llm_skipped",
 			"session_id", c.sessionID, "generation", work.number,
 			"speech_id", cand.speechID, "reason", "already_attempted", "count", count)
 		return 0, false
@@ -177,7 +177,7 @@ func (c *Coordinator) startSpeculativeAttempt(work *generationWork, processor Pr
 	if lease == nil {
 		count := c.preemptiveSkipped.Add(1)
 		c.mu.Unlock()
-		c.logger.Info("preemptive_llm_skipped",
+		c.logger.Info("preemptive_llm_skipped", "event", "preemptive_llm_skipped",
 			"session_id", c.sessionID, "generation", work.number,
 			"speech_id", cand.speechID, "reason", skipReason, "count", count)
 		return 0, false
@@ -206,12 +206,19 @@ func (c *Coordinator) startSpeculativeAttempt(work *generationWork, processor Pr
 	c.mu.Unlock()
 
 	if err := processor.SendRequest(work.ctx, req); err != nil {
+		// 送信失敗は開始済み試行に数えず、世代回収でも破棄を計上しない。
+		c.mu.Lock()
+		attempt.failed = true
+		if work.spec.current == attempt {
+			work.spec.current = nil
+		}
+		c.mu.Unlock()
 		lease.ReleaseDiscarded(true)
 		c.runtimeFailure(work, pclient.ServiceProcessor, "send_request", "write_failed", "speech_id", cand.speechID)
 		return 0, false
 	}
 	startedCount := c.preemptiveStarted.Add(1)
-	c.logger.Info("preemptive_llm_started",
+	c.logger.Info("preemptive_llm_started", "event", "preemptive_llm_started",
 		"session_id", req.SessionID, "generation", work.number,
 		"speech_id", cand.speechID, "attempt_id", attemptID,
 		"count", startedCount, "active_speculative", activeCount)
@@ -225,7 +232,7 @@ func (c *Coordinator) tryAdoptSpeculativeOnConfirm(
 	message protocol.ChatMessage,
 ) (adopted bool, err error) {
 	c.mu.Lock()
-	if work.spec == nil || work.spec.current == nil {
+	if c.work != work || !c.runningGenerationLocked(work.number) || work.spec == nil || work.spec.current == nil {
 		c.mu.Unlock()
 		return false, nil
 	}
@@ -265,7 +272,7 @@ func (c *Coordinator) tryAdoptSpeculativeOnConfirm(
 		return false, err
 	}
 	adoptedCount := c.preemptiveAdopted.Add(1)
-	c.logger.Info("preemptive_llm_adopted",
+	c.logger.Info("preemptive_llm_adopted", "event", "preemptive_llm_adopted",
 		"session_id", sessionID, "generation", work.number,
 		"speech_id", cur.speechID, "attempt_id", cur.attemptID,
 		"buffered_chunks", bufferedCount, "completed_before_confirm", completedBefore,

@@ -103,7 +103,7 @@ func TestSessionHandleBargeInStopsPlaybackNotifiesFrontendAndLogs(t *testing.T) 
 	}
 
 	logLine := logs.String()
-	if !strings.Contains(logLine, `"msg":"barge_in_triggered"`) ||
+	if !strings.Contains(logLine, `"event":"barge_in_triggered"`) ||
 		!strings.Contains(logLine, `"trigger_speech_id":2`) ||
 		!strings.Contains(logLine, `"reason":"partial_transcript"`) ||
 		!strings.Contains(logLine, `"count":1`) {
@@ -478,8 +478,8 @@ func TestSessionHandleBargeInDuringInFlightSynthWindow(t *testing.T) {
 		t.Fatal("handleBargeIn returned true after in-flight chunk was acked and cleared")
 	}
 	logOut := logs.String()
-	if !strings.Contains(logOut, `"msg":"barge_in_triggered"`) ||
-		!strings.Contains(logOut, `"msg":"utterance_cancel_requested"`) {
+	if !strings.Contains(logOut, `"event":"barge_in_triggered"`) ||
+		!strings.Contains(logOut, `"event":"utterance_cancel_requested"`) {
 		t.Fatalf("expected barge_in_triggered and utterance_cancel_requested logs, got:\n%s", logOut)
 	}
 }

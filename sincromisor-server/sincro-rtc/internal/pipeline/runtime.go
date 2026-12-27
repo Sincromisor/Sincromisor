@@ -136,13 +136,18 @@ func (c *Coordinator) sendConfirmedProcessorRequest(
 		History: protocol.ChatHistory{Messages: history}, RequestMessage: message,
 	}
 	c.mu.Lock()
+	// 世代の有効性確認とリース登録を同じロック下で行う。
+	if c.work != work || !c.runningGenerationLocked(work.number) {
+		c.mu.Unlock()
+		return false
+	}
 	if work.known == nil {
 		work.known = make(map[int64]*attemptState)
 	}
 	work.known[request.AttemptID] = &attemptState{speechID: message.SpeechID}
 	work.conv.rememberRequest(request)
+	c.acquireConfirmedLeaseLocked(work, message.SpeechID, request.AttemptID)
 	c.mu.Unlock()
-	c.acquireConfirmedLease(work, message.SpeechID, request.AttemptID)
 	if err := processor.SendRequest(work.ctx, request); err != nil {
 		c.releaseConfirmedLease(work, request.AttemptID, false)
 		c.runtimeFailure(work, pclient.ServiceProcessor, "send_request", "write_failed", "speech_id", value.SpeechID)

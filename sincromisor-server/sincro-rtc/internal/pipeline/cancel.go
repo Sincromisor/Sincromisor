@@ -24,7 +24,7 @@ func (c *Coordinator) IsCancelled(generation uint64, speechID, attemptID int64) 
 }
 
 func (c *Coordinator) logCancelledDrop(service pclient.Service, speechID, attemptID int64) {
-	c.logger.Info("utterance_cancel_stale_dropped", "session_id", c.sessionID, "service", service, "speech_id", speechID, "attempt_id", attemptID, "count", 1)
+	c.logger.Info("utterance_cancel_stale_dropped", "event", "utterance_cancel_stale_dropped", "session_id", c.sessionID, "service", service, "speech_id", speechID, "attempt_id", attemptID, "count", 1)
 }
 
 // CancelOperation はロック下で確定した取消対象と下流送信先を保持する。
@@ -107,12 +107,12 @@ func (c *Coordinator) DispatchCancel(op *CancelOperation) error {
 	}
 	if op.discardedSpecID > 0 {
 		count := c.preemptiveDiscarded.Add(1)
-		c.logger.Info("preemptive_llm_discarded",
+		c.logger.Info("preemptive_llm_discarded", "event", "preemptive_llm_discarded",
 			"session_id", op.control.SessionID, "generation", op.work.number,
 			"speech_id", op.discardedSpecSpeech, "attempt_id", op.discardedSpecID,
 			"reason", normalizePreemptiveDiscardReason(op.control.Reason), "count", count)
 	}
-	c.logger.Info("utterance_cancel_requested", "session_id", op.control.SessionID, "generation", op.work.number, "speech_id", op.control.SpeechID, "attempt_id", op.control.AttemptID, "reason", op.control.Reason)
+	c.logger.Info("utterance_cancel_requested", "event", "utterance_cancel_requested", "session_id", op.control.SessionID, "generation", op.work.number, "speech_id", op.control.SpeechID, "attempt_id", op.control.AttemptID, "reason", op.control.Reason)
 	if !op.active {
 		return nil
 	}

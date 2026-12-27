@@ -53,7 +53,7 @@ func (c *Coordinator) discardSpeculative(
 	countAsFailure := reason == "speech_continued" || reason == "text_mismatch" || reason == "failed" || reason == "timeout"
 	lease.ReleaseDiscarded(countAsFailure)
 	discardedCount := c.preemptiveDiscarded.Add(1)
-	c.logger.Info("preemptive_llm_discarded",
+	c.logger.Info("preemptive_llm_discarded", "event", "preemptive_llm_discarded",
 		"session_id", c.sessionID, "generation", work.number,
 		"speech_id", speechID, "attempt_id", attemptID,
 		"reason", reason, "count", discardedCount)
@@ -83,16 +83,14 @@ func (c *Coordinator) cleanupFailedSpeculativeRequest(work *generationWork, atte
 	work.conv.mu.Unlock()
 }
 
-func (c *Coordinator) acquireConfirmedLease(work *generationWork, speechID, attemptID int64) {
-	c.mu.Lock()
+// acquireConfirmedLeaseLocked は現世代を確認した呼出元がmuを保持して実行する。
+func (c *Coordinator) acquireConfirmedLeaseLocked(work *generationWork, speechID, attemptID int64) {
 	limiter := c.preemptive.Limiter
-	if limiter == nil || work.spec == nil {
-		c.mu.Unlock()
+	if c.talkMode != "chat" || limiter == nil || work.spec == nil {
 		return
 	}
 	lease := limiter.AcquireConfirmed()
 	work.spec.confirmedLeases[attemptID] = confirmedLeaseEntry{speechID: speechID, lease: lease}
-	c.mu.Unlock()
 }
 
 func (c *Coordinator) releaseConfirmedLease(work *generationWork, attemptID int64, succeeded bool) {
@@ -136,7 +134,7 @@ func (c *Coordinator) releaseAllSpeculativeLeases(work *generationWork, reason s
 	}
 	if logDiscard {
 		count := c.preemptiveDiscarded.Add(1)
-		c.logger.Info("preemptive_llm_discarded",
+		c.logger.Info("preemptive_llm_discarded", "event", "preemptive_llm_discarded",
 			"session_id", c.sessionID, "generation", work.number,
 			"speech_id", speechID, "attempt_id", attemptID,
 			"reason", reason, "count", count)

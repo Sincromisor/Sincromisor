@@ -138,20 +138,21 @@ func (c *fakeRecognizer) Results() <-chan protocol.RecognizerResult { return c.r
 func (c *fakeRecognizer) Events() <-chan pclient.Event              { return c.events }
 
 type fakeProcessor struct {
-	cancelError error
-	commitError error
-	onCancel    func(protocol.PipelineCancelControl)
-	onCommit    func(protocol.PipelineCommitControl)
-	results     chan protocol.ProcessorResult
-	events      chan pclient.Event
-	onRequest   func(protocol.ProcessorRequest)
-	lastRequest protocol.ProcessorRequest
+	requestError error
+	cancelError  error
+	commitError  error
+	onCancel     func(protocol.PipelineCancelControl)
+	onCommit     func(protocol.PipelineCommitControl)
+	results      chan protocol.ProcessorResult
+	events       chan pclient.Event
+	onRequest    func(protocol.ProcessorRequest)
+	lastRequest  protocol.ProcessorRequest
 }
 
 func (c *fakeProcessor) SendRequest(_ context.Context, value protocol.ProcessorRequest) error {
 	c.lastRequest = value
 	c.onRequest(value)
-	return nil
+	return c.requestError
 }
 func (c *fakeProcessor) Results() <-chan protocol.ProcessorResult { return c.results }
 func (c *fakeProcessor) Events() <-chan pclient.Event             { return c.events }

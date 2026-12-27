@@ -19,6 +19,7 @@
 ## 確認方法
 
 - 実機環境で `SINCRO_BARGE_IN_ENABLED=true` / `SINCRO_PREEMPTIVE_LLM_ENABLED=true` の各条件を対照群（既定無効）と比較計測し、構造化ログから定量指標を集計する。
+- `analyze_turn_timeline.py` を流用する場合は、同一ターン内の複数の投機試行を区別し、`outcome == "success"` の試行を優先する。`execution_lane == "primary_preconfirm"` は通常の確定経路と分けて集計する。
 - 実ネットワーク環境で `cd sincromisor-server/sincro-rtc && go test -count=1 -race ./...` を実行する。
 
 ## ドキュメント同期の要否

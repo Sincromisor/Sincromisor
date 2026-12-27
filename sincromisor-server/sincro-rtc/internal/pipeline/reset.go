@@ -95,7 +95,6 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 	c.notifyGeneration(next)
 	c.mu.Unlock()
 	c.outputMu.Unlock()
-	c.releaseAllSpeculativeLeases(oldWork, "reset")
 
 	handedOff = true
 	c.goCoordinator("pipeline_reconnect", func() {
@@ -108,6 +107,8 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 		oldWork.input.close()
 		_ = oldSet.Close()
 		oldWork.wg.Wait()
+		// 送信中の試行の成否が確定してから残存リースを回収する。
+		c.releaseAllSpeculativeLeases(oldWork, "reset")
 		oldWork.conv.clearRecognition()
 		// 送信が再初期化と交差しても成功数を取りこぼさないよう、旧workerの回収後に確定する。
 		unreceived := uint64(0)

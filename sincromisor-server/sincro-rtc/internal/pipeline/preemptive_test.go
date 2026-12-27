@@ -147,8 +147,8 @@ func TestPreemptiveExactMatchAdoptsBufferedResponseAndCommits(t *testing.T) {
 		return s == 0 && cf == 0
 	})
 	logs := logBuf.String()
-	if !strings.Contains(logs, `"msg":"preemptive_llm_started"`) ||
-		!strings.Contains(logs, `"msg":"preemptive_llm_adopted"`) ||
+	if !strings.Contains(logs, `"event":"preemptive_llm_started"`) ||
+		!strings.Contains(logs, `"event":"preemptive_llm_adopted"`) ||
 		strings.Contains(logs, voice) {
 		t.Fatalf("unexpected logs: %s", logs)
 	}
@@ -441,7 +441,7 @@ func TestPreemptiveCompletedUnadoptedTimeoutAndDirectCancelLogDiscard(t *testing
 	_ = spec2
 
 	logs := logBuf.String()
-	if !strings.Contains(logs, `"msg":"preemptive_llm_discarded"`) ||
+	if !strings.Contains(logs, `"event":"preemptive_llm_discarded"`) ||
 		!strings.Contains(logs, `"reason":"timeout"`) ||
 		!strings.Contains(logs, `"reason":"barge_in"`) {
 		t.Fatalf("expected timeout and barge_in preemptive_llm_discarded logs, got:\n%s", logs)
@@ -494,11 +494,11 @@ func TestPreemptiveDirectCancelNormalizesDiscardReason(t *testing.T) {
 	})
 
 	logs := logBuf.String()
-	if !strings.Contains(logs, `"msg":"preemptive_llm_discarded"`) || !strings.Contains(logs, `"reason":"failed"`) {
+	if !strings.Contains(logs, `"event":"preemptive_llm_discarded"`) || !strings.Contains(logs, `"reason":"failed"`) {
 		t.Fatalf("expected normalized reason=failed in preemptive_llm_discarded log, got:\n%s", logs)
 	}
 	for _, line := range strings.Split(logs, "\n") {
-		if strings.Contains(line, `"msg":"preemptive_llm_discarded"`) && strings.Contains(line, `"reason":"client_cancel"`) {
+		if strings.Contains(line, `"event":"preemptive_llm_discarded"`) && strings.Contains(line, `"reason":"client_cancel"`) {
 			t.Fatalf("unnormalized discard reason leaked into log: %s", line)
 		}
 	}
