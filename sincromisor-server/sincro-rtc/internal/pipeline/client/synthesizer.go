@@ -75,7 +75,7 @@ func (c *Synthesizer) SendResult(ctx context.Context, value protocol.ProcessorRe
 	case <-lifetime.Done():
 		return ErrClosed
 	}
-	if err := c.requests.add(ctx, lifetime.Done(), decoded.ResponseMessage.SpeechID); err != nil {
+	if err := c.requests.add(ctx, lifetime.Done(), decoded.ResponseMessage.SpeechID, decoded.AttemptID); err != nil {
 		return err
 	}
 	return c.send(ctx, value.Raw)
@@ -86,20 +86,23 @@ func (c *Synthesizer) Results() <-chan protocol.SynthesizerChunk {
 	return c.results
 }
 
-// synthesisRequests は受信と送信の間で要求ID・発話IDの照合表を共有する。
-// 完了通知だけが要求を解放し、最大8要求で未完了の本文増分が無制限に積まれることを防ぐ。
-// changedは枠待ちが必要になったときに作り、検証済みの完了受信で閉じる。
+type synthesisIdentity struct{ speechID, attemptID int64 }
+
+// synthesisRequests は受信と送信の間で要求ID・発話ID・試行IDの照合表を共有する。
+// 正常終端および取消終端（Final=true）の受信だけが要求を解放し、最大8要求で
+// 未完了の本文増分が無制限に積まれることを防ぐ。
+// changedは枠待ちが必要になったときに作り、検証済みの終端受信で閉じる。
 type synthesisRequests struct {
 	mu       sync.Mutex
 	sent     int64
-	pending  []int64
+	pending  []synthesisIdentity
 	sequence protocol.ChunkSequence
 	changed  chan struct{}
 }
 
 // add は接続と呼出元が有効な間だけ要求を予約し、満杯なら受信処理へロックを返して待つ。
 // 予約前の中断は連番を消費せず、完了による通知と待機開始の競合も同じロックで防ぐ。
-func (r *synthesisRequests) add(ctx context.Context, closed <-chan struct{}, speechID int64) error {
+func (r *synthesisRequests) add(ctx context.Context, closed <-chan struct{}, speechID, attemptID int64) error {
 	for {
 		r.mu.Lock()
 		if err := ctx.Err(); err != nil {
@@ -114,7 +117,7 @@ func (r *synthesisRequests) add(ctx context.Context, closed <-chan struct{}, spe
 		}
 		if len(r.pending) < 8 {
 			r.sent++
-			r.pending = append(r.pending, speechID)
+			r.pending = append(r.pending, synthesisIdentity{speechID, attemptID})
 			r.mu.Unlock()
 			return nil
 		}
@@ -143,7 +146,7 @@ func (r *synthesisRequests) decode(payload []byte) (protocol.SynthesizerChunk, e
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	expected := r.sent - int64(len(r.pending)) + 1
-	if len(r.pending) == 0 || value.RequestID != expected || value.SpeechID != r.pending[0] {
+	if len(r.pending) == 0 || value.RequestID != expected || value.SpeechID != r.pending[0].speechID || value.AttemptID != r.pending[0].attemptID {
 		return value, errors.New("synthesis chunk has no matching request")
 	}
 	if err := r.sequence.Accept(value); err != nil {

@@ -37,6 +37,10 @@ class StreamContext:
     # 先頭データが未送信の場合は ttfa_ms が None のまま残る。
     started: float = field(default_factory=perf_counter)
     ttfa_ms: float | None = None
+    attempt_id: int = 1
+    sent_sequence: int = 0
+    sent_samples: int = 0
+    sent_final: bool = False
 
 
 def _cached_pcm(
@@ -82,6 +86,8 @@ def stream_voice(
             yield VoiceSynthesizerChunk(
                 request_id=context.request_id,
                 speech_id=request.speech_id,
+                attempt_id=context.attempt_id,
+                cancelled=False,
                 sequence=sequence,
                 sample_offset=offset,
                 final=False,
@@ -98,17 +104,13 @@ def stream_voice(
     # 成功ログは音声を含まないメタデータで成立させ、満杯時のWAV生成を避ける。
     context.query = query
     context.speaking_time = offset / 48_000
-    if cached is None:
-        if key_request is not None and key_request.accepts(analysis):
-            manager.save_generated_voice(key_request, query, full_pcm, context)
-    elif key_request is not None and context.cache_source == "s3":
-        # S3命中も全WAVを検証してから昇格し、破損や取消済み音声をRedisへ広げない。
-        manager.save_cached_voice(key_request, cached, context)
     if context.cancelled.is_set():
         raise InterruptedError("Synthesis cancelled")
     yield VoiceSynthesizerChunk(
         request_id=context.request_id,
         speech_id=request.speech_id,
+        attempt_id=context.attempt_id,
+        cancelled=False,
         sequence=sequence,
         sample_offset=offset,
         final=True,
@@ -116,3 +118,13 @@ def stream_voice(
         message="",
         mora_queue=[],
     )
+
+    # 正常終端の送信後にだけ反復を再開するため、取消済み要求は保存されない。
+    if context.cancelled.is_set():
+        return
+    if cached is None:
+        if key_request is not None and key_request.accepts(analysis):
+            manager.save_generated_voice(key_request, query, full_pcm, context)
+    elif key_request is not None and context.cache_source == "s3":
+        # S3命中も全WAVを検証してから昇格し、破損や取消済み音声をRedisへ広げない。
+        manager.save_cached_voice(key_request, cached, context)

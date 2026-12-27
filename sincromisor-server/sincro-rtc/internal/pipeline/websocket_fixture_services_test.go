@@ -258,6 +258,7 @@ func (h *fixtureWebSocketHarness) processorResponse(requestPayload []byte) ([]by
 	responseMessage["speech_id"] = requestMessage["speech_id"]
 	response["session_id"] = request["session_id"]
 	response["sequence_id"] = request["sequence_id"]
+	response["attempt_id"] = request["attempt_id"]
 	response["confirmed"] = request["confirmed"]
 	response["request_message"] = requestMessage
 	response["history"] = map[string]any{"messages": append(append([]any(nil), messages...), responseMessage)}
@@ -301,7 +302,7 @@ func (h *fixtureWebSocketHarness) serveSynthesizer(ctx context.Context, conn *we
 		if err = conn.Write(ctx, websocket.MessageBinary, initial); err != nil {
 			return
 		}
-		terminal, _ := msgpack.Marshal(protocol.SynthesizerChunk{RequestID: requestID, SpeechID: chunk.SpeechID, Sequence: 1, SampleOffset: int64(len(chunk.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}})
+		terminal, _ := msgpack.Marshal(protocol.SynthesizerChunk{AttemptID: chunk.AttemptID, RequestID: requestID, SpeechID: chunk.SpeechID, Sequence: 1, SampleOffset: int64(len(chunk.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}})
 		if err = conn.Write(ctx, websocket.MessageBinary, terminal); err != nil {
 			return
 		}

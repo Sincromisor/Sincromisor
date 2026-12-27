@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"errors"
+	"time"
 
 	pclient "github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/client"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
@@ -83,11 +84,19 @@ func (c *Coordinator) recognizerLoop(work *generationWork, recognizer Recognizer
 			if !accepted || !value.Confirmed || work.ctx.Err() != nil {
 				continue
 			}
+			work.attemptID++
 			request := protocol.ProcessorRequest{
+				AttemptID: work.attemptID,
 				SessionID: value.SessionID, SequenceID: value.SequenceID, Confirmed: value.Confirmed,
 				History: protocol.ChatHistory{Messages: history}, RequestMessage: message,
 			}
+			c.mu.Lock()
+			if work.known == nil {
+				work.known = make(map[int64]*attemptState)
+			}
+			work.known[request.AttemptID] = &attemptState{speechID: message.SpeechID}
 			work.conv.rememberRequest(request)
+			c.mu.Unlock()
 			if err := processor.SendRequest(work.ctx, request); err != nil {
 				c.runtimeFailure(work, pclient.ServiceProcessor, "send_request", "write_failed", "speech_id", value.SpeechID)
 				return
@@ -111,8 +120,15 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 			if !c.isCurrentGeneration(work.number, pclient.ServiceProcessor) {
 				continue
 			}
+			if c.IsCancelled(work.number, value.ResponseMessage.SpeechID, value.AttemptID) {
+				c.logCancelledDrop(pclient.ServiceProcessor, value.ResponseMessage.SpeechID, value.AttemptID)
+				continue
+			}
 			_, final, err := work.conv.validateProcessor(value)
 			if err != nil {
+				if c.IsCancelled(work.number, value.ResponseMessage.SpeechID, value.AttemptID) {
+					continue
+				}
 				c.runtimeFailure(work, pclient.ServiceProcessor, "validate_processor", "invalid_data", "speech_id", value.ResponseMessage.SpeechID)
 				return
 			}
@@ -121,7 +137,7 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 				"sequence_id", value.SequenceID, "confirmed", value.Confirmed,
 				"end_of_response", value.EndOfResponse,
 				"voice_text_present", value.VoiceText != nil && *value.VoiceText != "")
-			_, accepted, err := c.publishText(work.number, pclient.ServiceProcessor, value.ResponseMessage, final)
+			_, accepted, err := c.publishProcessor(work.number, value, final)
 			if err != nil {
 				c.runtimeFailure(work, pclient.ServiceProcessor, "publish_text", "backpressure_timeout", "speech_id", value.ResponseMessage.SpeechID)
 				return
@@ -129,7 +145,7 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 			if !accepted || work.ctx.Err() != nil {
 				continue
 			}
-			if value.VoiceText != nil && *value.VoiceText != "" {
+			if c.prepareSynthesis(work, value, final) {
 				if err = synth.SendResult(work.ctx, value); err != nil {
 					c.runtimeFailure(work, pclient.ServiceSynthesizer, "send_synthesis", "write_failed", "speech_id", value.ResponseMessage.SpeechID)
 					return
@@ -152,8 +168,18 @@ func (c *Coordinator) synthLoop(work *generationWork, synth SynthesizerClient) {
 			if !c.isCurrentGeneration(work.number, pclient.ServiceSynthesizer) {
 				continue
 			}
+			cancelled := c.IsCancelled(work.number, value.SpeechID, value.AttemptID)
+			if value.Cancelled && !cancelled {
+				c.runtimeFailure(work, pclient.ServiceSynthesizer, "validate_synthesis", "invalid_data", "speech_id", value.SpeechID)
+				return
+			}
 			if value.Final {
 				c.acceptSynthesisResult(work)
+				c.finishSynthesis(work, value.AttemptID)
+			}
+			if cancelled {
+				c.logCancelledDrop(pclient.ServiceSynthesizer, value.SpeechID, value.AttemptID)
+				continue
 			}
 			c.logger.Info("pipeline stage reached",
 				"stage", "synthesizer_result_received", "session_id", c.sessionID,
@@ -185,7 +211,7 @@ func (c *Coordinator) acceptSynthesisResult(work *generationWork) bool {
 func (c *Coordinator) publishText(generation uint64, service pclient.Service, message protocol.ChatMessage, confirmed bool) (history []protocol.ChatMessage, accepted bool, err error) {
 	c.outputMu.Lock()
 	defer c.outputMu.Unlock()
-	accepted, err = enqueueOutputLocked(c, generation, service, c.textOut, message)
+	accepted, err = enqueueOutputLocked(c, service, c.textOut, Output[protocol.ChatMessage]{Generation: generation, Value: message, Confirmed: confirmed})
 	if !accepted || !confirmed {
 		return nil, accepted, err
 	}
@@ -201,27 +227,69 @@ func (c *Coordinator) publishText(generation uint64, service pclient.Service, me
 func (c *Coordinator) publishSynth(generation uint64, value protocol.SynthesizerChunk) error {
 	c.outputMu.Lock()
 	defer c.outputMu.Unlock()
-	_, err := enqueueOutputLocked(c, generation, pclient.ServiceSynthesizer, c.synthOut, value)
+	if c.IsCancelled(generation, value.SpeechID, value.AttemptID) {
+		c.logCancelledDrop(pclient.ServiceSynthesizer, value.SpeechID, value.AttemptID)
+		return nil
+	}
+	_, err := enqueueOutputLocked(c, pclient.ServiceSynthesizer, c.synthOut, Output[protocol.SynthesizerChunk]{Generation: generation, Value: value})
 	return err
 }
 
 // enqueueOutputLocked は呼び出し元が出力ロックを持つ間だけ、その世代のキューへ送る。
 // 再初期化の予約で待機を解除する。すでに送信できた結果は、同じロックで世代を進める前に確定する。
-func enqueueOutputLocked[T any](c *Coordinator, generation uint64, service pclient.Service, target chan Output[T], value T) (bool, error) {
+func enqueueOutputLocked[T any](c *Coordinator, service pclient.Service, target chan Output[T], value Output[T]) (bool, error) {
 	c.mu.Lock()
-	if !c.runningGenerationLocked(generation) {
+	if !c.runningGenerationLocked(value.Generation) {
 		c.mu.Unlock()
 		c.recordStaleDrop(service)
 		return false, nil
 	}
 	ctx := c.work.ctx
 	c.mu.Unlock()
-	select {
-	case target <- Output[T]{Generation: generation, Value: value}:
-		return true, nil
-	case <-c.wait(ctx, outputBackpressure):
-		return false, errors.New("pipeline output backpressure timeout")
-	case <-ctx.Done():
-		return false, ErrClosed
+	timeout := c.wait(ctx, outputBackpressure)
+	retry := time.NewTicker(2 * time.Millisecond)
+	defer retry.Stop()
+	for {
+		c.mu.Lock()
+		current := c.runningGenerationLocked(value.Generation)
+		c.mu.Unlock()
+		if !current {
+			c.recordStaleDrop(service)
+			return false, nil
+		}
+		if outputCancelled(c, value) {
+			return false, nil
+		}
+		select {
+		case target <- value:
+			c.signalOutput(service)
+			return true, nil
+		default:
+		}
+		// キュー待ちの間は取消・世代更新が出力境界を取得できるようにする。
+		c.outputMu.Unlock()
+		var err error
+		select {
+		case <-timeout:
+			err = errors.New("pipeline output backpressure timeout")
+		case <-ctx.Done():
+			err = ErrClosed
+		case <-retry.C:
+		}
+		c.outputMu.Lock()
+		if err != nil {
+			return false, err
+		}
+	}
+}
+
+func outputCancelled[T any](c *Coordinator, value Output[T]) bool {
+	switch item := any(value.Value).(type) {
+	case protocol.SynthesizerChunk:
+		return c.IsCancelled(value.Generation, item.SpeechID, item.AttemptID)
+	case protocol.ChatMessage:
+		return item.MessageType != "user" && c.IsCancelled(value.Generation, item.SpeechID, value.AttemptID)
+	default:
+		return false
 	}
 }

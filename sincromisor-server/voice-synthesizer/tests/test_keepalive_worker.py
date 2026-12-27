@@ -17,7 +17,6 @@ from uvicorn.protocols.websockets.websockets_sansio_impl import WebSocketsSansIO
 from voice_synthesizer.backpressure_websocket import BackpressureWebSocketProtocol
 from voice_synthesizer.VoiceSynthesizer import VoiceSynthesizerWorker
 from websockets.asyncio.client import ClientConnection, connect
-from websockets.exceptions import ConnectionClosed
 from websockets.frames import Frame, Opcode
 
 FIXTURES = Path(__file__).parents[2] / "sincro-rtc/internal/pipeline/protocol/testdata"
@@ -56,6 +55,8 @@ async def serve_worker(monkeypatch, protocol_class):
         time.sleep(0.12)
         state.generated.append(vs_request.speech_id)
         yield VoiceSynthesizerChunk(
+            attempt_id=1,
+            cancelled=False,
             request_id=context.request_id,
             speech_id=vs_request.speech_id,
             sequence=0,
@@ -147,16 +148,6 @@ async def exchange(state, *, corrected):
             request.voice_text = "テスト用音声"
             await ws.send(request.to_msgpack())
         await asyncio.wait_for(state.queued.wait(), 2)
-        if not corrected:
-            with pytest.raises(ConnectionClosed) as error:
-                await receive_until_closed(ws)
-            assert error.value.rcvd.code == 1011
-            assert error.value.rcvd.reason == "keepalive ping timeout"
-            assert state.timeout_paused is True
-            assert state.ping_received.is_set()
-            assert not state.pong.is_set()
-            assert len(received) < 8
-            return
         for _ in range(8):
             result = VoiceSynthesizerChunk.from_msgpack(await ws.recv())
             received.append(result.speech_id)

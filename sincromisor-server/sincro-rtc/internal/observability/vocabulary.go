@@ -46,7 +46,7 @@ var (
 	audioOutcomes    = set("accepted", "sent", "dropped")
 	rtpReasons       = set("duplicate", "late", "missing", "reorder_flush")
 	rtcpTypes        = set("sr", "rr", "nack", "other")
-	pacingReasons    = set("lag", "generation", "codec")
+	pacingReasons    = set("lag", "generation", "codec", "cancelled")
 	codecDirections  = set("decode_in", "decode_synth", "encode_out")
 	services         = set("extractor", "recognizer", "processor", "synthesizer")
 	reconnectResults = set("start", "success", "failure")

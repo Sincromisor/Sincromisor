@@ -23,6 +23,7 @@ type streamSpeech struct {
 	ready    bool
 	dropped  bool
 	// 初回受理からの各段階を同じ時計で計測する。未到達の時刻はゼロ値とする。
+	attemptID      int64
 	requestID      int64
 	generation     uint64
 	receivedAt     time.Time
@@ -42,8 +43,17 @@ func (p *Processor) EnqueueChunk(value protocol.SynthesizerChunk) error {
 		return ErrOutputClosed
 	}
 	sequence := p.streamSequence
-	if err := sequence.Accept(value); err != nil {
+	if err := sequence.AcceptOutput(value); err != nil {
 		return err
+	}
+	// 取消終端チャンクが直接届いた場合はモーラ検証を行わず、進行中の当該要求だけを破棄して連番を進める。
+	if value.Final && value.Cancelled {
+		if p.incoming != nil && p.incoming.stream != nil && p.incoming.stream.requestID == value.RequestID {
+			p.dropQueuedStream(p.incoming)
+			p.incoming = nil
+		}
+		p.streamSequence = sequence
+		return nil
 	}
 	// 件数上限まで先読みすると長い要求の再生完了を待つことになる。300msから先読みを
 	// 抑えれば、一度の待機は最大0.5秒の受信区間程度に収まり、上流の配送期限を圧迫しない。
@@ -128,7 +138,7 @@ func (p *Processor) beginStream(value protocol.SynthesizerChunk) error {
 	item := &queuedSpeech{
 		message: value.Message, lastMoraSent: -1,
 		speech: synthdecode.DecodedSpeech{SpeechID: value.SpeechID, Mora: mora},
-		stream: &streamSpeech{base: base, requestID: value.RequestID, generation: p.generation, receivedAt: p.clock.Now()},
+		stream: &streamSpeech{base: base, attemptID: value.AttemptID, requestID: value.RequestID, generation: p.generation, receivedAt: p.clock.Now()},
 	}
 	p.queue = append(p.queue, item)
 	if len(p.queue) == 1 {

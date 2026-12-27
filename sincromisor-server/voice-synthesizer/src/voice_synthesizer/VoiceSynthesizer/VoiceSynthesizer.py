@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 """VOICEVOXの合成と音声変換を調停し、口形列の計算はmora_timingへ委ねる。"""
 
 import logging
@@ -44,7 +45,7 @@ class VoiceSynthesizer(VoiceVox):
 
     @contextmanager
     def __operation(
-        self, stage: str, ids: dict[str, object]
+        self, stage: str, ids: dict[str, object], cancelled: Event
     ) -> Generator[dict[str, object]]:
         """生成の一段階を計測する。失敗原因は値を文字列化せず、例外をそのまま返す。"""
         started = perf_counter()
@@ -57,7 +58,13 @@ class VoiceSynthesizer(VoiceVox):
         try:
             yield fields
         except (Exception, GeneratorExit) as error:
-            fields.update(failure_fields(error), outcome="failed")
+            fields.update(
+                failure_fields(error),
+                outcome="cancelled"
+                if isinstance(error, (InterruptedError, GeneratorExit))
+                and cancelled.is_set()
+                else "failed",
+            )
             if isinstance(error, (self.ProtocolError, AnalyzerError)):
                 fields.update(http_status=error.status_code, reason="http_failure")
             raise
@@ -76,7 +83,7 @@ class VoiceSynthesizer(VoiceVox):
         analysis: AnalysisCache | None,
     ) -> VoiceVoxQuery:
         """両経路の未命中時に一度だけ原文を送り、取得元にかかわらず会話用の長さへ揃える。"""
-        with self.__operation("audio_query", ids) as fields:
+        with self.__operation("audio_query", ids, cancelled) as fields:
             check_cancelled(cancelled)
             query = None
             if self.analyzer is not None:
@@ -111,12 +118,12 @@ class VoiceSynthesizer(VoiceVox):
         ids = diagnostic_ids or {"speech_id": vs_request.speech_id}
         cancelled = cancelled or Event()
         query = self._query(vs_request, cancelled, ids, analysis)
-        with self.__operation("synthesis", ids):
+        with self.__operation("synthesis", ids, cancelled):
             check_cancelled(cancelled)
             wav: bytes = self.query_synthesis(query, style_id=vs_request.style_id)
             mora_list: list[VoiceSynthesizerMora] = build_mora_queue(query)
             sp_time: float = self.__wav_speaking_time(wav)
-        with self.__operation("encode", ids):
+        with self.__operation("encode", ids, cancelled):
             enc_result: dict = self.encode(
                 wav, vs_request.audio_format, speech_id=vs_request.speech_id
             )
@@ -146,7 +153,7 @@ class VoiceSynthesizer(VoiceVox):
         query = self._query(request, cancelled, ids, analysis)
         query.outputSamplingRate = 48_000
         query.outputStereo = False
-        with self.__operation("streaming_synthesis", ids):
+        with self.__operation("streaming_synthesis", ids, cancelled):
             check_cancelled(cancelled)
             parts = self.query_synthesis_stream(query, request.style_id, cancelled)
             try:

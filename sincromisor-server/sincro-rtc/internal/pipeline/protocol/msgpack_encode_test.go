@@ -37,7 +37,7 @@ func TestEncodeRejectsNilRequiredCollections(t *testing.T) {
 		!strings.Contains(err.Error(), "ExtractorResult.voice") {
 		t.Fatalf("EncodeExtractorResult() error = %v", err)
 	}
-	if _, err := EncodeProcessorRequest(ProcessorRequest{}); err == nil ||
+	if _, err := EncodeProcessorRequest(ProcessorRequest{AttemptID: 1}); err == nil ||
 		!strings.Contains(err.Error(), "ProcessorRequest.history.messages") {
 		t.Fatalf("EncodeProcessorRequest() error = %v", err)
 	}

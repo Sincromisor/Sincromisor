@@ -335,3 +335,7 @@ Vectorのhealthcheckは`Docker/logging/check-vector.sh`を使い、Vector HTTP A
 ## Goパイプラインの探索診断
 
 代替接続先の選択は`service_discovery`へ記録し、`peer`を接続対象、`discovery_source=consul`を探索元とする。`reason`は`consul_disabled` / `no_healthy_instance`に加え、`timeout` / `connection_failed` / `http_failure` / `invalid_response`を区別する。応答時だけ`http_status`を付け、`duration_ms`に探索時間を残す。URL・本文・候補アドレスは記録しない。既存の`request_failed`検索はこれらの原因分類へ変更する。
+
+## 発話取消の観測
+
+調停器は `utterance_cancel_requested`（セッション、世代、発話、試行、理由）と `utterance_cancel_stale_dropped`（セッション、サービス、発話、試行、件数）を記録する。本文・音声は含めない。意図的な取消の `conversation_processing`、`synthesis_processing`、`synthesis_delivery`、`synthesis_operation` はINFOの `outcome="cancelled"` とする。再生中止理由に `cancelled` を追加し、取消終端も合成受信件数に含める。

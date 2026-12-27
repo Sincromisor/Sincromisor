@@ -143,13 +143,13 @@ func TestCloneMessagesNormalizesNilAndCopiesValues(t *testing.T) {
 func TestConversationRejectsProcessorIntermediateFinalMixups(t *testing.T) {
 	conv := newConversation("session")
 	user := protocol.ChatMessage{SpeechID: 1, MessageID: "user", MessageType: "user", Message: "hello"}
-	request := protocol.ProcessorRequest{
+	request := protocol.ProcessorRequest{AttemptID: 1,
 		SessionID: "session", SequenceID: 10, Confirmed: true,
 		History: protocol.ChatHistory{Messages: []protocol.ChatMessage{user}}, RequestMessage: user,
 	}
 	conv.rememberRequest(request)
 	response := protocol.ChatMessage{SpeechID: 1, MessageID: "assistant", MessageType: "assistant", Message: "hi"}
-	intermediate := protocol.ProcessorResult{
+	intermediate := protocol.ProcessorResult{AttemptID: 1,
 		SessionID: "session", SequenceID: 10, Confirmed: true,
 		History: request.History, RequestMessage: user, ResponseMessage: response,
 	}

@@ -91,6 +91,12 @@ func decodeProcessorResult(root map[string]any) (ProcessorResult, error) {
 	const model = "ProcessorResult"
 	var result ProcessorResult
 	var err error
+	if result.AttemptID, err = requiredInt64(root, model, "attempt_id"); err != nil {
+		return result, err
+	}
+	if result.AttemptID < 1 {
+		return result, fieldError(model, "attempt_id", "must be positive")
+	}
 	if result.SessionID, err = requiredString(root, model, "session_id"); err != nil {
 		return result, err
 	}
@@ -154,6 +160,9 @@ func requiredMessage(parent map[string]any, model, path string) (ChatMessage, er
 	var message ChatMessage
 	if message.SpeechID, err = requiredInt64(root, model, path+".speech_id"); err != nil {
 		return message, err
+	}
+	if message.SpeechID < 0 {
+		return message, fieldError(model, path+".speech_id", "must be nonnegative")
 	}
 	if message.MessageID, err = requiredString(root, model, path+".message_id"); err != nil {
 		return message, err

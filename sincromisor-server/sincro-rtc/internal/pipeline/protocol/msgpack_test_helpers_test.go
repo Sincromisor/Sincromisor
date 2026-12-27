@@ -79,6 +79,7 @@ func processorResultMap() map[string]any {
 	return map[string]any{
 		"session_id":       "fixture-session",
 		"sequence_id":      int64(7),
+		"attempt_id":       int64(1),
 		"confirmed":        true,
 		"history":          map[string]any{"messages": []any{chatMessageMap()}},
 		"request_message":  chatMessageMap(),

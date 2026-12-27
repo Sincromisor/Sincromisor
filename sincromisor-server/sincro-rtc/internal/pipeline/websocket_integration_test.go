@@ -186,7 +186,7 @@ func transientWorkForTest(t *testing.T, coordinator *Coordinator) *generationWor
 func seedTransientState(work *generationWork) {
 	work.conv.mu.Lock()
 	work.conv.currentUser = &protocol.ChatMessage{SpeechID: 99, MessageID: "partial"}
-	work.conv.requests[99] = protocol.ProcessorRequest{SessionID: "fixture-session", SequenceID: 99}
+	work.conv.requests[99] = protocol.ProcessorRequest{AttemptID: 1, SessionID: "fixture-session", SequenceID: 99}
 	work.conv.mu.Unlock()
 }
 

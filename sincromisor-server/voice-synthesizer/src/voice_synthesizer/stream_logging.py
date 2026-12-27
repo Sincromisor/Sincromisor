@@ -44,7 +44,10 @@ def stream_log(
             "voicevox" if context.cache_source == "generated" else context.cache_source
         )
         manager.logger.log(
-            logging.WARNING,
+            logging.INFO
+            if context.cancelled.is_set()
+            and isinstance(error, (GeneratorExit, InterruptedError))
+            else logging.WARNING,
             {
                 "event": "synthesis_processing",
                 **ids,

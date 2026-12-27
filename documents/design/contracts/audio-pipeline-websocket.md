@@ -72,16 +72,16 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 その他の必須フィールドは `nil`を許さない。文字列の空、リストの空、
 バイナリの空はコーデック層で許可し、業務領域上の範囲や形式の妥当性は各クライアントが検証する。
 
-| モデル                             | フィールド                                                                                                                                                                                                                                   |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SpeechExtractorInitializeRequest` | `session_id: string`、`start_at: float`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`、`start_speech_id: int64 (optional)`、`sequence_offset: int64 (optional)`                                        |
-| `SpeechExtractorResult`            | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`voice: binary`、`voice_dtype: string`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`             |
-| `SpeechRecognizerResult`           | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`result: list<[string, float \| nil]>`                                                                                                 |
-| `ChatMessage`                      | `speech_id: int64`、`message_id: string`、`message_type: string`、`speaker_id: string`、`speaker_name: string`、`expression_code: int64 \| nil`、`message: string`、`created_at: float`                                                      |
-| `ChatHistory`                      | `messages: list<ChatMessage>`                                                                                                                                                                                                                |
-| `TextProcessorRequest`             | `session_id: string`、`sequence_id: int64`、`confirmed: bool`、`history: ChatHistory`、`request_message: ChatMessage`                                                                                                                        |
-| `TextProcessorResult`              | `session_id: string`、`sequence_id: int64`、`confirmed: bool`、`history: ChatHistory`、`request_message: ChatMessage`、`response_message: ChatMessage`、`end_of_response: bool`、`voice_text: string \| nil`                                 |
-| `VoiceSynthesizerChunk`            | `request_id: int64`、`speech_id: int64`、`sequence: int64`、`sample_offset: int64`、`final: bool`、`pcm: binary`、`message: string`、`mora_queue: list<Mora>`。`Mora`は `vowel: string \| nil`、`length: float`、`text: string \| nil`を持つ |
+| モデル                             | フィールド                                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SpeechExtractorInitializeRequest` | `session_id: string`、`start_at: float`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`、`start_speech_id: int64 (optional)`、`sequence_offset: int64 (optional)`                                                                                |
+| `SpeechExtractorResult`            | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`voice: binary`、`voice_dtype: string`、`voice_sampling_rate: int64`、`voice_sample_bytes: int64`、`voice_channels: int64`                                                     |
+| `SpeechRecognizerResult`           | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`result: list<[string, float \| nil]>`                                                                                                                                         |
+| `ChatMessage`                      | `speech_id: int64`、`message_id: string`、`message_type: string`、`speaker_id: string`、`speaker_name: string`、`expression_code: int64 \| nil`、`message: string`、`created_at: float`                                                                                              |
+| `ChatHistory`                      | `messages: list<ChatMessage>`                                                                                                                                                                                                                                                        |
+| `TextProcessorRequest`             | `attempt_id: int64`、`session_id: string`、`sequence_id: int64`、`confirmed: bool`、`history: ChatHistory`、`request_message: ChatMessage`                                                                                                                                           |
+| `TextProcessorResult`              | `attempt_id: int64`、`session_id: string`、`sequence_id: int64`、`confirmed: bool`、`history: ChatHistory`、`request_message: ChatMessage`、`response_message: ChatMessage`、`end_of_response: bool`、`voice_text: string \| nil`                                                    |
+| `VoiceSynthesizerChunk`            | `attempt_id: int64`、`cancelled: bool`、`request_id: int64`、`speech_id: int64`、`sequence: int64`、`sample_offset: int64`、`final: bool`、`pcm: binary`、`message: string`、`mora_queue: list<Mora>`。`Mora`は `vowel: string \| nil`、`length: float`、`text: string \| nil`を持つ |
 
 すべてのPython整数はGoの符号付き `int64`範囲で受理する。負の値は通信上の
 表現として許可するが、`int64`を超える符号なし整数は拒否する。
@@ -112,10 +112,10 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 - `sequence=0`の先頭データ区間だけが `message`と要求全体の `mora_queue`を持ち、後続区間では空文字列と空リストにする。
   モーラ位置は要求内のPCMサンプル位置から計算し、20msごとの出力位置で参照する。
 - `final=true`はPCMが空の終端区間で、`sample_offset`は総サンプル数を表す。
-  正常なWAV全体の受信・検証後にだけ送る。空音声、終端欠落、区間の逆行・重複・欠損、不正なメタデータを正常完了にしない。
-- Goの送信側は未完了8要求までとし、上限時は正常な終端による枠の解放を待つ。呼出元の取消・接続終了で待機を解除し、予約前の取消は要求IDを消費しない。
+  正常終端（`cancelled=false`）はWAV全体の受信・検証後にだけ送る。空音声、終端欠落、区間の逆行・重複・欠損、不正なメタデータを正常完了にしない。
+- Goの送信側は未完了8要求までとし、上限時は正常または取消終端による枠の解放を待つ。呼出元の取消・接続終了で待機を解除し、予約前の取消は要求IDを消費しない。
 - PythonはEngineの先頭0.43秒から、再サンプリング・HTTP読取後の100ms区間を順に返す。RTCは300msの受信、または正常終端した短音声を再生開始条件とする。正常終端はWAV全体の検証成功を示し、キャッシュ書込の成功を保証しない。
-- RTCは未再生PCMが300ms以上ある間、次区間を20ms間隔で再試行する。終端は待たせず、通常の先読み量を300msと最大一区間の合計未満に保つ。待機中の世代変更・終了は旧区間の取り込みを中止する。
+- RTCは未再生PCMが300ms以上ある間、次区間を20ms間隔で再試行する。終端は待たせず、通常の先読み量を300msと最大一区間の合計未満に保つ。待機中の世代変更・終了・対象発話の取消は旧区間の取り込みを中止する。
 - Goは一要求を完了するまで次要求を混在させず、開始済み要求をもう一度開始しない。
   世代変更では検証状態と未送信音声を破棄し、旧世代の遅着を拒否する。
 - 診断の `synthesis_received`等の合成件数はPCM区間数ではなく要求単位で数える。完了は終端の受理で判定する。
@@ -252,6 +252,14 @@ Pythonの接続IDは各サービス内での診断用であり、MessagePackに�
 | TextProcessor | `talk_mode`別パスで応答が返る              |
 | Synthesizer   | 応答テキストから音声フレームが返る         |
 | 再接続        | 1系統切断後に4接続を新世代で一括再作成する |
+
+## 発話取消（破壊的変更）
+
+文章処理要求・結果と逐次合成区間では `attempt_id`（1以上のint64）が必須となる。調停器が世代内で1から単調増加採番し、結果と全合成区間が同じ値を引き継ぐ。旧形式との通信互換性はない。
+
+両サービスへの既存WebSocketに `control="cancel"`、`session_id`、`speech_id`、`attempt_id`（`nil`なら全試行）、`reason`（`barge_in`、`superseded`、`client_cancel`）を持つ制御マップを送る。型・値・接続のセッションIDの不一致は接続異常となる。
+
+合成区間の `cancelled` は必須のboolであり、取消終端だけ`true`となる。取消終端には空のPCM・本文・モーラを載せる。未送信要求は`sequence`と`sample_offset`が0、送信中の要求は次の`sequence`と送信済みサンプル数を返す。要求連番の順に終端を返し、Goの未完了枠を解放する。
 
 ## 参照
 

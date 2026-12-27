@@ -36,6 +36,10 @@ func writePayloads(outputDir string) error {
 		CreatedAt:      1_700_000_001.25,
 	}
 	payloads := map[string]func() ([]byte, error){
+		"pipeline_cancel_control.msgpack": func() ([]byte, error) {
+			attempt := int64(1)
+			return protocol.EncodePipelineCancelControl(protocol.PipelineCancelControl{Control: "cancel", SessionID: "fixture-session", SpeechID: 42, AttemptID: &attempt, Reason: "barge_in"})
+		},
 		"extractor_initialize.msgpack": func() ([]byte, error) {
 			return protocol.EncodeExtractorInitialize(protocol.ExtractorInitialize{
 				SessionID:         "fixture-session",
@@ -63,6 +67,7 @@ func writePayloads(outputDir string) error {
 		},
 		"text_processor_request.msgpack": func() ([]byte, error) {
 			return protocol.EncodeProcessorRequest(protocol.ProcessorRequest{
+				AttemptID:      1,
 				SessionID:      "fixture-session",
 				SequenceID:     7,
 				Confirmed:      true,

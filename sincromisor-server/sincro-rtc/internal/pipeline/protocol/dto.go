@@ -98,6 +98,8 @@ type ChatHistory struct {
 
 // ProcessorRequest は Go から TextProcessor へ送る認識済み発話と会話履歴である。
 type ProcessorRequest struct {
+	// AttemptID は世代内の生成試行番号である。
+	AttemptID int64 `msgpack:"attempt_id"`
 	// SessionID は接続中に変わらない session 識別子である。
 	SessionID string `msgpack:"session_id"`
 	// SequenceID は元の認識結果の順序識別子である。
@@ -113,6 +115,8 @@ type ProcessorRequest struct {
 // ProcessorResult は TextProcessor から受け取る routing 用 field と元 payload である。
 // VoiceSynthesizer へは再 encode せず Raw をそのまま転送し、Python の query model を Go 側で二重所有しない。
 type ProcessorResult struct {
+	// AttemptID は要求から引き継いだ生成試行番号である。
+	AttemptID int64
 	// SessionID は接続中に変わらない session 識別子である。
 	SessionID string
 	// SequenceID は元の processor request の順序識別子である。

@@ -23,7 +23,12 @@ type chatMessagePayload struct {
 //
 // ExpressionCodeのnilはfield欠落、zeroは保持する。payloadはUTF-8 JSON textとして64 KiB以下に制限する。
 func (d *Dispatcher) EnqueueText(message protocol.ChatMessage) error {
-	return d.EnqueueJSON(chatMessagePayload{
+	return d.EnqueueTextConfirmed(message, true)
+}
+
+// EnqueueTextConfirmed は応答の確定状態を送信キュー内だけに保持する。
+func (d *Dispatcher) EnqueueTextConfirmed(message protocol.ChatMessage, confirmed bool) error {
+	return d.enqueueJSON(chatMessagePayload{
 		SpeechID:       message.SpeechID,
 		MessageID:      message.MessageID,
 		MessageType:    message.MessageType,
@@ -32,11 +37,15 @@ func (d *Dispatcher) EnqueueText(message protocol.ChatMessage) error {
 		ExpressionCode: message.ExpressionCode,
 		Message:        message.Message,
 		CreatedAt:      message.CreatedAt,
-	})
+	}, !confirmed && message.MessageType != "user")
 }
 
 // EnqueueJSON は信頼性のあるtext_chへJSONを追加する。
 func (d *Dispatcher) EnqueueJSON(message any) error {
+	return d.enqueueJSON(message, false)
+}
+
+func (d *Dispatcher) enqueueJSON(message any, cancelable bool) error {
 	payload, err := marshalDataChannelPayload(message)
 	if err != nil {
 		return err
@@ -55,7 +64,12 @@ func (d *Dispatcher) EnqueueJSON(message any) error {
 		d.recorder.QueueOverflow("text", "reject_close")
 		return ErrTextQueueFull
 	}
-	d.textQueue = append(d.textQueue, payload)
+	event := queuedEvent{payload: payload}
+	if chat, ok := message.(chatMessagePayload); ok {
+		event.speechID = chat.SpeechID
+		event.cancelable = cancelable
+	}
+	d.textQueue = append(d.textQueue, event)
 	d.textEnqueued.Add(1)
 	d.recorder.QueueDepthDelta("text", 1)
 	d.mu.Unlock()
@@ -86,7 +100,7 @@ func (d *Dispatcher) EnqueueTelop(event outputmedia.TelopPayload) error {
 		)
 		d.recorder.QueueOverflow("telop", "drop_oldest")
 	}
-	d.telopQueue = append(d.telopQueue, payload)
+	d.telopQueue = append(d.telopQueue, queuedEvent{payload: payload, speechID: event.SpeechID, cancelable: true})
 	if !overflow {
 		d.recorder.QueueDepthDelta("telop", 1)
 	}

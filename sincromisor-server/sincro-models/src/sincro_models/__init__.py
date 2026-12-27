@@ -1,5 +1,6 @@
 from .ChatHistory import ChatHistory
 from .ChatMessage import ChatMessage
+from .pipeline_cancel_control import CancelTargets, PipelineCancelControl
 from .speech_recognizer_result import SpeechRecognizerResult
 from .speech_translator import (
     SpeechTranslatorControlRequest,
@@ -17,8 +18,10 @@ from .VoiceSynthesizerResultFrame import VoiceSynthesizerResultFrame
 from .VoiceVoxQuery import VoiceVoxAccentPhrase, VoiceVoxMora, VoiceVoxQuery
 
 __all__ = [
+    "CancelTargets",
     "ChatHistory",
     "ChatMessage",
+    "PipelineCancelControl",
     "SpeechExtractorInitializeRequest",
     "SpeechExtractorResult",
     "SpeechRecognizerResult",

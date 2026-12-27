@@ -41,7 +41,7 @@ func TestSessionFirstAudioGeneration(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close("test"); <-s.done })
 	for generation := uint64(1); generation <= 2; generation++ {
 		accepted, err := s.applyGeneration(generation, func() error {
-			chunk := protocol.SynthesizerChunk{RequestID: 1, SpeechID: int64(generation), PCM: make([]byte, 1920), MoraQueue: []protocol.SynthesizerMora{}, Message: "private"}
+			chunk := protocol.SynthesizerChunk{AttemptID: 1, RequestID: 1, SpeechID: int64(generation), PCM: make([]byte, 1920), MoraQueue: []protocol.SynthesizerMora{}, Message: "private"}
 			if err := s.output.EnqueueChunk(chunk); err != nil {
 				return err
 			}

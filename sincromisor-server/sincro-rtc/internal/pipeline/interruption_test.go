@@ -47,7 +47,7 @@ func TestInterruptionCountsPartialResultsAndSeparatesGenerations(t *testing.T) {
 		message := protocol.ChatMessage{SpeechID: request.RequestMessage.SpeechID, Message: "secret-body"}
 		voiceText := "secret-voice-text"
 		for range 7 {
-			set.processor.results <- protocol.ProcessorResult{
+			set.processor.results <- protocol.ProcessorResult{AttemptID: 1,
 				SessionID: request.SessionID, SequenceID: request.SequenceID, Confirmed: request.Confirmed,
 				History: request.History, RequestMessage: request.RequestMessage,
 				ResponseMessage: message, VoiceText: &voiceText,
@@ -71,7 +71,7 @@ func TestInterruptionCountsPartialResultsAndSeparatesGenerations(t *testing.T) {
 	if c.acceptSynthesisResult(oldWork) {
 		t.Fatal("accepted late result")
 	}
-	if err := c.publishSynth(1, protocol.SynthesizerChunk{SpeechID: 1}); err != nil {
+	if err := c.publishSynth(1, protocol.SynthesizerChunk{AttemptID: 1, SpeechID: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if len(c.synthOut) != 0 {

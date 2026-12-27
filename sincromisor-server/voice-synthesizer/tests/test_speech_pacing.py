@@ -8,7 +8,11 @@ from unittest.mock import Mock
 
 import pytest
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
-from sincro_models import TextProcessorResult, VoiceSynthesizerRequest
+from sincro_models import (
+    TextProcessorResult,
+    VoiceSynthesizerChunk,
+    VoiceSynthesizerRequest,
+)
 from starlette.websockets import WebSocketDisconnect
 from test_blocking_work import request_pack
 from test_streaming_audio import query
@@ -24,7 +28,30 @@ def test_connection_owns_first_request_and_resets_on_next_speech(monkeypatch):
 
     def stream(request, context):
         received.append((request, context.request_id))
-        return iter(())
+        yield VoiceSynthesizerChunk(
+            request_id=context.request_id,
+            speech_id=request.speech_id,
+            attempt_id=1,
+            cancelled=False,
+            sequence=0,
+            sample_offset=0,
+            final=False,
+            pcm=b"\0\1",
+            message=request.message,
+            mora_queue=[],
+        )
+        yield VoiceSynthesizerChunk(
+            request_id=context.request_id,
+            speech_id=request.speech_id,
+            attempt_id=1,
+            cancelled=False,
+            sequence=1,
+            sample_offset=1,
+            final=True,
+            pcm=b"",
+            message="",
+            mora_queue=[],
+        )
 
     manager.stream_voice.side_effect = stream
     monkeypatch.setattr(module, "VoiceCacheManager", Mock(return_value=manager))
@@ -57,13 +84,24 @@ def test_connection_owns_first_request_and_resets_on_next_speech(monkeypatch):
                 result.voice_text = text
                 packs.append(result.to_msgpack())
 
-            async def receive(packs=packs):
+            done = asyncio.Event()
+            sent = []
+
+            async def send(pack, sent=sent, done=done):
+                sent.append(pack)
+                if len(sent) == 8:
+                    done.set()
+
+            async def receive(packs=packs, done=done):
                 if not packs:
+                    await done.wait()
                     raise WebSocketDisconnect(1000)
                 return packs.pop(0)
 
             with pytest.raises(WebSocketDisconnect):
-                await worker.communicate(SimpleNamespace(receive_bytes=receive))
+                await worker.communicate(
+                    SimpleNamespace(receive_bytes=receive, send_bytes=send)
+                )
             worker.close()
 
     asyncio.run(run())

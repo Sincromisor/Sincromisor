@@ -9,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 from botocore.exceptions import ClientError
 from botocore.response import StreamingBody
+from sincro_models import VoiceSynthesizerChunk
 from starlette.websockets import WebSocketDisconnect
 from test_blocking_work import request_pack
 from test_cache_promotion import cache_result
@@ -61,8 +62,11 @@ def test_delivery_latency(monkeypatch, caplog, source, outcome):
     packs = [request_pack()]
     sent = []
 
+    done = asyncio.Event()
+
     async def receive():
         if not packs:
+            await done.wait()
             raise WebSocketDisconnect(1000)
         return packs.pop()
 
@@ -72,6 +76,8 @@ def test_delivery_latency(monkeypatch, caplog, source, outcome):
                 raise asyncio.CancelledError
             raise ConnectionError("private error")
         sent.append(pack)
+        if VoiceSynthesizerChunk.from_msgpack(pack).final:
+            done.set()
 
     expected = (
         WebSocketDisconnect

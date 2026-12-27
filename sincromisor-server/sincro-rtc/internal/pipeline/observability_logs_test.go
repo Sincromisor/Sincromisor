@@ -287,7 +287,7 @@ func TestRuntimeFailureLogsIdentifyOperationAndPeer(t *testing.T) {
 				for range outputQueueCapacity {
 					c.synthOut <- Output[protocol.SynthesizerChunk]{}
 				}
-				set.synth.results <- protocol.SynthesizerChunk{SpeechID: 7}
+				set.synth.results <- protocol.SynthesizerChunk{AttemptID: 1, SpeechID: 7}
 			}
 			waitFor(t, func() bool { return factory.count() == 2 })
 			_ = c.Close()

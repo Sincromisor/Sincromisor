@@ -204,3 +204,22 @@ func TestFirstAudioTerminalAfterPCMDrainDoesNotRepeat(t *testing.T) {
 		t.Fatal(events)
 	}
 }
+
+func TestCancelBeforeFirstRTPDoesNotRecordFirstAudio(t *testing.T) {
+	p, _, logs := firstAudioProcessor(t)
+	enqueueChunk(t, p, streamChunk(1, 7, 0, 0, constantPCM(StreamBufferSamples, 123)))
+	if err := p.EnqueueChunk(streamChunk(1, 7, 1, StreamBufferSamples, constantPCM(960, 123))); !errors.Is(err, ErrSpeechQueueFull) {
+		t.Fatalf("wanted backpressure, got %v", err)
+	}
+	p.CancelUtterance(7, nil)
+	writeAudioFrame(t, p)
+	if events := firstAudioEvents(t, logs); len(events) != 0 {
+		t.Fatal(events)
+	}
+	enqueueChunk(t, p, streamChunk(3, 8, 0, 0, constantPCM(960, 123)))
+	enqueueChunk(t, p, streamEnd(3, 8, 1, 960))
+	writeAudioFrame(t, p)
+	if events := firstAudioEvents(t, logs); len(events) != 1 || events[0]["speech_id"] != float64(8) {
+		t.Fatal(events)
+	}
+}

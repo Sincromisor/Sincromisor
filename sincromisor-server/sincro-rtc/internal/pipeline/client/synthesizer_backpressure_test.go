@@ -27,7 +27,7 @@ func synthesisCompletion(t *testing.T, requests *synthesisRequests, id int64) {
 	if _, err = requests.decode(payload); err != nil {
 		t.Fatal(err)
 	}
-	final := protocol.SynthesizerChunk{RequestID: id, SpeechID: 42, Sequence: 1, SampleOffset: int64(len(first.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
+	final := protocol.SynthesizerChunk{AttemptID: 1, RequestID: id, SpeechID: 42, Sequence: 1, SampleOffset: int64(len(first.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
 	payload, err = msgpack.Marshal(final)
 	if err != nil {
 		t.Fatal(err)
@@ -41,13 +41,13 @@ func TestSynthesisRequestsWaitForCompletionWithoutConsumingCanceledID(t *testing
 	synctest.Test(t, func(t *testing.T) {
 		requests := &synthesisRequests{}
 		for range 8 {
-			if err := requests.add(context.Background(), nil, 42); err != nil {
+			if err := requests.add(context.Background(), nil, 42, 1); err != nil {
 				t.Fatal(err)
 			}
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		result := make(chan error, 1)
-		go func() { result <- requests.add(ctx, nil, 42) }()
+		go func() { result <- requests.add(ctx, nil, 42, 1) }()
 		synctest.Wait()
 		select {
 		case err := <-result:
@@ -61,7 +61,7 @@ func TestSynthesisRequestsWaitForCompletionWithoutConsumingCanceledID(t *testing
 		if requests.sent != 8 || len(requests.pending) != 8 {
 			t.Fatal("canceled request consumed identity")
 		}
-		go func() { result <- requests.add(context.Background(), nil, 42) }()
+		go func() { result <- requests.add(context.Background(), nil, 42, 1) }()
 		synctest.Wait()
 		select {
 		case err := <-result:
@@ -101,7 +101,7 @@ func TestSynthesisSendWaitersStopOnCancellationAndConnectionEnd(t *testing.T) {
 				client.state = stateOpen
 				client.lifetimeCtx = lifetime
 				for range 8 {
-					if err := client.requests.add(context.Background(), nil, 42); err != nil {
+					if err := client.requests.add(context.Background(), nil, 42, 1); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -167,7 +167,7 @@ func TestSynthesisWebSocketCompletesMoreThanPendingWindow(t *testing.T) {
 		for id := int64(1); id <= count; id++ {
 			chunk := first
 			chunk.RequestID = id
-			final := protocol.SynthesizerChunk{RequestID: id, SpeechID: 42, Sequence: 1, SampleOffset: int64(len(first.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
+			final := protocol.SynthesizerChunk{AttemptID: 1, RequestID: id, SpeechID: 42, Sequence: 1, SampleOffset: int64(len(first.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
 			for _, value := range []protocol.SynthesizerChunk{chunk, final} {
 				payload, err := msgpack.Marshal(value)
 				if err != nil {
@@ -223,4 +223,35 @@ func TestSynthesisWebSocketCompletesMoreThanPendingWindow(t *testing.T) {
 		t.Fatalf("unexpected connection failure: %v", event)
 	default:
 	}
+}
+
+func TestCancelledCompletionReleasesNinthRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		requests := &synthesisRequests{}
+		for range 8 {
+			if err := requests.add(context.Background(), nil, 42, 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ninth := make(chan error, 1)
+		go func() { ninth <- requests.add(context.Background(), nil, 42, 1) }()
+		synctest.Wait()
+		terminal := protocol.SynthesizerChunk{RequestID: 1, SpeechID: 42, AttemptID: 1, Cancelled: true, Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
+		wire, err := msgpack.Marshal(terminal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = requests.decode(wire); err != nil {
+			t.Fatal(err)
+		}
+		if err = <-ninth; err != nil {
+			t.Fatal(err)
+		}
+		for id := int64(2); id <= 9; id++ {
+			synthesisCompletion(t, requests, id)
+		}
+		if len(requests.pending) != 0 {
+			t.Fatal("synthesis requests remain")
+		}
+	})
 }

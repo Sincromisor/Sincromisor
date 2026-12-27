@@ -5,14 +5,29 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator, Generator
 from contextlib import aclosing
+from dataclasses import dataclass
 from logging import Logger
 from time import perf_counter
 
+import msgpack
 from fastapi import WebSocket
 from sincro_config import SincromisorLoggerConfig
 from sincro_config.runtime_diagnostics import failure_fields
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
-from sincro_models import TextProcessorRequest, TextProcessorResult
+from sincro_models import (
+    CancelTargets,
+    PipelineCancelControl,
+    TextProcessorRequest,
+    TextProcessorResult,
+)
+
+
+@dataclass(eq=False)
+class _PendingRequest:
+    """受理済み要求の取消状態を処理開始まで保持する。"""
+
+    request: TextProcessorRequest
+    cancelled: bool = False
 
 
 class TextProcessorWorker:
@@ -43,7 +58,12 @@ class TextProcessorWorker:
         要求の到着待ちとHTTP待機のいずれでも、親の取消で後始末まで完了する。
         """
         self.diagnostic = diagnostic or WebSocketDiagnostics(self.logger)
-        requests: asyncio.Queue[bytes] = asyncio.Queue()
+        self._cancelled = CancelTargets()
+        self._session_id: str | None = None
+        self._cancel_task: asyncio.Task[None] | None = None
+        self._active: tuple[TextProcessorRequest, asyncio.Task[None]] | None = None
+        self._pending: list[_PendingRequest] = []
+        requests: asyncio.Queue[_PendingRequest] = asyncio.Queue()
         receive_task = asyncio.create_task(self.__receive_requests(ws, requests))
         process_task = asyncio.create_task(self.__process_requests(ws, requests))
         try:
@@ -62,7 +82,7 @@ class TextProcessorWorker:
     async def __receive_requests(
         self,
         ws: WebSocket,
-        requests: asyncio.Queue[bytes],
+        requests: asyncio.Queue[_PendingRequest],
     ) -> None:
         """受信を継続し、切断や空の不正な要求を進行中の応答処理へ即時に知らせる。"""
         while True:
@@ -71,27 +91,96 @@ class TextProcessorWorker:
             with self.diagnostic.operation("decode"):
                 if not pack:
                     raise ValueError("Empty text processor request.")
-            # ponytail: 応答中の次要求も保持する単純な待ち行列。要求量の上限が必要なら接続ごとの上限制御を追加する。
-            requests.put_nowait(pack)
+                root = msgpack.unpackb(pack)
+                if not isinstance(root, dict):
+                    raise TypeError("Expected request map")
+                if "control" in root:
+                    control = PipelineCancelControl.model_validate(root)
+                    if self._session_id is None:
+                        self._session_id = control.session_id
+                    if control.session_id != self._session_id:
+                        raise ValueError("Cancel session differs")
+                    self._cancelled.add(control)
+                    for pending in self._pending:
+                        if self._is_cancelled(pending.request):
+                            pending.cancelled = True
+                    if self._active is not None:
+                        request, task = self._active
+                        if self._is_cancelled(request):
+                            self._cancel_task = task
+                            task.cancel()
+                    continue
+                request = TextProcessorRequest.from_msgpack(pack)
+                if self._session_id is None:
+                    self._session_id = request.session_id
+                if request.session_id != self._session_id:
+                    raise ValueError("Request session differs")
+            pending = _PendingRequest(request, self._is_cancelled(request))
+            requests.put_nowait(pending)
+            self._pending.append(pending)
+
+    def _is_cancelled(self, request: TextProcessorRequest) -> bool:
+        """確定応答の実行前と実行中で同じ取消対象を照合する。"""
+        return self._cancelled.matches(
+            request.request_message.speech_id, request.attempt_id
+        )
 
     async def __process_requests(
         self,
         ws: WebSocket,
-        requests: asyncio.Queue[bytes],
+        requests: asyncio.Queue[_PendingRequest],
     ) -> None:
         """受信順に要求を処理し、応答中でも受信処理の切断を待たせない。"""
         while True:
-            pack = await requests.get()
-            with self.diagnostic.operation("decode"):
-                request = TextProcessorRequest.from_msgpack(pack=pack)
+            pending = await requests.get()
+            self._pending.remove(pending)
+            request = pending.request
+            if pending.cancelled or self._is_cancelled(request):
+                self.logger.info(
+                    {
+                        "event": "conversation_processing",
+                        "stage": "queue",
+                        "session_id": request.session_id,
+                        "speech_id": request.request_message.speech_id,
+                        "attempt_id": request.attempt_id,
+                        "sequence_id": request.sequence_id,
+                        "outcome": "cancelled",
+                        "response_time": None,
+                        "query_time": 0.0,
+                        "ttft_ms": None,
+                    }
+                )
+                continue
             self.diagnostic.ids = {
                 "session_id": request.session_id,
                 "speech_id": request.request_message.speech_id,
                 "sequence_id": request.sequence_id,
+                "attempt_id": request.attempt_id,
             }
             if request.confirmed:
                 with self.diagnostic.operation("process"):
-                    await self.__process_and_send(ws, request)
+                    task = asyncio.create_task(self.__process_and_send(ws, request))
+                    self._active = (request, task)
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        # 親の取消は接続終了、子だけの取消は次の要求へ進む。
+                        parent = asyncio.current_task()
+                        if (
+                            parent is None
+                            or parent.cancelling()
+                            or self._cancel_task is not task
+                        ):
+                            raise
+                    finally:
+                        self._active = None
+                        if (
+                            isinstance(self.diagnostic.error, asyncio.CancelledError)
+                            and self._cancel_task is task
+                        ):
+                            self.diagnostic.error = None
+                            self.diagnostic.failure = None
+                        self._cancel_task = None
 
     async def __process_and_send(
         self,
@@ -106,6 +195,7 @@ class TextProcessorWorker:
             "session_id": request.session_id,
             "speech_id": request.request_message.speech_id,
             "sequence_id": request.sequence_id,
+            "attempt_id": request.attempt_id,
         }
         if self.log_conversation:
             self.logger.info(

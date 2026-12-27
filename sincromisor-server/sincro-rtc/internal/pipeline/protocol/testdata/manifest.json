@@ -25,6 +25,20 @@
     "sha256": "8628ea174aa3fcc03465a0d258c224566f94c19f650e51c343973101d9418700",
     "wire_direction": "Python -> Go"
   },
+  "pipeline_cancel_control.msgpack": {
+    "byte_length": 82,
+    "consumer": "TextProcessor / VoiceSynthesizer",
+    "major_fields": [
+      "control",
+      "session_id",
+      "speech_id",
+      "attempt_id",
+      "reason"
+    ],
+    "producer": "Go RTC pipeline",
+    "sha256": "75e370b430d947b14cfc1a4bee4578db060161a112166177585d78e845b9f858",
+    "wire_direction": "Go -> Python"
+  },
   "recognizer_missing_score.msgpack": {
     "byte_length": 112,
     "consumer": "Go RTC pipeline",
@@ -50,33 +64,37 @@
     "wire_direction": "Python -> Go"
   },
   "text_processor_request.msgpack": {
-    "byte_length": 457,
+    "byte_length": 469,
     "consumer": "TextProcessor",
     "major_fields": [
+      "attempt_id",
       "history",
       "request_message",
       "confirmed"
     ],
     "producer": "Go RTC pipeline",
-    "sha256": "6bd19059549311d580e08cc1582d53734803d9a68b0d9206439a495ff81b0e04",
+    "sha256": "8f58a16679732d5cf796285864a2d5dc7fb20e59276dc5213a0d3e8cb80afc74",
     "wire_direction": "Go -> Python"
   },
   "text_processor_result.msgpack": {
-    "byte_length": 698,
+    "byte_length": 710,
     "consumer": "Go RTC pipeline / VoiceSynthesizer",
     "major_fields": [
+      "attempt_id",
       "response_message",
       "end_of_response",
       "voice_text"
     ],
     "producer": "TextProcessor",
-    "sha256": "29719b251058bbd11e4303632997befcc1b78180376075ef3f92bdf0efa52835",
+    "sha256": "46b2c3766ee3be6197cefa3939f634548701892423714808a9491f3938970fd9",
     "wire_direction": "Python -> Go -> Python unchanged"
   },
   "voice_synthesizer_chunk.msgpack": {
-    "byte_length": 9772,
+    "byte_length": 9795,
     "consumer": "Go RTC pipeline",
     "major_fields": [
+      "attempt_id",
+      "cancelled",
       "request_id",
       "sequence",
       "sample_offset",
@@ -84,7 +102,7 @@
       "pcm"
     ],
     "producer": "VoiceSynthesizer",
-    "sha256": "358debe16d248e73be37f0b125d93085f5b7c1ebe92514bc14d2330b54433cb8",
+    "sha256": "3361d4b1110709b41a91d6bf1b414155610db71ab49cf7a009b560d1a235d0ae",
     "wire_direction": "Python -> Go"
   },
   "voice_synthesizer_result.msgpack": {

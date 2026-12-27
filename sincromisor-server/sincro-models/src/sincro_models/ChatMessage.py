@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 import time
 
 from pydantic import BaseModel, Field
@@ -8,7 +9,7 @@ class ChatMessage(BaseModel):
     # ユーザーの発話ごとに割り振られるID。
     # 最初の音声検知時に割り当てられ、
     # 発話が完了する(confirmedがTrueとなる)まで維持される。
-    speech_id: int
+    speech_id: int = Field(ge=0, le=2**63 - 1, strict=True)
 
     # メッセージごとに個別に付与されるID。
     # 対話の場合、speech_idひとつにつき、リクエストと

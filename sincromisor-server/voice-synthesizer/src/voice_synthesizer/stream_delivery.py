@@ -47,9 +47,14 @@ async def deliver_stream(
             result = await asyncio.shield(pending)
             if result.chunk is None:
                 return
+            if context.cancelled.is_set():
+                raise InterruptedError("Synthesis cancelled")
             context.operation = "send"
             async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
                 await ws.send_bytes(result.chunk.to_msgpack())
+                context.sent_final = result.chunk.final
+                context.sent_sequence += 1
+                context.sent_samples += len(result.chunk.pcm) // 2
                 # 生成・キャッシュ読取りと送信待ちを含む先頭データの送出時間を保持する。
                 if (
                     result.chunk.sequence == 0
@@ -57,8 +62,12 @@ async def deliver_stream(
                     and context.ttfa_ms is None
                 ):
                     context.ttfa_ms = (perf_counter() - context.started) * 1000
-    finally:
+    except InterruptedError:
+        raise
+    except BaseException:
         context.cancelled.set()
+        raise
+    finally:
         if pending is not None:
             await _join(pending)
         # generatorは読取りスレッドの終了後に閉じる。withがHTTP応答を必ず解放する。

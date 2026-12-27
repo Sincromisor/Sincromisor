@@ -54,7 +54,7 @@ func (d *Dispatcher) Stats() Stats {
 }
 
 // pop はキューから1件を取り出し、送信直前に再検証する世代と更新通知を同時に返す。
-func (d *Dispatcher) pop(text bool) ([]byte, uint64, <-chan struct{}, bool) {
+func (d *Dispatcher) pop(text bool) (*queuedEvent, uint64, <-chan struct{}, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	queue := &d.telopQueue
@@ -65,6 +65,12 @@ func (d *Dispatcher) pop(text bool) ([]byte, uint64, <-chan struct{}, bool) {
 		return nil, 0, nil, false
 	}
 	payload := (*queue)[0]
+	payload.cancelled = make(chan struct{})
+	if text {
+		d.textPending = &payload
+	} else {
+		d.telopPending = &payload
+	}
 	copy(*queue, (*queue)[1:])
 	*queue = (*queue)[:len(*queue)-1]
 	queueName := "telop"
@@ -72,5 +78,5 @@ func (d *Dispatcher) pop(text bool) ([]byte, uint64, <-chan struct{}, bool) {
 		queueName = "text"
 	}
 	d.recorder.QueueDepthDelta(queueName, -1)
-	return payload, d.generationEpoch, d.generationChanged, true
+	return &payload, d.generationEpoch, d.generationChanged, true
 }

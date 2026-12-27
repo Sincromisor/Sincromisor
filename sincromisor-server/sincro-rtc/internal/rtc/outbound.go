@@ -101,24 +101,23 @@ func (s *Session) generationLoop() {
 // textOutputLoop は現世代の文字だけを配送し、配送待ちの上限超過ではセッションを終了する。
 func (s *Session) textOutputLoop() {
 	for {
-		select {
-		case <-s.ctx.Done():
+		output, ok := s.pipeline.NextText(s.ctx)
+		if !ok {
+			if s.ctx.Err() == nil {
+				_ = s.Close("pipeline_output_closed")
+			}
 			return
-		case output, ok := <-s.pipeline.TextResults():
-			if !ok {
-				if s.ctx.Err() == nil {
-					_ = s.Close("pipeline_output_closed")
-				}
-				return
+		}
+		_, err := s.applyGeneration(output.Generation, func() error {
+			if !output.Confirmed && output.Value.MessageType != "user" && s.pipeline.IsCancelled(output.Generation, output.Value.SpeechID, output.AttemptID) {
+				return nil
 			}
-			_, err := s.applyGeneration(output.Generation, func() error {
-				return s.dispatcher.EnqueueText(output.Value)
-			})
-			if err != nil {
-				s.logger.Error("outbound text enqueue failed", "session_id", s.id, "reason", "output_backpressure")
-				_ = s.Close("output_backpressure")
-				return
-			}
+			return s.dispatcher.EnqueueTextConfirmed(output.Value, output.Confirmed)
+		})
+		if err != nil {
+			s.logger.Error("outbound text enqueue failed", "session_id", s.id, "reason", "output_backpressure")
+			_ = s.Close("output_backpressure")
+			return
 		}
 	}
 }
@@ -126,22 +125,18 @@ func (s *Session) textOutputLoop() {
 // synthOutputLoop は再生に合わせてPCM区間を取り込み、不正な区間など追加失敗でセッションを終了する。
 func (s *Session) synthOutputLoop() {
 	for {
-		select {
-		case <-s.ctx.Done():
+		output, ok := s.pipeline.NextSynth(s.ctx)
+		if !ok {
+			if s.ctx.Err() == nil {
+				_ = s.Close("pipeline_output_closed")
+			}
 			return
-		case output, ok := <-s.pipeline.SynthResults():
-			if !ok {
-				if s.ctx.Err() == nil {
-					_ = s.Close("pipeline_output_closed")
-				}
-				return
-			}
-			err := s.handleSynthChunkOutput(output)
-			if err != nil {
-				s.logger.Error("outbound speech enqueue failed", "session_id", s.id, "reason", "output_backpressure")
-				_ = s.Close("output_backpressure")
-				return
-			}
+		}
+		err := s.handleSynthChunkOutput(output)
+		if err != nil {
+			s.logger.Error("outbound speech enqueue failed", "session_id", s.id, "reason", "output_backpressure")
+			_ = s.Close("output_backpressure")
+			return
 		}
 	}
 }
@@ -153,7 +148,17 @@ func (s *Session) handleSynthChunkOutput(value pipeline.Output[protocol.Synthesi
 	ticker := time.NewTicker(outputmedia.FrameDuration)
 	defer ticker.Stop()
 	for {
-		_, err := s.applyGeneration(value.Generation, func() error { return s.output.EnqueueChunk(value.Value) })
+		var cancelled <-chan struct{}
+		_, err := s.applyGeneration(value.Generation, func() error {
+			if s.outboundCancelled == nil {
+				s.outboundCancelled = make(chan struct{})
+			}
+			cancelled = s.outboundCancelled
+			if s.pipeline != nil && s.pipeline.IsCancelled(value.Generation, value.Value.SpeechID, value.Value.AttemptID) {
+				return nil
+			}
+			return s.output.EnqueueChunk(value.Value)
+		})
 		if errors.Is(err, outputmedia.ErrOutputClosed) {
 			return nil
 		}
@@ -164,6 +169,7 @@ func (s *Session) handleSynthChunkOutput(value pipeline.Output[protocol.Synthesi
 		case <-s.ctx.Done():
 			return nil
 		case <-ticker.C:
+		case <-cancelled:
 		}
 	}
 }

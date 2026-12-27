@@ -165,6 +165,8 @@ def test_delivery_bounds_read_ahead_and_recovers(outcome, monkeypatch):
                     loop.call_soon_threadsafe(started.set)
                     assert release.wait(3)
                 yield VoiceSynthesizerChunk(
+                    attempt_id=1,
+                    cancelled=False,
                     request_id=1,
                     speech_id=8,
                     sequence=0,
@@ -220,7 +222,15 @@ def test_delivery_bounds_read_ahead_and_recovers(outcome, monkeypatch):
 
 @pytest.mark.parametrize(
     "outcome",
-    ["complete", "cancel", "early_cancel", "truncated", "http_error", "disconnect"],
+    [
+        "complete",
+        "cancel",
+        "utterance_cancel",
+        "early_cancel",
+        "truncated",
+        "http_error",
+        "disconnect",
+    ],
 )
 @pytest.mark.parametrize("detailed", [False, True])
 def test_production_worker_streams_before_http_eof(
@@ -232,6 +242,7 @@ def test_production_worker_streams_before_http_eof(
 
     from aiohttp import web
     from botocore.exceptions import ClientError
+    from sincro_models import PipelineCancelControl
     from test_blocking_work import request_pack
     from voice_synthesizer.VoiceSynthesizer import VoiceSynthesizerWorker
 
@@ -302,8 +313,34 @@ def test_production_worker_streams_before_http_eof(
         )
         packs = [request_pack()]
 
+        done = asyncio.Event()
+        control_requested = asyncio.Event()
+        control_handled = asyncio.Event()
+        control_sent = False
+
         async def receive():
+            nonlocal control_sent
+            if not packs and outcome == "utterance_cancel" and not control_sent:
+                await control_requested.wait()
+                control_sent = True
+                return PipelineCancelControl(
+                    control="cancel",
+                    session_id="fixture",
+                    speech_id=8,
+                    attempt_id=1,
+                    reason="barge_in",
+                ).to_msgpack()
+            if control_sent:
+                control_handled.set()
             if not packs:
+                await done.wait()
+                if outcome == "complete":
+                    while not any(
+                        isinstance(record.msg, dict)
+                        and record.msg.get("event") == "synthesis_delivery"
+                        for record in caplog.records
+                    ):
+                        await asyncio.sleep(0.001)
                 raise WebSocketDisconnect(1000)
             return packs.pop(0)
 
@@ -315,6 +352,8 @@ def test_production_worker_streams_before_http_eof(
             if outcome == "early_cancel":
                 raise asyncio.CancelledError
             sent.append(chunk)
+            if chunk.final:
+                done.set()
 
         task = asyncio.create_task(
             worker.communicate(SimpleNamespace(receive_bytes=receive, send_bytes=send))
@@ -332,8 +371,21 @@ def test_production_worker_streams_before_http_eof(
                 if outcome == "cancel":
                     task.cancel()
                     await asyncio.sleep(0)
+                if outcome == "utterance_cancel":
+                    control_requested.set()
+                    await asyncio.wait_for(control_handled.wait(), 3)
                 release.set()
-            if outcome == "complete":
+            if outcome == "utterance_cancel":
+                with pytest.raises(WebSocketDisconnect):
+                    await asyncio.wait_for(task, 3)
+                assert sent[-1].cancelled
+                assert sent[-1].final
+                assert sent[-1].sample_offset == sum(
+                    len(chunk.pcm) // 2 for chunk in sent
+                )
+                s3.put_object.assert_not_called()
+                redis.set.assert_not_called()
+            elif outcome == "complete":
                 with pytest.raises(WebSocketDisconnect):
                     await asyncio.wait_for(task, 3)
                 assert sent[-1].final
@@ -400,6 +452,14 @@ def test_production_worker_streams_before_http_eof(
         assert delivery["ttfa_ms"] is None
     else:
         assert delivery["ttfa_ms"] >= 0
+    if outcome == "utterance_cancel":
+        assert delivery["outcome"] == processing[-1]["outcome"] == "cancelled"
+        assert all(
+            record.levelno == logging.INFO
+            for record in caplog.records
+            if isinstance(record.msg, dict) and record.msg.get("outcome") == "cancelled"
+        )
+        return
     assert processing[-1]["outcome"] == (
         "success"
         if outcome == "complete"

@@ -51,18 +51,26 @@ test("標準HTTPストリームの切断が実行中のMCPを止める", {
 		let body = "";
 		for await (const chunk of req) body += chunk;
 		const options = JSON.parse(body);
-		const command = options.messages.find(
+		const command = options.messages.findLast(
 			(m: { role: string }) => m.role === "user",
 		).content;
 		const toolResult = options.messages.some(
 			(m: { role: string }) => m.role === "tool",
 		);
 		modelCalls.push(command);
+		if (command === "通常確認")
+			assert(
+				!options.messages.some(
+					(m: { role: string; content: unknown }) =>
+						m.role === "user" && m.content === "取消確認",
+				),
+			);
 		const name = command === "取消確認" ? "test_wait" : "test_get_secret_word";
 		const first = toolResult
 			? { role: "assistant", content: "確認完了" }
 			: {
 					role: "assistant",
+					...(command === "取消確認" ? { content: "中断された途中応答" } : {}),
 					tool_calls: [
 						{
 							index: 0,
@@ -186,7 +194,7 @@ test("標準HTTPストリームの切断が実行中のMCPを止める", {
 	const normal = await fetch(streamUrl, {
 		method: "POST",
 		headers,
-		body: payload("通常確認", "normal"),
+		body: payload("通常確認", "abort"),
 	});
 	assert.equal(normal.status, 200);
 	const events = await normal.text();
@@ -194,4 +202,14 @@ test("標準HTTPストリームの切断が実行中のMCPを止める", {
 	assert(events.includes("確認完了"));
 	assert.deepEqual(fixture.calls, ["wait", "get_secret_word"]);
 	assert.deepEqual(modelCalls, ["取消確認", "通常確認", "通常確認"]);
+	const memory = await mastra.getStorage()?.getStore("memory");
+	assert(memory);
+	const stored = await memory.listMessages({
+		threadId: "sincromisor:abort",
+		perPage: 100,
+	});
+	assert(!JSON.stringify(stored.messages).includes("取消確認"));
+	assert(!JSON.stringify(stored.messages).includes("中断された途中応答"));
+	assert(JSON.stringify(stored.messages).includes("通常確認"));
+	assert(JSON.stringify(stored.messages).includes("確認完了"));
 });

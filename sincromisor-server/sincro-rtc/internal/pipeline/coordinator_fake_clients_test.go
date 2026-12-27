@@ -56,7 +56,7 @@ func newFakeSet(t *testing.T, sessionID string, speechID, sequenceID int64) *fak
 			Message: "fixture response",
 		}
 		voiceText := response.Message
-		processor.results <- protocol.ProcessorResult{
+		processor.results <- protocol.ProcessorResult{AttemptID: request.AttemptID,
 			SessionID: request.SessionID, SequenceID: request.SequenceID, Confirmed: request.Confirmed,
 			History:        protocol.ChatHistory{Messages: append(cloneMessages(request.History.Messages), response)},
 			RequestMessage: request.RequestMessage, ResponseMessage: response, EndOfResponse: true,
@@ -66,11 +66,11 @@ func newFakeSet(t *testing.T, sessionID string, speechID, sequenceID int64) *fak
 	var requestID int64
 	synth.onResult = func(value protocol.ProcessorResult) {
 		requestID++
-		synth.results <- protocol.SynthesizerChunk{
+		synth.results <- protocol.SynthesizerChunk{AttemptID: value.AttemptID,
 			RequestID: requestID, SpeechID: value.ResponseMessage.SpeechID, Message: *value.VoiceText,
 			MoraQueue: []protocol.SynthesizerMora{{Length: 0.1}}, PCM: make([]byte, 9600),
 		}
-		synth.results <- protocol.SynthesizerChunk{RequestID: requestID, SpeechID: value.ResponseMessage.SpeechID, Sequence: 1, SampleOffset: 4800, Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
+		synth.results <- protocol.SynthesizerChunk{AttemptID: value.AttemptID, RequestID: requestID, SpeechID: value.ResponseMessage.SpeechID, Sequence: 1, SampleOffset: 4800, Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
 	}
 	return &fakeSet{extractor: extractor, recognizer: recognizer, processor: processor, synth: synth}
 }
@@ -138,6 +138,7 @@ func (c *fakeRecognizer) Results() <-chan protocol.RecognizerResult { return c.r
 func (c *fakeRecognizer) Events() <-chan pclient.Event              { return c.events }
 
 type fakeProcessor struct {
+	cancelError error
 	results     chan protocol.ProcessorResult
 	events      chan pclient.Event
 	onRequest   func(protocol.ProcessorRequest)
@@ -153,11 +154,12 @@ func (c *fakeProcessor) Results() <-chan protocol.ProcessorResult { return c.res
 func (c *fakeProcessor) Events() <-chan pclient.Event             { return c.events }
 
 type fakeSynth struct {
-	sendError  error
-	results    chan protocol.SynthesizerChunk
-	events     chan pclient.Event
-	onResult   func(protocol.ProcessorResult)
-	lastResult protocol.ProcessorResult
+	sendError   error
+	cancelError error
+	results     chan protocol.SynthesizerChunk
+	events      chan pclient.Event
+	onResult    func(protocol.ProcessorResult)
+	lastResult  protocol.ProcessorResult
 }
 
 func (c *fakeSynth) SendResult(_ context.Context, value protocol.ProcessorResult) error {
@@ -170,3 +172,10 @@ func (c *fakeSynth) SendResult(_ context.Context, value protocol.ProcessorResult
 }
 func (c *fakeSynth) Results() <-chan protocol.SynthesizerChunk { return c.results }
 func (c *fakeSynth) Events() <-chan pclient.Event              { return c.events }
+
+func (c *fakeProcessor) SendCancel(context.Context, protocol.PipelineCancelControl) error {
+	return c.cancelError
+}
+func (c *fakeSynth) SendCancel(context.Context, protocol.PipelineCancelControl) error {
+	return c.cancelError
+}

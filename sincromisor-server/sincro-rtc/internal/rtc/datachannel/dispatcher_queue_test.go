@@ -34,7 +34,7 @@ func TestDataChannelQueueOverflowPolicies(t *testing.T) {
 		t.Fatalf("telop queue length = %d", len(dispatcher.telopQueue))
 	}
 	var oldest audiomedia.TelopPayload
-	if err := json.Unmarshal(dispatcher.telopQueue[0], &oldest); err != nil {
+	if err := json.Unmarshal(dispatcher.telopQueue[0].payload, &oldest); err != nil {
 		t.Fatalf("decode oldest telop: %v", err)
 	}
 	if oldest.SpeechID != 1 {
@@ -82,5 +82,24 @@ func TestDataChannelTextJSONSchemaAndSizeBoundary(t *testing.T) {
 	_, err = marshalDataChannelPayload(map[string]string{"message": exactMessage + "a"})
 	if !errors.Is(err, ErrDataChannelPayloadTooLarge) {
 		t.Fatalf("oversize error = %v", err)
+	}
+}
+
+func TestCancelSpeechPreservesOtherQueuedEvents(t *testing.T) {
+	dispatcher := newDispatcherForTest(t, func(error) {})
+	for _, id := range []int64{1, 2} {
+		if err := dispatcher.EnqueueTextConfirmed(protocol.ChatMessage{SpeechID: id, MessageType: "system"}, false); err != nil {
+			t.Fatal(err)
+		}
+		if err := dispatcher.EnqueueTextConfirmed(protocol.ChatMessage{SpeechID: id, MessageType: "user"}, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := dispatcher.EnqueueTelop(audiomedia.TelopPayload{SpeechID: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dispatcher.CancelSpeech(1)
+	if got := dispatcher.Stats(); got.TextQueued != 3 || got.TelopQueued != 1 {
+		t.Fatalf("queue stats = %+v", got)
 	}
 }

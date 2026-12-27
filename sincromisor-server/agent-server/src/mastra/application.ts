@@ -13,6 +13,7 @@ import {
 	routeLibraryConsoleLogs,
 } from "./logging.js";
 import { connectMcp, readMcpConfig } from "./mcp.js";
+import { protectStreamMemory } from "./streamMemory.js";
 import { observeMemoryOperations } from "./runtimeDiagnostics.js";
 
 const config = readConfig(process.env);
@@ -36,6 +37,8 @@ const defaultStore = new LibSQLStore({
 });
 if (defaultStore.stores.memory)
 	observeMemoryOperations(defaultStore.stores.memory, logger);
+const guardMemory =
+	defaultStore.stores.memory && protectStreamMemory(defaultStore.stores.memory);
 const storage = new MastraCompositeStore({
 	id: "sincromisor-storage",
 	default: defaultStore,
@@ -66,17 +69,12 @@ export const mastra = new Mastra({
 		middleware: [
 			{
 				path: "/api/agents/:agentId/stream",
-				handler: async (
-					c: ContextWithMastra,
-					next: () => Promise<void>,
-				) => {
+				handler: async (c: ContextWithMastra, next: () => Promise<void>) => {
 					if (!(await auth.getCurrentUser(c.req.raw))) return next();
 					// 生の要求を再読込みする生成ルートのため、複製からIDだけを読む。
 					let sessionId: string | undefined;
 					try {
-						sessionId = conversationId(
-							await c.req.raw.clone().json(),
-						);
+						sessionId = conversationId(await c.req.raw.clone().json());
 					} catch {
 						/* 不正JSONの応答は本来のルートへ委ねる。 */
 					}
@@ -92,7 +90,9 @@ export const mastra = new Mastra({
 						...ids,
 					});
 					try {
-						await next();
+						if (sessionId && guardMemory)
+							await guardMemory(c, next, `sincromisor:${sessionId}`);
+						else await next();
 						// SSEの応答を渡した時点であり、生成本文の正常完了を意味しない。
 						logger.info("Agent request dispatched", {
 							event: "agent_request_dispatched",
@@ -102,28 +102,23 @@ export const mastra = new Mastra({
 						});
 					} catch (error) {
 						const fields = failureFields(error);
-						logger[
-							fields.reason === "cancelled" ? "info" : "error"
-						]("Agent request failed", {
-							event: "agent_request_failed",
-							...fields,
-							outcome:
-								fields.reason === "cancelled"
-									? "cancelled"
-									: "failed",
-							...ids,
-							duration_ms: performance.now() - start,
-						});
+						logger[fields.reason === "cancelled" ? "info" : "error"](
+							"Agent request failed",
+							{
+								event: "agent_request_failed",
+								...fields,
+								outcome: fields.reason === "cancelled" ? "cancelled" : "failed",
+								...ids,
+								duration_ms: performance.now() - start,
+							},
+						);
 						throw error;
 					}
 				},
 			},
 			{
 				path: "/api/observability/feedback",
-				handler: async (
-					c: ContextWithMastra,
-					next: () => Promise<void>,
-				) => {
+				handler: async (c: ContextWithMastra, next: () => Promise<void>) => {
 					if (
 						c.req.method === "GET" &&
 						(await auth.getCurrentUser(c.req.raw))

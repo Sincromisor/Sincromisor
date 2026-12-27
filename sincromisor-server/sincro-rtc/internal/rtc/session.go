@@ -61,7 +61,8 @@ type Session struct {
 	encoder            *outputmedia.Encoder
 	output             *outputmedia.Processor
 	dispatcher         *datachannel.Dispatcher
-	outboundMu         sync.Mutex // 世代比較、旧出力の破棄、新出力の追加を一つの操作として保護する。
+	outboundMu         sync.Mutex    // 世代比較、旧出力の破棄、新出力の追加を一つの操作として保護する。
+	outboundCancelled  chan struct{} // 取消で先読み待ちの再試行を起こす。
 	outboundGeneration uint64
 	outboundTrack      *webrtc.TrackLocalStaticSample
 	outboundSender     *webrtc.RTPSender

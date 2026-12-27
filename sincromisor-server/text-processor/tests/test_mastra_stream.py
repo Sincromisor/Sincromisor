@@ -547,3 +547,65 @@ def test_empty_request_is_decode_failure(caplog):
         assert event["outcome"] == "failed"
 
     asyncio.run(run())
+
+
+def test_utterance_cancel_closes_http_and_continues(caplog):
+    from sincro_models import PipelineCancelControl
+
+    async def run():
+        incoming = asyncio.Queue()
+        received = asyncio.Queue()
+
+        async def receive():
+            return await incoming.get()
+
+        async def send(pack):
+            received.put_nowait(TextProcessorResult.from_msgpack(pack))
+
+        from types import SimpleNamespace
+
+        async with _server(
+            [_event("text-delta", {"text": "途中応答。"})], hold=True
+        ) as (url, requests, disconnected):
+            worker = MastraTextProcessorWorker(
+                url, "test-token", "sincromisor-character"
+            )
+            task = asyncio.create_task(
+                worker.communicate(
+                    SimpleNamespace(receive_bytes=receive, send_bytes=send)
+                )
+            )
+            try:
+                async with asyncio.timeout(5):
+                    request = _request()
+                    incoming.put_nowait(request.to_msgpack())
+                    await received.get()
+                    incoming.put_nowait(
+                        PipelineCancelControl(
+                            control="cancel",
+                            session_id=request.session_id,
+                            speech_id=1,
+                            attempt_id=1,
+                            reason="barge_in",
+                        ).to_msgpack()
+                    )
+                    await disconnected.wait()
+                    assert not task.done()
+                    next_request = request.model_copy(update={"attempt_id": 2})
+                    incoming.put_nowait(next_request.to_msgpack())
+                    response = await received.get()
+                    assert response.attempt_id == 2
+                    assert not response.end_of_response
+                    assert len(requests) == 2
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+    caplog.set_level("INFO")
+    asyncio.run(run())
+    assert any(
+        isinstance(record.msg, dict)
+        and record.msg.get("event") == "conversation_processing"
+        and record.msg.get("outcome") == "cancelled"
+        for record in caplog.records
+    )

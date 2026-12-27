@@ -52,7 +52,7 @@ func TestPythonSynthChunkFixtureAndStrictFields(t *testing.T) {
 }
 
 func TestChunkSequenceRejectsMissingDuplicateRegressedAndUnfinishedRequests(t *testing.T) {
-	first := SynthesizerChunk{RequestID: 1, SpeechID: 7, PCM: make([]byte, 960*2), MoraQueue: []SynthesizerMora{}}
+	first := SynthesizerChunk{AttemptID: 1, RequestID: 1, SpeechID: 7, PCM: make([]byte, 960*2), MoraQueue: []SynthesizerMora{}}
 	tests := map[string]func(SynthesizerChunk) SynthesizerChunk{
 		"duplicate": func(v SynthesizerChunk) SynthesizerChunk { return v },
 		"missing":   func(v SynthesizerChunk) SynthesizerChunk { v.Sequence = 2; v.SampleOffset = 960; return v },
@@ -80,7 +80,7 @@ func TestChunkSequenceRejectsMissingDuplicateRegressedAndUnfinishedRequests(t *t
 	if err := stream.Accept(first); err != nil {
 		t.Fatal(err)
 	}
-	terminal := SynthesizerChunk{RequestID: 1, SpeechID: 7, Sequence: 1, SampleOffset: 960, Final: true, PCM: []byte{}, MoraQueue: []SynthesizerMora{}}
+	terminal := SynthesizerChunk{AttemptID: 1, RequestID: 1, SpeechID: 7, Sequence: 1, SampleOffset: 960, Final: true, PCM: []byte{}, MoraQueue: []SynthesizerMora{}}
 	if err := stream.Accept(terminal); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestChunkSequenceRejectsMissingDuplicateRegressedAndUnfinishedRequests(t *t
 }
 
 func TestChunkLimitsAndMetadata(t *testing.T) {
-	value := SynthesizerChunk{RequestID: 1, PCM: make([]byte, SynthChunkSampleLimit*2), MoraQueue: []SynthesizerMora{}}
+	value := SynthesizerChunk{AttemptID: 1, RequestID: 1, PCM: make([]byte, SynthChunkSampleLimit*2), MoraQueue: []SynthesizerMora{}}
 	var stream ChunkSequence
 	for index := int64(0); index < 240; index++ {
 		value.Sequence = index

@@ -1,9 +1,10 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 """テキスト処理からGoと音声合成へ渡す共通結果を定義し、本文増分と確定履歴を保持する。"""
 
 from typing import Any
 
 import msgpack
-from pydantic import BaseModel, PrivateAttr
+from pydantic import BaseModel, Field, PrivateAttr
 
 from .ChatHistory import ChatHistory, ChatMessage
 from .TextProcessorRequest import TextProcessorRequest
@@ -14,7 +15,10 @@ class TextProcessorResult(BaseModel):
 
     # セッションのID。接続している間は同じ値となる。
     session_id: str
-    # SpeechExtractorResultを送信するごとに割り振られるID。    sequence_id: int = 0
+    # Go調停器が世代内で1から単調増加採番する生成試行ID。
+    # from_msgpack では必須項目として検証し、TextProcessorResult.Raw 無改変転送で下流へそのまま引き継ぐ。
+    attempt_id: int = Field(default=1, ge=1, le=2**63 - 1, strict=True)
+    # SpeechExtractorResultを送信するごとに割り振られるID。
     sequence_id: int = 0
     # 発話が(request_messageの生成が)完了していたらTrue、
     # 未完了ならFalse。
@@ -114,6 +118,7 @@ class TextProcessorResult(BaseModel):
         return TextProcessorResult(
             session_id=request.session_id,
             sequence_id=request.sequence_id,
+            attempt_id=request.attempt_id,
             confirmed=request.confirmed,
             history=request.history,
             request_message=request.request_message,
@@ -134,6 +139,8 @@ class TextProcessorResult(BaseModel):
         不正なMessagePackやモデル検証の失敗は呼び出し元へ伝える。
         """
         contents = msgpack.unpackb(pack)
+        if "attempt_id" not in contents:
+            raise ValueError("Missing attempt_id")
         return TextProcessorResult(**contents)
 
     def __msgpack_pack(self, obj):
@@ -154,6 +161,7 @@ class TextProcessorResult(BaseModel):
             {
                 "session_id": self.session_id,
                 "sequence_id": self.sequence_id,
+                "attempt_id": self.attempt_id,
                 "confirmed": self.confirmed,
                 "history": self.history,
                 "request_message": self.request_message,

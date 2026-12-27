@@ -81,8 +81,10 @@ type Dispatcher struct {
 	generationEpoch   uint64
 	generationChanged chan struct{}
 	closed            bool
-	textQueue         [][]byte
-	telopQueue        [][]byte
+	textQueue         []queuedEvent
+	textPending       *queuedEvent
+	telopPending      *queuedEvent
+	telopQueue        []queuedEvent
 	textWake          chan struct{}
 	telopWake         chan struct{}
 	textChannel       channelWriter

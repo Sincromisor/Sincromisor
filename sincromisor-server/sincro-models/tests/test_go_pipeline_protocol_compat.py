@@ -11,8 +11,10 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 from sincro_models import (
+    CancelTargets,
     ChatHistory,
     ChatMessage,
+    PipelineCancelControl,
     SpeechExtractorInitializeRequest,
     SpeechExtractorResult,
     TextProcessorRequest,
@@ -33,6 +35,13 @@ def test_go_payloads_decode_with_existing_pydantic_models() -> None:
             check=True,
         )
 
+        control = PipelineCancelControl.from_msgpack(
+            (output_dir / "pipeline_cancel_control.msgpack").read_bytes()
+        )
+        targets = CancelTargets()
+        targets.add(control)
+        assert targets.matches(42, 1)
+        assert not targets.matches(42, 2)
         initialize = SpeechExtractorInitializeRequest.from_msgpack(
             (output_dir / "extractor_initialize.msgpack").read_bytes(),
         )

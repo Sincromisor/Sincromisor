@@ -11,17 +11,17 @@ import (
 
 func TestSynthesisRequestsMatchIdentityUntilExplicitCompletion(t *testing.T) {
 	requests := &synthesisRequests{}
-	if err := requests.add(context.Background(), nil, 42); err != nil {
+	if err := requests.add(context.Background(), nil, 42, 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := requests.add(context.Background(), nil, 42); err != nil {
+	if err := requests.add(context.Background(), nil, 42, 1); err != nil {
 		t.Fatal(err)
 	}
 	first, err := requests.decode(fixture(t, "voice_synthesizer_chunk.msgpack"))
 	if err != nil || len(requests.pending) != 2 {
 		t.Fatalf("initial decode: %v, pending=%d", err, len(requests.pending))
 	}
-	final := protocol.SynthesizerChunk{RequestID: 1, SpeechID: 42, Sequence: 1, SampleOffset: int64(len(first.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
+	final := protocol.SynthesizerChunk{AttemptID: 1, RequestID: 1, SpeechID: 42, Sequence: 1, SampleOffset: int64(len(first.PCM) / 2), Final: true, PCM: []byte{}, MoraQueue: []protocol.SynthesizerMora{}}
 	final.SpeechID = 43
 	payload, _ := msgpack.Marshal(final)
 	if _, err := requests.decode(payload); err == nil {

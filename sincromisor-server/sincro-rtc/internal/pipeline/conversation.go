@@ -170,7 +170,7 @@ func (c *conversation) validateProcessor(value protocol.ProcessorResult) (protoc
 	if !found {
 		return protocol.ProcessorRequest{}, false, errors.New("processor result has no matching request")
 	}
-	if value.SessionID != request.SessionID || value.Confirmed != request.Confirmed ||
+	if value.AttemptID != request.AttemptID || value.SessionID != request.SessionID || value.Confirmed != request.Confirmed ||
 		!reflect.DeepEqual(value.RequestMessage, request.RequestMessage) {
 		return protocol.ProcessorRequest{}, false, errors.New("processor result request identity differs")
 	}

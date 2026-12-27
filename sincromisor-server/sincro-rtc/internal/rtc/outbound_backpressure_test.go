@@ -124,7 +124,7 @@ func fillShortSynthesisQueue(t *testing.T, s *Session) {
 }
 
 func shortSynthesisChunk(id int64, final bool) pipeline.Output[protocol.SynthesizerChunk] {
-	value := protocol.SynthesizerChunk{RequestID: id, SpeechID: id, Final: final}
+	value := protocol.SynthesizerChunk{AttemptID: 1, RequestID: id, SpeechID: id, Final: final}
 	if final {
 		value.Sequence, value.SampleOffset = 1, 960
 		value.PCM, value.MoraQueue = []byte{}, []protocol.SynthesizerMora{}
@@ -154,5 +154,26 @@ func awaitSynthesis(t *testing.T, done <-chan error) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("synthesis wait did not finish")
+	}
+}
+
+func TestCancelUtteranceReleasesWaitingOutputWithoutGenerationChange(t *testing.T) {
+	s, _ := newBackpressureSession(t)
+	coordinator, err := pipeline.NewCoordinator(blockingPipelineFactory{}, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.pipeline = coordinator
+	t.Cleanup(func() { _ = coordinator.Close() })
+	fillShortSynthesisQueue(t, s)
+	done := make(chan error, 1)
+	go func() { done <- s.handleSynthChunkOutput(shortSynthesisChunk(9, false)) }()
+	assertSynthesisWaiting(t, done)
+	if err := s.CancelUtterance(1, nil, "barge_in"); err != nil {
+		t.Fatal(err)
+	}
+	awaitSynthesis(t, done)
+	if s.outboundGeneration != 1 || s.output.Stats().QueuedSpeeches != 8 {
+		t.Fatalf("unexpected state: %+v", s.output.Stats())
 	}
 }

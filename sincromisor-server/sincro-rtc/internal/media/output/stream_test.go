@@ -153,7 +153,7 @@ func streamChunk(requestID, speechID, sequence int64, offset int, pcm []int16) p
 	for index, sample := range pcm {
 		binary.LittleEndian.PutUint16(raw[index*2:], uint16(sample))
 	}
-	return protocol.SynthesizerChunk{RequestID: requestID, SpeechID: speechID, Sequence: sequence, SampleOffset: int64(offset), PCM: raw, MoraQueue: []protocol.SynthesizerMora{}}
+	return protocol.SynthesizerChunk{AttemptID: 1, RequestID: requestID, SpeechID: speechID, Sequence: sequence, SampleOffset: int64(offset), PCM: raw, MoraQueue: []protocol.SynthesizerMora{}}
 }
 func streamEnd(requestID, speechID, sequence int64, samples int) protocol.SynthesizerChunk {
 	value := streamChunk(requestID, speechID, sequence, samples, []int16{})
@@ -211,4 +211,15 @@ func TestStreamClockOutputsBeforeCompletionAndDoesNotAbortReceiveWait(t *testing
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run stopped: %v", err)
 	}
+}
+
+func TestCancelBufferedStreamAllowsSkippedRequestIDs(t *testing.T) {
+	p := newOutputWithFakes(t, &fakeOutputEncoder{}, newFakeOutputTrack(), newFakeOutputClock(), 0)
+	enqueueChunk(t, p, streamChunk(1, 7, 0, 0, make([]int16, StreamBufferSamples)))
+	p.CancelUtterance(7, nil)
+	if stats := p.Stats(); stats.QueuedSpeeches != 0 || stats.QueuedSamples != 0 || stats.SpeechAborted != 1 {
+		t.Fatalf("cancel stats=%+v", stats)
+	}
+	enqueueChunk(t, p, streamChunk(3, 8, 0, 0, make([]int16, 960)))
+	enqueueChunk(t, p, streamEnd(3, 8, 1, 960))
 }

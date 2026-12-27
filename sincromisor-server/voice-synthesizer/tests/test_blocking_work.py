@@ -52,6 +52,8 @@ def test_wait_does_not_block_and_cancel_joins(monkeypatch, caplog, outcome):
         sent = []
         closed = []
         voice = VoiceSynthesizerChunk(
+            attempt_id=1,
+            cancelled=False,
             request_id=1,
             speech_id=8,
             sequence=0,
@@ -97,6 +99,12 @@ def test_wait_does_not_block_and_cancel_joins(monkeypatch, caplog, outcome):
 
         async def receive_bytes():
             if not packs:
+                while not any(
+                    isinstance(record.msg, dict)
+                    and record.msg.get("event") == "synthesis_delivery"
+                    for record in caplog.records
+                ):
+                    await asyncio.sleep(0.001)
                 raise WebSocketDisconnect(1000)
             return packs.pop(0)
 

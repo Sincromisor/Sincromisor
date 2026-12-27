@@ -29,7 +29,7 @@ func (d *Dispatcher) run(channel channelWriter, text bool, wake <-chan struct{})
 				continue
 			}
 		}
-		if err := d.waitWritable(channel, generationChanged); err != nil {
+		if err := d.waitWritable(channel, generationChanged, payload.cancelled); err != nil {
 			if errors.Is(err, errStaleDataChannelEvent) {
 				continue
 			}
@@ -41,11 +41,16 @@ func (d *Dispatcher) run(channel channelWriter, text bool, wake <-chan struct{})
 			defer d.sendMu.Unlock()
 			d.mu.Lock()
 			stale := epoch != d.generationEpoch
+			select {
+			case <-payload.cancelled:
+				stale = true
+			default:
+			}
 			d.mu.Unlock()
 			if stale {
 				return nil, true
 			}
-			return channel.SendText(string(payload)), false
+			return channel.SendText(string(payload.payload)), false
 		}()
 		if stale {
 			continue
@@ -74,6 +79,7 @@ func (d *Dispatcher) run(channel channelWriter, text bool, wake <-chan struct{})
 func (d *Dispatcher) waitWritable(
 	channel channelWriter,
 	generationChanged <-chan struct{},
+	cancelled <-chan struct{},
 ) error {
 	if channel.ReadyState() != webrtc.DataChannelStateOpen {
 		return errors.New("data channel is closed")
@@ -95,6 +101,8 @@ func (d *Dispatcher) waitWritable(
 		select {
 		case <-d.ctx.Done():
 			return d.ctx.Err()
+		case <-cancelled:
+			return errStaleDataChannelEvent
 		case <-generationChanged:
 			return errStaleDataChannelEvent
 		case <-timer.C:

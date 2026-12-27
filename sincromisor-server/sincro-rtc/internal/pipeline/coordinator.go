@@ -53,6 +53,9 @@ type ClientSetFactory = pclient.SetFactory
 type Output[T any] struct {
 	// Generation はValueを生成したclient setとtransient stateの識別子である。
 	Generation uint64
+	// AttemptID と Confirmed は文字出力の取消に使う。
+	AttemptID int64
+	Confirmed bool
 	// Value は順序を維持して公開されたtextまたはPCM区間である。
 	Value T
 }
@@ -110,18 +113,24 @@ type Coordinator struct {
 	closeOnce  sync.Once
 
 	textOut           chan Output[protocol.ChatMessage]
+	textReady         chan struct{}
+	synthReady        chan struct{}
 	synthOut          chan Output[protocol.SynthesizerChunk]
 	generationChanges chan uint64
 	wg                sync.WaitGroup
 }
 
 type generationWork struct {
-	number uint64
-	ctx    context.Context
-	cancel context.CancelFunc
-	input  *frameQueue
-	conv   *conversation
-	wg     sync.WaitGroup
+	number    uint64
+	attemptID int64
+	cancelled []protocol.PipelineCancelControl
+	known     map[int64]*attemptState
+	recent    []attemptIdentity
+	ctx       context.Context
+	cancel    context.CancelFunc
+	input     *frameQueue
+	conv      *conversation
+	wg        sync.WaitGroup
 
 	// 各段階の単一workerだけが加算し、再初期化は全workerのjoin後に読む。
 	// 送信成功と現世代での結果受理を数え、ブラウザー再生数は推測しない。
@@ -142,7 +151,8 @@ func newCoordinatorWithHooks(factory ClientSetFactory, logger *slog.Logger, jitt
 	}
 	return &Coordinator{
 		factory: factory, logger: logger, jitter: jitter, wait: waiter, state: StateIdle,
-		textOut:           make(chan Output[protocol.ChatMessage], outputQueueCapacity),
+		textOut:   make(chan Output[protocol.ChatMessage], outputQueueCapacity),
+		textReady: make(chan struct{}, 1), synthReady: make(chan struct{}, 1),
 		synthOut:          make(chan Output[protocol.SynthesizerChunk], outputQueueCapacity),
 		generationChanges: make(chan uint64, 1),
 		staleDrops:        make(map[pclient.Service]uint64),

@@ -55,6 +55,9 @@ func DecodeRecognizerResult(payload []byte) (RecognizerResult, error) {
 // nested message の optional pointer は nil を明示的な MessagePack nil として出力する。全 list は non-nil を
 // 要求し、返却 slice は caller が所有する。ProcessorResult の再 encode API は Raw 転送を守るため提供しない。
 func EncodeProcessorRequest(value ProcessorRequest) ([]byte, error) {
+	if value.AttemptID < 1 {
+		return nil, fieldError("ProcessorRequest", "attempt_id", "must be positive")
+	}
 	if value.History.Messages == nil {
 		return nil, fieldError("ProcessorRequest", "history.messages", "must be a list, not nil")
 	}

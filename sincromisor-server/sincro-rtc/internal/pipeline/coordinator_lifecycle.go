@@ -85,6 +85,8 @@ func (c *Coordinator) Close() error {
 		c.outputMu.Lock()
 		close(c.textOut)
 		close(c.synthOut)
+		close(c.textReady)
+		close(c.synthReady)
 		close(c.generationChanges)
 		c.outputMu.Unlock()
 		close(c.closeDone)

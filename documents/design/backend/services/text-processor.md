@@ -78,6 +78,12 @@ Poke・Mastraとも共通ワーカーが新規入力、送信済み応答断片�
 
 `agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。Mastra以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
 
+## 発話取消
+
+受信と生成を分離し、対象試行の取消時は実行中の応答タスクとHTTP/SSE応答を閉じる。接続を維持して次の要求を処理する。
+
+通信の破壊的変更は[音声パイプライン契約](../../contracts/audio-pipeline-websocket.md)を参照する。
+
 ## 参照
 
 - `documents/design/contracts/audio-pipeline-websocket.md`

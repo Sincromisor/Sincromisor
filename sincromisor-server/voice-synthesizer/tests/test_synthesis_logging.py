@@ -275,7 +275,7 @@ def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog, source):
 
     calls = []
     voice = SimpleNamespace(
-        speech_id=-1, sequence=0, final=False, to_msgpack=lambda: b"audio"
+        speech_id=-1, sequence=0, final=False, pcm=b"\0\1", to_msgpack=lambda: b"audio"
     )
 
     def stream_voice(request, context):
@@ -318,6 +318,15 @@ def test_worker_preserves_ids_and_skips_final(monkeypatch, caplog, source):
 
     async def receive_bytes():
         if not packs:
+            while (
+                sum(
+                    isinstance(record.msg, dict)
+                    and record.msg.get("event") == "synthesis_delivery"
+                    for record in caplog.records
+                )
+                < 2
+            ):
+                await asyncio.sleep(0.001)
             raise WebSocketDisconnect(1000)
         return packs.pop(0)
 

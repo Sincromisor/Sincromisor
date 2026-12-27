@@ -41,7 +41,7 @@ func TestGenerationNotificationAlonePurgesAudioTextAndTelop(t *testing.T) {
 	}
 
 	accepted, err := session.applyGeneration(1, func() error {
-		if err := output.EnqueueChunk(protocol.SynthesizerChunk{
+		if err := output.EnqueueChunk(protocol.SynthesizerChunk{AttemptID: 1,
 			RequestID: 1, SpeechID: 1, PCM: make([]byte, 1920), MoraQueue: []protocol.SynthesizerMora{}, Message: "old",
 		}); err != nil {
 			return err
@@ -80,7 +80,7 @@ func TestGenerationNotificationAlonePurgesAudioTextAndTelop(t *testing.T) {
 	if accepted || err != nil || dispatcher.Stats().TextQueued != 0 {
 		t.Fatalf("stale envelope result = %v, %v, queue %d", accepted, err, dispatcher.Stats().TextQueued)
 	}
-	chunk := protocol.SynthesizerChunk{RequestID: 1, SpeechID: 2, PCM: make([]byte, 1920), MoraQueue: []protocol.SynthesizerMora{}}
+	chunk := protocol.SynthesizerChunk{AttemptID: 1, RequestID: 1, SpeechID: 2, PCM: make([]byte, 1920), MoraQueue: []protocol.SynthesizerMora{}}
 	if err := session.handleSynthChunkOutput(pipeline.Output[protocol.SynthesizerChunk]{Generation: 2, Value: chunk}); err != nil {
 		t.Fatal(err)
 	}

@@ -29,6 +29,7 @@ type RecognizerConnection interface {
 // ProcessorConnection はCoordinatorから使うProcessorの接続境界である。
 type ProcessorConnection interface {
 	SendRequest(context.Context, protocol.ProcessorRequest) error
+	SendCancel(context.Context, protocol.PipelineCancelControl) error
 	Results() <-chan protocol.ProcessorResult
 	Events() <-chan Event
 }
@@ -36,6 +37,7 @@ type ProcessorConnection interface {
 // SynthesizerConnection はCoordinatorから使うSynthesizerの接続境界である。
 type SynthesizerConnection interface {
 	SendResult(context.Context, protocol.ProcessorResult) error
+	SendCancel(context.Context, protocol.PipelineCancelControl) error
 	Results() <-chan protocol.SynthesizerChunk
 	Events() <-chan Event
 }

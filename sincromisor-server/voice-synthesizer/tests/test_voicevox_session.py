@@ -133,7 +133,9 @@ def test_worker_two_requests_use_one_session(endpoint, monkeypatch, fail):
         manager.vsynth.version()
         if fail:
             state.status = 503
-        yield SimpleNamespace(sequence=0, final=False, to_msgpack=lambda: b"audio")
+        yield SimpleNamespace(
+            sequence=0, final=False, pcm=b"\0\1", to_msgpack=lambda: b"audio"
+        )
 
     monkeypatch.setattr(module.VoiceCacheManager, "stream_voice", stream_voice)
     request = TextProcessorRequest(
@@ -147,13 +149,20 @@ def test_worker_two_requests_use_one_session(endpoint, monkeypatch, fail):
     result.append_response_message("テスト用本文")
     packs = [result.to_msgpack(), result.to_msgpack()]
 
+    done = asyncio.Event()
+
     async def receive():
         if not packs:
+            await done.wait()
             raise WebSocketDisconnect(1000)
         return packs.pop(0)
 
+    sent = []
+
     async def send(_pack):
-        pass
+        sent.append(_pack)
+        if len(sent) == 2:
+            done.set()
 
     worker = VoiceSynthesizerWorker(
         "127.0.0.1",
