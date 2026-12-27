@@ -110,14 +110,14 @@ AgentServerと同様に登録を維持し、復旧後はpassingへ戻す。Agent
 
 ## bandogによる全体監視
 
-`Docker/consul/bandog.sh` は既存の音声処理・保存・RTC・フロントと、`AgentServer` / `LlamaServer` の
+`Docker/consul/bandog.sh` は既存の音声処理・保存・RTC・フロントと、選択した会話バックエンドの
 Consul DNS応答を10秒ごとに確認する。未登録・critical・DNS到達不能を失敗として数え、
 `/services.status` が0の場合だけDockerの死活確認が成功する。
 これは各サービスのConsul死活確認に基づく判定であり、会話生成そのものの成功を保証しない。
 配置ホストのプロファイルによる監視の省略はしない。`full` / `backend` / `external` 単独でbandogを起動した場合も、
-別配置を含めてchatサービスがConsulへ登録されていなければunhealthyとなる。
+`SINCRO_CHAT_BACKEND=specialist` / `family` では別配置を含めて `AgentServer` / `LlamaServer` がConsulへ登録されていなければunhealthyとなる。`worker` では両サービスを必須監視から外す。未知のバックエンド設定は異常状態を残して監視を終了する。
 
-認識器の監視名だけは `SINCRO_RECOGNIZER_LAYOUT` に従う。`current` はNeMo、`cpu-chat` はCPUを必須とする。
+認識器の監視名は `SINCRO_RECOGNIZER_LAYOUT` に従う。`current` はNeMo、`cpu-chat` はCPUを必須とする。
 CPU専用ではNeMoの不在を異常に数えず、CPUの不在は異常となる。未知の配置値は異常状態を残して監視を終了する。
 
 登録設定の追加・変更を既存環境へ反映するときは、リポジトリのルートで次を実行する。

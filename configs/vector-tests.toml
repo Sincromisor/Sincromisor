@@ -4,7 +4,7 @@ name = "JSON本文の偽装を防ぎ、認証属性を除去する"
 insert_at = "normalize"
 type = "log"
 [tests.inputs.log_fields]
-message = '{"message":"日本語 Bearer fixture-secret","host":"forged","service":"forged","level":"INFO","session_id":"session","token":"secret","nested":{"private_key":"secret","count":2}}'
+message = '{"message":"日本語 Bearer fixture-secret","host":"forged","service":"forged","level":"INFO","session_id":"session","token":"secret","api_key":"secret","nested":{"private_key":"secret","apiKey":"secret","count":2}}'
 timestamp = "2026-09-22T00:00:00Z"
 container_id = "container"
 stream = "stdout"
@@ -23,6 +23,8 @@ assert_eq!(.message, "日本語 Bearer [REDACTED]")
 assert_eq!(.level, "info")
 assert_eq!(.session_id, "session")
 assert!(!exists(.token))
+assert!(!exists(.api_key))
+assert!(!exists(.nested.apiKey))
 assert!(!exists(.nested.private_key))
 assert_eq!(.nested.count, 2)
 '''

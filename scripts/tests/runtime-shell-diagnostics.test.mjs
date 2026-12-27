@@ -1,7 +1,7 @@
 /** モックの起動処理で、失敗段階と終了コードだけが出ることを確認する。 */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -77,21 +77,38 @@ test("登録とS3署名確認の失敗を成功にせず秘密を出さない", 
 });
 
 test("登録ループの実行回数とログの期間・復旧を別々に数える", () => {
-	const result = spawnSync("sh", ["-c", `
+	const result = spawnSync(
+		"sh",
+		[
+			"-c",
+			`
 . Docker/common/service-register.sh
 calls=0
 consul() { calls=$((calls + 1)); [ "$calls" -ne 5 ] || return 7; }
 date() { echo $((calls * 150)); }
 for step in 1 2 3 4 5 6; do register_service fake || [ "$?" = 7 ] || exit 1; done
-[ "$calls" = 6 ]`], { cwd, encoding: "utf8" });
+[ "$calls" = 6 ]`,
+		],
+		{ cwd, encoding: "utf8" },
+	);
 	assert.equal(result.status, 0, result.stderr);
 	const rows = result.stdout.trim().split("\n").map(JSON.parse);
-	assert.deepEqual(rows.map(row=>row.outcome), ["success","summary","failed","recovered"]);
-	assert.deepEqual([rows[1].success_count,rows[1].period_start,rows[1].period_end],[3,300,600]);
+	assert.deepEqual(
+		rows.map((row) => row.outcome),
+		["success", "summary", "failed", "recovered"],
+	);
+	assert.deepEqual(
+		[rows[1].success_count, rows[1].period_start, rows[1].period_end],
+		[3, 300, 600],
+	);
 });
 
 test("Redisの監視ループはIP変更時に旧IDを解除して再登録する", () => {
-	const result = spawnSync("sh", ["-c", `
+	const result = spawnSync(
+		"sh",
+		[
+			"-c",
+			`
 . Docker/common/service-register.sh
 cycle=0
 kill() { [ "$cycle" -lt 3 ]; }
@@ -101,10 +118,84 @@ replace_template_vars() { :; }
 consul() { echo "$2" >&3; }
 exec 3>&2
 register_service fixture
-monitor_ip_and_reregister redis 6379 fixture 1`], { cwd, encoding: "utf8" });
+monitor_ip_and_reregister redis 6379 fixture 1`,
+		],
+		{ cwd, encoding: "utf8" },
+	);
 	assert.equal(result.status, 0);
-	assert.deepEqual(result.stderr.trim().split("\n"),["register","register","register","deregister","register"]);
-	const rows=result.stdout.trim().split("\n").map(JSON.parse);
-	assert.deepEqual(rows.map(row=>row.stage),["register","register","address_changed","deregister","register"]);
-	assert.equal(rows[1].success_count,2);
+	assert.deepEqual(result.stderr.trim().split("\n"), [
+		"register",
+		"register",
+		"register",
+		"deregister",
+		"register",
+	]);
+	const rows = result.stdout.trim().split("\n").map(JSON.parse);
+	assert.deepEqual(
+		rows.map((row) => row.stage),
+		["register", "register", "address_changed", "deregister", "register"],
+	);
+	assert.equal(rows[1].success_count, 2);
+});
+
+test("bandogはworker時だけ同梱のチャット基盤を必須監視から外す", () => {
+	const dir = mkdtempSync(join(tmpdir(), "bandog-mode-"));
+	try {
+		const script = readFileSync(new URL("Docker/consul/bandog.sh", cwd), "utf8")
+			.replaceAll("/services.status", join(dir, "services.status"))
+			.replace("sleep 10", "break");
+		writeFileSync(
+			join(dir, "nslookup"),
+			'#!/bin/sh\ncase "$2" in AgentServer.*|LlamaServer.*) exit 1;; esac\nexit 0\n',
+			{ mode: 0o755 },
+		);
+		for (const backend of ["specialist", "family", "worker", "unknown"]) {
+			const result = spawnSync("sh", ["-c", script], {
+				cwd,
+				encoding: "utf8",
+				env: {
+					PATH: `${dir}:${process.env.PATH}`,
+					SINCRO_CHAT_BACKEND: backend,
+					CONSUL_DNS_ADDR: "test",
+				},
+			});
+			const status = readFileSync(join(dir, "services.status"), "utf8").trim();
+			if (backend === "unknown") {
+				assert.equal(result.status, 1);
+				assert.equal(status, "1");
+				continue;
+			}
+			assert.equal(result.status, 0, result.stderr);
+			assert.equal(status, backend === "worker" ? "0" : "2");
+			assert.equal(
+				result.stdout.includes('"target_service":"AgentServer"'),
+				backend !== "worker",
+			);
+			assert.equal(
+				result.stdout.includes('"target_service":"LlamaServer"'),
+				backend !== "worker",
+			);
+		}
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("Vectorのトップレベルと入れ子のマスクがAPIキー名を除去する", () => {
+	const source = readFileSync(new URL("configs/vector.toml", cwd), "utf8");
+	const patterns = [...source.matchAll(/!match\(key, r'\(\?i\)([^']+)'\)/g)];
+	assert.equal(patterns.length, 2);
+	for (const match of patterns) {
+		const regex = new RegExp(match[1], "i");
+		for (const secret of [
+			"api_key",
+			"apikey",
+			"SINCRO_PROCESSOR_WORKER_API_KEY",
+			"Authorization",
+			"password",
+		]) {
+			assert(regex.test(secret), secret);
+		}
+		assert(!regex.test("actor_user_id"));
+	}
 });

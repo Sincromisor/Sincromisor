@@ -1,7 +1,13 @@
 /** 標準・分散配置・管理用の公開境界を、実際に結合したCompose出力で固定する。 */
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -9,7 +15,7 @@ import test from "node:test";
 const managementHost = "192.0.2.10";
 
 /** 実環境のCompose選択・広告先を混ぜず、配布用設定と指定した追加ファイルを検査する。 */
-function config(profile, overlays = []) {
+function config(profile, overlays = [], overrides = {}) {
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(
 			([key]) => !/^(COMPOSE_|SINCRO_)/.test(key),
@@ -35,6 +41,7 @@ function config(profile, overlays = []) {
 					...env,
 					COMPOSE_PROFILES: profile,
 					SINCRO_CONSUL_PUBLISH_HOST: managementHost,
+					...overrides,
 				},
 			},
 		),
@@ -172,4 +179,30 @@ test("start-agent.shはホスト識別子を検証し、ノード名とDNS再帰
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("translateとanalyzer単独プロファイルにもログ収集を同梱する", () => {
+	for (const profile of ["translate", "analyzer"]) {
+		const services = config(profile);
+		for (const name of [
+			"vector",
+			"log-observer",
+			"log-router",
+			"consul-logging-registrar",
+		]) {
+			assert.ok(services[name], `${profile}: ${name}`);
+		}
+	}
+});
+
+test("bandogにチャットバックエンドの設定を渡す", () => {
+	assert.equal(
+		config("full").bandog.environment.SINCRO_CHAT_BACKEND,
+		"specialist",
+	);
+	assert.equal(
+		config("backend", [], { SINCRO_CHAT_BACKEND: "worker" }).bandog.environment
+			.SINCRO_CHAT_BACKEND,
+		"worker",
+	);
 });

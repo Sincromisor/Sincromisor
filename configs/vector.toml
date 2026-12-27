@@ -244,10 +244,10 @@ del(.source_type)
 # 既知の要求全体・認証属性を中央へ複製しない。本文の出力制御は各サービスが担う。
 . = map_values(., recursive: true) -> |value| {
     if is_object(value) {
-        filter(object!(value)) -> |key, _value| { !match(key, r'(?i)(^request$|^headers$|authorization|token|password|secret|private_key)') }
+        filter(object!(value)) -> |key, _value| { !match(key, r'(?i)(^request$|^headers$|authorization|token|password|secret|private_key|api_?key)') }
     } else { value }
 }
-. = filter(.) -> |key, _value| { !match(key, r'(?i)(^request$|^headers$|authorization|token|password|secret|private_key)') }
+. = filter(.) -> |key, _value| { !match(key, r'(?i)(^request$|^headers$|authorization|token|password|secret|private_key|api_?key)') }
 .message = replace(string!(.message), r'(?i)bearer\s+[A-Za-z0-9._~+/=-]+', "Bearer [REDACTED]")
 '''
 

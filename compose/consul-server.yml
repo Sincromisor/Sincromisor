@@ -70,6 +70,7 @@ services:
         command: ["/bin/sh", "/bandog.sh"]
         environment:
             - SINCRO_RECOGNIZER_LAYOUT=${SINCRO_RECOGNIZER_LAYOUT:-current}
+            - SINCRO_CHAT_BACKEND=${SINCRO_CHAT_BACKEND:-specialist}
             - CONSUL_DNS_ADDR=${SINCRO_CONSUL_SERVER_HOST}:8600
         deploy:
             restart_policy:

@@ -72,7 +72,7 @@ docker compose --profile analyzer up -d --no-deps --build --force-recreate --wai
 ## 任意の音声翻訳
 
 [音声翻訳サービス](../backend/services/speech-translator.md)は独立した `translate` プロファイルで起動する。既定の `full,chat` と `backend` には含めない。会話と併用する場合は `.env` の `COMPOSE_PROFILES` に `,translate` を追記する。利用者向けの導入手順は [リアルタイム音声翻訳の利用ガイド](../../guides/realtime-translate.md) を参照する。
-単独で選ぶ場合の起動対象は翻訳サービス、共有 `consul-agent`、Consulサーバーである。bandogの必須監視対象にも含めない。
+単一ホストで単独選択する場合の起動対象は翻訳サービス、共有 `consul-agent`、Consulサーバー、ログ収集4サービスである。bandogの必須監視対象にも含めない。
 
 実推論では [モデルを事前配置](storage.md#音声翻訳モデル)し、Linux、CUDA 13対応のNVIDIAドライバーとContainer Toolkit、bfloat16対応GPUを用意する。GPUメモリーの目安は保存領域の説明を参照し、既存の認識器・LLMとの同時稼働分を確保する。
 コンテナは `speech-translator-cuda` 依存グループでビルドし、既定の `SINCRO_TRANSLATOR_ENGINE=livoice`、`SINCRO_TRANSLATOR_QUANTIZATION=bf16`、およびアイドル時CPU退避 `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=300`（`0` で常駐維持。無通信時にモデル本体と声码器をホストRAMへ退避してVRAMを解放し、次セッション開始時に数秒で自動復帰する。ホストRAMにモデル分が必要で、PyTorchのCUDAコンテキスト数百MiBは残存する）で起動する。16 GB級GPUでブラウザー描画と併用する場合は `thinker-int4`（品質優先で省VRAM化する場合は `thinker-int8`）、12 GB級GPUで単独運用する場合は `int4` を `.env` の `SINCRO_TRANSLATOR_QUANTIZATION` に指定してコンテナを再作成する。モデルは読み取り専用でマウントする。
@@ -91,7 +91,7 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 
 疑似エンジンでの軽量検証は `SINCRO_TRANSLATOR_ENGINE=fake` とビルド引数 `SINCRO_TRANSLATOR_UV_GROUP=speech-translator` を使用する。モデルは不要だが、配布ComposeはGPUを予約するためGPU対応の実行環境を使う。実推論へ切り替えるときは両設定を既定値へ戻して再ビルド・再作成する。
 
-分散配置では `compose/distributed.yml` を重ね、翻訳サービスの登録先をホストの管理IPv4（`SINCRO_TRANSLATOR_PUBLIC_BIND_HOST`）と公開ポート8009に設定する。共有 `consul-agent` は [8311のLAN gossip](consul.md#複数ホストの接続設定) を利用する。
+分散配置では `compose/distributed.yml` を重ねる。`compose/consul-server.yml` の `translate` プロファイルは単一ホスト向けのため、既存のConsulサーバーがある翻訳専用ホストではサーバーを重複起動しない。接続先を設定し、`docker compose --profile translate up -d --wait speech-translator consul-agent vector log-observer log-router consul-logging-registrar` と対象を明示する。翻訳サービスの登録先をホストの管理IPv4（`SINCRO_TRANSLATOR_PUBLIC_BIND_HOST`）と公開ポート8009に設定する。共有 `consul-agent` は [8311のLAN gossip](consul.md#複数ホストの接続設定) を利用する。
 
 ## 認識器の配置
 
@@ -133,7 +133,7 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 NVIDIA GPUを1台予約し、`SINCRO_LLAMA_GPU_LAYERS`（既定 `99` で全層GPU配置、`0` でCPU実行、中間値で部分オフロード）で層配置を制御する（ComposeのGPU予約自体は維持する）。既定ではFlash Attention（`SINCRO_LLAMA_FLASH_ATTN=on`）、KVキャッシュ量子化（`SINCRO_LLAMA_CACHE_TYPE_K=q8_0` / `SINCRO_LLAMA_CACHE_TYPE_V=q8_0`）、音声対話向けのバッチ設定（`SINCRO_LLAMA_BATCH_SIZE=512` / `SINCRO_LLAMA_UBATCH_SIZE=256`）、アイドル時のVRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS=300`、0で常駐維持・上限86400秒）を有効にし、極小VRAM環境向けには `SINCRO_LLAMA_NO_KV_OFFLOAD=true`（既定 `false`）でKVキャッシュをCPUへ逃がせる。アイドルスリープ中はモデル重みとKVキャッシュのVRAMを解放しつつ `/health` はHTTP 200を返し続け（ヘルスチェックの定期実行では起床しない）、次の推論要求で自動復帰する（復帰時はモデル再読込みのためE2Bで約1〜2秒程度の初回遅延が生じる）。Flash Attentionを `off` にする場合は `SINCRO_LLAMA_CACHE_TYPE_V` を `f16` 等の非量子化型へ合わせる必要がある。不正値および非互換な組み合わせは `Docker/logging/start-llama.sh` が起動前に明示エラーで拒否する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
 `--reasoning off`で思考生成を無効にする。`SINCRO_LLAMA_*`はルート `.env`からコマンドとマウントへ渡す。
 イメージ内の `curl --fail`が `/health`を確認し、ロード中の503とロード済みの200を区別する。
-同じHTTP確認を `consul-chat-registrar` 経由の共有 `consul-agent` からも行い、bandogはAgentServerとLLMの両方を必須監視する。
+同じHTTP確認を `consul-chat-registrar` 経由の共有 `consul-agent` からも行い、bandogは `specialist` / `family` 利用時にAgentServerとLLMの両方を必須監視する。
 登録と配置プロファイルに依存しない監視の詳細は[Consul設計](consul.md#bandogによる全体監視)を参照する。
 
 `llama-model-initializer`が保存先を自動作成し、欠損モデルを取得し、既存モデルも固定ハッシュで検証する。
@@ -175,12 +175,13 @@ LLM設定と管理者が指定したトークンは `.env`から渡す。トー�
     - `SINCRO_PROCESSOR_WORKER_MODEL=hermes-agent`（接続先サーバーのモデル名に合わせて変更）
     - `SINCRO_PROCESSOR_WORKER_API_KEY=<認証キー>`（認証不要のローカル構成では空欄可）
     - `SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS=false`（音声読み上げへツール進捗が混入しないよう既定 `false` を維持）
-3. `agent-server` と `llama-server` を同時に使わない場合は `.env` の `COMPOSE_PROFILES` から `chat` を外して `COMPOSE_PROFILES=full`（分散構成のバックエンド側では `backend`）だけで起動できる。既存の `full,chat` 構成のまま `text-processor` だけ切り替えることも可能。
-4. リポジトリルートで構文確認のうえ、`text-processor` を再作成して設定を反映する（`restart` では `.env` の変更が反映されない）。
+3. `agent-server` と `llama-server` を同時に使わない場合は `.env` の `COMPOSE_PROFILES` から `chat` を外して `COMPOSE_PROFILES=full`（分散構成のバックエンド側では `backend`）だけで起動できる。既存の `full,chat` 構成のまま利用することも可能。bandogは `worker` では AgentServer と LlamaServer を必須監視から外す。
+4. リポジトリルートで構文確認のうえ、`text-processor` と配置対象ホストの `bandog` を再作成して設定を反映する（`restart` では `.env` の変更が反映されない）。
 
 ```sh
 docker compose config --quiet
 docker compose up -d --no-deps --force-recreate --wait text-processor
+docker compose up -d --no-deps --force-recreate bandog
 ```
 
 `worker` バックエンドの通信契約、正常/異常終端、投機的生成の無効化（`supports_speculative=False`）および診断ログの仕様は [TextProcessor](../backend/services/text-processor.md#workerバックエンドopenai互換--hermes-agentの完了と失敗) を参照する。

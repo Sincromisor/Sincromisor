@@ -95,7 +95,7 @@ Python4サービスは対話設定を受け取り、認識・対話ワーカー�
 
 ## 各ホストの収集
 
-`compose/log-collector.yml`を標準includeし、既存の`full` / `backend` / `external` / `rtc` / `frontend` / `chat` / `s3`と中央用`logs`へVector・Caddy・ログ収集登録コンテナ（`consul-logging-registrar`）を同梱する。
+`compose/log-collector.yml`を標準includeし、既存の`full` / `backend` / `external` / `rtc` / `frontend` / `chat` / `s3` / `translate` / `analyzer`と中央用`logs`へVector・Caddy・ログ監視（`log-observer`）・ログ収集登録コンテナ（`consul-logging-registrar`）を同梱する。
 同じホストの担当プロファイルを複数指定しても各1インスタンスである。`COMPOSE_PROJECT_NAME`をVectorへ渡し、そのComposeプロジェクトのラベルだけを収集する。
 ホストごとの`SINCRO_LOG_HOST`は管理者が一意に設定する。ホスト間で時刻を同期し、発生時刻と収集時刻を区別する。
 
@@ -108,7 +108,7 @@ Vector自身は循環と起動時相互依存を避けるためDockerの`local`�
 JSONと構造付きテキストを展開し、認識不能な本文も保持する。複数行例外を別コンテナと連結しない。
 本文に含まれるホスト・サービス・コンテナID・streamは収集側の値で上書きする。
 `stderr`だけではerrorと判定せず、重大度不明なら`unknown`とする。
-既知の認証属性、要求全体・ヘッダーを除去し、Bearer値を伏せる。任意の文章中に混入した秘密を完全に識別する仕組みではないため、出力元の認証・本文制御が必要である。
+既知の認証属性（`api_key` / `apikey` を含む）、要求全体・ヘッダーを除去し、Bearer値を伏せる。任意の文章中に混入した秘密を完全に識別する仕組みではないため、出力元の認証・本文制御が必要である。
 0.60.0以降は環境変数展開が既定で無効のため、固定設定のプロジェクト条件を展開するフラグを明示する。
 Vectorへ認証情報や業務サービスの環境変数を渡さない。
 
@@ -285,7 +285,7 @@ Vectorは起動ごとにUUIDの`start_id`、確認時刻、正常性、固定理
 
 配送の成功、滞留、破棄、不明区間は継続して記録する。再起動時は配送累計を再初期化し、旧`observer-data`の起動識別子が新しいUUIDと一致しない場合は安全側で不明区間として扱う。収集状態または配送が異常なら8687の`/collector`と`/health`は503となり、`SincroLogCollector_<host>`と`SincroLogObserver_<host>`のConsulチェックがcriticalになる。復旧後は自動でpassingへ戻り、過去の欠落記録や旧`journal-gap.json`の残存でcriticalを維持しない。業務サービスはログ基盤の状態を起動条件にしない。
 
-bandogは従来の全サービス必須DNS判定と`/services.status`を維持し、ログ基盤に`SincroLogObserver`を加える。
+bandogは選択した認識器・会話バックエンドに応じた必須DNS判定と`/services.status`を維持し、ログ基盤に`SincroLogObserver`を加える。
 初回とサービスごとの異常・復旧だけを`bandog_dns`へ出し、同じ状態は再出力しない。
 `target_service`は監視先であり、ログの`host`はbandogの実行ホストである。DNSから監視先の配置ホストを推測しない。
 各ホストの収集インスタンスの状態はConsulの実際のチェック記録で確認する。

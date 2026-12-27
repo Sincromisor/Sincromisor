@@ -1,7 +1,7 @@
 #!/bin/sh
 
 # Consulの死活確認で利用可能とされたサービスをDNSで監視する。
-# 配置ホストのプロファイルによらず会話に必要な全サービスを必須とする。
+# 配置ホストのプロファイルによらず、選択した会話バックエンドに必要なサービスを監視する。
 # DNS接続先はcompose/consul-server.ymlから渡す。
 consul_dns_check(){
     nslookup -type=A "${1}.service.consul." "${CONSUL_DNS_ADDR}" >/dev/null 2>&1
@@ -14,6 +14,13 @@ case "${SINCRO_RECOGNIZER_LAYOUT:-current}" in
     *) echo 1 > /services.status; echo "unknown recognizer layout" >&2; exit 1 ;;
 esac
 
+# worker は外部の作業エージェントを使用するため、同梱の会話用LLM基盤は必須にしない。
+case "${SINCRO_CHAT_BACKEND:-specialist}" in
+    specialist|family) chat_services="AgentServer LlamaServer" ;;
+    worker) chat_services="" ;;
+    *) echo 1 > /services.status; echo "unknown chat backend" >&2; exit 1 ;;
+esac
+
 # 固定サービス名だけをJSONへ埋め、配置ホストは収集側が付ける。
 # 前回値は一時ファイルに保持し、再起動後は全対象を初回として記録する。
 state_dir=$(mktemp -d)
@@ -22,7 +29,7 @@ while true; do
     SERVICE_FAILURE=0
     for service in consul RTCSignalingServer SincroFrontend SincroRedis SincroS3 \
         SincroVoiceVox SpeechExtractor $recognizers TextProcessor VoiceSynthesizer \
-        AgentServer LlamaServer SincroLogCollector SincroLogRouter SincroLogs SincroLogObserver; do
+        $chat_services SincroLogCollector SincroLogRouter SincroLogs SincroLogObserver; do
         status=passing
         if ! consul_dns_check "$service"; then
             status=critical

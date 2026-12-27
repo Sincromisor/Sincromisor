@@ -7,7 +7,7 @@ services:
             options:
                 max-size: "10m"
                 max-file: "3"
-        profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
+        profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         build: ../Docker/logging/vector
         image: ${SINCRO_REGISTRY_NAME}/vector:0.63.0
         pull_policy: build
@@ -53,7 +53,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
+        profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         build: ../Docker/logging/observer
         image: ${SINCRO_REGISTRY_NAME}/log-observer:latest
         pull_policy: build
@@ -81,7 +81,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
+        profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         image: caddy:2.11.9-alpine
         restart: unless-stopped
         command: [caddy, run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
@@ -107,7 +107,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles: [full, backend, external, rtc, frontend, chat, s3, logs]
+        profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         image: hashicorp/consul:2.1.1
         restart: unless-stopped
         entrypoint: [sh, /register-collector.sh]
