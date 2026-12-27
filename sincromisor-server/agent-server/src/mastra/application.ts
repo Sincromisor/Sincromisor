@@ -25,8 +25,10 @@ import {
 	createFamilyMemoryRepository,
 	type FamilyMemoryRepository,
 } from "./familyMemory/repository.js";
+import { createSerializedSqliteClient } from "./familyMemory/serializedClient.js";
 import {
 	parseSpeakerHeaders,
+	resolveSpeakerRole,
 	runWithSpeakerContext,
 } from "./familyMemory/speakerContext.js";
 import {
@@ -47,21 +49,23 @@ const logger = createServiceLogger(config.SINCRO_LOG_CONVERSATION_ENABLED);
 routeLibraryConsoleLogs(logger);
 
 // Studio と API、および未対応 feedback の応答で同じ認証判定を使う。
-const auth = new SimpleAuth({
-	tokens: {
-		[config.SINCRO_AGENT_ADMIN_TOKEN]: {
-			id: "local-admin",
-			name: "ローカル管理者",
-		},
+const adminTokens = {
+	[config.SINCRO_AGENT_ADMIN_TOKEN]: {
+		id: "local-admin",
+		name: "ローカル管理者",
 	},
-});
+};
+// SimpleAuth はプロパティ参照でトークンを照合するため、継承プロパティを除外する。
+Object.setPrototypeOf(adminTokens, null);
+const auth = new SimpleAuth({ tokens: adminTokens });
 const mcp = await connectMcp(await readMcpConfig("/data/mcp.json"), logger);
 
 // libSQL 未対応の feedback を提供可能と扱わないよう、未使用の監視保存領域を無効化する。
 // Editor・会話履歴・家族長期記憶はすべて同じ DB ファイルを使う。
+const databaseClient = createSerializedSqliteClient(config.SINCRO_AGENT_DB_URL);
 const defaultStore = new LibSQLStore({
 	id: "sincromisor-libsql",
-	url: config.SINCRO_AGENT_DB_URL,
+	client: databaseClient,
 });
 if (defaultStore.stores.memory) {
 	observeMemoryOperations(defaultStore.stores.memory, logger);
@@ -72,7 +76,7 @@ const guardMemory =
 /** 単一 LibSQL 上の家族長期記憶リポジトリ。起動時にスキーマ初期化を完了させる。 */
 export const familyMemory: FamilyMemoryRepository =
 	createFamilyMemoryRepository({
-		url: config.SINCRO_AGENT_DB_URL,
+		client: databaseClient,
 	});
 await familyMemory.initialize();
 
@@ -98,7 +102,7 @@ export const familyMemoryConsolidation: FamilyMemoryConsolidationWorker =
 const closeDefaultStore = defaultStore.close.bind(defaultStore);
 defaultStore.close = async () => {
 	await familyMemoryConsolidation.stop();
-	await Promise.allSettled([closeDefaultStore(), familyMemory.close()]);
+	await closeDefaultStore();
 };
 
 const storage = new MastraCompositeStore({
@@ -136,6 +140,22 @@ type StreamRequestContext = {
 	logIds: Record<string, string | boolean>;
 };
 
+async function resolveRequestSpeaker(headers: Headers) {
+	const speaker = parseSpeakerHeaders(headers);
+	try {
+		return await resolveSpeakerRole(speaker, familyMemory);
+	} catch (error) {
+		// 登録を確認できない場合は通常会話を維持し、個人記憶の参照と統合を抑止する。
+		logger.warn("Family speaker role lookup failed", {
+			event: "family_memory_inject",
+			outcome: "fallback_empty",
+			speaker_id: speaker.userId,
+			...failureFields(error),
+		});
+		return { ...speaker, role: "guest" as const };
+	}
+}
+
 async function parseStreamRequest(
 	c: ContextWithMastra,
 ): Promise<StreamRequestContext | Response> {
@@ -165,7 +185,7 @@ async function parseStreamRequest(
 	const agentId = c.req.param("agentId") ?? "";
 	const isFamilyAgent = agentId === FAMILY_AGENT_ID;
 	const speaker = isFamilyAgent
-		? parseSpeakerHeaders(c.req.raw.headers)
+		? await resolveRequestSpeaker(c.req.raw.headers)
 		: undefined;
 	const logIds: Record<string, string | boolean> = {
 		...(agentId ? { agent_id: agentId } : {}),

@@ -1,7 +1,7 @@
 /**
  * 家族記憶メンテナンス HTTP API のルート解析と監査ログ（`family_memory_admin`）出力を提供する。
  *
- * 監査ログには操作種別・対象カテゴリ・検証済み対象 ID・成否のみを記録し、
+ * 監査ログには実行主体 ID・操作種別・対象カテゴリ・検証済み対象 ID・成否を記録し、
  * 記憶本文・メンバー本文・検索語・未検証パス断片・認証トークンは一切含めない。
  */
 import type { PinoLogger } from "@mastra/loggers";
@@ -13,16 +13,19 @@ export const FAMILY_MEMORY_ADMIN_BASE_PATH =
 	"/api/sincro/family-memory" as const;
 
 /** 監査ログ出力に使う最小ロガー境界。 */
-export type FamilyMemoryAdminLogger = Pick<PinoLogger, "info" | "warn" | "error">;
+export type FamilyMemoryAdminLogger = Pick<
+	PinoLogger,
+	"info" | "warn" | "error"
+>;
 
 /** 管理者操作の業務エラー。HTTP 応答ステータスと安全な英語メッセージだけを保持する。 */
 export class AdminHttpError extends Error {
-	readonly status: 400 | 404;
+	readonly status: 400 | 403 | 404 | 415;
 	readonly reason: string;
 	readonly targetKind?: string;
 
 	constructor(
-		status: 400 | 404,
+		status: 400 | 403 | 404 | 415,
 		reason: string,
 		message: string,
 		targetKind?: string,
@@ -48,6 +51,7 @@ export type FamilyMemoryAdminAuditRecord = {
 	action: string;
 	targetKind: string;
 	targetId?: string;
+	actorUserId?: string;
 	outcome: "success" | "rejected" | "failed";
 	statusCode: number;
 	reason?: string;
@@ -92,12 +96,15 @@ export function inferAdminAuditHints(
 ): { action: string; targetKind: string } {
 	if (route.kind === "items_collection") {
 		if (method === "GET") return { action: "list_items", targetKind: "all" };
-		if (method === "POST") return { action: "create_item", targetKind: "unknown" };
+		if (method === "POST")
+			return { action: "create_item", targetKind: "unknown" };
 		return { action: "unknown", targetKind: "all" };
 	}
 	if (route.kind === "item_detail") {
-		if (method === "PATCH") return { action: "update_item", targetKind: "unknown" };
-		if (method === "DELETE") return { action: "delete_item", targetKind: "unknown" };
+		if (method === "PATCH")
+			return { action: "update_item", targetKind: "unknown" };
+		if (method === "DELETE")
+			return { action: "delete_item", targetKind: "unknown" };
 		return { action: "unknown", targetKind: "unknown" };
 	}
 	if (route.kind === "members_collection") {
@@ -147,6 +154,9 @@ export function emitFamilyMemoryAdminAudit(
 	const fields: Record<string, string | number | boolean> = {
 		event: "family_memory_admin",
 		action: record.action,
+		...(record.actorUserId !== undefined
+			? { actor_user_id: record.actorUserId }
+			: {}),
 		target_kind: record.targetKind,
 		...(record.targetId !== undefined ? { target_id: record.targetId } : {}),
 		outcome: record.outcome,

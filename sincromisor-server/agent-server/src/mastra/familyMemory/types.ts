@@ -63,6 +63,8 @@ export type SpeakerContext = {
 	userId: string;
 	displayName?: string;
 	role: FamilyMemberRole;
+	/** 未指定のロールは登録済みプロフィールで補う。 */
+	roleFromHeader?: boolean;
 };
 
 /** 第3層: 家族メンバーのプロフィールと関係性。不変の `userId` を主キーとする。 */
@@ -207,6 +209,7 @@ export type FamilyMemoryFtsHit = {
 export type SearchFtsOptions = {
 	sourceTypes?: readonly FtsSourceType[];
 	userId?: string;
+	category?: string;
 	limit?: number;
 };
 

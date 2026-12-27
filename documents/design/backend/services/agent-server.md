@@ -133,7 +133,7 @@ working memory、semantic recall、observational memoryは無効で、セッシ�
 
 現行の既定構成（`specialist` / `sincromisor-character`）を維持したまま、別建ての家族キャラクター（`sincromisor-family`）を同じコンテナ・単一LibSQL上で提供する。家族キャラクターの長期記憶スキーマ、同期読み取り注入、および後続の非同期統合・管理者APIの全体設計は [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md) および [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
 
-- `sincromisor-family` への要求（`POST /api/agents/sincromisor-family/stream`）では、HTTPヘッダー `X-Sincro-Speaker-Id`（英数字・`:`・`-`・`_` の1〜64文字、未指定・不正時は `local-default`）、`X-Sincro-Speaker-Name`（URLデコード・制御文字除去）、`X-Sincro-Speaker-Role`（`admin` / `member` / `guest`、未指定時は `member`）を解析し、優先度順で `SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET` に収まるスナップショットを読み取り専用でシステムコンテキストへ注入する。`guest` ロールは家族共有記憶のみを参照し、統合キューへ書き込まない。
+- `sincromisor-family` への要求（`POST /api/agents/sincromisor-family/stream`）では、HTTPヘッダー `X-Sincro-Speaker-Id`（英数字・`:`・`-`・`_` の1〜64文字、未指定・不正時は `local-default`）、`X-Sincro-Speaker-Name`（URLデコード・制御文字除去）、`X-Sincro-Speaker-Role`（`admin` / `member` / `guest`、未指定時は登録済みの `guest` を保持し、それ以外は `member`、未知の非空値は `guest`）を解析し、優先度順で `SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET` に収まるスナップショットを読み取り専用でシステムコンテキストへ注入する。`guest` ロールは家族共有記憶のみを参照し、統合キューへ書き込まない。自動作成されたプロフィールの表示名がIDと同じ場合はヘッダーの表示名を優先する。
 - 記憶読み取り障害時は構造化警告ログ（`family_memory_inject`、`outcome: "fallback_empty"`）を記録したうえで、空記憶スナップショットとして通常会話を継続する。
 - `streamMemory.ts` の同一thread直列化・未完了応答破棄・投機ステージング保護は `sincromisor-family` にも適用し、正常確定または投機コミット完了時のみ `family_consolidation_queue` へ確定発話ペアを追記する（`sincromisor-character` の会話および未確定・取消・破棄発話は混入しない）。
 - `family_consolidation_queue` へ積まれた確定発話ペアは、最終確定発話から `SINCRO_AGENT_MEMORY_IDLE_SECONDS`（既定 45 秒）経過した無発話アイドル時（または明示起動）に単一ワーカーが非同期統合する。会話ストリーム進行中は `streamMemory.ts` のアクティブストリーム監視で LLM 呼び出しを待機・延期し、単一スロット（`--parallel 1`）の会話レイテンシと競合させない。
@@ -218,7 +218,8 @@ Pythonの生成API・認証・ストリーム契約は変更しない。
 | `DELETE /api/sincro/family-memory/members/:userId` | クエリなし（配下のメンバー記憶と FTS5 索引も同一トランザクションで削除）                                            | `200` `{ deleted: true, user_id }`        |
 
 - **検証とエラー契約**: 全入力を [adminSchemas.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminSchemas.ts) の `zod` スキーマで厳格検証する（未知キー拒否、JSON 本文上限 32 KiB）。未認証・不正トークンは `401`、権限不足は `403`、不正 JSON・ID 形式不正・上限超過・種別不整合パッチは `400`、存在しない ID や未登録メンバー（`kind: "member"` 作成時を含む）は `404`、未対応メソッドは `405` を `{ "error": "..." }` で返す。
-- **即時反映と整合性**: すべての作成・更新・論理削除は `FamilyMemoryRepository.withTransaction` 内で本体テーブルと FTS5 索引を原子的に更新するため、直後のプロンプト注入および FTS5 検索結果へ即座に反映される。
+- **更新操作の保護**: `POST`・`PATCH`・`PUT` は `Content-Type: application/json` が必要（不一致は `415`）。Cookie 認証時の更新・削除には同一オリジン（`Sec-Fetch-Site: same-origin` または `Origin` 一致）が必要で、非同一オリジンは `403` とする。メンバー更新時に `role` を省略すると既存値を保持し、新規作成時だけ `member` を既定とする。
+- **即時反映と整合性**: すべての作成・更新・論理削除は `FamilyMemoryRepository.withTransaction` 内で本体テーブルと FTS5 索引を原子的に更新するため、直後のプロンプト注入および FTS5 検索結果へ即座に反映される。Mastra の保存領域と家族記憶は単一の SQLite 接続を共有し、JS 側でトランザクションの終了まで全接続操作を直列化する。WAL、外部キー制約、5000 ms のロック待機を設定する。カテゴリ・話者の絞り込みは SQL の件数制限前に適用する。
 
 リクエスト例（`POST /api/sincro/family-memory/items`）:
 
@@ -265,7 +266,7 @@ curl -sS -X PATCH -H "Authorization: Bearer <管理者トークン>" -H "Content
 PinoのJSONLを使い、認証済みstream要求のmemory.threadからsession_idを対応付ける。本文はTextProcessorを主記録元とし、任意の要求・例外全文は記録しない。MCPはサーバーID・ツール名・開始・結果・所要時間を残し、未設定も明示する。配布起動はstart.mjsを経由する。
 内容切替と互換性は[ログ基盤](../../infrastructure/logging.md#rtcagentserverllm)を参照する。
 
-モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。503、接続失敗、時間切れは既知の型・コードで分類する。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。家族キャラクターの同期記憶注入では `family_memory_inject`（検証済み `speaker_id`・`injected_count`・`estimated_tokens`・`duration_ms`・成否）と確定キュー追記の `family_memory_queue`、非同期記憶統合では `family_memory_consolidate`（`processed_count`・`added_count`・`updated_count`・`deleted_count`・`retry_count`・`uses_dedicated_llm`・`outcome`・`reason`・`duration_ms`）、管理者メンテナンス API では `family_memory_admin`（`action`・`target_kind`・検証済み `target_id`・`outcome`・`status_code`・`duration_ms`）を記録する。いずれも記憶本文・会話本文・メンバー表示名・検索語・認証トークン・記憶用 LLM の API キーや URL は出力しない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
+モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。503、接続失敗、時間切れは既知の型・コードで分類する。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。家族キャラクターの同期記憶注入では `family_memory_inject`（検証済み `speaker_id`・`injected_count`・`estimated_tokens`・`duration_ms`・成否）と確定キュー追記の `family_memory_queue`、非同期記憶統合では `family_memory_consolidate`（`processed_count`・`added_count`・`updated_count`・`deleted_count`・`retry_count`・`uses_dedicated_llm`・`outcome`・`reason`・`duration_ms`）、管理者メンテナンス API では `family_memory_admin`（`actor_user_id`・`action`・`target_kind`・検証済み `target_id`・`outcome`・`status_code`・`duration_ms`）を記録する。いずれも記憶本文・会話本文・メンバー表示名・検索語・認証トークン・記憶用 LLM の API キーや URL は出力しない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
 
 AgentServerの失敗は最大4段の`cause`から既知原因を選び、認識した`exception_type`、既知の`error_code`、整数100〜599の`http_status`を添える。未知の型・コードは`unknown`とし、親・子ロガーとlibSQL内部ログでも同じ値の選別を行う。要求を終えるLLM・MCPツール・保存の失敗はerror、会話を継続できるMCP発見失敗はwarn、取消と成功はinfoとする。再試行と外部へ返す例外の契約は変えない。
 

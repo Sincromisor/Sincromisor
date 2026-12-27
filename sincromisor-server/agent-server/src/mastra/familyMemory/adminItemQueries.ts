@@ -20,17 +20,6 @@ function itemTimestamp(item: AdminMemoryItem): string {
 	return item.kind === "episode" ? item.occurred_at : item.updated_at;
 }
 
-function matchesCategory(
-	item: AdminMemoryItem,
-	category: string | undefined,
-): boolean {
-	if (category === undefined) return true;
-	return (
-		(item.kind === "shared" || item.kind === "member") &&
-		item.category === category
-	);
-}
-
 async function hydrateItem(
 	repository: FamilyMemoryRepository,
 	sourceType: FtsSourceType,
@@ -60,12 +49,13 @@ async function searchItemsByFts(
 	const hits = await repository.searchFts(query.query, {
 		...(query.kind ? { sourceTypes: [query.kind] } : {}),
 		...(query.user_id ? { userId: query.user_id } : {}),
+		...(query.category ? { category: query.category } : {}),
 		limit: REPOSITORY_SCAN_LIMIT,
 	});
 	const matched: AdminMemoryItem[] = [];
 	for (const hit of hits) {
 		const item = await hydrateItem(repository, hit.sourceType, hit.recordId);
-		if (item && matchesCategory(item, query.category)) {
+		if (item) {
 			matched.push(item);
 		}
 	}
@@ -75,24 +65,32 @@ async function searchItemsByFts(
 async function fetchKindItems(
 	repository: FamilyMemoryRepository,
 	kind: FtsSourceType,
-	userId: string | undefined,
+	query: ListItemsQuery,
 ): Promise<AdminMemoryItem[]> {
 	if (kind === "shared") {
-		return (await repository.listSharedMemories(REPOSITORY_SCAN_LIMIT)).map(
-			toSharedDto,
-		);
+		return (
+			await repository.listSharedMemories(REPOSITORY_SCAN_LIMIT, query.category)
+		).map(toSharedDto);
 	}
 	if (kind === "member") {
-		const rows = userId
-			? await repository.listMemberMemories(userId, REPOSITORY_SCAN_LIMIT)
-			: await repository.listAllMemberMemories(REPOSITORY_SCAN_LIMIT);
+		const rows = query.user_id
+			? await repository.listMemberMemories(
+					query.user_id,
+					REPOSITORY_SCAN_LIMIT,
+					query.category,
+				)
+			: await repository.listAllMemberMemories(
+					REPOSITORY_SCAN_LIMIT,
+					query.category,
+				);
 		return rows.map(toMemberItemDto);
 	}
 	if (kind === "episode") {
-		const rows = await repository.listEpisodes(REPOSITORY_SCAN_LIMIT);
-		return rows
-			.filter((row) => !userId || row.speakerUserId === userId)
-			.map(toEpisodeDto);
+		const rows = await repository.listEpisodes(
+			REPOSITORY_SCAN_LIMIT,
+			query.user_id,
+		);
+		return rows.map(toEpisodeDto);
 	}
 	return (await repository.listSelfNotes(REPOSITORY_SCAN_LIMIT)).map(
 		toSelfNoteDto,
@@ -110,20 +108,17 @@ async function listItemsWithoutQuery(
 	for (const kind of kinds) {
 		if (query.category && kind !== "shared" && kind !== "member") continue;
 		if (query.user_id && kind !== "member" && kind !== "episode") continue;
-		collected.push(...(await fetchKindItems(repository, kind, query.user_id)));
+		collected.push(...(await fetchKindItems(repository, kind, query)));
 	}
-	const filtered = collected.filter((item) =>
-		matchesCategory(item, query.category),
-	);
 	if (kinds.length > 1) {
-		filtered.sort(
+		collected.sort(
 			(a, b) =>
 				itemTimestamp(b).localeCompare(itemTimestamp(a)) ||
 				a.kind.localeCompare(b.kind) ||
 				a.id.localeCompare(b.id),
 		);
 	}
-	return filtered;
+	return collected;
 }
 
 /** 管理者向けの記憶一覧・FTS5 検索を実行し、件数上限とオフセットで安全に切り出す。 */

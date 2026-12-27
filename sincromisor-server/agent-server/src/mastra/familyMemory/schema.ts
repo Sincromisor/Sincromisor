@@ -95,6 +95,11 @@ export async function initializeFamilyMemorySchema(
 	await client.execute("PRAGMA journal_mode = WAL");
 	await client.execute("PRAGMA busy_timeout = 5000");
 	await client.execute("PRAGMA foreign_keys = ON");
+	// Client 注入時は LibSQLStore が自身のローカル PRAGMA を適用しないため、ここで同じ設定を与える。
+	await client.execute("PRAGMA synchronous = NORMAL");
+	await client.execute("PRAGMA temp_store = MEMORY");
+	await client.execute("PRAGMA cache_size = -16000");
+	await client.execute("PRAGMA mmap_size = 134217728");
 	for (const sql of SCHEMA_STATEMENTS) {
 		await client.execute(sql);
 	}

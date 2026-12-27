@@ -14,6 +14,8 @@ export type SimpleAuthUserReader = {
 export type FamilyMemoryAdminPrincipal = {
 	id: string;
 	role: "admin";
+	/** Cookie のみによる認証では同一オリジンを要求する。 */
+	authenticatedByCookie?: boolean;
 };
 
 /** 管理者認可の判定結果。未認証は 401、権限不足は 403 へ対応付ける。 */
@@ -33,7 +35,7 @@ export type FamilyMemoryAdminAuthorizer = (
 	request: Request,
 ) => Promise<FamilyMemoryAdminAuthResult>;
 
-function extractPrincipalId(user: unknown): string {
+function extractPrincipalId(user: unknown): string | undefined {
 	if (
 		typeof user === "object" &&
 		user !== null &&
@@ -43,7 +45,7 @@ function extractPrincipalId(user: unknown): string {
 	) {
 		return user.id.trim();
 	}
-	return "local-admin";
+	return undefined;
 }
 
 /**
@@ -54,8 +56,29 @@ export async function authorizeFamilyMemoryAdmin(
 	auth: SimpleAuthUserReader,
 	request: Request,
 ): Promise<FamilyMemoryAdminAuthResult> {
-	const user = await auth.getCurrentUser(request);
-	if (!user) {
+	const headers = new Headers(request.headers);
+	headers.delete("cookie");
+	// SimpleAuth は無効な Authorization でも Cookie へフォールバックする。
+	const headerId = extractPrincipalId(
+		await auth.getCurrentUser(
+			new Request(request.url, { method: request.method, headers }),
+		),
+	);
+	const cookie = request.headers.get("cookie");
+	const cookieId =
+		!headerId && cookie
+			? extractPrincipalId(
+					await auth.getCurrentUser(
+						new Request(request.url, {
+							method: request.method,
+							headers: { cookie },
+						}),
+					),
+				)
+			: undefined;
+	const id = headerId ?? cookieId;
+	// SimpleAuth のトークン表に由来する継承プロパティは有効なユーザーIDを持たない。
+	if (!id) {
 		return {
 			authorized: false,
 			status: 401,
@@ -65,8 +88,9 @@ export async function authorizeFamilyMemoryAdmin(
 	return {
 		authorized: true,
 		principal: {
-			id: extractPrincipalId(user),
+			id,
 			role: "admin",
+			authenticatedByCookie: !headerId,
 		},
 	};
 }

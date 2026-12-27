@@ -11,7 +11,10 @@ import type { PinoLogger } from "@mastra/loggers";
 import { failureFields } from "../failureDiagnostics.js";
 import { conversationId } from "../logging.js";
 import { buildFamilyMemorySnapshot } from "./promptSnapshot.js";
-import { getCurrentSpeakerContext } from "./speakerContext.js";
+import {
+	getCurrentSpeakerContext,
+	resolveSpeakerRole,
+} from "./speakerContext.js";
 import type { FamilyMemoryReader } from "./types.js";
 
 const SYSTEM_MESSAGE_TAG = "family-memory";
@@ -45,16 +48,17 @@ export function createFamilyMemoryInputProcessor({
 		id: "family-memory-prompt-injector",
 		async processInput({ messageList, requestContext }) {
 			const started = performance.now();
-			const speaker = getCurrentSpeakerContext();
+			let speaker = getCurrentSpeakerContext();
 			const thread = requestContext?.get(MASTRA_THREAD_ID_KEY);
 			const ids = threadFields(thread);
-			const isGuest = speaker.role === "guest";
 			const latestUserContent = messageList.getLatestUserContent() ?? undefined;
 
 			// 同一 messageList 再利用時に旧スナップショットが重複しないよう先に消去する。
 			messageList.clearSystemMessages(SYSTEM_MESSAGE_TAG);
 
 			try {
+				speaker = await resolveSpeakerRole(speaker, repository);
+				const isGuest = speaker.role === "guest";
 				const [
 					currentMember,
 					currentMemberMemories,
@@ -63,7 +67,9 @@ export function createFamilyMemoryInputProcessor({
 					selfNotes,
 					relatedEpisodes,
 				] = await Promise.all([
-					isGuest ? Promise.resolve(undefined) : repository.getMember(speaker.userId),
+					isGuest
+						? Promise.resolve(undefined)
+						: repository.getMember(speaker.userId),
 					isGuest
 						? Promise.resolve([])
 						: repository.listMemberMemories(

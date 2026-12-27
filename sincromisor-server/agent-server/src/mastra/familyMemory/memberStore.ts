@@ -46,7 +46,7 @@ export function createMemberStore(
 		const displayName = assertNonEmptyText(input.displayName, "displayName");
 		const nickname = input.nickname?.trim() || undefined;
 		const relationship = input.relationship?.trim() || undefined;
-		const role = input.role ?? "member";
+		const role = input.role ?? (await getMember(userId))?.role ?? "member";
 		const timestamp = nowIso();
 		await executor.execute({
 			sql: `INSERT INTO family_members

@@ -22,7 +22,10 @@ export type SharedMemoryStore = {
 		input: CreateSharedMemoryInput,
 	) => Promise<FamilySharedMemory>;
 	getSharedMemory: (id: string) => Promise<FamilySharedMemory | undefined>;
-	listSharedMemories: (limit?: number) => Promise<FamilySharedMemory[]>;
+	listSharedMemories: (
+		limit?: number,
+		category?: string,
+	) => Promise<FamilySharedMemory[]>;
 	updateSharedMemory: (
 		id: string,
 		patch: UpdateSharedMemoryInput,
@@ -85,15 +88,16 @@ export function createSharedMemoryStore(
 
 	const listSharedMemories = async (
 		limit?: number,
+		category?: string,
 	): Promise<FamilySharedMemory[]> => {
 		const safeLimit = normalizeQueryLimit(limit);
 		const result = await executor.execute({
 			sql: `SELECT id, category, content, importance, source_session_id, created_at, updated_at, deleted_at
 			      FROM family_shared_memories
-			      WHERE deleted_at IS NULL
+			      WHERE deleted_at IS NULL ${category === undefined ? "" : "AND category = ?"}
 			      ORDER BY importance DESC, updated_at DESC, id ASC
 			      LIMIT ?`,
-			args: [safeLimit],
+			args: category === undefined ? [safeLimit] : [category, safeLimit],
 		});
 		return result.rows.map(mapSharedMemoryRow);
 	};

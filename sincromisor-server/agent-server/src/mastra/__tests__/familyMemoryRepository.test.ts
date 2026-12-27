@@ -91,10 +91,7 @@ test("4層記憶のCRUDとFTS5検索・論理削除即時除外が一時ファ�
 		content: "今週末は奈良の鹿を見に行く予定へ変更",
 		importance: 4,
 	});
-	assert.equal(
-		updatedShared?.content,
-		"今週末は奈良の鹿を見に行く予定へ変更",
-	);
+	assert.equal(updatedShared?.content, "今週末は奈良の鹿を見に行く予定へ変更");
 	assert.equal(
 		(await repo.searchFts("京都", { sourceTypes: ["shared"] })).length,
 		0,
@@ -270,4 +267,121 @@ test("非同期統合キューの状態遷移・制約検証・トランザク�
 	);
 	assert.equal((await repo.listSharedMemories()).length, 0);
 	assert.equal((await repo.searchFts("ロールバック")).length, 0);
+});
+
+test("並行する家族記憶とMastraの操作を共有接続で直列化し外部キーを維持する", async (t) => {
+	const { createSerializedSqliteClient } = await import(
+		"../familyMemory/serializedClient.js"
+	);
+	const { LibSQLStore } = await import("@mastra/libsql");
+	const directory = await mkdtemp(join(tmpdir(), "sincro-shared-db-"));
+	const client = createSerializedSqliteClient(
+		`file:${join(directory, "shared.db")}`,
+	);
+	const store = new LibSQLStore({ id: "shared-db", client });
+	const repo = createFamilyMemoryRepository({ client });
+	t.after(async () => {
+		await store.close();
+		await rm(directory, { recursive: true, force: true });
+	});
+	await repo.initialize();
+	await store.init();
+	const memory = store.stores.memory;
+	assert(memory);
+	const writes = Array.from({ length: 8 }, (_, index) =>
+		repo.upsertMember({
+			userId: `member-${index}`,
+			displayName: `名前${index}`,
+			role: "guest",
+		}),
+	);
+	await Promise.all([
+		...writes,
+		memory.saveThread({
+			thread: {
+				id: "thread-shared",
+				title: "共有接続テスト",
+				resourceId: "resource",
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			},
+		}),
+		repo.listMembers(),
+	]);
+	await repo.upsertMember({ userId: "member-0", displayName: "名前更新" });
+	assert.equal((await repo.getMember("member-0"))?.role, "guest");
+	const item = await repo.createMemberMemory({
+		userId: "member-0",
+		category: "fact",
+		content: "消去対象",
+		importance: 5,
+	});
+	assert.equal(
+		(await client.execute("PRAGMA foreign_keys")).rows[0].foreign_keys,
+		1,
+	);
+	assert.equal(
+		(await client.execute("PRAGMA busy_timeout")).rows[0].timeout,
+		5000,
+	);
+	await repo.deleteMember("member-0");
+	assert.equal(await repo.getMemberMemory(item.id), undefined);
+	assert.equal((await repo.searchFts("消去対象")).length, 0);
+	await repo.close();
+	assert.equal(client.closed, false);
+});
+
+test("カテゴリと話者の絞り込みは取得件数上限より先に適用する", async (t) => {
+	const repo = await openTempRepository(t);
+	const { listAdminItems } = await import(
+		"../familyMemory/adminItemQueries.js"
+	);
+	await repo.withTransaction(async (tx) => {
+		await tx.createSharedMemory({
+			category: "wanted",
+			content: "検索語 長い本文",
+			importance: 1,
+		});
+		await tx.createEpisode({
+			sessionId: "older",
+			speakerUserId: "wanted",
+			summary: "対象エピソード",
+			occurredAt: "2025-01-01",
+		});
+		for (let i = 0; i < 500; i++) {
+			await tx.createSharedMemory({
+				category: "other",
+				content: "検索語",
+				importance: 5,
+			});
+			await tx.createEpisode({
+				sessionId: "newer",
+				speakerUserId: "other",
+				summary: "他の記憶",
+				occurredAt: "2026-01-01",
+			});
+		}
+	});
+	const list = await listAdminItems(repo, {
+		kind: "shared",
+		category: "wanted",
+		limit: 10,
+		offset: 0,
+	});
+	assert.equal(list.items.length, 1);
+	const fts = await listAdminItems(repo, {
+		kind: "shared",
+		category: "wanted",
+		query: "検索語",
+		limit: 10,
+		offset: 0,
+	});
+	assert.equal(fts.items.length, 1);
+	const episode = await listAdminItems(repo, {
+		kind: "episode",
+		user_id: "wanted",
+		limit: 10,
+		offset: 0,
+	});
+	assert.equal(episode.items.length, 1);
 });

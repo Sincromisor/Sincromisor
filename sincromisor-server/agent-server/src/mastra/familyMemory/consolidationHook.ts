@@ -8,7 +8,8 @@
 import type { MemoryStorage } from "@mastra/core/storage";
 import type { PinoLogger } from "@mastra/loggers";
 import { failureFields } from "../failureDiagnostics.js";
-import type { ConsolidationQueueStore } from "./consolidationQueueStore.js";
+import type { FamilyMemoryRepository } from "./repository.js";
+import { resolveSpeakerRole } from "./speakerContext.js";
 import type { SpeakerContext } from "./types.js";
 
 type CommittedMessages = Parameters<
@@ -73,7 +74,7 @@ export function createConsolidationCommitHook({
 	logger,
 	onEnqueued,
 }: {
-	queueStore: Pick<ConsolidationQueueStore, "enqueueConsolidation">;
+	queueStore: Pick<FamilyMemoryRepository, "withTransaction">;
 	sessionId: string;
 	speaker: SpeakerContext;
 	logger: PinoLogger;
@@ -85,12 +86,19 @@ export function createConsolidationCommitHook({
 		if (!pair) return;
 		const started = performance.now();
 		try {
-			await queueStore.enqueueConsolidation({
-				sessionId,
-				userId: speaker.userId,
-				userText: pair.userText,
-				assistantText: pair.assistantText,
+			const queued = await queueStore.withTransaction(async (tx) => {
+				// 会話中にゲストへ変更された場合も確定時点のロールを反映する。
+				if ((await resolveSpeakerRole(speaker, tx)).role === "guest")
+					return false;
+				await tx.enqueueConsolidation({
+					sessionId,
+					userId: speaker.userId,
+					userText: pair.userText,
+					assistantText: pair.assistantText,
+				});
+				return true;
 			});
+			if (!queued) return;
 			onEnqueued?.();
 			logger.info("Family memory queued", {
 				event: "family_memory_queue",

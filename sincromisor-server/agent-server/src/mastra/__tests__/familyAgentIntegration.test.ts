@@ -148,6 +148,17 @@ test("家族エージェントの同期注入・話者切替・確定キュー�
 		relationship: "母",
 		role: "member",
 	});
+	await familyMemory.upsertMember({
+		userId: "guest-01",
+		displayName: "guest-01",
+		role: "guest",
+	});
+	await familyMemory.createMemberMemory({
+		userId: "guest-01",
+		category: "fact",
+		content: "ゲストの非公開記憶",
+		importance: 5,
+	});
 	await familyMemory.createMemberMemory({
 		userId: "user-taro",
 		category: "preference",
@@ -271,7 +282,6 @@ test("家族エージェントの同期注入・話者切替・確定キュー�
 			...authHeaders,
 			"x-sincro-speaker-id": "guest-01",
 			"x-sincro-speaker-name": encodeURIComponent("お友達"),
-			"x-sincro-speaker-role": "guest",
 		},
 		body: makeBody("こんにちは", "fam-guest"),
 	});
@@ -282,6 +292,7 @@ test("家族エージェントの同期注入・話者切替・確定キュー�
 	);
 	assert(guestSystem.includes("お友達（ゲスト）"));
 	assert(guestSystem.includes("来月は家族で温泉旅行へ行く"));
+	assert(!guestSystem.includes("ゲストの非公開記憶"));
 	assert(!guestSystem.includes("太郎は抹茶プリンが大好き"));
 	assert(!guestSystem.includes("花子はクラシック音楽が好き"));
 
@@ -475,7 +486,9 @@ test("家族エージェントの同期注入・話者切替・確定キュー�
 		threadId: "sincromisor:fam-1",
 		perPage: 50,
 	});
-	assert(!JSON.stringify(storedFam1.messages).includes("長期記憶スナップショット"));
+	assert(
+		!JSON.stringify(storedFam1.messages).includes("長期記憶スナップショット"),
+	);
 	assert(JSON.stringify(storedFam1.messages).includes("京都の話覚えてる？"));
 
 	// 8. 構造化ログへ注入件数・推定トークン数・話者IDが出ており、本文と秘密が出ないこと

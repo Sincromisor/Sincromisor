@@ -33,6 +33,33 @@ function jsonResponse(body: Record<string, unknown>, status: number): Response {
 	});
 }
 
+/** Cookie 認証の更新操作はブラウザーからの同一オリジン要求に限定する。 */
+function validateMutationRequest(request: Request, cookieAuth: boolean): void {
+	const hasBody = ["POST", "PATCH", "PUT"].includes(request.method);
+	if (cookieAuth && (hasBody || request.method === "DELETE")) {
+		const origin = request.headers.get("origin");
+		const fetchSite = request.headers.get("sec-fetch-site");
+		if (
+			(origin !== null && origin !== new URL(request.url).origin) ||
+			(fetchSite !== null && fetchSite !== "same-origin") ||
+			(origin === null && fetchSite !== "same-origin")
+		) {
+			throw new AdminHttpError(403, "csrf_rejected", "Forbidden");
+		}
+	}
+	if (
+		hasBody &&
+		request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+			"application/json"
+	) {
+		throw new AdminHttpError(
+			415,
+			"unsupported_media_type",
+			"Unsupported Media Type",
+		);
+	}
+}
+
 /**
  * `/api/sincro/family-memory/...` の管理者向け HTTP リクエストを処理する。
  * 未認証は HTTP 401、権限不足は HTTP 403、入力検証違反は HTTP 400、対象不在は HTTP 404 を返す。
@@ -63,11 +90,16 @@ export async function handleFamilyMemoryAdminRequest(
 	}
 
 	try {
+		validateMutationRequest(
+			request,
+			authResult.principal.authenticatedByCookie ?? false,
+		);
 		const outcome = await dispatchAdminEndpoint(
 			{ request, url, repository: deps.repository },
 			route,
 		);
 		emitFamilyMemoryAdminAudit(deps.logger, {
+			actorUserId: authResult.principal.id,
 			action: outcome.action,
 			targetKind: outcome.targetKind,
 			targetId: outcome.targetId,
@@ -81,6 +113,7 @@ export async function handleFamilyMemoryAdminRequest(
 		const safeId = extractSafeTargetId(route);
 		if (error instanceof AdminHttpError) {
 			emitFamilyMemoryAdminAudit(deps.logger, {
+				actorUserId: authResult.principal.id,
 				action: hints.action,
 				targetKind: error.targetKind ?? hints.targetKind,
 				targetId: safeId,
@@ -92,6 +125,7 @@ export async function handleFamilyMemoryAdminRequest(
 			return jsonResponse({ error: error.message }, error.status);
 		}
 		emitFamilyMemoryAdminAudit(deps.logger, {
+			actorUserId: authResult.principal.id,
 			action: hints.action,
 			targetKind: hints.targetKind,
 			targetId: safeId,

@@ -1,10 +1,10 @@
 /**
  * 家族キャラクター長期記憶リポジトリの接続所有とトランザクション境界を提供する。
  *
- * 本リポジトリは `@libsql/client` 接続を所有し、すべての書き込み操作（本体テーブル + FTS5 同期）を
- * トランザクション内で原子的に実行する。終了時は呼出元が `close()` を呼んでファイルハンドルを解放する。
+ * 本リポジトリは単一接続を利用し、すべての書き込み操作（本体テーブル + FTS5 同期）を
+ * トランザクション内で原子的に実行する。自前接続の場合は終了時に `close()` で解放する。共有接続は注入元が所有する。
  */
-import { type Client, createClient } from "@libsql/client";
+import type { Client } from "@libsql/client";
 import {
 	type ConsolidationQueueStore,
 	createConsolidationQueueStore,
@@ -17,6 +17,7 @@ import {
 } from "./memberMemoryStore.js";
 import { createMemberStore, type FamilyMemberStore } from "./memberStore.js";
 import { initializeFamilyMemorySchema } from "./schema.js";
+import { createSerializedSqliteClient } from "./serializedClient.js";
 import { createSelfNoteStore, type SelfNoteStore } from "./selfNoteStore.js";
 import {
 	createSharedMemoryStore,
@@ -36,13 +37,14 @@ export type FamilyMemoryTx = FamilyMemberStore &
 export type FamilyMemoryRepository = FamilyMemoryTx &
 	FamilyMemoryReader & {
 		initialize: () => Promise<void>;
-		withTransaction: <T>(
-			fn: (tx: FamilyMemoryTx) => Promise<T>,
-		) => Promise<T>;
+		withTransaction: <T>(fn: (tx: FamilyMemoryTx) => Promise<T>) => Promise<T>;
 		close: () => Promise<void>;
 	};
 
-function createStores(executor: SqlExecutor, nowIso: () => string): FamilyMemoryTx {
+function createStores(
+	executor: SqlExecutor,
+	nowIso: () => string,
+): FamilyMemoryTx {
 	return {
 		...createMemberStore(executor, nowIso),
 		...createSharedMemoryStore(executor, nowIso),
@@ -54,17 +56,18 @@ function createStores(executor: SqlExecutor, nowIso: () => string): FamilyMemory
 }
 
 /**
- * 指定された LibSQL URL へ接続する家族記憶リポジトリを生成する。
+ * 指定された LibSQL URL または直列化済み共有 Client の家族記憶リポジトリを生成する。
+ * 注入された Client の終了は呼出元が所有する。
  * 読み書き前に `initialize()` を実行してスキーマと PRAGMA を確定させること。
  */
 export function createFamilyMemoryRepository({
 	url,
+	client: sharedClient,
 	now = () => new Date().toISOString(),
-}: {
-	url: string;
+}: ({ url: string; client?: never } | { url?: never; client: Client }) & {
 	now?: () => string;
 }): FamilyMemoryRepository {
-	const client: Client = createClient({ url });
+	const client = sharedClient ?? createSerializedSqliteClient(url);
 	const direct = createStores(client, now);
 	let initialized = false;
 
@@ -89,14 +92,12 @@ export function createFamilyMemoryRepository({
 			}
 			throw error;
 		} finally {
-			if (!transaction.closed) {
-				transaction.close();
-			}
+			transaction.close();
 		}
 	};
 
 	const close = async (): Promise<void> => {
-		if (!client.closed) {
+		if (!sharedClient && !client.closed) {
 			client.close();
 		}
 	};

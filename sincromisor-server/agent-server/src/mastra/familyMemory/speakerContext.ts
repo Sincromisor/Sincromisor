@@ -8,6 +8,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import {
 	DEFAULT_SPEAKER_ID,
 	type FamilyMemberRole,
+	type FamilyMemoryReader,
 	type SpeakerContext,
 } from "./types.js";
 
@@ -51,15 +52,20 @@ export function normalizeSpeakerName(
 
 /**
  * 話者ロールを `admin` / `member` / `guest` へ正規化する。
- * 未指定または未知の値は既定の `member` とする。
+ * 未指定または空値は既定の `member`、未知の非空値は安全側の `guest` とする。
  */
 export function normalizeSpeakerRole(
 	raw: string | undefined,
 ): FamilyMemberRole {
 	if (raw === undefined) return "member";
 	const normalized = raw.trim().toLowerCase();
-	if (normalized === "admin" || normalized === "guest") return normalized;
-	return "member";
+	if (
+		normalized === "admin" ||
+		normalized === "guest" ||
+		normalized === "member"
+	)
+		return normalized;
+	return normalized ? "guest" : "member";
 }
 
 /**
@@ -75,7 +81,18 @@ export function parseSpeakerHeaders(headers: Headers): SpeakerContext {
 		userId: normalizeSpeakerId(rawId),
 		...(displayName !== undefined ? { displayName } : {}),
 		role: normalizeSpeakerRole(rawRole),
+		...(rawRole?.trim() ? { roleFromHeader: true } : {}),
 	};
+}
+
+/** ロールを省略した話者は登録済みゲストの制約を継承する。 */
+export async function resolveSpeakerRole(
+	speaker: SpeakerContext,
+	repository: Pick<FamilyMemoryReader, "getMember">,
+): Promise<SpeakerContext> {
+	if (speaker.roleFromHeader || speaker.role === "guest") return speaker;
+	const member = await repository.getMember(speaker.userId);
+	return member?.role === "guest" ? { ...speaker, role: "guest" } : speaker;
 }
 
 /** 指定した話者コンテキストをバインドした状態で非同期処理を実行する。 */

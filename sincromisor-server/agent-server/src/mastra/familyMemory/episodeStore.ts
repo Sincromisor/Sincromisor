@@ -26,7 +26,7 @@ import type {
 export type EpisodeStore = {
 	createEpisode: (input: CreateEpisodeInput) => Promise<FamilyEpisode>;
 	getEpisode: (id: string) => Promise<FamilyEpisode | undefined>;
-	listEpisodes: (limit?: number) => Promise<FamilyEpisode[]>;
+	listEpisodes: (limit?: number, userId?: string) => Promise<FamilyEpisode[]>;
 	updateEpisode: (
 		id: string,
 		patch: UpdateEpisodeInput,
@@ -96,15 +96,18 @@ export function createEpisodeStore(
 		return created;
 	};
 
-	const listEpisodes = async (limit?: number): Promise<FamilyEpisode[]> => {
+	const listEpisodes = async (
+		limit?: number,
+		userId?: string,
+	): Promise<FamilyEpisode[]> => {
 		const safeLimit = normalizeQueryLimit(limit);
 		const result = await executor.execute({
 			sql: `SELECT id, session_id, speaker_user_id, occurred_at, summary, keywords, created_at, deleted_at
 			      FROM family_episodes
-			      WHERE deleted_at IS NULL
+			      WHERE deleted_at IS NULL ${userId === undefined ? "" : "AND speaker_user_id = ?"}
 			      ORDER BY occurred_at DESC, id ASC
 			      LIMIT ?`,
-			args: [safeLimit],
+			args: userId === undefined ? [safeLimit] : [userId, safeLimit],
 		});
 		return result.rows.map(mapEpisodeRow);
 	};
@@ -191,6 +194,19 @@ export function createEpisodeStore(
 		if (options?.userId !== undefined) {
 			conditions.push("user_id = ?");
 			args.push(options.userId);
+		}
+		if (options?.category !== undefined) {
+			// カテゴリはFTS索引の本文から推定せず、本体テーブルの現在値をLIMIT前に照合する。
+			conditions.push(`(
+				(source_type = 'shared' AND EXISTS (
+					SELECT 1 FROM family_shared_memories AS m
+					WHERE m.id = family_memory_fts.record_id AND m.deleted_at IS NULL AND m.category = ?
+				)) OR (source_type = 'member' AND EXISTS (
+					SELECT 1 FROM family_member_memories AS m
+					WHERE m.id = family_memory_fts.record_id AND m.deleted_at IS NULL AND m.category = ?
+				))
+			)`);
+			args.push(options.category, options.category);
 		}
 		args.push(safeLimit);
 		const result = await executor.execute({

@@ -38,6 +38,7 @@ test("話者ヘッダーを契約どおりに正規化し、不正値は既定�
 		userId: "family:taro_01",
 		displayName: "太郎さん",
 		role: "admin",
+		roleFromHeader: true,
 	});
 
 	// 不正ID・未指定ロール・URL非エンコード文字でも例外にせず安全に正規化する。
@@ -50,7 +51,7 @@ test("話者ヘッダーを契約どおりに正規化し、不正値は既定�
 	);
 	assert.equal(fallback.userId, DEFAULT_SPEAKER_ID);
 	assert.equal(fallback.displayName, "%E0%A4%A");
-	assert.equal(fallback.role, "member");
+	assert.equal(fallback.role, "guest");
 
 	const empty = parseSpeakerHeaders(new Headers());
 	assert.deepEqual(empty, {
@@ -311,7 +312,11 @@ test("記憶読み取り障害時は構造化警告ログを残して空記憶�
 
 	assert.equal(text, "通常どおりお話しできるよ。");
 	assert.equal(capturedBodies.length, 1);
-	assert(!capturedBodies[0].includes("家族キャラクターの長期記憶スナップショット（読み取り専用）"));
+	assert(
+		!capturedBodies[0].includes(
+			"家族キャラクターの長期記憶スナップショット（読み取り専用）",
+		),
+	);
 	assert(!capturedBodies[0].includes("## 現在の話者"));
 	assert(!capturedBodies[0].includes("## 家族の共有記憶"));
 	assert.equal(warnings.length, 1);
@@ -322,4 +327,38 @@ test("記憶読み取り障害時は構造化警告ログを残して空記憶�
 	assert(serializedWarn.includes('"exception_type":"LibsqlError"'));
 	assert(serializedWarn.includes('"error_code":"SQLITE_BUSY"'));
 	assert(!serializedWarn.includes("private-db-secret-detail"));
+});
+
+test("自動作成プロフィールでは話者ヘッダーの表示名を利用する", () => {
+	const input = {
+		speaker: {
+			userId: "local-default",
+			displayName: "利用者名",
+			role: "member" as const,
+		},
+		currentMember: {
+			userId: "local-default",
+			displayName: "local-default",
+			role: "member" as const,
+			createdAt: "",
+			updatedAt: "",
+		},
+		currentMemberMemories: [],
+		otherMembers: [],
+		sharedMemories: [],
+		selfNotes: [],
+		relatedEpisodes: [],
+	};
+	const snapshot = buildFamilyMemorySnapshot(input, 512);
+	assert(snapshot.text.includes("利用者名"));
+	assert(!snapshot.text.includes("local-default"));
+	assert(
+		buildFamilyMemorySnapshot(
+			{
+				...input,
+				currentMember: { ...input.currentMember, displayName: "登録名" },
+			},
+			512,
+		).text.includes("登録名"),
+	);
 });

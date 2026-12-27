@@ -51,6 +51,7 @@ const diagnosticKeys = new Set([
 	"action",
 	"target_kind",
 	"target_id",
+	"actor_user_id",
 	"status_code",
 	"server",
 	"tool",
@@ -102,11 +103,7 @@ export function createServiceLogger(
 				Object.fromEntries(
 					Object.entries(fields)
 						.map(([key, value]): [string, unknown] =>
-							[
-								"exception_type",
-								"error_code",
-								"http_status",
-							].includes(key)
+							["exception_type", "error_code", "http_status"].includes(key)
 								? [key, safeFailureField(key, value)]
 								: [key, value],
 						)
@@ -132,8 +129,7 @@ export function createServiceLogger(
 
 /** Pythonが作るthreadだけを会話IDへ戻す。Studioの任意のthread名を本文として記録しない。 */
 export function conversationId(body: unknown): string | undefined {
-	if (typeof body !== "object" || body === null || !("memory" in body))
-		return;
+	if (typeof body !== "object" || body === null || !("memory" in body)) return;
 	const memory = body.memory;
 	if (typeof memory !== "object" || memory === null || !("thread" in memory))
 		return;

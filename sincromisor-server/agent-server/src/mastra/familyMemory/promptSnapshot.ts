@@ -57,14 +57,13 @@ function sanitizeInline(text: string): string {
 
 function formatMemberSummary(member: FamilyMember): string {
 	const details: string[] = [];
-	if (member.nickname) details.push(`呼び方: ${sanitizeInline(member.nickname)}`);
+	if (member.nickname)
+		details.push(`呼び方: ${sanitizeInline(member.nickname)}`);
 	if (member.relationship) {
 		details.push(`関係: ${sanitizeInline(member.relationship)}`);
 	}
 	const name = sanitizeInline(member.displayName);
-	return details.length > 0
-		? `${name}（${details.join(" / ")}）`
-		: name;
+	return details.length > 0 ? `${name}（${details.join(" / ")}）` : name;
 }
 
 function formatSpeakerLine(
@@ -78,7 +77,12 @@ function formatSpeakerLine(
 		return `- 話者: ${guestLabel}（ゲスト）`;
 	}
 	if (currentMember) {
-		return `- 話者: ${formatMemberSummary(currentMember)}`;
+		// 自動作成プロフィールのIDは会話で渡された表示名より優先しない。
+		const member =
+			currentMember.displayName === currentMember.userId && speaker.displayName
+				? { ...currentMember, displayName: speaker.displayName }
+				: currentMember;
+		return `- 話者: ${formatMemberSummary(member)}`;
 	}
 	if (speaker.displayName) {
 		return `- 話者: ${sanitizeInline(speaker.displayName)}`;

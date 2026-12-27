@@ -111,7 +111,9 @@ test("直接ハンドラ: 認可保護（401 / 将来Passkey向け403）と全�
 			body: JSON.stringify({ display_name: "太郎" }),
 		}),
 		makeAuthRequest("/members/user-1", { method: "DELETE" }),
-		makeAuthRequest("/items", { token: "wrong-token-value-12345678901234567890" }),
+		makeAuthRequest("/items", {
+			token: "wrong-token-value-12345678901234567890",
+		}),
 	];
 	for (const req of protectedCalls) {
 		const res = await handleFamilyMemoryAdminRequest(req, deps);
@@ -436,7 +438,10 @@ test("直接ハンドラ: 4層記憶とメンバーのCRUD・FTS5検索・ペー
 		makeAuthRequest(`/items/${createdIds.self_note}`, {
 			method: "PATCH",
 			token: ADMIN_TOKEN,
-			body: JSON.stringify({ content: "穏やかな相槌で安心して話してもらえる", importance: 4 }),
+			body: JSON.stringify({
+				content: "穏やかな相槌で安心して話してもらえる",
+				importance: 4,
+			}),
 		}),
 		deps,
 	);
@@ -612,6 +617,7 @@ await repository.close();
 	assert.equal(rows[1].target_kind, "member_profile");
 	assert.equal(rows[1].target_id, "user-hana");
 	assert.equal(rows[1].status_code, 201);
+	assert.equal(rows[1].actor_user_id, "local-admin");
 
 	assert.equal(rows[2].action, "create_item");
 	assert.equal(rows[2].target_kind, "shared");
@@ -659,7 +665,13 @@ test("実HTTPサーバー: 管理APIでの更新・削除が次回の家族エ�
 				object: "chat.completion.chunk",
 				created: 0,
 				model: "test",
-				choices: [{ index: 0, delta: { role: "assistant", content: "了解！" }, finish_reason: null }],
+				choices: [
+					{
+						index: 0,
+						delta: { role: "assistant", content: "了解！" },
+						finish_reason: null,
+					},
+				],
 			})}\n\n`,
 		);
 		response.write(
@@ -814,4 +826,73 @@ test("実HTTPサーバー: 管理APIでの更新・削除が次回の家族エ�
 		searchAfterJson.items.map((item) => item.id),
 		[sharedId],
 	);
+});
+
+test("管理操作はJSONとCookieの同一オリジンを要求し、既存ロールを保持する", async (t) => {
+	const repository = createFamilyMemoryRepository({ url: "file::memory:" });
+	t.after(() => repository.close());
+	await repository.initialize();
+	const auth = new SimpleAuth({
+		tokens: { [ADMIN_TOKEN]: { id: "actor-admin" } },
+	});
+	const deps = { repository, authorize: createSimpleAuthAdminAuthorizer(auth) };
+	const path = "/members/role-user";
+	const body = JSON.stringify({ display_name: "名前" });
+	const cookie = { cookie: `mastra-token=${ADMIN_TOKEN}` };
+	for (const token of ["constructor", "__proto__", "toString"]) {
+		const response = await handleFamilyMemoryAdminRequest(
+			makeAuthRequest(path, { method: "PUT", body, token }),
+			deps,
+		);
+		assert.equal(response.status, 401);
+	}
+	for (const headers of [
+		cookie,
+		{
+			...cookie,
+			origin: "https://other.test",
+			authorization: "Bearer constructor",
+		},
+		{ ...cookie, "sec-fetch-site": "cross-site" },
+	]) {
+		const response = await handleFamilyMemoryAdminRequest(
+			makeAuthRequest(path, { method: "PUT", body, headers }),
+			deps,
+		);
+		assert.equal(response.status, 403);
+	}
+	const unsupported = await handleFamilyMemoryAdminRequest(
+		makeAuthRequest(path, {
+			method: "PUT",
+			body,
+			token: ADMIN_TOKEN,
+			headers: { "content-type": "text/plain" },
+		}),
+		deps,
+	);
+	assert.equal(unsupported.status, 415);
+	const created = await handleFamilyMemoryAdminRequest(
+		makeAuthRequest(path, {
+			method: "PUT",
+			body: JSON.stringify({ display_name: "名前", role: "guest" }),
+			headers: { ...cookie, "sec-fetch-site": "same-origin" },
+		}),
+		deps,
+	);
+	assert.equal(created.status, 201);
+	const updated = await handleFamilyMemoryAdminRequest(
+		makeAuthRequest(path, {
+			method: "PUT",
+			body,
+			headers: { ...cookie, origin: new URL(BASE_URL).origin },
+		}),
+		deps,
+	);
+	assert.equal(updated.status, 200);
+	assert.equal((await repository.getMember("role-user"))?.role, "guest");
+	const denied = await handleFamilyMemoryAdminRequest(
+		makeAuthRequest(path, { method: "DELETE", headers: cookie }),
+		deps,
+	);
+	assert.equal(denied.status, 403);
 });
