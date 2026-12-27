@@ -30,6 +30,7 @@ const (
 // TURN URLは初期運用の対象外として起動前に拒否する。
 type Config struct {
 	Translate          TranslateConfig
+	ExtractorSilence   ExtractorSilenceConfig
 	HTTPAddress        string
 	FrontendDir        string
 	STUNURL            string
@@ -62,10 +63,14 @@ type Config struct {
 // processの終了判断はmainに委ねる。
 func Load(args []string) (Config, error) {
 	var cfg Config
-	if err := parseFlags(&cfg, append(translateEnvArgs(args), args...)); err != nil {
+	envArgs := append(translateEnvArgs(args), extractorSilenceEnvArgs(args)...)
+	if err := parseFlags(&cfg, append(envArgs, args...)); err != nil {
 		return Config{}, err
 	}
 	if err := cfg.Translate.validate(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.ExtractorSilence.Validate(); err != nil {
 		return Config{}, err
 	}
 	httpAddress, err := net.ResolveTCPAddr("tcp", cfg.HTTPAddress)

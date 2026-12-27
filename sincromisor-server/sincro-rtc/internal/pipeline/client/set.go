@@ -59,20 +59,48 @@ type SetFactory interface {
 	Connect(ctx context.Context, sessionID, talkMode string, startSpeechID, sequenceOffset int64) (Set, error)
 }
 
+// SetFactoryOptions は本番用SetFactoryの依存と接続設定をまとめる。
+// ExtractorSilenceのゼロ値は既定値（chat=800ms, sincro=600ms）として扱う。
+type SetFactoryOptions struct {
+	Layout           config.RecognizerLayout
+	ExtractorSilence config.ExtractorSilenceConfig
+	Resolver         discovery.Resolver
+	Logger           *slog.Logger
+	Now              func() time.Time
+}
+
 // NewSetFactory は本番用factoryを作る。resolverはserviceごとに異なるendpointを選択でき、
-// layoutは新規・再接続に共通の認識器割当、nowはExtractor初期化に用いる。
-func NewSetFactory(layout config.RecognizerLayout, resolver discovery.Resolver, logger *slog.Logger, now func() time.Time) (SetFactory, error) {
-	if resolver == nil || logger == nil || now == nil {
+// layoutは新規・再接続に共通の認識器割当、ExtractorSilenceは発話終端の初回判定待ち時間、
+// nowはExtractor初期化に用いる。
+func NewSetFactory(opts SetFactoryOptions) (SetFactory, error) {
+	if opts.Resolver == nil || opts.Logger == nil || opts.Now == nil {
 		return nil, errors.New("pipeline client set dependencies must not be nil")
 	}
-	return &setFactory{layout: layout, resolver: resolver, logger: logger, now: now}, nil
+	if opts.ExtractorSilence.ChatMS != 0 {
+		if err := config.ValidateExtractorMaxSilenceMS(opts.ExtractorSilence.ChatMS); err != nil {
+			return nil, err
+		}
+	}
+	if opts.ExtractorSilence.SincroMS != 0 {
+		if err := config.ValidateExtractorMaxSilenceMS(opts.ExtractorSilence.SincroMS); err != nil {
+			return nil, err
+		}
+	}
+	return &setFactory{
+		layout:           opts.Layout,
+		extractorSilence: opts.ExtractorSilence,
+		resolver:         opts.Resolver,
+		logger:           opts.Logger,
+		now:              opts.Now,
+	}, nil
 }
 
 type setFactory struct {
-	layout   config.RecognizerLayout
-	resolver discovery.Resolver
-	logger   *slog.Logger
-	now      func() time.Time
+	layout           config.RecognizerLayout
+	extractorSilence config.ExtractorSilenceConfig
+	resolver         discovery.Resolver
+	logger           *slog.Logger
+	now              func() time.Time
 }
 
 type connectionSet struct {

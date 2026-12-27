@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/discovery"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
 )
@@ -28,7 +29,8 @@ type Extractor struct {
 
 // NewExtractor は会話モード、採番起点、期限、依存を検証し、通信前の接続を作る。
 // 採番起点は非負で、最初の送信時に通番を1つ進められる必要がある。
-// nowは初期化時刻の取得に必須である。終端モデルの判定待ちはchatで1000 ms、sincroで600 msとする。
+// nowは初期化時刻の取得に必須である。終端モデルの初回判定待ちはConfig.ExtractorMaxSilenceMSが
+// 正値ならその値（1..3000 ms）、0なら既定値（chat=800 ms、sincro=600 ms）を使う。
 // 未完了時の延長と無音上限はExtractorが担当する。他のモードを拒否する。
 func NewExtractor(
 	cfg Config,
@@ -42,7 +44,7 @@ func NewExtractor(
 	if cfg.ExtractorStartSpeechID < 0 || cfg.ExtractorSequenceOffset < 0 || cfg.ExtractorSequenceOffset == math.MaxInt64 {
 		return nil, errors.New("extractor identity start is invalid")
 	}
-	maxSilence, err := maxSilenceMilliseconds(cfg.TalkMode)
+	maxSilence, err := maxSilenceMilliseconds(cfg.TalkMode, cfg.ExtractorMaxSilenceMS)
 	if err != nil {
 		return nil, err
 	}
@@ -100,14 +102,17 @@ func (c *Extractor) Results() <-chan protocol.ExtractorResult {
 	return c.results
 }
 
-// maxSilenceMilliseconds は会話モードを発話区間の無音期限へ変換し、未対応のモードを拒否する。
-func maxSilenceMilliseconds(talkMode string) (int, error) {
-	switch talkMode {
-	case "chat":
-		return 1000, nil
-	case "sincro":
-		return 600, nil
-	default:
-		return 0, errors.New("extractor talk mode must be chat or sincro")
+// maxSilenceMilliseconds は会話モードと上書き指定からSpeechExtractorへ渡す待機時間（1..3000 ms）を決定する。
+func maxSilenceMilliseconds(talkMode string, overrideMS int) (int, error) {
+	defaultMS, err := (config.ExtractorSilenceConfig{}).ForMode(talkMode)
+	if err != nil {
+		return 0, err
 	}
+	if overrideMS == 0 {
+		return defaultMS, nil
+	}
+	if err := config.ValidateExtractorMaxSilenceMS(overrideMS); err != nil {
+		return 0, err
+	}
+	return overrideMS, nil
 }

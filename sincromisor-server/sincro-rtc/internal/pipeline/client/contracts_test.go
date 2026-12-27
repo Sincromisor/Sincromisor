@@ -9,6 +9,8 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/discovery"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
 )
 
@@ -17,7 +19,7 @@ func TestTypedClientsUseFixedEndpointsAndBinaryContracts(t *testing.T) {
 		response := fixture(t, "extractor_result.msgpack")
 		server, endpoint := websocketServer(t, func(ctx context.Context, conn *websocket.Conn, request *http.Request) {
 			if request.URL.Path != "/api/v1/SpeechExtractor/extract" ||
-				request.URL.Query().Get("max_silence_ms") != "1000" {
+				request.URL.Query().Get("max_silence_ms") != "800" {
 				t.Errorf("unexpected extractor URL: %s", request.URL.String())
 			}
 			messageType, initialize, err := conn.Read(ctx)
@@ -58,6 +60,85 @@ func TestTypedClientsUseFixedEndpointsAndBinaryContracts(t *testing.T) {
 			t.Fatalf("result session = %q", got.SessionID)
 		}
 		closeTwice(t, client.Close)
+	})
+
+	t.Run("extractor custom max_silence_ms and range validation", func(t *testing.T) {
+		observed := make(chan string, 1)
+		server, endpoint := websocketServer(t, func(ctx context.Context, conn *websocket.Conn, request *http.Request) {
+			observed <- request.URL.Query().Get("max_silence_ms")
+			_, _, _ = conn.Read(ctx)
+			waitForPeerClose(ctx, conn)
+		})
+		defer server.Close()
+
+		cfg := testConfig("chat")
+		cfg.ExtractorMaxSilenceMS = 750
+		ext, err := NewExtractor(cfg, fakeResolver{endpoint: endpoint}, testLogger(), time.Now)
+		if err != nil {
+			t.Fatalf("NewExtractor() error = %v", err)
+		}
+		if err := ext.Connect(context.Background()); err != nil {
+			t.Fatalf("Connect() error = %v", err)
+		}
+		closeTwice(t, ext.Close)
+		if got := receive(t, observed); got != "750" {
+			t.Fatalf("max_silence_ms = %q; want 750", got)
+		}
+
+		for _, invalid := range []int{-1, 3001} {
+			bad := testConfig("chat")
+			bad.ExtractorMaxSilenceMS = invalid
+			if _, err := NewExtractor(bad, fakeResolver{endpoint: endpoint}, testLogger(), time.Now); err == nil {
+				t.Fatalf("NewExtractor(max_silence_ms=%d) error = nil; want error", invalid)
+			}
+		}
+	})
+
+	t.Run("set factory propagates ExtractorSilence and rejects out-of-range values", func(t *testing.T) {
+		observed := make(chan string, 2)
+		server, endpoint := websocketServer(t, func(ctx context.Context, conn *websocket.Conn, request *http.Request) {
+			if request.URL.Path == "/api/v1/SpeechExtractor/extract" {
+				observed <- request.URL.Query().Get("max_silence_ms")
+				_, _, _ = conn.Read(ctx)
+			}
+			waitForPeerClose(ctx, conn)
+		})
+		defer server.Close()
+
+		resolver := resolverFunc(func(context.Context, discovery.Service) (discovery.Endpoint, error) {
+			return endpoint, nil
+		})
+		factory, err := NewSetFactory(SetFactoryOptions{
+			ExtractorSilence: config.ExtractorSilenceConfig{ChatMS: 777, SincroMS: 555},
+			Resolver:         resolver,
+			Logger:           testLogger(),
+			Now:              time.Now,
+		})
+		if err != nil {
+			t.Fatalf("NewSetFactory() error = %v", err)
+		}
+		for _, mode := range []string{"chat", "sincro"} {
+			set, err := factory.Connect(context.Background(), "fixture-session", mode, 0, 0)
+			if err != nil {
+				t.Fatalf("Connect(%s) error = %v", mode, err)
+			}
+			_ = set.Close()
+		}
+		got := []string{receive(t, observed), receive(t, observed)}
+		if got[0] != "777" || got[1] != "555" {
+			t.Fatalf("observed max_silence_ms = %v; want [777 555]", got)
+		}
+
+		for _, bad := range []config.ExtractorSilenceConfig{{ChatMS: -1}, {ChatMS: 3001}, {SincroMS: -1}, {SincroMS: 3001}} {
+			if _, err := NewSetFactory(SetFactoryOptions{
+				ExtractorSilence: bad,
+				Resolver:         resolver,
+				Logger:           testLogger(),
+				Now:              time.Now,
+			}); err == nil {
+				t.Fatalf("NewSetFactory(%+v) error = nil; want error", bad)
+			}
+		}
 	})
 
 	t.Run("recognizer", func(t *testing.T) {

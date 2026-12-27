@@ -125,7 +125,7 @@ def test_pending_prediction_does_not_block_vad_and_old_result_is_rejected(models
             assert not any(o.confirmed for o in ws.output)
             await push(ws, models, 0, 40)
             await until(lambda: len(models.turn_inputs) == 2)
-            # 終端結果の採用は次の入力フレームで行う。
+            # 推論完了後に端数があればそのVAD通過後に採用し、端数がなければ即座に採用する。
             await push(ws, models, 0, 8)
             await until(lambda: any(o.confirmed for o in ws.output))
             assert sum(o.confirmed for o in ws.output) == 1
@@ -270,13 +270,16 @@ def test_received_tail_speech_invalidates_completed_prediction(models, probabili
             assert outgoing.empty()
             assert worker.pending is not None
             assert state.active
-            # 残り128サンプルの再開を分類してから、160ms境界で旧結果を破棄する。
-            for _ in range(6):
+            # 残り128サンプルの再開を分類した時点で旧結果を破棄する（2フレーム投入後に新端数256が残る状態でも拒否する）。
+            for _ in range(2):
                 incoming.put_nowait(np.ones(320, np.int16).tobytes())
             await until(lambda: worker.pending is None)
-            assert len(models.frames) == 5
+            assert len(models.frames) == 2
             assert not state.accepts(token)
             assert state.active
+            for _ in range(4):
+                incoming.put_nowait(np.ones(320, np.int16).tobytes())
+            await until(lambda: len(models.frames) == 5)
             while not outgoing.empty():
                 assert not outgoing.get_nowait().confirmed
         finally:
@@ -334,5 +337,140 @@ def test_endpoint_latency(models, monkeypatch, caplog, reason):
         else:
             assert record.turn_inference_ms == 25.0
             assert record.alignment_wait_ms == pytest.approx(160.0)
+
+    asyncio.run(run())
+
+
+def test_confirmation_does_not_wait_for_160ms_alignment_and_preserves_remainder(models):
+    """端数128サンプルのVAD通過後（2フレーム後）に160ms整列を待たず確定し、新端数を次発話へ引き継ぐ。"""
+
+    async def run():
+        worker = SpeechExtractorWorker("no-align")
+        worker.diagnostic = WebSocketDiagnostics(worker.logger)
+        state = TurnState("no-align", 600)
+        state.feed(np.ones(512, np.int16), 0.9)
+        for _ in range(19):
+            state.feed(np.zeros(512, np.int16), 0.01)
+        token, _ = state.candidate()
+
+        async def completed():
+            return TurnPrediction(token, 0.9, 10.0, 0.0)
+
+        worker.pending = asyncio.create_task(completed())
+        await worker.pending
+        incoming, outgoing = asyncio.Queue(), asyncio.Queue()
+        # 640サンプル -> 512サンプル処理 + 128サンプル端数（この時点では未確定）。
+        incoming.put_nowait(np.zeros(320, np.int16).tobytes())
+        incoming.put_nowait(np.zeros(320, np.int16).tobytes())
+        task = asyncio.create_task(worker._consume(incoming, outgoing, state))  # noqa: SLF001  # reason: 端数検証による早期確定境界を固定して確認する。
+        try:
+            await until(lambda: len(models.frames) == 1)
+            await asyncio.sleep(0.005)
+            assert outgoing.empty()
+            # さらに2フレーム（640サンプル）で端数128がVAD通過し、新端数256を残したまま確定する。
+            # 後半256サンプルに次発話の有音を載せ、確定後に欠落なく次発話へ引き継がれることも確認する。
+            incoming.put_nowait(np.zeros(320, np.int16).tobytes())
+            incoming.put_nowait(
+                np.concatenate(
+                    (np.zeros(64, np.int16), np.full(256, 7, np.int16))
+                ).tobytes()
+            )
+            await until(lambda: not outgoing.empty())
+            confirmed = outgoing.get_nowait()
+            assert confirmed.confirmed
+            assert confirmed.speech_id == 0
+            assert len(models.frames) == 2
+            # 保持されていた256サンプルの次発話が後続フレームと結合され、speech_id=1で出力される。
+            for _ in range(12):
+                incoming.put_nowait(np.full(320, 7, np.int16).tobytes())
+            await until(lambda: not outgoing.empty())
+            next_turn = outgoing.get_nowait()
+            assert next_turn.speech_id == 1
+            assert not next_turn.confirmed
+            assert 7 in next_turn.voice
+        finally:
+            await stop(task)
+
+    asyncio.run(run())
+
+
+def test_confirmation_completes_immediately_without_next_frame_when_aligned(models):
+    """端数が0の状態で推論が完了したら、次の20msフレームを待たずに確定する。"""
+
+    async def run():
+        models.release.clear()
+        ws = Socket()
+        task = asyncio.create_task(SpeechExtractorWorker("immediate").extract(ws))
+        try:
+            # 8フレーム = 2560サンプル（160ms境界、remainder=0）の倍数で送る。
+            await push(ws, models, 1, 16)
+            await push(ws, models, 0, 32)
+            await until(models.started.is_set)
+            # 追加フレームを一切送らず推論だけ解放しても即確定することを確認する。
+            models.release.set()
+            await until(lambda: any(o.confirmed for o in ws.output))
+            assert sum(o.confirmed for o in ws.output) == 1
+        finally:
+            models.release.set()
+            await stop(task)
+
+    asyncio.run(run())
+
+
+def test_turn_queue_overflow_falls_back_and_keeps_service_running(models, monkeypatch):
+    """Smart Turn 推論キュー上限超過時も縮退確定し、次発話を継続処理できる。"""
+    monkeypatch.setattr(
+        SpeechExtractorWorker,
+        "turn_execution",
+        ModelExecution("test-turn-full", capacity=1),
+        raising=False,
+    )
+
+    async def run():
+        models.release.clear()
+        first, second = Socket(), Socket()
+        one = asyncio.create_task(SpeechExtractorWorker("one").extract(first))
+        two = asyncio.create_task(SpeechExtractorWorker("two").extract(second))
+        try:
+            # 接続1が唯一のSmart Turn枠を占有している間に接続2が休止へ入る。
+            await push(first, models, 1, 16)
+            await push(first, models, 0, 32)
+            await until(models.started.is_set)
+            await push(second, models, 2, 16)
+            await push(second, models, 0, 32)
+            # 接続2はキュー上限超過でinference_failed縮退確定し、切断せず次発話へ進める。
+            await until(lambda: any(o.confirmed for o in second.output))
+            await push(second, models, 3, 16)
+            await until(lambda: any(o.speech_id == 1 for o in second.output))
+        finally:
+            models.release.set()
+            await stop(one)
+            await stop(two)
+
+    asyncio.run(run())
+
+
+def test_cancel_while_waiting_for_pending_inference_leaks_no_tasks(models):
+    """終端推論と次フレームの同時待機中に接続が取り消されても、Queue.getタスクを残さない。"""
+
+    async def run():
+        models.release.clear()
+        ws = Socket()
+        before = set(asyncio.all_tasks())
+        task = asyncio.create_task(SpeechExtractorWorker("cancel-wait").extract(ws))
+        try:
+            await push(ws, models, 1, 16)
+            await push(ws, models, 0, 32)
+            await until(models.started.is_set)
+            # _consume が incoming.get() タスクと self.pending の asyncio.wait へ入った状態で取り消す。
+            await asyncio.sleep(0.01)
+            await stop(task)
+            await asyncio.sleep(0)
+            leaked = set(asyncio.all_tasks()) - before
+            assert leaked == set()
+        finally:
+            models.release.set()
+            if not task.done():
+                await stop(task)
 
     asyncio.run(run())

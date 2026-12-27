@@ -51,7 +51,12 @@ func TestLayoutSelectsRecognizerOnEveryConnection(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			factory, err := NewSetFactory(layout, resolver, testLogger(), time.Now)
+			factory, err := NewSetFactory(SetFactoryOptions{
+				Layout:   layout,
+				Resolver: resolver,
+				Logger:   testLogger(),
+				Now:      time.Now,
+			})
 			if err != nil {
 				t.Fatal(err)
 			}

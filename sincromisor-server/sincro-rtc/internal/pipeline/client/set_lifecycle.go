@@ -13,6 +13,11 @@ func (f *setFactory) Connect(ctx context.Context, sessionID, talkMode string, st
 	cfg := DefaultConfig(sessionID, talkMode)
 	cfg.ExtractorStartSpeechID = startSpeechID
 	cfg.ExtractorSequenceOffset = sequenceOffset
+	maxSilence, err := f.extractorSilence.ForMode(talkMode)
+	if err != nil {
+		return nil, err
+	}
+	cfg.ExtractorMaxSilenceMS = maxSilence
 	// 提供しないモードは通信前に拒否し、再接続も同じ配置から選び直す。
 	cfg.RecognizerService = discovery.Service(f.layout.RecognizerFor(talkMode))
 	if cfg.RecognizerService == "" {

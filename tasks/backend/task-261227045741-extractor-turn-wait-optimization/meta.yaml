@@ -1,0 +1,14 @@
+id: task-261227045741-extractor-turn-wait-optimization
+title: SpeechExtractorの発話終端待機時間と160ms整列待ちを最適化する
+category: backend
+status: done
+depends_on:
+  - task-261227045735-voice-pipeline-critical-path-analysis
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 2
+created_at: 2026-12-27
+closed_at: 2026-12-27
+legacy_ids: []

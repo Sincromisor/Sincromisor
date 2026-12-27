@@ -129,27 +129,101 @@ class SpeechExtractorWorker:
         outgoing: asyncio.Queue[SpeechExtractorResult],
         state: TurnState,
     ) -> None:
-        """20ms入力を欠落なく32msへ組み直す。終端結果は受信済み音声を処理した後だけ採用する。"""
+        """20ms入力を欠落なく32msへ組み直す。
+
+        終端推論の完了時に未分類の端数（32ms未満）があれば、その端数がVADを通過する
+        最初の32ms境界までだけ採用を保留する。160ms整列は待たず、確定時に残る新しい
+        端数は次発話の入力として保持する。
+        """
         with self.diagnostic.operation("process"):
             remainder = np.empty(0, dtype=np.int16)
-            while True:
-                frame = np.frombuffer(await incoming.get(), dtype="<i2")
-                remainder = np.concatenate((remainder, frame))
-                while remainder.size >= 512:
-                    pcm, remainder = remainder[:512].copy(), remainder[512:]
-                    probability = await self.vad_execution.run(
-                        partial(self.models.speech_probability, pcm, self.memory)
-                    )
-                    packet = state.feed(pcm, probability)
-                    if packet is not None:
-                        outgoing.put_nowait(packet)
-                    # 推論は休止中に始められるが、採用は端数も分類してから。160msごとに両フレームが整列する。
-                    if incoming.empty() and remainder.size < 512:
-                        self._endpoint(
-                            state, outgoing, allow_confirmation=remainder.size == 0
+            # 完了済み推論を観測した時点で未分類だった端数の末尾サンプル位置。
+            # state.position がこの位置に達すれば、推論完了前に届いていた全PCMのVAD判定が完了する。
+            confirmation_target: int | None = None
+            # incoming.get() を推論完了待ちと共有するタスク。フレーム取りこぼしを防ぐため
+            # 推論側が先に終わってもキャンセルせず次回反復で再利用し、終了時だけ回収する。
+            next_frame_task: asyncio.Task[bytes] | None = None
+            try:
+                while True:
+                    if (
+                        incoming.empty()
+                        and self.pending is not None
+                        and not self.pending.done()
+                    ):
+                        if next_frame_task is None:
+                            next_frame_task = asyncio.create_task(incoming.get())
+                        raw_frame, next_frame_task = await self._wait_frame_or_pending(
+                            next_frame_task, self.pending
                         )
-                    elif state.active and state.silence >= state.MAX_SILENCE:
-                        self._finish(state, outgoing, "silence_limit")
+                        if raw_frame is None:
+                            if incoming.empty():
+                                confirmation_target = self._evaluate_endpoint(
+                                    state, outgoing, remainder.size, confirmation_target
+                                )
+                            continue
+                    elif next_frame_task is not None:
+                        raw_frame = await next_frame_task
+                        next_frame_task = None
+                    else:
+                        raw_frame = await incoming.get()
+                    frame = np.frombuffer(raw_frame, dtype="<i2")
+                    remainder = np.concatenate((remainder, frame))
+                    while remainder.size >= 512:
+                        pcm, remainder = remainder[:512].copy(), remainder[512:]
+                        probability = await self.vad_execution.run(
+                            partial(self.models.speech_probability, pcm, self.memory)
+                        )
+                        packet = state.feed(pcm, probability)
+                        if packet is not None:
+                            outgoing.put_nowait(packet)
+                        if state.active and state.silence >= state.MAX_SILENCE:
+                            self._finish(state, outgoing, "silence_limit")
+                            confirmation_target = None
+                    if incoming.empty():
+                        confirmation_target = self._evaluate_endpoint(
+                            state, outgoing, remainder.size, confirmation_target
+                        )
+            finally:
+                if next_frame_task is not None:
+                    next_frame_task.cancel()
+                    await asyncio.gather(next_frame_task, return_exceptions=True)
+
+    async def _wait_frame_or_pending(
+        self,
+        next_frame_task: asyncio.Task[bytes],
+        pending_task: asyncio.Task[TurnPrediction],
+    ) -> tuple[bytes | None, asyncio.Task[bytes] | None]:
+        """次の20msフレーム到着と未完了の終端推論の完了を同時に待つ。
+
+        タスクの生成とキャンセル時の回収は呼び出し元（_consume）が所有する。
+        """
+        done, _ = await asyncio.wait(
+            {next_frame_task, pending_task},
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        if next_frame_task in done:
+            return next_frame_task.result(), None
+        return None, next_frame_task
+
+    def _evaluate_endpoint(
+        self,
+        state: TurnState,
+        outgoing: asyncio.Queue[SpeechExtractorResult],
+        remainder_size: int,
+        confirmation_target: int | None,
+    ) -> int | None:
+        """受信済み端数のVAD通過を確認できた時点だけ推論結果の採用を許可する。"""
+        allow_confirmation = True
+        if self.pending is not None and self.pending.done():
+            if confirmation_target is None and remainder_size > 0:
+                confirmation_target = state.position + remainder_size
+            allow_confirmation = (
+                confirmation_target is None or state.position >= confirmation_target
+            )
+        self._endpoint(state, outgoing, allow_confirmation=allow_confirmation)
+        if self.pending is None or not self.pending.done():
+            return None
+        return confirmation_target
 
     def _endpoint(
         self,
@@ -200,7 +274,7 @@ class SpeechExtractorWorker:
         reason: str,
         prediction: TurnPrediction | None = None,
     ) -> None:
-        """状態確定前の無音長と、採用した推論の所要時間・整列待ちを記録する。"""
+        """状態確定前の無音長と、採用した推論の所要時間・端数検証待ちを記録する。"""
         # 無音上限による確定では推論を採用しないため、両時間は None とする。
         inference_ms = alignment_ms = None
         if prediction is not None and reason in {"model_complete", "inference_failed"}:

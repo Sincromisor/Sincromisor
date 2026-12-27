@@ -49,7 +49,18 @@ class EvaluationConfig:
 
     models_path: Path = DEFAULT_MODEL_DIR
     yamnet_path: Path = Path("assets/3rd_party/yamnet.tflite")
-    silence_ms: int = 1000
+    silence_ms: int = 800
+
+
+def _parse_max_silence_ms(raw: str) -> int:
+    """TurnState と同じ安全範囲（1..3000ms）の整数だけを受理する。"""
+    try:
+        value = int(raw)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("max-silence-ms must be an integer") from error
+    if not 1 <= value <= 3000:
+        raise argparse.ArgumentTypeError("max-silence-ms must be between 1 and 3000")
+    return value
 
 
 def compare(
@@ -94,7 +105,11 @@ def main() -> None:
     parser.add_argument(
         "--yamnet", type=Path, default=Path("assets/3rd_party/yamnet.tflite")
     )
-    parser.add_argument("--max-silence-ms", type=int, choices=(600, 1000), default=1000)
+    parser.add_argument(
+        "--max-silence-ms",
+        type=_parse_max_silence_ms,
+        default=800,
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     report = compare(

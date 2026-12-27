@@ -34,6 +34,8 @@ func newFlags(cfg *Config) *flag.FlagSet {
 	flags.StringVar(&cfg.Translate.Mode, "translate-mode", "off", "translate mode: off, auto or on")
 	flags.StringVar(&cfg.Translate.Host, "translator-host", "127.0.0.1", "translator fallback host")
 	flags.UintVar(&cfg.Translate.Port, "translator-port", 8009, "translator fallback port")
+	flags.IntVar(&cfg.ExtractorSilence.ChatMS, "extractor-chat-max-silence-ms", DefaultExtractorChatMaxSilenceMS, "Smart Turn initial silence wait in ms for chat mode (1..3000)")
+	flags.IntVar(&cfg.ExtractorSilence.SincroMS, "extractor-sincro-max-silence-ms", DefaultExtractorSincroMaxSilenceMS, "Smart Turn initial silence wait in ms for sincro mode (1..3000)")
 	flags.StringVar(&cfg.HTTPAddress, "http", "127.0.0.1:8080", "HTTP listen address")
 	flags.StringVar(&cfg.FrontendDir, "frontend-dir", "", "required: built frontend directory")
 	flags.StringVar(&cfg.STUNURL, "stun", "", "optional STUN URL")

@@ -215,8 +215,13 @@ func newWebSocketCoordinator(
 ) (*Coordinator, *integrationWaiter) {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	factory, err := pclient.NewSetFactory(config.RecognizerLayout{}, harness.resolver, logger, func() time.Time {
-		return time.Unix(1_700_000_000, 125_000_000)
+	factory, err := pclient.NewSetFactory(pclient.SetFactoryOptions{
+		Layout:   config.RecognizerLayout{},
+		Resolver: harness.resolver,
+		Logger:   logger,
+		Now: func() time.Time {
+			return time.Unix(1_700_000_000, 125_000_000)
+		},
 	})
 	if err != nil {
 		t.Fatalf("NewSetFactory() error = %v", err)

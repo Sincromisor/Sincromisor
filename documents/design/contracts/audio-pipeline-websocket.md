@@ -40,7 +40,8 @@
 
 SpeechExtractorはSilero VADで発話・休止を検出し、Smart Turnで終端を判断する。
 `max_silence_ms`は従来の無音だけによる確定時間から、モデル判定を始める非発話時間と
-推論失敗時の代替確定の基準へ変わる。Goが渡すchatの1,000ms・sincroの600msは維持する。
+推論失敗時の代替確定の基準へ変わる。Goが渡す既定値はchatが800ms・sincroが600msとし、
+`sincro-rtc` の設定（`SINCRO_EXTRACTOR_CHAT_MAX_SILENCE_MS` / `SINCRO_EXTRACTOR_SINCRO_MAX_SILENCE_MS`、安全範囲 `1..3000`）で調整できる。
 未完了判定では同じ発話を継続し、連続非発話3,000msで確定する。通常の確定は従来より
 遅れる場合がある。非発話時間は入力サンプル数で測り、32msの判定境界へ切り上げる。
 

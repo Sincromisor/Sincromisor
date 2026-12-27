@@ -167,3 +167,16 @@ def test_noise_only_and_repeated_finals_are_reported_as_unexpected():
         emissions=[Emission(0, 8000, True), Emission(8000, 9000, True)]
     )
     assert summarize(repeated, annotations())["unexpected_confirmations"] == 1
+
+
+def test_parse_max_silence_ms_accepts_safe_range():
+    import argparse
+
+    from speech_extractor.endpoint_evaluation import _parse_max_silence_ms
+
+    assert _parse_max_silence_ms("1") == 1
+    assert _parse_max_silence_ms("800") == 800
+    assert _parse_max_silence_ms("3000") == 3000
+    for invalid in ("0", "-1", "3001", "abc"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            _parse_max_silence_ms(invalid)

@@ -145,7 +145,13 @@ func newPipelineFactory(cfg config.Config, logger *slog.Logger) (pipeline.Client
 	if err != nil {
 		return nil, fmt.Errorf("create pipeline resolver: %w", err)
 	}
-	pipelineFactory, err := pclient.NewSetFactory(cfg.RecognizerLayout, resolver, logger, time.Now)
+	pipelineFactory, err := pclient.NewSetFactory(pclient.SetFactoryOptions{
+		Layout:           cfg.RecognizerLayout,
+		ExtractorSilence: cfg.ExtractorSilence,
+		Resolver:         resolver,
+		Logger:           logger,
+		Now:              time.Now,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("create pipeline factory: %w", err)
 	}

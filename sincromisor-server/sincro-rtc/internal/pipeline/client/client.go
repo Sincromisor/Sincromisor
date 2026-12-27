@@ -77,6 +77,8 @@ type Config struct {
 	// ExtractorStartSpeechIDとExtractorSequenceOffsetは調停器から受け取る新接続の採番起点である。
 	ExtractorStartSpeechID  int64
 	ExtractorSequenceOffset int64
+	// ExtractorMaxSilenceMSはSpeechExtractorへ渡す初回判定待ち時間（ms）である。0ならTalkModeの既定値を使う。
+	ExtractorMaxSilenceMS int
 }
 
 // production既定値はDefaultConfigだけが組み立て、各constructorはtest overrideを含め正数か検証する。

@@ -110,7 +110,12 @@ func newContractSet(t *testing.T) *Set {
 func newCoordinator(t *testing.T, endpoints map[discovery.Service]discovery.Endpoint) *pipeline.Coordinator {
 	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	factory, err := pclient.NewSetFactory(config.RecognizerLayout{}, staticResolver(endpoints), logger, time.Now)
+	factory, err := pclient.NewSetFactory(pclient.SetFactoryOptions{
+		Layout:   config.RecognizerLayout{},
+		Resolver: staticResolver(endpoints),
+		Logger:   logger,
+		Now:      time.Now,
+	})
 	if err != nil {
 		t.Fatalf("NewSetFactory() error = %v", err)
 	}

@@ -2,16 +2,17 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 68 件）
+## タスク一覧（自動生成 / 全 72 件）
 
-### open（未完） — 2 件
+### open（未完） — 3 件
 
-| タスク                                                                                                         | タイトル                                                                   | 判定 | 依存                                                                                                      |
-| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
-| [task-261214021435-analyzer-real-dialogue-quality](./task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | —    | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`      |
-| [task-261214021440-analyzer-adoption-reassessment](./task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | —    | `task-261214021435-analyzer-real-dialogue-quality`, `task-261214021436-analyzer-deployment-and-cost-eval` |
+| タスク                                                                                                                   | タイトル                                                                    | 判定 | 依存                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
+| [task-261214021435-analyzer-real-dialogue-quality](./task-261214021435-analyzer-real-dialogue-quality/task.md)           | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                    | —    | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`      |
+| [task-261214021440-analyzer-adoption-reassessment](./task-261214021440-analyzer-adoption-reassessment/task.md)           | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する  | —    | `task-261214021435-analyzer-real-dialogue-quality`, `task-261214021436-analyzer-deployment-and-cost-eval` |
+| [task-261227045741-recognizer-confirmed-tail-reduction](./task-261227045741-recognizer-confirmed-tail-reduction/task.md) | SpeechRecognizerの確定時テール遅延を削減しGPU資源制約下の安定動作を両立する | —    | `task-261227045735-voice-pipeline-critical-path-analysis`                                                 |
 
-### done（完了） — 66 件
+### done（完了） — 69 件
 
 | タスク                                                                                                                                             | タイトル                                                                      | 判定    | 依存                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -81,5 +82,8 @@
 | [task-261220192334-remove-reazonspeech-model-option](./task-261220192334-remove-reazonspeech-model-option/task.md)                                 | GPU音声認識からReazonSpeech選択を撤去しParakeetへ一本化する                   | ✅ PASS | —                                                                                                                                                     |
 | [task-261220192338-remove-asr-comparison-tools](./task-261220192338-remove-asr-comparison-tools/task.md)                                           | 音声認識の比較検証ツールutils/asr-comparisonと関連プローブを撤去する          | ✅ PASS | —                                                                                                                                                     |
 | [task-261220202937-colocate-sincro-recognizer-tests-and-groups](./task-261220202937-colocate-sincro-recognizer-tests-and-groups/task.md)           | sincro-recognizerの単体テストを自パッケージ配下へ移設し依存グループを整備する | ✅ PASS | —                                                                                                                                                     |
+| [task-261227045728-pipeline-python-latency-logs](./task-261227045728-pipeline-python-latency-logs/task.md)                                         | Python音声処理サービスに1ターン遅延内訳の計測ログを追加する                   | ✅ PASS | —                                                                                                                                                     |
+| [task-261227045741-extractor-turn-wait-optimization](./task-261227045741-extractor-turn-wait-optimization/task.md)                                 | SpeechExtractorの発話終端待機時間と160ms整列待ちを最適化する                  | ✅ PASS | `task-261227045735-voice-pipeline-critical-path-analysis`                                                                                             |
+| [task-261227104902-recognizer-cpu-partial-executor-isolation](./task-261227104902-recognizer-cpu-partial-executor-isolation/task.md)               | partial_mode=cpuのCPU暫定認識を確定GPU推論スレッドから分離する                | ✅ PASS | `task-261227045735-voice-pipeline-critical-path-analysis`                                                                                             |
 
 <!-- AUTOGEN:tasks END -->

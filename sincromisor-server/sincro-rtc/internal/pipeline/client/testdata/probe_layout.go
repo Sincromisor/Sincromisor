@@ -68,7 +68,12 @@ func run(options probeOptions) error {
 		return err
 	}
 	observed := &observedResolver{Resolver: resolver, endpoints: make(map[discovery.Service]discovery.Endpoint)}
-	factory, err := client.NewSetFactory(layout, observed, slog.New(slog.NewTextHandler(io.Discard, nil)), time.Now)
+	factory, err := client.NewSetFactory(client.SetFactoryOptions{
+		Layout:   layout,
+		Resolver: observed,
+		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Now:      time.Now,
+	})
 	if err != nil {
 		return err
 	}

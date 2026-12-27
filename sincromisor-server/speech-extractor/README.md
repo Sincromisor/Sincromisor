@@ -47,10 +47,10 @@ uv sync --locked --group speech-extractor --group endpoint-evaluation
 cd sincromisor-server
 uv run --no-sync python -m speech_extractor.endpoint_evaluation \
     /path/to/sample.wav /path/to/annotations.json \
-    --max-silence-ms 1000 --output /path/to/report.json
+    --max-silence-ms 800 --output /path/to/report.json
 ```
 
-`--max-silence-ms`はchatの比較では`1000`、sincroでは`600`とする。旧方式は基点のYAMNet・200ms・最上位Speechスコア0.6超・先行500msを再現し、新方式は本番と共通のSileroと発話状態処理を使う。入力末尾のモデル単位未満の端数は処理済みサンプル数との差で示す。末尾に無音を自動追加しないため、無音不足で確定しない発話も未確定として残る。
+`--max-silence-ms`は`1..3000`の範囲を指定でき、既定の比較基準はchatが`800`、sincroが`600`とする。旧方式は基点のYAMNet・200ms・最上位Speechスコア0.6超・先行500msを再現し、新方式は本番と共通のSileroと発話状態処理を使う。入力末尾のモデル単位未満の端数は処理済みサンプル数との差で示す。末尾に無音を自動追加しないため、無音不足で確定しない発話も未確定として残る。
 
 比較結果は途中確定数、話し途中の間での確定数、未確定発話数、送信PCMから計算した語頭・語尾・全体の欠落サンプル数、応答可能終端から確定までの音声上の時間を示す。未確定の遅延は`null`であり、0msの成功ではない。`compute_ms`は時間を圧縮した逐次実行の処理時間であり、通信・本番の待ち行列・非同期推論中の発話再開を含まない。これらはサービスの並行処理試験で別に確認する。
 
