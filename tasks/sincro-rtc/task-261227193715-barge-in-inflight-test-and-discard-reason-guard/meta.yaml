@@ -1,0 +1,15 @@
+id: task-261227193715-barge-in-inflight-test-and-discard-reason-guard
+title: Barge-inのin-flight結合テスト追加と投機破棄ログ理由の固定語彙正規化
+category: sincro-rtc
+status: done
+depends_on:
+  - task-261227045747-utterance-barge-in-control
+  - task-261227045756-preemptive-llm-generation
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 2
+created_at: 2026-12-27
+closed_at: 2026-12-27
+legacy_ids: []

@@ -89,6 +89,17 @@ func (c *Coordinator) RegisterCancel(speechID int64, attemptID *int64, reason st
 	}, nil
 }
 
+// normalizePreemptiveDiscardReason は直接取消の理由をlogging.mdの固定語彙へ正規化する。
+// 既知の6語彙以外はすべて"failed"へ丸め、将来client_cancel等の直接取消経路が増えてもログ契約を逸脱させない。
+func normalizePreemptiveDiscardReason(reason string) string {
+	switch reason {
+	case "speech_continued", "text_mismatch", "failed", "timeout", "barge_in", "reset":
+		return reason
+	default:
+		return "failed"
+	}
+}
+
 // DispatchCancel はRegisterCancelで確定した取消制御をロック外で下流サービスへ送信する。
 func (c *Coordinator) DispatchCancel(op *CancelOperation) error {
 	if op == nil {
@@ -99,7 +110,7 @@ func (c *Coordinator) DispatchCancel(op *CancelOperation) error {
 		c.logger.Info("preemptive_llm_discarded",
 			"session_id", op.control.SessionID, "generation", op.work.number,
 			"speech_id", op.discardedSpecSpeech, "attempt_id", op.discardedSpecID,
-			"reason", op.control.Reason, "count", count)
+			"reason", normalizePreemptiveDiscardReason(op.control.Reason), "count", count)
 	}
 	c.logger.Info("utterance_cancel_requested", "session_id", op.control.SessionID, "generation", op.work.number, "speech_id", op.control.SpeechID, "attempt_id", op.control.AttemptID, "reason", op.control.Reason)
 	if !op.active {

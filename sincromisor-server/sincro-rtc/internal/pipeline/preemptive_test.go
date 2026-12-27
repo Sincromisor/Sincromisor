@@ -447,3 +447,79 @@ func TestPreemptiveCompletedUnadoptedTimeoutAndDirectCancelLogDiscard(t *testing
 		t.Fatalf("expected timeout and barge_in preemptive_llm_discarded logs, got:\n%s", logs)
 	}
 }
+
+func TestPreemptiveDirectCancelNormalizesDiscardReason(t *testing.T) {
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	factory := &fakeFactory{t: t}
+	c, err := NewCoordinator(factory, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limiter := NewPreemptiveLimiter(1, nil)
+	if err := c.ConfigurePreemptive(PreemptiveConfig{
+		Enabled:       true,
+		PauseDuration: 20 * time.Millisecond,
+		SafetyTimeout: 2 * time.Second,
+		Limiter:       limiter,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(context.Background(), "preempt-reason-norm", "chat"); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+
+	set := factory.setAt(t, 0)
+	requests := make(chan protocol.ProcessorRequest, 2)
+	cancels := make(chan protocol.PipelineCancelControl, 2)
+	set.processor.onRequest = func(req protocol.ProcessorRequest) { requests <- req }
+	set.processor.onCancel = func(ctrl protocol.PipelineCancelControl) { cancels <- ctrl }
+
+	// 未採用投機を logging.md の固定語彙外理由（client_cancel）で直接取消すると failed へ正規化される。
+	set.extractor.results <- extractionForTest("preempt-reason-norm", 1, 1, false, pcmBytesForMS(200))
+	_ = receive(t, c.TextResults())
+	_ = receive(t, requests)
+
+	if err := c.CancelUtterance(1, nil, "client_cancel"); err != nil {
+		t.Fatalf("CancelUtterance() error = %v", err)
+	}
+	ctrl := receive(t, cancels)
+	if ctrl.Reason != "client_cancel" {
+		t.Fatalf("cancel control reason = %q; want client_cancel", ctrl.Reason)
+	}
+	waitFor(t, func() bool {
+		s, _ := limiter.Snapshot()
+		return s == 0
+	})
+
+	logs := logBuf.String()
+	if !strings.Contains(logs, `"msg":"preemptive_llm_discarded"`) || !strings.Contains(logs, `"reason":"failed"`) {
+		t.Fatalf("expected normalized reason=failed in preemptive_llm_discarded log, got:\n%s", logs)
+	}
+	for _, line := range strings.Split(logs, "\n") {
+		if strings.Contains(line, `"msg":"preemptive_llm_discarded"`) && strings.Contains(line, `"reason":"client_cancel"`) {
+			t.Fatalf("unnormalized discard reason leaked into log: %s", line)
+		}
+	}
+
+	// logging.md の既知6語彙は保持し、語彙外はすべて failed へ正規化されることをテーブル検証する。
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{in: "speech_continued", want: "speech_continued"},
+		{in: "text_mismatch", want: "text_mismatch"},
+		{in: "failed", want: "failed"},
+		{in: "timeout", want: "timeout"},
+		{in: "barge_in", want: "barge_in"},
+		{in: "reset", want: "reset"},
+		{in: "client_cancel", want: "failed"},
+		{in: "superseded", want: "failed"},
+		{in: "", want: "failed"},
+	} {
+		if got := normalizePreemptiveDiscardReason(tc.in); got != tc.want {
+			t.Fatalf("normalizePreemptiveDiscardReason(%q) = %q; want %q", tc.in, got, tc.want)
+		}
+	}
+}

@@ -1,0 +1,15 @@
+id: task-261227193715-barge-in-preemptive-real-env-validation
+title: 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する
+category: performance
+status: open
+depends_on:
+  - task-261227045747-utterance-barge-in-control
+  - task-261227045756-preemptive-llm-generation
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-27
+closed_at: null
+legacy_ids: []
