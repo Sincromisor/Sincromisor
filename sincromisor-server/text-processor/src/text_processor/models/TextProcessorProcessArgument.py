@@ -10,6 +10,8 @@ from ..chat_backend import (
     DEFAULT_CHAT_BACKEND,
     DEFAULT_FAMILY_AGENT_ID,
     DEFAULT_MASTRA_AGENT_ID,
+    DEFAULT_WORKER_MODEL,
+    DEFAULT_WORKER_STREAM_TOOL_PROGRESS,
     SUPPORTED_CHAT_BACKENDS,
     ChatBackendKind,
 )
@@ -27,6 +29,10 @@ class TextProcessorProcessArgument(SincromisorArgumentParser):
     mastra_token: str | None
     mastra_agent_id: str = DEFAULT_MASTRA_AGENT_ID
     family_agent_id: str = DEFAULT_FAMILY_AGENT_ID
+    worker_url: str = ""
+    worker_model: str = DEFAULT_WORKER_MODEL
+    worker_api_key: str = ""
+    worker_stream_tool_progress: bool = DEFAULT_WORKER_STREAM_TOOL_PROGRESS
 
     @field_validator("chat_backend", mode="before")
     @classmethod
@@ -41,6 +47,22 @@ class TextProcessorProcessArgument(SincromisorArgumentParser):
                 f"Unsupported chat backend: {value!r}. Expected one of: {allowed}.",
             )
         return normalized
+
+    @field_validator("worker_stream_tool_progress", mode="before")
+    @classmethod
+    def _validate_worker_stream_tool_progress(cls, value: object) -> bool:
+        """環境変数・CLIからの真偽値指定を厳密に解釈し、誤表記の黙認を防ぐ。"""
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"true", "1", "yes", "on"}:
+                return True
+            if normalized in {"false", "0", "no", "off"}:
+                return False
+        raise ValueError(
+            "worker_stream_tool_progress must be a boolean string (true/false).",
+        )
 
     @classmethod
     def set_args(cls, parser: ArgumentParser) -> None:
@@ -121,4 +143,36 @@ class TextProcessorProcessArgument(SincromisorArgumentParser):
             env_name="SINCRO_PROCESSOR_FAMILY_AGENT_ID",
             default=DEFAULT_FAMILY_AGENT_ID,
             help=f"family用MastraエージェントID（既定: {DEFAULT_FAMILY_AGENT_ID}）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--worker-url",
+            env_name="SINCRO_PROCESSOR_WORKER_URL",
+            default="",
+            help="worker用OpenAI互換APIのベースURL（worker選択時は必須）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--worker-model",
+            env_name="SINCRO_PROCESSOR_WORKER_MODEL",
+            default=DEFAULT_WORKER_MODEL,
+            help=f"worker用OpenAI互換モデル識別子（既定: {DEFAULT_WORKER_MODEL}）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--worker-api-key",
+            env_name="SINCRO_PROCESSOR_WORKER_API_KEY",
+            default="",
+            help="worker用Bearer認証キー（任意、既定: なし）",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--worker-stream-tool-progress",
+            env_name="SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS",
+            default=DEFAULT_WORKER_STREAM_TOOL_PROGRESS,
+            help="workerのツール実行進捗を本文ストリームへ含めるか（既定: false）",
         )

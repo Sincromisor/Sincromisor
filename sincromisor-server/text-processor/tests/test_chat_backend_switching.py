@@ -38,6 +38,7 @@ from text_processor.chat_worker import ChatTextProcessorWorker
 from text_processor.mastra_client import MastraClient
 from text_processor.models import TextProcessorProcessArgument
 from text_processor.TextProcessor import PokeTextProcessorWorker
+from text_processor.worker_client import WorkerClient
 
 
 def _sse_event(kind: str, payload: dict[str, object] | None = None) -> bytes:
@@ -55,6 +56,10 @@ def _make_args(
     mastra_token: str | None = "secret-token-value",
     mastra_agent_id: str = DEFAULT_MASTRA_AGENT_ID,
     family_agent_id: str = DEFAULT_FAMILY_AGENT_ID,
+    worker_url: str = "",
+    worker_model: str = "hermes-agent",
+    worker_api_key: str = "",
+    worker_stream_tool_progress: bool = False,
 ) -> TextProcessorProcessArgument:
     return TextProcessorProcessArgument(
         consul_agent_host="consul-agent",
@@ -69,6 +74,10 @@ def _make_args(
         mastra_token=mastra_token,
         mastra_agent_id=mastra_agent_id,
         family_agent_id=family_agent_id,
+        worker_url=worker_url,
+        worker_model=worker_model,
+        worker_api_key=worker_api_key,
+        worker_stream_tool_progress=worker_stream_tool_progress,
     )
 
 
@@ -149,11 +158,15 @@ async def _recording_mastra_server(
 
 
 def test_argparse_defaults_and_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
-    """既定値はspecialistで、環境変数からfamilyやエージェントIDを切り替えられる。"""
+    """既定値はspecialistで、環境変数からfamilyやworker設定を切り替えられる。"""
     for key in (
         "SINCRO_CHAT_BACKEND",
         "SINCRO_PROCESSOR_FAMILY_AGENT_ID",
         "SINCRO_PROCESSOR_MASTRA_AGENT_ID",
+        "SINCRO_PROCESSOR_WORKER_URL",
+        "SINCRO_PROCESSOR_WORKER_MODEL",
+        "SINCRO_PROCESSOR_WORKER_API_KEY",
+        "SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS",
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("SINCRO_PROCESSOR_PUBLIC_BIND_HOST", "text-processor")
@@ -163,12 +176,41 @@ def test_argparse_defaults_and_env_overrides(monkeypatch: pytest.MonkeyPatch) ->
     assert default_args.chat_backend == "specialist"
     assert default_args.mastra_agent_id == "sincromisor-character"
     assert default_args.family_agent_id == "sincromisor-family"
+    assert default_args.worker_url == ""
+    assert default_args.worker_model == "hermes-agent"
+    assert default_args.worker_api_key == ""
+    assert default_args.worker_stream_tool_progress is False
 
     monkeypatch.setenv("SINCRO_CHAT_BACKEND", "family")
     monkeypatch.setenv("SINCRO_PROCESSOR_FAMILY_AGENT_ID", "custom-family-agent")
     family_args = TextProcessorProcessArgument.argparse()
     assert family_args.chat_backend == "family"
     assert family_args.family_agent_id == "custom-family-agent"
+
+    monkeypatch.setenv("SINCRO_CHAT_BACKEND", "worker")
+    monkeypatch.setenv("SINCRO_PROCESSOR_WORKER_URL", "http://hermes-agent:8642/")
+    monkeypatch.setenv("SINCRO_PROCESSOR_WORKER_MODEL", "hermes-custom")
+    monkeypatch.setenv("SINCRO_PROCESSOR_WORKER_API_KEY", "worker-secret")
+    monkeypatch.setenv("SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS", "true")
+    worker_args = TextProcessorProcessArgument.argparse()
+    assert worker_args.chat_backend == "worker"
+    assert worker_args.worker_url == "http://hermes-agent:8642/"
+    assert worker_args.worker_model == "hermes-custom"
+    assert worker_args.worker_api_key == "worker-secret"
+    assert worker_args.worker_stream_tool_progress is True
+
+
+@pytest.mark.parametrize("invalid_flag", ["", "maybe", "2"])
+def test_argparse_rejects_invalid_worker_stream_tool_progress(
+    monkeypatch: pytest.MonkeyPatch, invalid_flag: str
+) -> None:
+    """SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESSの不正な真偽値文字列を拒否する。"""
+    monkeypatch.setenv("SINCRO_PROCESSOR_PUBLIC_BIND_HOST", "text-processor")
+    monkeypatch.setenv("SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS", invalid_flag)
+    monkeypatch.setattr(sys, "argv", ["TextProcessorProcess.py"])
+
+    with pytest.raises(ValidationError, match="worker_stream_tool_progress"):
+        TextProcessorProcessArgument.argparse()
 
 
 @pytest.mark.parametrize("invalid_backend", ["", "   ", "unknown", "SPECIALIST"])
@@ -339,17 +381,58 @@ def test_family_speaker_normalization_and_header_omission(
         ({"chat_backend": "family", "mastra_token": None}, "Mastra token"),
         ({"chat_backend": "family", "mastra_url": "  "}, "Mastra URL"),
         ({"chat_backend": "family", "family_agent_id": " "}, "Family agent ID"),
-        ({"chat_backend": "worker"}, "not implemented"),
+        ({"chat_backend": "worker", "worker_url": ""}, "Worker URL is required"),
+        ({"chat_backend": "worker", "worker_url": "   "}, "Worker URL is required"),
+        (
+            {"chat_backend": "worker", "worker_url": "ftp://secret-host:8642"},
+            "valid http or https base URL",
+        ),
+        (
+            {
+                "chat_backend": "worker",
+                "worker_url": "http://hermes-agent:8642?token=secret",
+            },
+            "valid http or https base URL",
+        ),
+        (
+            {
+                "chat_backend": "worker",
+                "worker_url": "http://hermes-agent:8642",
+                "worker_model": "   ",
+            },
+            "Worker model",
+        ),
     ],
 )
-def test_factory_rejects_missing_config_and_unimplemented_worker(
+def test_factory_rejects_missing_or_invalid_config(
     kwargs: dict[str, object], expected_message: str
 ) -> None:
-    """選択バックエンドの必須設定不足や未実装workerを明示エラーで拒否する。"""
+    """選択バックエンドの必須設定不足や不正URLを秘密情報を含めず明示エラーで拒否する。"""
     args = _make_args().model_copy(update=kwargs)
     with pytest.raises(ChatBackendConfigurationError, match=expected_message) as exc:
         create_chat_backend_client(args)
     assert "secret-token-value" not in str(exc.value)
+    assert "secret-host" not in str(exc.value)
+    assert "token=secret" not in str(exc.value)
+
+
+def test_worker_factory_builds_non_speculative_worker_client() -> None:
+    """worker選択時はMastraトークンなしでもWorkerClientを生成し、投機生成を無効化する。"""
+    worker = create_chat_worker(
+        _make_args(
+            chat_backend="worker",
+            mastra_token=None,
+            worker_url="http://hermes-agent:8642/",
+            worker_model="hermes-agent",
+            worker_api_key="worker-api-secret",
+            worker_stream_tool_progress=False,
+        )
+    )
+    assert worker.supports_speculative is False
+    assert isinstance(worker.chat_client, WorkerClient)
+    assert worker.chat_client.backend_kind == "worker"
+    assert worker.chat_client.url == "http://hermes-agent:8642/v1/chat/completions"
+    assert worker.chat_client.stream_tool_progress is False
 
 
 def test_factory_rejects_unknown_backend_directly() -> None:

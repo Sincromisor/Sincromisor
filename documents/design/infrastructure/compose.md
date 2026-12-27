@@ -161,7 +161,28 @@ LLM設定と管理者が指定したトークンは `.env`から渡す。トー�
 `with-token.sh`が読込み後に既存のサービスコマンドを `exec`し、死活確認も同じ読込みを使う。
 未選択のchat設定が空でも `full` / `backend` / `rtc`の構成確認は妨げない。
 死活確認は認証付きAPIを使う。認証・Editor・HTTP契約は[AgentServer](../backend/services/agent-server.md)を参照する。
-`text-processor` は `compose/text-processor.yml` を介して `SINCRO_CHAT_BACKEND`（既定 `specialist`）、`SINCRO_PROCESSOR_MASTRA_AGENT_ID`（既定 `sincromisor-character`）、`SINCRO_PROCESSOR_FAMILY_AGENT_ID`（既定 `sincromisor-family`）を受け取り、デプロイ時の `.env` 設定で `specialist` と `family` を切り替える（`worker` は後続タスクで接続実装予定）。3 種バックエンドと家族長期記憶の全体設計は [家族長期記憶と3種のチャットバックエンド](../backend/services/family-memory-and-chat-backends.md) および [ADR-261228](../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
+`text-processor` は `compose/text-processor.yml` を介して `SINCRO_CHAT_BACKEND`（既定 `specialist`）、`SINCRO_PROCESSOR_MASTRA_AGENT_ID`（既定 `sincromisor-character`）、`SINCRO_PROCESSOR_FAMILY_AGENT_ID`（既定 `sincromisor-family`）、および `worker` 向けの `SINCRO_PROCESSOR_WORKER_*` を受け取り、デプロイ時の `.env` 設定で `specialist` / `family` / `worker` を切り替える。3 種バックエンドと家族長期記憶の全体設計は [家族長期記憶と3種のチャットバックエンド](../backend/services/family-memory-and-chat-backends.md) および [ADR-261228](../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
+
+## 任意の作業エージェント接続（worker / hermes-agent）
+
+`hermes-agent` などの自律作業エージェントは、コンテキスト長要件（64,000 トークン以上）や自律実行権限の分離が必要なため、既定の `full,chat` プロファイルには同梱しない。外部ホストまたは別管理のコンテナで稼働する OpenAI 互換 API サーバー（`/v1/chat/completions`）へ `text-processor` から接続する構成とする。
+
+1. 外部または別管理の `hermes-agent` サーバーを、`text-processor` コンテナから到達できるアドレス（例: 同一 `sincromisor-net` 上のサービス名 `http://hermes-agent:8642`、または LAN 内の別ホスト URL）で待ち受けさせる。
+2. ルートの `.env` に次を設定する（設定サンプルの正本は [examples/compose.env](../../../examples/compose.env)、受け渡しは [compose/text-processor.yml](../../../compose/text-processor.yml)）。既定の `specialist` / `family` 運用では `SINCRO_PROCESSOR_WORKER_URL` / `SINCRO_PROCESSOR_WORKER_API_KEY` を空欄のまま起動できる。
+    - `SINCRO_CHAT_BACKEND=worker`
+    - `SINCRO_PROCESSOR_WORKER_URL=<OpenAI 互換 API のベース URL>`（必須、末尾スラッシュ有無はいずれも可）
+    - `SINCRO_PROCESSOR_WORKER_MODEL=hermes-agent`（接続先サーバーのモデル名に合わせて変更）
+    - `SINCRO_PROCESSOR_WORKER_API_KEY=<認証キー>`（認証不要のローカル構成では空欄可）
+    - `SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS=false`（音声読み上げへツール進捗が混入しないよう既定 `false` を維持）
+3. `agent-server` と `llama-server` を同時に使わない場合は `.env` の `COMPOSE_PROFILES` から `chat` を外して `COMPOSE_PROFILES=full`（分散構成のバックエンド側では `backend`）だけで起動できる。既存の `full,chat` 構成のまま `text-processor` だけ切り替えることも可能。
+4. リポジトリルートで構文確認のうえ、`text-processor` を再作成して設定を反映する（`restart` では `.env` の変更が反映されない）。
+
+```sh
+docker compose config --quiet
+docker compose up -d --no-deps --force-recreate --wait text-processor
+```
+
+`worker` バックエンドの通信契約、正常/異常終端、投機的生成の無効化（`supports_speculative=False`）および診断ログの仕様は [TextProcessor](../backend/services/text-processor.md#workerバックエンドopenai互換--hermes-agentの完了と失敗) を参照する。
 
 ## コンテナの依存導入
 

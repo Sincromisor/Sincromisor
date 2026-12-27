@@ -12,6 +12,11 @@ from .chat_backend import (
 from .chat_worker import ChatTextProcessorWorker
 from .mastra_client import MastraClient
 from .models.TextProcessorProcessArgument import TextProcessorProcessArgument
+from .worker_client import (
+    WorkerClient,
+    WorkerClientConfig,
+    validate_worker_base_url,
+)
 
 
 def _require_non_empty(value: str | None, error_message: str) -> str:
@@ -27,8 +32,8 @@ def create_chat_backend_client(
     """起動引数で指定されたバックエンド種別に応じたChatBackendClientを生成する。
 
     Raises:
-        ChatBackendConfigurationError: 未知のバックエンド種別、未実装バックエンド、
-            または選択バックエンドに必要な接続設定が欠落している場合。
+        ChatBackendConfigurationError: 未知のバックエンド種別、または選択バックエンドに
+            必要な接続設定が欠落・不正な場合。
     """
     backend = getattr(args, "chat_backend", DEFAULT_CHAT_BACKEND)
     if backend == "specialist":
@@ -70,9 +75,19 @@ def create_chat_backend_client(
             backend_kind="family",
         )
     if backend == "worker":
-        # workerバックエンド（OpenAI互換クライアント）は未接続の拡張点のため明示エラーで拒否する。
-        raise ChatBackendConfigurationError(
-            "Chat backend 'worker' is not implemented yet.",
+        worker_url = validate_worker_base_url(args.worker_url)
+        worker_model = _require_non_empty(
+            args.worker_model,
+            "Worker model is required for worker chat backend.",
+        )
+        worker_api_key = args.worker_api_key.strip() or None
+        return WorkerClient(
+            WorkerClientConfig(
+                base_url=worker_url,
+                model=worker_model,
+                api_key=worker_api_key,
+                stream_tool_progress=args.worker_stream_tool_progress,
+            ),
         )
     raise ChatBackendConfigurationError(
         f"Unsupported chat backend: {backend!r}.",

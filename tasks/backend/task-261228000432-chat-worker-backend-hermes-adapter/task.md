@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `text-processor` に OpenAI 互換 SSE ストリーミングクライアント（`worker` バックエンド）を実装し、`POST /v1/chat/completions`（`stream: true`、および設定可能な `stream_tool_progress: false` 等の音声向けオプション）から本文デルタのみを取り出して既存の句単位配信（`SpeechPhrases`）へ接続できること。
-- [ ] `worker` バックエンドでは自律ツール実行の副作用を防ぐため `supports_speculative = False` とし、投機要求（`confirmed=False`）を安全に無視すること。
-- [ ] HTTP 接続・無受信タイムアウト、正常終端（`finish_reason == "stop"` と `[DONE]`）、異常終端（`length`・エラー・途中 EOF）、および Barge-in / 接続切断時の HTTP ストリーム取消を既存の診断ログ（`ttft_ms` 含む、本文・秘密情報なし）へ統合していること。
-- [ ] `worker` 接続先の URL・API キー（任意）・モデル名・音声向けオプションを `TextProcessorProcessArgument`、[compose/text-processor.yml](../../../compose/text-processor.yml)、[examples/compose.env](../../../examples/compose.env) へ追加し、既定の `full,chat`（`specialist`）起動へ一切影響を与えないこと。
-- [ ] 任意プロファイルまたは外部 `hermes-agent` サーバーへ接続する導入・設定手順を [text-processor.md](../../../documents/design/backend/services/text-processor.md) と [compose.md](../../../documents/design/infrastructure/compose.md) へ同期していること。
+- [x] `text-processor` に OpenAI 互換 SSE ストリーミングクライアント（`worker` バックエンド）を実装し、`POST /v1/chat/completions`（`stream: true`、および設定可能な `stream_tool_progress: false` 等の音声向けオプション）から本文デルタのみを取り出して既存の句単位配信（`SpeechPhrases`）へ接続できること。
+- [x] `worker` バックエンドでは自律ツール実行の副作用を防ぐため `supports_speculative = False` とし、投機要求（`confirmed=False`）を安全に無視すること。
+- [x] HTTP 接続・無受信タイムアウト、正常終端（`finish_reason == "stop"` と `[DONE]`）、異常終端（`length`・エラー・途中 EOF）、および Barge-in / 接続切断時の HTTP ストリーム取消を既存の診断ログ（`ttft_ms` 含む、本文・秘密情報なし）へ統合していること。
+- [x] `worker` 接続先の URL・API キー（任意）・モデル名・音声向けオプションを `TextProcessorProcessArgument`、[compose/text-processor.yml](../../../compose/text-processor.yml)、[examples/compose.env](../../../examples/compose.env) へ追加し、既定の `full,chat`（`specialist`）起動へ一切影響を与えないこと。
+- [x] 任意プロファイルまたは外部 `hermes-agent` サーバーへ接続する導入・設定手順を [text-processor.md](../../../documents/design/backend/services/text-processor.md) と [compose.md](../../../documents/design/infrastructure/compose.md) へ同期していること。
 
 ## 設計判断
 
@@ -67,3 +67,17 @@ uv run --no-config --group text-processor pytest sincromisor-server/text-process
 
 - 依存タスク: [text-processorチャットバックエンド切替](../task-261228000424-text-processor-chat-backend-switching/task.md)
 - 関連タスク: [3種のチャットバックエンド切替と家族キャラクター長期記憶の設計・ADR](../../documentation/task-261228000414-chat-agent-backends-and-family-memory-design/task.md)
+
+## 確認結果
+
+- `uv run --group dev ruff check sincromisor-server/text-processor/src/text_processor/chat_backend.py sincromisor-server/text-processor/src/text_processor/chat_backend_factory.py sincromisor-server/text-processor/src/text_processor/worker_client.py sincromisor-server/text-processor/src/text_processor/models/TextProcessorProcessArgument.py sincromisor-server/text-processor/tests`: PASS（変更・新規ファイルおよびテスト一式で警告なし）
+- `uv run --group dev ruff format --check sincromisor-server/text-processor`: PASS（25 files already formatted）
+- `uv run --group dev --group text-processor ty check sincromisor-server/text-processor`: PASS
+- `uv run --group dev --group text-processor pytest sincromisor-server/text-processor/tests`: PASS（130 passed）
+- `npm run infra:test:compose`: PASS（16 passed）
+- `docker compose --env-file examples/compose.env config --quiet`: PASS（既定 `full,chat` および `COMPOSE_PROFILES=full` とも構文・変数解決 OK）
+- `npm run tasks:check:structure`: PASS（`backend-structure: strict=4, warnings=0, failures=0`）
+- `node_modules/.bin/prettier --check documents/design/backend/services/text-processor.md documents/design/infrastructure/compose.md tasks/backend/task-261228000432-chat-worker-backend-hermes-adapter/task.md`: PASS
+- `npm run tasks:fixlinks -- --check`: PASS
+- コメント点検: PASS（`source-comments.md` に照らし、新規・変更ファイル全体で責務境界、リソース所有権、タイムアウト・リダイレクト抑止・秘匿条件の意図を確認済み）
+- 未実行事項: 実 `hermes-agent` サーバーに対する結合疎通確認はローカル単体検証スコープ外（モック OpenAI 互換 SSE サーバーで契約・異常系・取消を検証済み）。

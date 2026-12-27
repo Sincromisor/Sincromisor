@@ -29,13 +29,13 @@ Go調停器は通常、確定認識だけを文章処理へ送り、履歴を複
 
 `chat` 接続は `text_processor.chat_backend_factory.create_chat_worker` を介してバックエンドクライアントと共通ワーカー `text_processor.chat_worker.ChatTextProcessorWorker` を組み立てる（`text_processor.mastra_worker.MastraTextProcessorWorker` は Mastra 向けの互換ラッパー）。デプロイ時の環境変数 `SINCRO_CHAT_BACKEND`（`--chat-backend`、既定 `specialist`）で以下を切り替える。設定サンプルの正本は [examples/compose.env](../../../../examples/compose.env)、受け渡しは [compose/text-processor.yml](../../../../compose/text-processor.yml)、解析は [TextProcessorProcessArgument.py](../../../../sincromisor-server/text-processor/src/text_processor/models/TextProcessorProcessArgument.py) である。
 
-| バックエンド | 接続先・エージェント設定                                                                             | 話者情報伝播                                    | 投機的生成 | 備考                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------- | --------------------------------------- |
-| `specialist` | `SINCRO_PROCESSOR_MASTRA_URL` / `SINCRO_PROCESSOR_MASTRA_TOKEN` / `SINCRO_PROCESSOR_MASTRA_AGENT_ID` | なし（既存HTTP契約を維持）                      | 対応       | 既定（`sincromisor-character`）         |
-| `family`     | `SINCRO_PROCESSOR_MASTRA_URL` / `SINCRO_PROCESSOR_MASTRA_TOKEN` / `SINCRO_PROCESSOR_FAMILY_AGENT_ID` | `X-Sincro-Speaker-Id` / `X-Sincro-Speaker-Name` | 対応       | 既定 `sincromisor-family`               |
-| `worker`     | 外部 OpenAI 互換 API（後続タスクでクライアント接続を実装）                                           | 対象外                                          | 非対応予定 | 現行は `/chat` 接続時に明示エラーで拒否 |
+| バックエンド | 接続先・エージェント設定                                                                                                                             | 話者情報伝播                                    | 投機的生成 | 備考                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------- | -------------------------------- |
+| `specialist` | `SINCRO_PROCESSOR_MASTRA_URL` / `SINCRO_PROCESSOR_MASTRA_TOKEN` / `SINCRO_PROCESSOR_MASTRA_AGENT_ID`                                                 | なし（既存HTTP契約を維持）                      | 対応       | 既定（`sincromisor-character`）  |
+| `family`     | `SINCRO_PROCESSOR_MASTRA_URL` / `SINCRO_PROCESSOR_MASTRA_TOKEN` / `SINCRO_PROCESSOR_FAMILY_AGENT_ID`                                                 | `X-Sincro-Speaker-Id` / `X-Sincro-Speaker-Name` | 対応       | 既定 `sincromisor-family`        |
+| `worker`     | `SINCRO_PROCESSOR_WORKER_URL` / `SINCRO_PROCESSOR_WORKER_MODEL` / `SINCRO_PROCESSOR_WORKER_API_KEY` / `SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS` | なし（`X-Session-Id` / `user` で会話識別）      | 非対応     | OpenAI 互換（`hermes-agent` 等） |
 
-- 未知の `SINCRO_CHAT_BACKEND` は起動時の引数検証で拒否する。選択バックエンドに必要な接続設定（トークン、URL、エージェント ID 等）の欠落や未実装 `worker` の指定は `/chat` 接続時に明示エラーで拒否するため、チャット設定を使わない `sincro` 単独起動を妨げない。
+- 未知の `SINCRO_CHAT_BACKEND` や不正な `SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS` は起動時の引数検証で拒否する。選択バックエンドに必要な接続設定（トークン、URL、エージェント ID、モデル名等）の欠落・不正は `/chat` 接続時に明示エラーで拒否するため、チャット設定を使わない `sincro` 単独起動を妨げない。
 - `family` 選択時は `TextProcessorRequest.request_message.speaker_id` を `X-Sincro-Speaker-Id` ヘッダー（英数字・`:`・`-`・`_` の 1〜64 文字）へ伝播し、未指定・空値・汎用値（`user` 等）・許可文字種外の値は既定ユーザー `local-default` へ正規化する。`speaker_name` は制御文字を除去したうえでパーセントエンコードして `X-Sincro-Speaker-Name` へ付与し、未指定・空値時はヘッダーを省略する。
 
 ### Mastraチャットの完了と失敗
@@ -48,6 +48,16 @@ Go調停器は通常、確定認識だけを文章処理へ送り、履歴を複
 
 - チャットワーカーがWebSocket接続ごとに1つのClientSessionをイベントループ上で生成し、連続発話でHTTPプールを再利用する。発話の応答だけを都度解放し、受信・生成処理を回収してからSessionを閉じる。threadは要求のsession_idから決定する。
 - 共通のWebSocket接続処理が非同期生成器とHTTP応答を所有する。切断と送信失敗でMastraの取消がllama-serverへ伝わり、生成スロットが停止する。
+
+### workerバックエンド（OpenAI互換 / hermes-agent）の完了と失敗
+
+`worker` バックエンドは `text_processor.worker_client.WorkerClient` を使い、外部または任意配備の OpenAI 互換 API（例: `hermes-agent`）へ `POST <SINCRO_PROCESSOR_WORKER_URL>/v1/chat/completions`（末尾スラッシュ有無を正規化）で接続する。
+
+- リクエスト JSON には `model`（既定 `hermes-agent`）、`messages`（新規ユーザー発話のみ）、`stream: true`、`stream_tool_progress`（既定 `false`、ツール実行進捗の読み上げ混入を抑止）、`user: "sincromisor:<session_id>"` を設定する。HTTP ヘッダーには `Accept: text/event-stream`、`X-Session-Id: <session_id>` を付与し、`SINCRO_PROCESSOR_WORKER_API_KEY` 設定時のみ `Authorization: Bearer <key>` を送る（自動リダイレクトは無効化し、認証ヘッダーの誤転送を防ぐ）。
+- SSE の `choices[0].delta.content` の非空文字列だけを `SpeechPhrases` へ流し、ツール呼び出しや推論フィールド、空 `choices`（usage 通知等）、SSE コメント行は読み上げない。
+- `finish_reason == "stop"` と続く `data: [DONE]` の両方が揃った場合のみ未完の末尾を配信して確定する。`finish_reason == "length"` 等の非 `stop` 終了、SSE エラーチャンク（`error` フィールド）、HTTP 非 2xx、接続失敗、不正 JSON、途中 EOF、無受信タイムアウト（接続・読取りとも既定 30 秒）、Barge-in / 接続切断による取消では確定せず、HTTP ストリームを閉じて後続へ失敗または取消を伝える。
+- 自律ツール実行の副作用を防ぐため `supports_speculative = False` を宣言し、Go 調停器からの暫定投機要求（`confirmed=false`）では HTTP 要求を送信せず無視する。
+- 接続先 URL、API キー、応答本文、外部エラー詳細の自由文は、例外メッセージおよび `agent_stream` 診断ログへ露出させない。
 
 ### 読み上げの分割
 
@@ -84,9 +94,9 @@ Poke・Mastraとも共通ワーカーが新規入力、送信済み応答断片�
 
 ## 内部処理の診断
 
-`agent_stream`はHTTP応答、SSEの正常終端、予期しないEOF、リモートエラー/中断、取消、時間切れを区別し、選択バックエンド種別（`backend`: `specialist` / `family` / `worker`）、会話ID、処理時間を残す。WebSocket送信の失敗は処理段階 `send`と相手 `rtc`を付ける。URL、認証値、外部応答や例外の自由文は記録しない。失敗の伝播と会話内容の記録切替は維持する。
+`agent_stream`はHTTP応答、SSEの正常終端、予期しないEOF、リモートエラー/中断、取消、時間切れを区別し、選択バックエンド種別（`backend`: `specialist` / `family` / `worker`）、会話ID、処理時間を残す（`worker` では `http_status` と正規化済み `finish_reason` も記録する）。WebSocket送信の失敗は処理段階 `send`と相手 `rtc`を付ける。URL、認証値、外部応答や例外の自由文は記録しない。失敗の伝播と会話内容の記録切替は維持する。
 
-`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。チャットバックエンド以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
+`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空テキスト断片（Mastra の `text-delta`、または `worker` の `choices[0].delta.content`）受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。チャットバックエンド以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
 
 ## 発話取消と投機的LLM生成
 

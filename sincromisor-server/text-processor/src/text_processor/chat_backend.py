@@ -1,6 +1,6 @@
 """チャットバックエンドの共通契約・ターン入力・話者ヘッダー正規化を定義する。
 
-TextProcessorのchat経路において、個別バックエンドの通信実装（Mastraや将来のOpenAI互換
+TextProcessorのchat経路において、個別バックエンドの通信実装（MastraやOpenAI互換
 クライアント）と、句分割・TTFT計測・投機制御を担うChatTextProcessorWorkerの境界となる。
 """
 
@@ -23,6 +23,8 @@ SUPPORTED_CHAT_BACKENDS: tuple[ChatBackendKind, ...] = (
 DEFAULT_CHAT_BACKEND: ChatBackendKind = "specialist"
 DEFAULT_MASTRA_AGENT_ID: str = "sincromisor-character"
 DEFAULT_FAMILY_AGENT_ID: str = "sincromisor-family"
+DEFAULT_WORKER_MODEL: str = "hermes-agent"
+DEFAULT_WORKER_STREAM_TOOL_PROGRESS: bool = False
 
 # Passkey認証導入前および汎用話者ID時に用いる不変の既定ローカルユーザーID。
 DEFAULT_SPEAKER_ID: str = "local-default"
