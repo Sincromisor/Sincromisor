@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "task_id": "task-261227045735-voice-pipeline-critical-path-analysis",
+  "aggregation_policy": "各ターンの E2E 標本から線形補間で P50/P95 を算出。サービス単体 P95 の単純合算は行っていない。",
+  "environment_class": {
+    "gpu_class": "16 GiB VRAM 級単一 GPU（CUDA 13 対応）",
+    "cpu_class": "x86_64 マルチコア CPU",
+    "network_path": "ローカルループバック WebRTC（RTT P50 約 1 ms）",
+    "compose_profile": "full,chat（単一ホスト標準構成 compose.yml）",
+    "models": {
+      "vad_turn": "Silero VAD v6.2 + Smart Turn v3.2（CPU ONNX）",
+      "asr_gpu": "Parakeet TDT 0.6B ja-dialogue（bf16 / int8）",
+      "asr_cpu_partial": "Kodama streaming small（ONNX INT8、partial_mode=cpu 時）",
+      "llm": "gemma-4-E2B-it-Q4_0.gguf（llama-server, ctx=4096, gpu_layers=99, sleep_idle=300s）",
+      "tts": "VOICEVOX ENGINE 0.26.2（0.vvm, CPU, segment_length=0.43s, max_segment_length=2.4s）"
+    },
+    "utterance_set": {
+      "total_turns": 12,
+      "short": 4,
+      "medium": 4,
+      "paused": 4,
+      "in_utterance_pauses_ms": [500, 800, 1050, 1150],
+      "source": "合成音声（非公開原本は work/private-artifacts 配下へ分離）"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "A1_std_gpu_chat_steady",
+      "label": "標準 GPU 構成（bf16 + throttled, chat, 定常 12 ターン）",
+      "settings": {
+        "talk_mode": "chat",
+        "max_silence_ms": 1000,
+        "SINCRO_RECOGNIZER_LAYOUT": "current",
+        "SINCRO_RECOGNIZER_PRECISION": "bf16",
+        "SINCRO_RECOGNIZER_PARTIAL_MODE": "throttled",
+        "SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS": 600,
+        "SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS": 300
+      },
+      "vram_mib": { "steady": 6215 },
+      "turns_total": 12,
+      "incomplete_turns": 0,
+      "early_confirmation_splits": 0,
+      "early_confirmation_rate": 0.0,
+      "notes": "T0 のみ直前待機後の llama-server スリープ復帰（ttft_ms=3103.4 ms）を含む。generated 6 件は全件定常。",
+      "e2e_overall_ms": {
+        "speech_end_to_first_rtp": { "count": 12, "min": 1653.4, "p50": 2113.7, "p95": 4032.2, "max": 4768.1 },
+        "endpoint_to_first_rtp": { "count": 12, "min": 405.4, "p50": 857.7, "p95": 2026.2, "max": 3392.1 }
+      },
+      "e2e_generated_ms": {
+        "speech_end_to_first_rtp": { "count": 6, "min": 2074.2, "p50": 2135.9, "p95": 2208.3, "max": 2220.7 },
+        "endpoint_to_first_rtp": { "count": 6, "min": 856.4, "p50": 879.5, "p95": 908.3, "max": 908.7 }
+      },
+      "e2e_cached_ms": {
+        "speech_end_to_first_rtp": { "count": 6, "min": 1653.4, "p50": 1761.1, "p95": 4433.6, "max": 4768.1 },
+        "endpoint_to_first_rtp": { "count": 6, "min": 405.4, "p50": 421.7, "p95": 2671.3, "max": 3392.1 }
+      },
+      "stages_p50_p95_ms": {
+        "silence_ms": { "p50": 1264.0, "p95": 2110.4, "max": 3008.0 },
+        "turn_inference_ms": { "p50": 165.5, "p95": 213.1, "max": 219.5 },
+        "alignment_wait_ms": { "p50": 80.3, "p95": 132.5, "max": 135.7 },
+        "pending_ms": { "p50": 0.0, "p95": 0.0, "max": 0.0 },
+        "queue_wait_ms": { "p50": 0.2, "p95": 0.5, "max": 0.5 },
+        "execution_ms": { "p50": 257.3, "p95": 285.7, "max": 286.8 },
+        "ttft_ms": { "p50": 132.0, "p95": 1498.8, "max": 3103.4 },
+        "phrase_aggregation_ms": { "p50": 50.1, "p95": 100.9, "max": 122.1 },
+        "first_phrase_send_ms": { "p50": 182.4, "p95": 1533.3, "max": 3120.1 },
+        "audio_query_ms": { "p50": 9.5, "p95": 36.5, "max": 44.9 },
+        "ttfa_ms_generated": { "p50": 393.3, "p95": 452.6, "max": 455.9 },
+        "ttfa_ms_cached": { "p50": 2.4, "p95": 3.7, "max": 3.8 },
+        "buffer_ready_ms": { "p50": 1.1, "p95": 4.2, "max": 4.2 },
+        "outbound_queue_wait_ms": { "p50": 0.0, "p95": 0.0, "max": 0.0 },
+        "first_rtp_ms": { "p50": 17.8, "p95": 22.7, "max": 23.3 }
+      },
+      "audio_correlation": {
+        "matched_turns": 12,
+        "warnings": 0,
+        "audio_e2e_p50_ms": 2325.0,
+        "playback_overhead_p50_ms": 212.9,
+        "playback_overhead_min_ms": 86.9,
+        "playback_overhead_max_ms": 540.4
+      },
+      "webrtc_jitter_buffer_delay_ms": { "samples": 368, "mean": 62.6, "p50": 59.4, "p95": 75.4 }
+    },
+    {
+      "id": "A2_std_gpu_sincro_steady",
+      "label": "標準 GPU 構成（bf16 + throttled, sincro, 定常 12 入力/13 確定）",
+      "settings": {
+        "talk_mode": "sincro",
+        "max_silence_ms": 600,
+        "SINCRO_RECOGNIZER_LAYOUT": "current",
+        "SINCRO_RECOGNIZER_PRECISION": "bf16",
+        "SINCRO_RECOGNIZER_PARTIAL_MODE": "throttled",
+        "SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS": 300
+      },
+      "turns_total": 13,
+      "incomplete_turns": 0,
+      "early_confirmation_splits": 2,
+      "early_confirmation_rate": 0.167,
+      "e2e_overall_ms": {
+        "speech_end_to_first_rtp": { "count": 13, "min": 996.2, "p50": 1377.1, "p95": 2468.5, "max": 3637.1 },
+        "endpoint_to_first_rtp": { "count": 13, "min": 225.7, "p50": 588.5, "p95": 729.7, "max": 793.5 }
+      },
+      "e2e_generated_ms": {
+        "speech_end_to_first_rtp": { "count": 8, "min": 1314.0, "p50": 1529.4, "p95": 2955.4, "max": 3637.1 },
+        "endpoint_to_first_rtp": { "count": 8, "min": 546.0, "p50": 637.7, "p95": 756.3, "max": 793.5 }
+      },
+      "e2e_cached_ms": {
+        "speech_end_to_first_rtp": { "count": 5, "min": 996.2, "p50": 1160.1, "p95": 1222.7, "max": 1228.9 },
+        "endpoint_to_first_rtp": { "count": 5, "min": 225.7, "p50": 260.2, "p95": 301.6, "max": 301.8 }
+      },
+      "stages_p50_p95_ms": {
+        "silence_ms": { "p50": 896.0, "p95": 1760.0, "max": 3008.0 },
+        "turn_inference_ms": { "p50": 165.6, "p95": 223.8, "max": 224.5 },
+        "alignment_wait_ms": { "p50": 64.8, "p95": 117.9, "max": 132.8 },
+        "execution_ms": { "p50": 233.0, "p95": 316.6, "max": 324.7 },
+        "ttfa_ms_generated": { "p50": 371.9, "p95": 427.7, "max": 449.2 },
+        "ttfa_ms_cached": { "p50": 2.6, "p95": 3.6, "max": 3.8 },
+        "buffer_ready_ms": { "p50": 0.9, "p95": 2.4, "max": 2.7 },
+        "first_rtp_ms": { "p50": 11.8, "p95": 21.8, "max": 28.5 }
+      },
+      "audio_correlation": {
+        "matched_non_early_turns": 10,
+        "early_response_turns": 2,
+        "audio_e2e_p50_ms": 1465.0,
+        "playback_overhead_p50_ms": 172.9
+      },
+      "webrtc_jitter_buffer_delay_ms": { "samples": 176, "mean": 56.2, "p50": 52.0, "p95": 69.2 }
+    },
+    {
+      "id": "B1_constrained_gpu_chat_steady",
+      "label": "GPU 資源制約構成・定常（int8 + partial_mode=cpu, chat, 12 ターン）",
+      "settings": {
+        "talk_mode": "chat",
+        "max_silence_ms": 1000,
+        "SINCRO_RECOGNIZER_LAYOUT": "current",
+        "SINCRO_RECOGNIZER_PRECISION": "int8",
+        "SINCRO_RECOGNIZER_PARTIAL_MODE": "cpu",
+        "SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS": 300
+      },
+      "vram_mib": { "startup": 5607, "steady_before": 5725, "steady_after": 5741 },
+      "turns_total": 12,
+      "incomplete_turns": 0,
+      "early_confirmation_splits": 0,
+      "early_confirmation_rate": 0.0,
+      "e2e_overall_ms": {
+        "speech_end_to_first_rtp": { "count": 12, "min": 1772.5, "p50": 2361.3, "p95": 3697.5, "max": 3879.7 },
+        "endpoint_to_first_rtp": { "count": 12, "min": 485.7, "p50": 958.3, "p95": 1168.4, "max": 1230.7 }
+      },
+      "e2e_generated_ms": {
+        "speech_end_to_first_rtp": { "count": 8, "min": 2223.3, "p50": 2361.3, "p95": 3389.3, "max": 3879.7 },
+        "endpoint_to_first_rtp": { "count": 8, "min": 871.7, "p50": 1017.3, "p95": 1191.0, "max": 1230.7 }
+      },
+      "e2e_cached_ms": {
+        "speech_end_to_first_rtp": { "count": 4, "min": 1772.5, "p50": 2710.6, "p95": 3540.3, "max": 3548.5 },
+        "endpoint_to_first_rtp": { "count": 4, "min": 485.7, "p50": 532.5, "p95": 658.8, "max": 679.6 }
+      },
+      "stages_p50_p95_ms": {
+        "silence_ms": { "p50": 1296.0, "p95": 3008.0, "max": 3008.0 },
+        "turn_inference_ms": { "p50": 169.6, "p95": 218.8, "max": 224.9 },
+        "alignment_wait_ms": { "p50": 72.8, "p95": 141.1, "max": 144.0 },
+        "pending_ms": { "p50": 0.0, "p95": 0.0, "max": 0.0 },
+        "queue_wait_ms": { "p50": 0.3, "p95": 0.6, "max": 0.6 },
+        "execution_ms": { "p50": 369.9, "p95": 469.4, "max": 495.6 },
+        "ttft_ms": { "p50": 118.9, "p95": 209.0, "max": 265.1 },
+        "phrase_aggregation_ms": { "p50": 47.7, "p95": 79.7, "max": 81.0 },
+        "audio_query_ms": { "p50": 10.3, "p95": 17.6, "max": 18.8 },
+        "ttfa_ms_generated": { "p50": 411.3, "p95": 557.8, "max": 595.2 },
+        "ttfa_ms_cached": { "p50": 2.5, "p95": 3.2, "max": 3.2 },
+        "buffer_ready_ms": { "p50": 0.9, "p95": 2.8, "max": 3.5 },
+        "first_rtp_ms": { "p50": 10.3, "p95": 20.6, "max": 22.4 }
+      },
+      "audio_correlation": {
+        "matched_turns": 12,
+        "warnings": 0,
+        "audio_e2e_p50_ms": 2760.0,
+        "playback_overhead_p50_ms": 428.5,
+        "playback_overhead_min_ms": 122.4,
+        "playback_overhead_max_ms": 721.6
+      },
+      "webrtc_jitter_buffer_delay_ms": { "samples": 416, "mean": 65.2, "p50": 60.4, "p95": 84.2 }
+    },
+    {
+      "id": "B2_constrained_gpu_chat_concurrent_2sess",
+      "label": "GPU 資源制約構成・同時 2 セッション競合（int8 + partial_mode=cpu, chat, 計 8 ターン）",
+      "settings": {
+        "talk_mode": "chat",
+        "concurrent_sessions": 2,
+        "SINCRO_RECOGNIZER_PRECISION": "int8",
+        "SINCRO_RECOGNIZER_PARTIAL_MODE": "cpu",
+        "SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS": 300
+      },
+      "turns_total": 8,
+      "incomplete_turns": 0,
+      "early_confirmation_splits": 0,
+      "early_confirmation_rate": 0.0,
+      "e2e_overall_ms": {
+        "speech_end_to_first_rtp": { "count": 8, "min": 2375.4, "p50": 4740.9, "p95": 5294.7, "max": 5384.5 },
+        "endpoint_to_first_rtp": { "count": 8, "min": 608.1, "p50": 2296.5, "p95": 3909.1, "max": 3976.5 }
+      },
+      "e2e_generated_ms": {
+        "speech_end_to_first_rtp": { "count": 6, "min": 4123.7, "p50": 4801.9, "p95": 5320.3, "max": 5384.5 },
+        "endpoint_to_first_rtp": { "count": 6, "min": 1691.3, "p50": 3125.0, "p95": 3928.3, "max": 3976.5 }
+      },
+      "stages_p50_p95_ms": {
+        "silence_ms": { "p50": 1488.0, "p95": 3008.0, "max": 3008.0 },
+        "turn_inference_ms": { "p50": 268.9, "p95": 347.5, "max": 352.6 },
+        "alignment_wait_ms": { "p50": 73.7, "p95": 257.7, "max": 302.2 },
+        "pending_ms": { "p50": 233.0, "p95": 1073.9, "max": 1215.0 },
+        "queue_wait_ms": { "p50": 0.3, "p95": 814.0, "max": 1073.6 },
+        "execution_ms": { "p50": 476.8, "p95": 540.4, "max": 551.8 },
+        "ttft_ms": { "p50": 175.1, "p95": 229.0, "max": 231.8 },
+        "audio_query_ms": { "p50": 268.7, "p95": 447.0, "max": 452.6 },
+        "ttfa_ms_generated": { "p50": 983.3, "p95": 2447.1, "max": 2493.4 },
+        "buffer_ready_ms": { "p50": 1.5, "p95": 19.2, "max": 27.9 },
+        "first_rtp_ms": { "p50": 15.9, "p95": 33.5, "max": 40.5 }
+      }
+    },
+    {
+      "id": "B3_constrained_gpu_idle_restore_cpu",
+      "label": "GPU 資源制約構成・アイドル退避復帰（int8 + partial_mode=cpu, idle=10s, 3 ターン）",
+      "settings": {
+        "talk_mode": "chat",
+        "SINCRO_RECOGNIZER_PRECISION": "int8",
+        "SINCRO_RECOGNIZER_PARTIAL_MODE": "cpu",
+        "SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS": 10
+      },
+      "vram_mib": { "offloaded": 4959 },
+      "turns_total": 3,
+      "incomplete_turns": 0,
+      "early_confirmation_splits": 0,
+      "e2e_overall_ms": {
+        "speech_end_to_first_rtp": { "count": 3, "min": 2231.8, "p50": 2257.8, "p95": 2357.9, "max": 2369.0 },
+        "endpoint_to_first_rtp": { "count": 3, "min": 887.8, "p50": 977.8, "p95": 1020.3, "max": 1025.0 }
+      },
+      "offload_restore_ms": {
+        "offload_to_cpu_range": [1177.6, 1391.7],
+        "restore_to_cuda_range": [664.3, 1017.7],
+        "in_turn_restore_count": 0,
+        "prewarm_hidden_count": 3
+      },
+      "webrtc_jitter_buffer_delay_ms": { "samples": 158, "mean": 66.8, "p50": 55.8, "p95": 103.5 }
+    },
+    {
+      "id": "B4_std_gpu_idle_restore_bf16",
+      "label": "標準 GPU 構成・アイドル退避復帰対照（bf16 + throttled, idle=10s, 2 ターン）",
+      "settings": {
+        "talk_mode": "chat",
+        "SINCRO_RECOGNIZER_PRECISION": "bf16",
+        "SINCRO_RECOGNIZER_PARTIAL_MODE": "throttled",
+        "SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS": 10
+      },
+      "vram_mib": { "offloaded": 4962 },
+      "turns_total": 2,
+      "incomplete_turns": 0,
+      "early_confirmation_splits": 0,
+      "e2e_overall_ms": {
+        "speech_end_to_first_rtp": { "count": 2, "min": 1787.9, "p50": 1955.2, "p95": 2105.7, "max": 2122.4 },
+        "endpoint_to_first_rtp": { "count": 2, "min": 411.9, "p50": 579.2, "p95": 729.7, "max": 746.4 }
+      },
+      "offload_restore_ms": {
+        "offload_to_cpu_range": [869.8, 1499.8],
+        "restore_to_cuda_range": [481.8, 760.9],
+        "in_turn_restore_count": 0,
+        "prewarm_hidden_count": 2
+      }
+    }
+  ]
+}
