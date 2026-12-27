@@ -4,16 +4,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 4 件 / blocked 3 件）
+## 進行中タスク（open 3 件 / blocked 3 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
-| カテゴリ                                  | タスク                                                                                                                                       | タイトル                                                                   | 依存状況                                                  |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)             | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                       | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)             | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                       | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [documentation](./documentation/index.md) | [task-261228000424-passkey-user-auth-and-role-design](./documentation/task-261228000424-passkey-user-auth-and-role-design/task.md)           | Passkey認証とユーザー・ロール管理の統合設計を作成する                      | 解決済み（着手可）                                        |
-| [performance](./performance/index.md)     | [task-261227193715-barge-in-preemptive-real-env-validation](./performance/task-261227193715-barge-in-preemptive-real-env-validation/task.md) | 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する      | 解決済み（着手可）                                        |
+| カテゴリ                              | タスク                                                                                                                                       | タイトル                                                                   | 依存状況                                                  |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md)         | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                       | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
+| [backend](./backend/index.md)         | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                       | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| [performance](./performance/index.md) | [task-261227193715-barge-in-preemptive-real-env-validation](./performance/task-261227193715-barge-in-preemptive-real-env-validation/task.md) | 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する      | 解決済み（着手可）                                        |
 
 ### blocked（停止中） — 3 件
 
@@ -33,7 +32,7 @@
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
 | [design-documents](./design-documents/index.md)                             | 0    | 0      | 10   | 10   |
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
-| [documentation](./documentation/index.md)                                   | 1    | 0      | 50   | 51   |
+| [documentation](./documentation/index.md)                                   | 0    | 0      | 51   | 51   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
 | [frontend](./frontend/index.md)                                             | 0    | 0      | 141  | 142  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |

@@ -14,7 +14,7 @@
     - `family` 向けの 4 層記憶データモデル、同期読み取り・非同期統合ライフサイクル、管理者メンテナンス HTTP API 契約
     - 将来の Passkey 認証・ユーザー管理と接続するための `user_id` / `role` 境界
 - **非対象**:
-    - Passkey（WebAuthn）認証プロトコル・セッション管理・管理者向け Web UI の詳細設計（[Passkey認証・ロール統合設計](../../../../tasks/documentation/task-261228000424-passkey-user-auth-and-role-design/task.md) で定義）
+    - Passkey（WebAuthn）認証プロトコル・セッション管理・管理者向け Web UI の詳細設計（[Passkey認証とユーザー・ロール管理の統合設計](../../architecture/passkey-auth-and-roles.md) および [ADR-261228 Passkey認証とユーザー・ロール管理の統合方式](../../decisions/ADR-261228-passkey-auth-and-role-management.md) を参照）
     - `sincro` / `translate` モードの処理経路、`hermes-agent` 本体の内部仕様
 
 ## 3種のチャットバックエンドとデプロイ時切替
@@ -133,7 +133,7 @@ flowchart LR
     - `admin`: 人格の核（Studio）・MCP・家族メンバー管理・全記憶メンテナンス API・家族会話（記憶読み書き）
     - `member`: 家族会話（共有記憶・メンバー記憶の読み書き）
     - `guest`: 家族共有記憶の参照のみ（`family_consolidation_queue` へ書き込まない）
-- **伝播経路（Passkey 導入後）**: ブラウザー自己申告の `speaker_id` を信用せず、`sincro-rtc`（または前段認証境界）が Passkey 認証済みセッションから確定した `user_id` / `role` を `text-processor` 経由で `agent-server` のヘッダー（`X-Sincro-Speaker-Id` / `X-Sincro-Speaker-Role`）へ伝播する。`sincro-rtc` ⇔ `text-processor` 間の契約変更有無は [Passkey認証・ロール統合設計](../../../../tasks/documentation/task-261228000424-passkey-user-auth-and-role-design/task.md) で確定する。
+- **伝播経路（Passkey 導入後）**: ブラウザー自己申告の `speaker_id` を信用せず、`sincro-rtc` が Passkey 認証済みセッションから確定した `user_id` / `role` を `TextProcessorRequest`（`ChatMessage.speaker_id` / `speaker_name` と追加フィールド `speaker_role`）経由で `text-processor` へ渡し、`agent-server` のヘッダー（`X-Sincro-Speaker-Id` / `X-Sincro-Speaker-Name` / `X-Sincro-Speaker-Role`）へ伝播する。契約変更の詳細は [Passkey認証とユーザー・ロール管理の統合設計](../../architecture/passkey-auth-and-roles.md#認証済み-user_id--role-の伝播と契約変更点) を参照する。
 
 ## 可観測性と失敗時の挙動
 
@@ -150,6 +150,7 @@ flowchart LR
 ## 参照
 
 - [ADR-261228 3種のチャットバックエンド切替と家族キャラクター長期記憶](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md)
+- [Passkey認証とユーザー・ロール管理の統合設計](../../architecture/passkey-auth-and-roles.md)
 - [AgentServer](agent-server.md)
 - [TextProcessor](text-processor.md)
 - [Docker Compose](../../infrastructure/compose.md)

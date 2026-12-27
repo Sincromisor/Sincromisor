@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] Passkey（WebAuthn）認証とユーザー・ロール管理の全体アーキテクチャ（認証サーバーの配置先、セッション・トークン方式、保存領域、HTTPS/Origin・RP ID の要件、ローカル開発および LAN 利用時の制約）を設計文書および ADR にまとめている。
-- [ ] ユーザー・ロールモデル（`admin` / `member` / `guest` 等の権限境界、初回管理者登録／家族メンバー招待フロー、記憶メンテナンス API や管理画面の認可ルール）を定義している。
-- [ ] 認証済み `user_id` と `role` をフロントエンドから `sincro-rtc` → `text-processor` → `agent-server` へ安全に伝播する通信契約（破壊的変更の有無、フロント自己申告を信用しない検証境界）を整理し、[frontend-rtc.md](../../../documents/design/contracts/frontend-rtc.md) および [audio-pipeline-websocket.md](../../../documents/design/contracts/audio-pipeline-websocket.md) への変更箇所を特定している。
-- [ ] 認証無効／未設定時の最小ローカル構成（既定 `docker compose up` で即座に試せる体験）との両立方針を明文化している。
-- [ ] 本設計をもとに、後続の実装タスク（認証基盤、パイプライン話者伝播、フロントエンド認証・管理 UI、記憶メンテナンス UI 等）を実装可能な粒度で起票できる状態に整理している。
+- [x] Passkey（WebAuthn）認証とユーザー・ロール管理の全体アーキテクチャ（認証サーバーの配置先、セッション・トークン方式、保存領域、HTTPS/Origin・RP ID の要件、ローカル開発および LAN 利用時の制約）を設計文書および ADR にまとめている。
+- [x] ユーザー・ロールモデル（`admin` / `member` / `guest` 等の権限境界、初回管理者登録／家族メンバー招待フロー、記憶メンテナンス API や管理画面の認可ルール）を定義している。
+- [x] 認証済み `user_id` と `role` をフロントエンドから `sincro-rtc` → `text-processor` → `agent-server` へ安全に伝播する通信契約（破壊的変更の有無、フロント自己申告を信用しない検証境界）を整理し、[frontend-rtc.md](../../../documents/design/contracts/frontend-rtc.md) および [audio-pipeline-websocket.md](../../../documents/design/contracts/audio-pipeline-websocket.md) への変更箇所を特定している。
+- [x] 認証無効／未設定時の最小ローカル構成（既定 `docker compose up` で即座に試せる体験）との両立方針を明文化している。
+- [x] 本設計をもとに、後続の実装タスク（認証基盤、パイプライン話者伝播、フロントエンド認証・管理 UI、記憶メンテナンス UI 等）を実装可能な粒度で起票できる状態に整理している。
 
 ## 設計判断
 
@@ -56,3 +56,11 @@ npm run tasks:fixlinks -- --check
 - 関連タスク:
     - [agent-server家族長期記憶ストア](../../backend/task-261228000424-agent-server-family-memory-store/task.md)
     - [管理者ロール向けの家族記憶メンテナンスAPI](../../backend/task-261228000432-agent-server-family-memory-admin-api/task.md)
+
+## 確認結果
+
+- ユーザー確認のうえ、特定の外部キットではなく標準 WebAuthn ライブラリ（Go `github.com/go-webauthn/webauthn`、`modernc.org/sqlite`、ブラウザー `@simplewebauthn/browser`）を前提に [ADR-261228 Passkey認証とユーザー・ロール管理の統合方式](../../../documents/design/decisions/ADR-261228-passkey-auth-and-role-management.md) および [Passkey認証とユーザー・ロール管理の統合設計](../../../documents/design/architecture/passkey-auth-and-roles.md) を作成した。
+- [設計索引](../../../documents/design/index.md)、[家族長期記憶と3種のチャットバックエンド](../../../documents/design/backend/services/family-memory-and-chat-backends.md)、[フロントエンドのRTC契約](../../../documents/design/contracts/frontend-rtc.md)、[音声パイプラインのWebSocket契約](../../../documents/design/contracts/audio-pipeline-websocket.md) へ参照導線を同期した。
+- `node_modules/.bin/prettier --check`（作成・変更 7 ファイル）: 通過。
+- `npm run check:md`: 通過。
+- `npm run tasks:fixlinks -- --check`: 通過（壊れリンク 0 件）。

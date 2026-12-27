@@ -8,6 +8,8 @@
     - Sincromisor全体のコンポーネント境界と責務
 - [実行時の処理の流れ](architecture/runtime-flow.md)
     - 起動から会話成立までの代表的な処理の流れ
+- [Passkey認証とユーザー・ロール管理の統合設計](architecture/passkey-auth-and-roles.md)
+    - 標準 WebAuthn ライブラリを用いた `sincro-rtc` 統合認証、ロール権限、識別子伝播契約、管理 UI 配置と段階実装計画（目標設計）
 
 ## 契約
 
@@ -84,6 +86,9 @@
     - Redis、SeaweedFS、保存データと認証の扱い
 
 ## 設計判断
+
+- [ADR-261228 Passkey認証とユーザー・ロール管理の統合方式](decisions/ADR-261228-passkey-auth-and-role-management.md)
+    - 標準 WebAuthn ライブラリによる `sincro-rtc` 統合認証・サーバー側セッション・既定認証無効との両立・MPA 管理画面配置の判断
 
 - [ADR-261228 3種のチャットバックエンド切替と家族キャラクター長期記憶](decisions/ADR-261228-chat-agent-backends-and-family-memory.md)
     - 既定のスペシャリスト構成を維持しつつ、家族キャラクターの長期記憶層と作業エージェントの任意切替を導入する判断
