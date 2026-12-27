@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の設定モデルのモジュール名とインポート経路を維持するため。
 """GPU認識サービスのコマンド引数と環境変数を起動設定に変換する。"""
 
 from argparse import ArgumentParser

@@ -34,12 +34,12 @@ GPU認識器（Parakeet）の推論精度は `SINCRO_RECOGNIZER_PRECISION`（CLI
 GPU認識器の暫定処理（`confirmed=False`）は `SINCRO_RECOGNIZER_PARTIAL_MODE`（CLI `--partial-mode`）で `throttled`（既定）・`cpu`・`gpu` から選ぶ。確定要求（`confirmed=True`）はモードにかかわらず常にGPU認識器と既存の固有名詞補正・再デコードで即時実行し、接続を跨いで暫定状態（前回本文・前回推論時刻・Kodama状態）を共有しない。
 
 - `throttled`（既定）: 直前のGPU暫定推論完了から実効間隔以内に実行順が回ってきた未確定要求はGPU推論をスキップし、同じ接続の直前暫定本文（初回は空文）で応答を返す。実効間隔は `SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS`（CLI `--partial-min-interval-ms`、正の整数、既定 `600` ms）を基準に累積音声長に応じて段階拡張する（5秒未満は1.0倍、5秒以上15秒未満は1.5倍、15秒以上は2.5倍）。短発話の体感応答性を保ちながら長発話のGPU推論回数と活性VRAM負荷を抑えられる。
-- `cpu`: 未確定要求だけを接続ごとの `speech-recognizer-cpu`（Kodama、CPU実行、辞書補正なし）へ委譲し、発話中のGPU負荷を0にする。アイドル時CPU退避（`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS > 0`）を併用している場合は、発話の1回目のCPU暫定字幕を返し終えた直後に共有GPUモデルが退避中であれば単一推論スレッドへ先読みGPU復帰を1発話につき1回だけ非同期予約し、確定到着前の復帰待ちを抑える（先読み後に無通信が続けばアイドルタイマーを再武装して再退避する）。確定要求ではCPU状態を解放してから全累積PCMをGPUで確定認識する。`SINCRO_CPU_RECOGNIZER_MODEL_DIR`（CLI `--cpu-model-dir`、既定 `/opt/sincromisor/models/kodama`）の固定ハッシュ資材を起動時に検証し、欠如時は起動エラーとする。`cpu` 以外ではKodamaモデルを読み込まない。
+- `cpu`: 未確定要求だけを接続ごとの `speech-recognizer-cpu`（Kodama、CPU実行、辞書補正なし）へ委譲し、CPU暫定専用の単一スレッドで処理する。アイドル時CPU退避（`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS > 0`）を併用している場合は、発話の1回目のCPU暫定字幕を返し終えた直後に共有GPUモデルが退避中であれば主実行スレッドへ先読みGPU復帰を非同期予約し（発話中の再退避時は再予約する）、確定到着前の復帰待ちを抑える（先読み後に無通信が続けばアイドルタイマーを再武装して再退避する）。確定要求ではCPU状態を解放してから全累積PCMをGPUで確定認識する。`SINCRO_CPU_RECOGNIZER_MODEL_DIR`（CLI `--cpu-model-dir`、既定 `/opt/sincromisor/models/kodama`）の固定ハッシュ資材を起動時に検証し、欠如時は起動エラーとする。`cpu` 以外ではKodamaモデルを読み込まない。
 - `gpu`: 従来どおり全ての未確定要求をGPUで認識する。
 
 環境別の選択指針として、CPU余力がある環境では `SINCRO_RECOGNIZER_PARTIAL_MODE=cpu`、CPUが限られる環境や暫定字幕もGPU品質を保ちたい環境では既定の `throttled`、最大追従が必要な環境では `gpu` を使う。GPU認識器を起動せず `chat` のみ運用したい場合は、[認識器の配置](../../infrastructure/compose.md#認識器の配置)の `SINCRO_RECOGNIZER_LAYOUT=cpu-chat` を選ぶ。
 
-GPU認識器の待機中VRAM消費を抑えるため、`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS`（CLI `--idle-offload-seconds`、非負整数、既定 `300` 秒、`0` で無効）でアイドル時のCPU退避を制御する。起動完了または最後の認識完了から設定秒数のあいだ実行中・待機中の要求がない場合だけ、共有の単一推論スレッド上でモデル重みを精度を維持したままホストメモリ（CPU RAM）へ移し `torch.cuda.empty_cache()` を実行する。退避中も `/api/v1/SpeechRecognizer/statuses` はHTTP 200を返し続け、Consul登録を維持する。さらに内部制御ヒントとして `POST /api/v1/{worker_type}/prewarm`（退避中モデルの非同期先読み復帰と完了後のアイドルタイマー再武装）と `POST /api/v1/{worker_type}/offload`（接続数 0 かつ非稼働時のみ即時退避、使用中は中断せず `busy`、退避無効や非対応サービスでは `noop`）を提供する。次のGPU認識要求が到着すると推論前に元の精度・デバイス配置（`preprocessor` はFP32、Parakeet未使用CTCはCPU維持）でCUDAへ自動復帰させ、退避・復帰の所要時間を本文・音声を含まない `recognizer_model_offload` イベントで記録する。なお、PyTorchプロセスのCUDAコンテキスト自体（数百MiB）は残存し、ホストRAMへモデル重み分（BF16のParakeetで約1.2 GiB）を保持するトレードオフがあるため、ホストRAMが厳しい環境や初回復帰遅延を避けたい環境では `0` を指定して常駐維持する。
+GPU認識器の待機中VRAM消費を抑えるため、`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS`（CLI `--idle-offload-seconds`、非負整数、既定 `300` 秒、`0` で無効）でアイドル時のCPU退避を制御する。起動完了または最後の主実行スレッドでの認識完了から設定秒数のあいだ主実行器に実行中・待機中の要求がない場合だけ、共有の単一推論スレッド上でモデル重みを精度を維持したままホストメモリ（CPU RAM）へ移し `torch.cuda.empty_cache()` を実行する。退避中も `/api/v1/SpeechRecognizer/statuses` はHTTP 200を返し続け、Consul登録を維持する。さらに内部制御ヒントとして `POST /api/v1/{worker_type}/prewarm`（退避中モデルの非同期先読み復帰と完了後のアイドルタイマー再武装）と `POST /api/v1/{worker_type}/offload`（接続数 0 かつ非稼働時のみ即時退避、使用中は中断せず `busy`、退避無効や非対応サービスでは `noop`）を提供する。次のGPU認識要求が到着すると推論前に元の精度・デバイス配置（`preprocessor` はFP32、Parakeet未使用CTCはCPU維持）でCUDAへ自動復帰させ、退避・復帰の所要時間を本文・音声を含まない `recognizer_model_offload` イベントで記録する。なお、PyTorchプロセスのCUDAコンテキスト自体（数百MiB）は残存し、ホストRAMへモデル重み分（BF16のParakeetで約1.2 GiB）を保持するトレードオフがあるため、ホストRAMが厳しい環境や初回復帰遅延を避けたい環境では `0` を指定して常駐維持する。
 
 ## 差分音声の受信
 
@@ -107,11 +107,11 @@ CSVの作成・配置・設定・読込み確認は[固有名詞辞書の利用�
 
 ## 共有モデルの実行と終了
 
-`recognition_execution`は実行した要求ごとに、専用スレッドへの投入から開始までの `queue_wait_ms`と、推論・補正の `execution_ms`を記録する。時刻差は単調時計で測り、会話・発話・通番と確定状態、成功・失敗だけを添える。保存分離前の `execution_ms`にはローカル保存・S3保存が含まれていたため、過去ログと同じ意味の値として比較しない。`recognition_processing.query_time`も推論・補正の秒数であり、WebSocketの受信待ちや送信時間は含まない。
+`recognition_execution`は実行した要求ごとに、専用スレッドへの投入から開始までの `queue_wait_ms`と、推論・補正の `execution_ms`を記録する。時刻差は単調時計で測り、会話・発話・通番と確定状態、成功・失敗と実行レーン（`execution_lane=primary` / `cpu_partial`）を添える。保存分離前の `execution_ms`にはローカル保存・S3保存が含まれていたため、過去ログと同じ意味の値として比較しない。`recognition_processing.query_time`も推論・補正の秒数であり、WebSocketの受信待ちや送信時間は含まない。
 
 未開始で取り消された要求は実行記録を出さない。開始済み要求の実行結果は、呼出元が取消済みでも回収後に記録するため、`outcome=success`はブラウザーへの配送成功を意味しない。本文・音声・保存先・例外の自由文は追加しない。
 
-サービス所有の単一ThreadPoolExecutorでWorkerを生成し、複数接続の認識・候補再試行を直列実行する。接続は完了を非同期に待ち、その間も状態確認を受け付ける。未開始の取消要求は実行しない。実行中の取消はモデル設定の復元と入力参照の解放まで回収する。全接続の終了後、同じスレッドでWorkerを解放して実行スレッドを閉じる。
+サービス所有の主実行器（単一ThreadPoolExecutor）でWorkerを生成し、GPU認識・候補再試行・退避・復帰を直列実行する。CPU暫定要求だけは専用の単一スレッドへ投入し、GPU稼働カウントから除外する。両実行器は実行中と待機中を合わせて32件の受付枠を共有する。接続固有の状態は接続ロックで保護し、先読み予約はロック外で行う。接続は完了を非同期に待ち、その間も状態確認を受け付ける。未開始の取消要求は実行しない。実行中の取消はモデル設定の復元と入力参照の解放まで回収する。全接続の終了後、受付を停止し、CPU暫定実行器を回収してから主実行スレッドでWorkerを解放する。CPU単独サービスは主実行器だけを使用する。
 
 共有推論の受付枠は実行中・未開始の合計32件とし、満杯なら即時失敗する。未開始の取消では音声参照を直ちに外すが、実行器が待ち項目を取り出すまで枠を保持する。Futureの取消だけで内部キューに音声が残ったり、取消と再投入で待ち項目が増え続けたりすることを防ぐ。保存受渡し待ちはこの推論枠を占有しない。
 

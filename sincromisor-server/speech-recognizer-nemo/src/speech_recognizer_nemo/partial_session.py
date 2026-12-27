@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from threading import Lock
 from time import perf_counter
 from traceback import clear_frames
 from typing import Protocol
@@ -35,7 +36,7 @@ class PartialRecognitionConfig:
     """接続ごとの暫定処理モード、CPU暫定セッション生成関数、先読みフックを束ねる。
 
     `on_cpu_partial_start` は `mode == "cpu"` で初回暫定認識を返却する直前に
-    単一推論スレッド上で呼ばれるため、非ブロッキングな予約処理だけを渡す。
+    CPU暫定実行器上で接続ロックを解放してから呼ばれるため、非ブロッキングな予約処理だけを渡す。
     """
 
     mode: RecognizerPartialMode = "throttled"
@@ -66,6 +67,9 @@ class PartialRecognitionSession:
         *,
         clock: Callable[[], float] = perf_counter,
     ) -> None:
+        # 接続固有の逐次状態はCPU暫定・GPU実行器と切断処理から参照される。
+        # 推論中も保持し、使用中のKodamaセッションを別スレッドで解放させない。
+        self._lock = Lock()
         self._worker = worker
         self._config = config
         self._clock = clock
@@ -77,36 +81,51 @@ class PartialRecognitionSession:
         self._prewarm_hook_failed = False
         self._closed = False
 
+    def uses_cpu_partial_executor(self, request: SpeechExtractorResult) -> bool:
+        """不変のモード設定に従ってCPU暫定専用実行器へ振り分ける。"""
+        return self._config.mode == "cpu" and not request.confirmed
+
     def recognize(
         self, request: SpeechExtractorResult
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
-        """暫定要求は設定モードで処理し、確定要求はCPU状態を解放後に即時GPU認識する。"""
+        """接続内の認識・発話切替を排他し、GPU先読み予約はロック外で行う。"""
         try:
-            if self._closed:
-                raise RuntimeError("Recognition session is closed")
-            if request.confirmed:
-                # 確定時は補助CPU状態や暫定キャッシュを先に解放し、全累積PCMをGPUで確定する。
-                self._reset_utterance_state()
-                return self._worker.recognize(request)
-            if (
-                self._active_speech_id is not None
-                and self._active_speech_id != request.speech_id
-            ):
-                # 発話IDが切り替わった場合は前回発話の暫定状態を持ち越さない。
-                self._reset_utterance_state()
-            self._active_speech_id = request.speech_id
-            if self._config.mode == "gpu":
-                return self._worker.recognize(request)
-            if self._config.mode == "throttled":
-                return self._recognize_throttled_partial(request)
-            return self._recognize_cpu_partial(request)
+            with self._lock:
+                result = self._recognize_locked(request)
+                cpu_session = self._reserve_prewarm(request)
+            if cpu_session is not None:
+                self._trigger_prewarm(cpu_session)
+            return result
         finally:
             del request
 
+    def _recognize_locked(
+        self, request: SpeechExtractorResult
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
+        """接続ロックの保持中に発話状態を更新し、対応するモデルで認識する。"""
+        if self._closed:
+            raise RuntimeError("Recognition session is closed")
+        if request.confirmed:
+            # 確定時は補助CPU状態や暫定キャッシュを先に解放し、全累積PCMをGPUで確定する。
+            self._reset_utterance_state()
+            return self._worker.recognize(request)
+        if (
+            self._active_speech_id is not None
+            and self._active_speech_id != request.speech_id
+        ):
+            self._reset_utterance_state()
+        self._active_speech_id = request.speech_id
+        if self._config.mode == "gpu":
+            return self._worker.recognize(request)
+        if self._config.mode == "throttled":
+            return self._recognize_throttled_partial(request)
+        return self._recognize_cpu_partial(request)
+
     def close(self) -> None:
-        """切断時に未確定のCPU状態・暫定キャッシュを解放し、以後の推論を受け付けない。"""
-        self._reset_utterance_state()
-        self._closed = True
+        """実行中の接続内推論を待ってから状態を解放し、以後の認識を拒否する。"""
+        with self._lock:
+            self._closed = True
+            self._reset_utterance_state()
 
     def _effective_partial_interval_seconds(
         self, request: SpeechExtractorResult
@@ -168,25 +187,6 @@ class PartialRecognitionSession:
                     raise RuntimeError("CPU partial recognizer is not configured")
                 self._cpu_session = create_session()
             result, _trace = self._cpu_session.recognize(request)
-            needs_prewarm = not self._prewarm_triggered_for_speech or bool(
-                getattr(self._worker, "is_offloaded_to_cpu", False)
-            )
-            if (
-                needs_prewarm
-                and not self._prewarm_hook_failed
-                and self._config.on_cpu_partial_start is not None
-            ):
-                # 1回目のCPU暫定字幕を算出し終えた直後（および発話中の無音で再退避された場合）
-                # にGPU先読み復帰を予約し、初回字幕を遅らせずに確定到着前の復帰待ちを解消する。
-                self._prewarm_triggered_for_speech = True
-                try:
-                    self._config.on_cpu_partial_start()
-                except Exception:
-                    self._prewarm_hook_failed = True
-                    logging.getLogger(__name__).warning(
-                        "CPU partial prewarm hook failed.",
-                        exc_info=True,
-                    )
             return result, None
         except BaseException as error:
             clear_frames(error.__traceback__)
@@ -195,8 +195,43 @@ class PartialRecognitionSession:
         finally:
             del request
 
+    def _reserve_prewarm(
+        self, request: SpeechExtractorResult
+    ) -> RecognitionSession | None:
+        """CPU暫定完了後、発話ごとの先読み予約を接続ロック内で確定する。"""
+        if not self.uses_cpu_partial_executor(request) or self._cpu_session is None:
+            return None
+        # GPU実行器が公開する退避状態だけを参照する。発話中の再退避にも対応する。
+        needs_prewarm = not self._prewarm_triggered_for_speech or bool(
+            getattr(self._worker, "is_offloaded_to_cpu", False)
+        )
+        if (
+            not needs_prewarm
+            or self._prewarm_hook_failed
+            or self._config.on_cpu_partial_start is None
+        ):
+            return None
+        self._prewarm_triggered_for_speech = True
+        return self._cpu_session
+
+    def _trigger_prewarm(self, cpu_session: RecognitionSession) -> None:
+        """GPU先読みの予約を接続ロック外で通知し、失敗は同じ発話にだけ記録する。"""
+        hook = self._config.on_cpu_partial_start
+        if hook is None:
+            return
+        try:
+            hook()
+        except Exception:
+            with self._lock:
+                # 通知中に確定・切断されても、次の発話の状態を汚さない。
+                if self._cpu_session is cpu_session:
+                    self._prewarm_hook_failed = True
+            logging.getLogger(__name__).warning(
+                "CPU partial prewarm hook failed.", exc_info=True
+            )
+
     def _reset_utterance_state(self) -> None:
-        """発話区切り・終了・異常時にCPUセッションと暫定キャッシュを確実に解放する。"""
+        """接続ロックの保持中にCPUセッションと暫定キャッシュを解放する。"""
         if self._cpu_session is not None:
             try:
                 self._cpu_session.close()

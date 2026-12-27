@@ -471,3 +471,170 @@ def test_execution_cancellation_waits_for_inflight_cpu_partial_before_close() ->
             execution.close()
 
     asyncio.run(run())
+
+
+def test_cpu_partial_lane_is_serial_and_independent_of_primary(caplog) -> None:
+    import logging
+    from threading import current_thread
+
+    caplog.set_level(logging.INFO, logger="sincro.RecognizerExecution")
+    started, release, prewarmed = Event(), Event(), Event()
+    events: list[str] = []
+    threads: list[str] = []
+    created: list[FakeCpuSession] = []
+
+    class Cpu(FakeCpuSession):
+        def recognize(self, request):
+            threads.append(current_thread().name)
+            return super().recognize(request)
+
+    def create_cpu():
+        session = Cpu(
+            str(len(created)), events, block_started=started, block_release=release
+        )
+        created.append(session)
+        return session
+
+    def prewarm(worker):
+        threads.append(current_thread().name)
+        prewarmed.set()
+
+    async def run():
+        execution = RecognizerExecution(
+            FakeGpuWorker, max_pending=3, on_prewarm=prewarm
+        )
+        config = PartialRecognitionConfig(
+            mode="cpu",
+            create_cpu_session=create_cpu,
+            on_cpu_partial_start=execution.schedule_prewarm,
+        )
+        first, second, final = [
+            PartialRecognitionSession(execution.worker, config) for _ in range(3)
+        ]
+        tasks = []
+        try:
+            tasks.append(
+                asyncio.create_task(
+                    execution.recognize(first, make_request(session_id="first"))
+                )
+            )
+            assert await asyncio.to_thread(started.wait, 2)
+            tasks.append(
+                asyncio.create_task(
+                    execution.recognize(second, make_request(session_id="second"))
+                )
+            )
+            await asyncio.sleep(0)
+            # CPU暫定の待機中にも主実行器で先読みと確定認識を完了できる。
+            assert execution.schedule_prewarm()
+            assert await asyncio.to_thread(prewarmed.wait, 2)
+            result = await asyncio.wait_for(
+                execution.recognize(
+                    final, make_request(session_id="final", confirmed=True)
+                ),
+                2,
+            )
+            assert result.confirmed
+            assert len(created) == 1
+            assert not tasks[0].done()
+            assert not tasks[1].done()
+            # CPU側の取り消した待機項目も回収されるまでは共通受付枠に残る。
+            cancelled = asyncio.create_task(
+                execution.recognize(final, make_request(session_id="cancelled"))
+            )
+            await asyncio.sleep(0)
+            cancelled.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await cancelled
+            with pytest.raises(RuntimeError, match="capacity"):
+                await execution.recognize(final, make_request(confirmed=True))
+            release.set()
+            await asyncio.gather(*tasks)
+            assert len(created) == 2
+        finally:
+            release.set()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            for session in (first, second, final):
+                session.close()
+            execution.close()
+
+    asyncio.run(run())
+    assert sum(name.startswith("asr-cpu-partial") for name in threads) == 2
+    assert any(name.startswith("asr_") for name in threads)
+    lanes = {
+        record.msg["session_id"]: record.msg["execution_lane"]
+        for record in caplog.records
+        if isinstance(record.msg, dict)
+        and record.msg.get("event") == "recognition_execution"
+    }
+    assert lanes == {
+        "first": "cpu_partial",
+        "second": "cpu_partial",
+        "final": "primary",
+    }
+
+
+def test_cpu_partial_hook_and_execution_close_drain() -> None:
+    from threading import current_thread
+
+    hook_started, hook_release, prewarmed = Event(), Event(), Event()
+    created: list[FakeCpuSession] = []
+
+    def create_cpu():
+        session = FakeCpuSession("close", [])
+        created.append(session)
+        return session
+
+    def prewarm(worker):
+        assert current_thread().name.startswith("asr_")
+        prewarmed.set()
+
+    async def run():
+        execution = RecognizerExecution(FakeGpuWorker, on_prewarm=prewarm)
+
+        def hook():
+            assert execution.schedule_prewarm()
+            hook_started.set()
+            assert hook_release.wait(5)
+
+        session = PartialRecognitionSession(
+            execution.worker,
+            PartialRecognitionConfig(
+                mode="cpu", create_cpu_session=create_cpu, on_cpu_partial_start=hook
+            ),
+        )
+        task = asyncio.create_task(execution.recognize(session, make_request()))
+        closer = None
+        try:
+            assert await asyncio.to_thread(hook_started.wait, 2)
+            assert await asyncio.to_thread(prewarmed.wait, 2)
+            # フックは接続ロック外にあるため、切断処理は先読み通知の復帰を待たない。
+            await asyncio.wait_for(asyncio.to_thread(session.close), 2)
+            assert created[0].closed
+            closer = asyncio.create_task(asyncio.to_thread(execution.close))
+            async with asyncio.timeout(2):
+                while True:
+                    try:
+                        late_session = execution.new_session()
+                    except RuntimeError:
+                        break
+                    late_session.close()
+                    await asyncio.sleep(0.001)
+            assert not execution.schedule_prewarm()
+            with pytest.raises(RuntimeError, match="closed"):
+                await execution.recognize(session, make_request())
+            assert not closer.done()
+            assert execution.worker is not None
+            hook_release.set()
+            await task
+            await closer
+            assert execution.worker is None
+        finally:
+            hook_release.set()
+            await asyncio.gather(task, return_exceptions=True)
+            if closer is not None:
+                await closer
+            else:
+                execution.close()
+
+    asyncio.run(run())

@@ -6,7 +6,10 @@ from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 
 
 class RecognitionSession(Protocol):
-    """一つの接続だけが使う認識状態。実行器が推論を直列化する。"""
+    """一つの接続だけが使う認識状態。接続側は要求の完了を待って次の要求を送る。
+
+    CPU暫定専用実行器に対応する実装は uses_cpu_partial_executor で振り分けを指定し、
+    両実行器にまたがる接続状態を保護する。"""
 
     def recognize(
         self, request: SpeechExtractorResult, /

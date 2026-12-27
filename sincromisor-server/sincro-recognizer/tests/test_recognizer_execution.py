@@ -156,6 +156,7 @@ def test_wait_and_execution_timing(monkeypatch, caplog, fail):
             "speech_id": 2,
             "sequence_id": 3,
             "confirmed": True,
+            "execution_lane": "primary",
             "queue_wait_ms": 2000.0,
             "execution_ms": 3000.0,
             "outcome": "failed" if fail else "success",

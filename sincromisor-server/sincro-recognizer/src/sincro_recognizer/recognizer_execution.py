@@ -1,4 +1,4 @@
-"""共有認識モデルを単一スレッドで所有し、接続側は認識完了を非同期に待つ。
+"""共有認識モデルを主実行スレッドで所有し、接続側は認識完了を非同期に待つ。
 
 推論キューの容量制御・原子キャンセル・保存受渡しを本モジュールが担い、
 無通信タイマー駆動の CPU 退避・先読み復帰は `idle_scheduler` へ委譲する。
@@ -8,10 +8,11 @@ import asyncio
 import logging
 from collections import deque
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
-from threading import BoundedSemaphore
+from concurrent.futures import Future, ThreadPoolExecutor
+from threading import BoundedSemaphore, Lock
 from time import perf_counter
 from traceback import clear_frames
+from typing import Literal
 
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 
@@ -22,6 +23,11 @@ from .idle_scheduler import (
 )
 from .recognition_storage import RecognitionStorage
 from .recognizer_worker import RecognitionModel, RecognitionSession
+
+# 実行レーンは認識実行ログにも使用する固定値。
+type ExecutionLane = Literal["primary", "cpu_partial"]
+# 認識結果と確定時の保存用補正情報。
+type RecognitionOutput = tuple[SpeechRecognizerResult, dict[str, object] | None]
 
 LOGGER = logging.getLogger("sincro.RecognizerExecution")
 
@@ -38,8 +44,9 @@ async def _drain_started_inference[T](result: asyncio.Future[T]) -> None:
 
 
 class RecognizerExecution:
-    """モデルの初期化・認識・アイドル退避・解放を直列化し、取消でも使用中の資源を保持する。"""
+    """主実行器でモデル操作を直列化し、CPU暫定認識を別実行器で直列化する。"""
 
+    # reason: 既存の呼び出しに対応するため、idle_config と個別指定の両方を受け付ける。
     def __init__(
         self,
         create_worker: Callable[[], RecognitionModel],
@@ -64,6 +71,13 @@ class RecognizerExecution:
         self.capacity = BoundedSemaphore(max_pending)
         self.storage = storage
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="asr")
+        # Kodamaの演算内並列度を考慮し、接続数にかかわらずCPU暫定推論は同時1件に制限する。
+        self._cpu_partial_executor = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="asr-cpu-partial"
+        )
+        # 終了開始と両実行器への受付を排他し、モデル解放後の投入を防ぐ。
+        self._admission_lock = Lock()
+        self._closing = False
         self.worker: RecognitionModel | None = None
         self._idle_scheduler = IdleOffloadScheduler(
             self.executor,
@@ -73,6 +87,7 @@ class RecognizerExecution:
         try:
             self.worker = self.executor.submit(create_worker).result()
         except BaseException:
+            self._cpu_partial_executor.shutdown(wait=True, cancel_futures=True)
             self.executor.shutdown(wait=True, cancel_futures=True)
             raise
         self._idle_scheduler.arm_initial()
@@ -84,9 +99,10 @@ class RecognizerExecution:
 
     def new_session(self) -> RecognitionSession:
         """接続固有の逐次状態を作る。共有モデルはここでは実行しない。"""
-        if self.worker is None:
-            raise RuntimeError("Recognizer is closed.")
-        return self.worker.new_session()
+        with self._admission_lock:
+            if self._closing or self.worker is None:
+                raise RuntimeError("Recognizer is closed.")
+            return self.worker.new_session()
 
     def schedule_prewarm(self) -> bool:
         """共有モデルの先読み復帰を単一推論スレッドへ非同期投入する。"""
@@ -107,34 +123,16 @@ class RecognizerExecution:
     ) -> SpeechRecognizerResult:
         """未開始なら取り消し、開始済みならモデル復元後に取消を伝える。保存受理後は待たない。"""
         try:
-            if self.worker is None:
-                raise RuntimeError("Recognizer is closed.")
-            if not self.capacity.acquire(blocking=False):
-                raise RuntimeError("Recognizer capacity exceeded.")
+            # 判定は接続の不変設定と要求の確定状態だけを参照する。
+            selector = getattr(session, "uses_cpu_partial_executor", None)
+            lane: ExecutionLane = (
+                "cpu_partial"
+                if callable(selector) and selector(spe_result)
+                else "primary"
+            )
             # deque.pop はスレッド間でも原子的。実行側と取消側の一方だけが入力を取得する。
             inputs = deque([(spe_result, session)])
-            try:
-                self._idle_scheduler.begin_request()
-            except BaseException:
-                inputs.clear()
-                self.capacity.release()
-                raise
-            try:
-                pending = self.executor.submit(self.__recognize, inputs, perf_counter())
-            except BaseException:
-                inputs.clear()
-                self._idle_scheduler.end_request()
-                self.capacity.release()
-                raise
-
-            # Future.cancel では内部キューの項目が残るため、取消も実際の取出し後に枠を返す。
-            def _release(_future: object) -> None:
-                try:
-                    self._idle_scheduler.end_request()
-                finally:
-                    self.capacity.release()
-
-            pending.add_done_callback(_release)
+            pending = self._submit(inputs, lane)
             result = asyncio.wrap_future(pending)
             try:
                 completed = await asyncio.shield(result)
@@ -150,6 +148,56 @@ class RecognizerExecution:
         finally:
             # 呼出側が例外を保持しても、完了した実行器フレームに借用 PCM を残さない。
             del spe_result, session
+
+    def _submit(
+        self,
+        inputs: deque[tuple[SpeechExtractorResult, RecognitionSession]],
+        lane: ExecutionLane,
+    ) -> Future[RecognitionOutput | None]:
+        """両実行器で受付枠を共有し、投入失敗時にも予約を返す。"""
+        try:
+            with self._admission_lock:
+                if self._closing or self.worker is None:
+                    raise RuntimeError("Recognizer is closed.")
+                if not self.capacity.acquire(blocking=False):
+                    raise RuntimeError("Recognizer capacity exceeded.")
+                try:
+                    return self._submit_reserved(inputs, lane)
+                except BaseException:
+                    self.capacity.release()
+                    raise
+        except BaseException:
+            inputs.clear()
+            raise
+
+    def _submit_reserved(
+        self,
+        inputs: deque[tuple[SpeechExtractorResult, RecognitionSession]],
+        lane: ExecutionLane,
+    ) -> Future[RecognitionOutput | None]:
+        """受付枠の予約後に投入し、実際のキュー回収まで枠を保持する。"""
+        primary = lane == "primary"
+        # CPU暫定はGPUモデルを使用しないため、GPU退避・先読みの稼働判定から分離する。
+        executor = self.executor if primary else self._cpu_partial_executor
+        if primary:
+            self._idle_scheduler.begin_request()
+        try:
+            pending = executor.submit(self.__recognize, inputs, perf_counter(), lane)
+        except BaseException:
+            if primary:
+                self._idle_scheduler.end_request()
+            raise
+
+        # Future.cancel では内部キューの項目が残るため、取消も実際の取出し後に枠を返す。
+        def _release(_future: object) -> None:
+            try:
+                if primary:
+                    self._idle_scheduler.end_request()
+            finally:
+                self.capacity.release()
+
+        pending.add_done_callback(_release)
+        return pending
 
     async def _handle_cancellation(
         self,
@@ -172,6 +220,7 @@ class RecognizerExecution:
         self,
         inputs: deque[tuple[SpeechExtractorResult, RecognitionSession]],
         queued_at: float,
+        lane: ExecutionLane,
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None] | None:
         """推論と補正だけを測り、保存待機を共有モデルの実行時間へ混ぜない。"""
         try:
@@ -199,6 +248,7 @@ class RecognizerExecution:
                     "speech_id": request.speech_id,
                     "sequence_id": request.sequence_id,
                     "confirmed": request.confirmed,
+                    "execution_lane": lane,
                     "queue_wait_ms": (started - queued_at) * 1000,
                     "execution_ms": (perf_counter() - started) * 1000,
                     "outcome": outcome,
@@ -208,7 +258,12 @@ class RecognizerExecution:
 
     def close(self) -> None:
         """全接続の終了後に呼び、タイマースレッドの完了回収とモデル解放を行う。"""
-        self._idle_scheduler.close_and_join_timers()
+        with self._admission_lock:
+            self._closing = True
+            self._idle_scheduler.close_and_join_timers()
+        # CPU暫定の実行・先読み予約が終了するまで共有モデルを保持する。
+        # 受付済み項目は取消済みの空入力も含め回収し、その後主実行器でモデルを解放する。
+        self._cpu_partial_executor.shutdown(wait=True)
         try:
             self.executor.submit(self.__release_worker).result()
         finally:
