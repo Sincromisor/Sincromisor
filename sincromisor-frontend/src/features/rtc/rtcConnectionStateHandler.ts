@@ -76,5 +76,7 @@ function rtcTarget(talkMode?: string): string {
         ? "入力音声の折り返し診断"
         : talkMode === "playback"
           ? "サンプル音声の繰り返し再生"
-          : "音声認識・合成システム";
+          : talkMode === "translate"
+            ? "リアルタイム音声翻訳"
+            : "音声認識・合成システム";
 }

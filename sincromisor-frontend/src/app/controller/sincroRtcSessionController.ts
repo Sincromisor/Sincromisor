@@ -5,6 +5,7 @@ import type { TalkManager } from "../../features/conversation/talk/talkManager";
 import type { DebugConsoleManager } from "../../features/debug/model/debugConsoleManager";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import { RTCTalkClient } from "../../features/rtc/rtcTalkClient";
+import { buildRtcStopSystemMessage } from "../../features/rtc/rtcTalkModeMessages";
 import type {
     SincroRTCConfig,
     SincroRTCConfigManager,
@@ -231,11 +232,7 @@ export class SincroRtcSessionController {
         this.notifyStart({ status: "idle" });
         this.characterBehaviorState.setErrorSource(
             "rtc",
-            this.activeTalkMode === "echo"
-                ? "入力音声の折り返し診断を停止しました。"
-                : this.activeTalkMode === "playback"
-                  ? "サンプル音声の繰り返し再生を停止しました。"
-                  : "音声認識・合成システムとの接続を停止しました。",
+            buildRtcStopSystemMessage(this.activeTalkMode),
         );
     }
 

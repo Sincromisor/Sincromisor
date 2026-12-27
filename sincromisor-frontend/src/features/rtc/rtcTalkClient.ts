@@ -5,7 +5,6 @@ import { TalkManager } from "../conversation/talk/talkManager";
 import { DebugConsoleManager } from "../debug/model/debugConsoleManager";
 import type { TranslateEvent, TranslateOfferSettings } from "../translate/translateTypes";
 import { replaceRtcAudioTrack, setRtcAudioMute } from "./rtcAudioTrackSender";
-import { unavailableTalkModeReason } from "./rtcBoundarySchema";
 import { RtcBundleDiagnostics } from "./rtcBundleDiagnostics";
 import { handleRtcConnectionState, handleRtcIceConnectionState } from "./rtcConnectionStateHandler";
 import { RtcDisconnectedGraceTimer } from "./rtcDisconnectedGraceTimer";
@@ -18,6 +17,7 @@ import {
     type RtcPeerConnectionBundle,
 } from "./rtcPeerConnectionFactory";
 import { closeRtcPeerConnection } from "./rtcPeerConnectionShutdown";
+import { resolveRtcReplacementConfig } from "./rtcReplacementConfig";
 import { RtcSignalingHttpError } from "./rtcSignalingHttp";
 import { buildRtcStartSystemMessage, buildRtcTerminalFailureMessage } from "./rtcTalkModeMessages";
 import {
@@ -41,9 +41,9 @@ export type RTCTalkClientOptions = {
 /**
  * 1つの論理RTC接続についてPeerConnection bundleとsignaling stateを所有する。
  *
- * Pion sessionでは同一bundle上のICE restartをsingle-flightで行う。session消失または
+ * 会話・診断のPion sessionでは同一bundle上のICE restartをsingle-flightで行う。session消失または
  * legacy切断だけは旧bundleをcloseして新bundleのinitial Offerへ移る。terminal failure後の
- * 自動再接続は行わず、上位AppControllerによる新しいclient/startを復旧境界とする。
+ * 自動再接続は行わない。翻訳の異常終了も上位AppControllerの明示的な新規開始を待つ。
  */
 export class RTCTalkClient {
     private audioTrack: MediaStreamTrack;
@@ -124,6 +124,10 @@ export class RTCTalkClient {
     }
 
     private receiveTranslateEvent(event: TranslateEvent): void {
+        if (event.type === "translate_status" && event.status === "error") {
+            if (TalkManager.getManager().getTranslateSnapshot().phase === "done") return;
+            this.stop();
+        }
         TalkManager.getManager().addTranslateEvent(event);
         this.translateEventCallback(event);
     }
@@ -143,11 +147,7 @@ export class RTCTalkClient {
     stop(): void {
         frontendLogger.diagnostics.state("rtc", "closed");
         frontendLogger.diagnostics.setSession();
-        this.teardownGeneration({
-            mode: "close",
-            stopSenderTracks: true,
-            resetCandidateChain: false,
-        });
+        this.teardownGeneration("close");
         this.logger.resetRealtimeStats();
     }
 
@@ -277,6 +277,10 @@ export class RTCTalkClient {
             this.bundle.peerConnection.connectionState !== state
         )
             return;
+        if (this.talkMode === "translate" && state === "failed") {
+            this.terminalFailure(new Error("Translation connection failed."));
+            return;
+        }
         if (state === "connected") this.diagnostics.resetFailureCapture();
         handleRtcConnectionState({
             state,
@@ -291,6 +295,10 @@ export class RTCTalkClient {
             return;
         }
         frontendLogger.diagnostics.state("rtc", state);
+        if (this.talkMode === "translate" && (state === "disconnected" || state === "failed")) {
+            this.terminalFailure(new Error("Translation connection interrupted."));
+            return;
+        }
         handleRtcIceConnectionState({
             captureIceFailureDiagnostics: (reason) => void this.diagnostics.captureFailure(reason),
             chatMessageService: this.chatMessageService,
@@ -351,6 +359,7 @@ export class RTCTalkClient {
     ): Promise<void> {
         this.negotiationState.failGeneration();
         if (
+            this.talkMode !== "translate" &&
             error instanceof RtcSignalingHttpError &&
             (error.status === 404 || error.status === 410) &&
             (error.operation === "update-offer" || error.operation === "candidate")
@@ -367,31 +376,16 @@ export class RTCTalkClient {
         if (this.negotiationState.state === "replacing") {
             return;
         }
-        this.teardownGeneration({
-            mode: "replace",
-            stopSenderTracks: false,
-            resetCandidateChain: true,
-        });
+        this.teardownGeneration("replace");
         // 旧方式の再接続も新規セッションになる。設定画面と取得を共有し、停止後の結果は両経路で捨てる。
         const generation = this.bundleGeneration;
-        let config: SincroRTCConfig;
-        try {
-            config = await this.configManager.getConfig();
-        } catch {
-            // 設定取得側が詳細を記録する。利用者には再試行できる理由だけを伝える。
-            if (this.isCurrentGeneration(generation))
-                this.failReplacement(
-                    "RTCの接続設定を取得できませんでした。接続を開始し直してください。",
-                );
-            return;
-        }
+        const result = await resolveRtcReplacementConfig(this.configManager, this.talkMode);
         if (!this.isCurrentGeneration(generation)) return;
-        const reason = unavailableTalkModeReason(config.conversationModes, this.talkMode);
-        if (reason) {
-            this.failReplacement(reason);
+        if ("reason" in result) {
+            this.failReplacement(result.reason);
             return;
         }
-        this.sincroConfig = config;
+        this.sincroConfig = result.config;
         this.generationAbortController = new AbortController();
         try {
             this.bundle = this.createBundle();
@@ -400,7 +394,6 @@ export class RTCTalkClient {
             this.failReplacement("RTC接続の準備に失敗しました。接続を開始し直してください。");
             return;
         }
-        if (this.talkMode === "translate") TalkManager.getManager().beginSession();
         this.sessionResetCallback();
         this.diagnostics.start();
         await this.runInitialNegotiation(previousSessionId);
@@ -417,11 +410,18 @@ export class RTCTalkClient {
 
     /** 再試行できない世代を終了し、猶予・診断タイマーとイベント購読を止めて失敗を通知する。 */
     private terminalFailure(error: unknown): void {
-        this.teardownGeneration({
-            mode: "close",
-            stopSenderTracks: true,
-            resetCandidateChain: false,
-        });
+        // 翻訳は接続エラーを終端通知へ変換し、訳文・状態を保持して停止する。
+        if (this.talkMode === "translate") {
+            // 正常完了後は末尾音声の排出待ちを上位に委ねる。
+            if (TalkManager.getManager().getTranslateSnapshot().phase === "done") return;
+            this.receiveTranslateEvent({
+                type: "translate_status",
+                status: "error",
+                code: "translator_unavailable",
+            });
+        } else {
+            this.teardownGeneration("close");
+        }
         const message = buildRtcTerminalFailureMessage(this.talkMode, error);
         this.chatMessageService.writeErrorMessage(message, true);
         this.rtcHealthCallback(message);
@@ -433,20 +433,17 @@ export class RTCTalkClient {
     }
 
     /** 進行中世代のタイマー・診断・候補キュー・Abort・PeerConnection を一括で終了する。 */
-    private teardownGeneration(options: {
-        mode: "close" | "replace";
-        stopSenderTracks: boolean;
-        resetCandidateChain: boolean;
-    }): void {
+    private teardownGeneration(mode: "close" | "replace"): void {
+        const replacing = mode === "replace";
         this.disconnectedGrace.cancel();
         this.diagnostics.stop();
         this.pendingIdentity = undefined;
-        if (options.mode === "replace") {
+        if (replacing) {
             this.negotiationState.markReplacing();
         } else {
             this.negotiationState.close();
         }
-        if (options.resetCandidateChain) {
+        if (replacing) {
             // 旧 generation の rejected candidate chain を新 bundle へ継承しない。
             this.candidateFlight.reset();
         } else {
@@ -455,7 +452,7 @@ export class RTCTalkClient {
         this.generationAbortController.abort();
         // sender のトラックは bundle 解放へ任せ、差し替え待機中の新トラックだけを補完して停止する。
         if (
-            options.stopSenderTracks &&
+            !replacing &&
             !this.bundle.peerConnection
                 .getSenders()
                 .some((sender) => sender.track === this.audioTrack)
@@ -464,7 +461,7 @@ export class RTCTalkClient {
         }
         this.bundleGeneration += 1;
         closeRtcPeerConnection(
-            options.stopSenderTracks ? this.bundle : { ...this.bundle, stopSenderTracks: false },
+            replacing ? { ...this.bundle, stopSenderTracks: false } : this.bundle,
         );
     }
 
@@ -485,7 +482,10 @@ export class RTCTalkClient {
             onTelopMessage: (msg) => this.telopChannelCallback(msg),
             onTranslateEvent:
                 this.talkMode === "translate"
-                    ? (event) => this.receiveTranslateEvent(event)
+                    ? (event) => {
+                          if (this.isCurrentGeneration(generation))
+                              this.receiveTranslateEvent(event);
+                      }
                     : undefined,
             onTextMessage: (msg) => this.textChannelCallback(msg),
             onSpeechCancelled: (msg) => this.speechCancelledCallback(msg),

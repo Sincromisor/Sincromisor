@@ -34,7 +34,9 @@ export class TranslateSession {
         this.clear();
         this.client = client;
         client.translateEventCallback = (event) => {
-            if (event.type === "translate_status" && event.status === "done") {
+            if (event.type === "translate_status" && event.status === "error") {
+                this.clear();
+            } else if (event.type === "translate_status" && event.status === "done") {
                 clearTimeout(this.timer);
                 this.timer = setTimeout(() => {
                     if (this.client === client) end();

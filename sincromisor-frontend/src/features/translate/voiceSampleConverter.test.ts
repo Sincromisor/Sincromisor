@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
-import { expect, it } from "vitest";
-import { convertDecodedVoice, convertVoiceSample } from "./voiceSampleConverter";
+import { expect, it, vi } from "vitest";
+import {
+    convertDecodedVoice,
+    convertVoiceSample,
+    loadPresetVoiceSample,
+} from "./voiceSampleConverter";
 
 it("短い音声と無音を拒否する", () => {
     expect(() =>
@@ -30,4 +34,19 @@ it.each(["female", "male"])("同梱プリセット%sをPCMへ変換する", asyn
     const sample = await convertVoiceSample(new Blob([new Uint8Array(file)]));
     expect(atob(sample).length).toBe(320000);
     expect(Buffer.from(sample, "base64")).toEqual(file.subarray(44));
+});
+
+it("プリセットURLはアプリのBASE_URLを基準とする", async () => {
+    vi.stubEnv("BASE_URL", "/subpath/");
+    const fetcher = vi.fn().mockResolvedValue({ ok: false });
+    vi.stubGlobal("fetch", fetcher);
+    try {
+        await expect(loadPresetVoiceSample("female")).rejects.toThrow(
+            "Voice preset could not be loaded.",
+        );
+        expect(fetcher).toHaveBeenCalledWith("/subpath/media/translate-voices/female.wav");
+    } finally {
+        vi.unstubAllEnvs();
+        vi.unstubAllGlobals();
+    }
 });

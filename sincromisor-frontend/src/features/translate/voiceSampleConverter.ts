@@ -136,7 +136,7 @@ export async function convertVoiceSample(file: Blob): Promise<string> {
 
 /** 同梱プリセットを取得して生PCMへ変換する。 */
 export async function loadPresetVoiceSample(preset: "female" | "male"): Promise<string> {
-    const response = await fetch(`/media/translate-voices/${preset}.wav`);
+    const response = await fetch(`${import.meta.env.BASE_URL}media/translate-voices/${preset}.wav`);
     if (!response.ok) throw new Error("Voice preset could not be loaded.");
     return convertVoiceSample(await response.blob());
 }

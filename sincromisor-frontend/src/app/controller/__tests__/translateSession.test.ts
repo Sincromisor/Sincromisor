@@ -46,3 +46,27 @@ it("未登録のカスタム見本では初回Offerを作らない", async () =>
         resolveTranslateSettings({ translateDirection: "ja2en", translateVoicePreset: "custom" }),
     ).rejects.toThrow("Custom voice sample is missing.");
 });
+
+it("異常終了では末尾再生待ちと終了要求を取り消す", () => {
+    vi.useFakeTimers();
+    try {
+        const session = new TranslateSession();
+        const client = {
+            sendTranslateFinish: vi.fn(),
+            translateEventCallback: (_event: TranslateEvent) => {},
+        };
+        const end = vi.fn();
+        session.bind(client, end);
+        client.translateEventCallback({ type: "translate_status", status: "done" });
+        client.translateEventCallback({
+            type: "translate_status",
+            status: "error",
+            code: "engine_error",
+        });
+        vi.advanceTimersByTime(200);
+        expect(end).not.toHaveBeenCalled();
+        expect(() => session.finish()).toThrow("Translate session is unavailable.");
+    } finally {
+        vi.useRealTimers();
+    }
+});

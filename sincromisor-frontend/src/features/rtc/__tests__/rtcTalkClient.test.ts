@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TalkManager } from "../../conversation/talk/talkManager";
+import type { TranslateEvent } from "../../translate/translateTypes";
 import type { OfferResponse } from "../rtcBoundarySchema";
 import { rtcConfigManager, type SincroRTCConfig } from "../sincroRtcConfigManager";
 
@@ -7,6 +9,7 @@ type OwnerCallbacks = {
     signal: AbortSignal;
     onConnectionStateChange: (state: RTCPeerConnectionState) => void;
     onIceConnectionStateChange: (state: RTCIceConnectionState) => void;
+    onTranslateEvent?: (event: TranslateEvent) => void;
     sendIceCandidate: (candidate: RTCIceCandidateInit | null) => void;
 };
 
@@ -135,7 +138,7 @@ function createClient(track = createAudioTrack(), mode = "chat"): RTCTalkClient 
     const client = new RTCTalkClient({
         sincroConfig: {
             candidateURL: "/candidate",
-            conversationModes: ["chat", "sincro"],
+            conversationModes: ["chat", "sincro", "translate"],
             iceServers: [],
             offerURL: "/offer",
         },
@@ -787,4 +790,51 @@ it("更新Offerが410なら共有設定を再取得し、利用可能な候補�
     expect(rtcConfigManager.getModes()).toEqual(["chat"]);
     expect(mocks.negotiation).toHaveBeenCalledTimes(2);
     expect(mocks.createBundle).toHaveBeenCalledOnce();
+});
+
+it("翻訳エラーは状態を維持したまま接続を終了し、ICEから再接続しない", async () => {
+    mocks.negotiation.mockResolvedValueOnce(answer("translate-1", 1));
+    const client = createClient(createAudioTrack(), "translate");
+    await client.start();
+    mocks.callbacks[0]?.onTranslateEvent?.({
+        type: "translate_status",
+        status: "error",
+        code: "translator_busy",
+    });
+    expect(mocks.callbacks[0]?.signal.aborted).toBe(true);
+    expect(mocks.closeBundle).toHaveBeenCalledOnce();
+    mocks.callbacks[0]?.onIceConnectionStateChange("disconnected");
+    mocks.callbacks[0]?.onIceConnectionStateChange("failed");
+    await settle();
+    expect(TalkManager.getManager().getTranslateSnapshot()).toMatchObject({
+        phase: "error",
+        error: "translator_busy",
+    });
+    expect(mocks.negotiation).toHaveBeenCalledOnce();
+    expect(mocks.createBundle).toHaveBeenCalledOnce();
+});
+
+it.each([404, 410])("翻訳の候補送信エラー %i では新bundleを生成しない", async (status) => {
+    mocks.negotiation.mockResolvedValueOnce(answer("translate-1", 1));
+    const client = createClient(createAudioTrack(), "translate");
+    await client.start();
+    mocks.candidateSend.mockRejectedValueOnce(
+        new RtcSignalingHttpError("lost", { operation: "candidate", status }),
+    );
+    mocks.callbacks[0]?.sendIceCandidate({ candidate: "lost" });
+    await vi.waitFor(() => expect(mocks.callbacks[0]?.signal.aborted).toBe(true));
+    expect(mocks.createBundle).toHaveBeenCalledOnce();
+    expect(mocks.negotiation).toHaveBeenCalledOnce();
+    expect(TalkManager.getManager().getTranslateSnapshot().phase).toBe("error");
+});
+
+it("翻訳完了通知後の切断は末尾再生待機を妨げない", async () => {
+    mocks.negotiation.mockResolvedValueOnce(answer("translate-1", 1));
+    const client = createClient(createAudioTrack(), "translate");
+    await client.start();
+    mocks.callbacks[0]?.onTranslateEvent?.({ type: "translate_status", status: "done" });
+    mocks.callbacks[0]?.onIceConnectionStateChange("disconnected");
+    expect(TalkManager.getManager().getTranslateSnapshot().phase).toBe("done");
+    expect(mocks.negotiation).toHaveBeenCalledOnce();
+    client.stop();
 });

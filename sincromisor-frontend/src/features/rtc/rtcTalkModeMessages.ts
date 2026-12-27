@@ -10,6 +10,7 @@ export function buildRtcStartSystemMessage(talkMode: string): string {
     if (talkMode === "playback") {
         return "サンプル音声を繰り返します。既定音声: VOICEVOX:ずんだもん。";
     }
+    if (talkMode === "translate") return "リアルタイム音声翻訳に接続します。";
     return "音声認識・合成システムに接続します。";
 }
 
@@ -21,6 +22,19 @@ export function buildRtcTerminalFailureMessage(talkMode: string, error: unknown)
     if (talkMode === "playback") {
         return "サンプル音声の再生を開始できませんでした。RTCサーバーの接続と再生素材（voice.opus・synthesis.json）を確認してください。";
     }
-    const target = talkMode === "echo" ? "入力音声の折り返し診断" : "RTCサーバー";
+    const target =
+        talkMode === "translate"
+            ? "リアルタイム音声翻訳"
+            : talkMode === "echo"
+              ? "入力音声の折り返し診断"
+              : "RTCサーバー";
     return `${target}への接続に失敗しました。${String(error)}`;
+}
+
+/** 利用者が明示停止した接続のモード別案内。 */
+export function buildRtcStopSystemMessage(talkMode: string): string {
+    if (talkMode === "echo") return "入力音声の折り返し診断を停止しました。";
+    if (talkMode === "playback") return "サンプル音声の繰り返し再生を停止しました。";
+    if (talkMode === "translate") return "リアルタイム音声翻訳との接続を停止しました。";
+    return "音声認識・合成システムとの接続を停止しました。";
 }
