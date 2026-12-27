@@ -39,7 +39,7 @@ class TextProcessorWorker:
     他方を必ず終了させるため、外部APIの応答待ちを接続終了後に残さない。
     """
 
-    # 投機的生成（confirmed=False）を処理できるのはMastraTextProcessorWorker（chat）のみ。
+    # 投機的生成（confirmed=False）は supports_speculative=True を宣言したワーカーのみ受理する。
     supports_speculative: bool = False
 
     def __init__(self) -> None:

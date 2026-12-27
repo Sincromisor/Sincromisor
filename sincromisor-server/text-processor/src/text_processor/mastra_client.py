@@ -12,6 +12,15 @@ import aiohttp
 from pydantic import BaseModel, ConfigDict, Field
 from sincro_config.runtime_diagnostics import failure_fields
 
+from .chat_backend import (
+    DEFAULT_CHAT_BACKEND,
+    ChatBackendKind,
+    ChatStreamError,
+    ChatTurnInput,
+    encode_speaker_name_header,
+    normalize_speaker_id,
+)
+
 
 class _StepResult(BaseModel):
     """途中ステップとは区別して、会話全体の成功理由を検証する。"""
@@ -37,16 +46,18 @@ class _Event(BaseModel):
     payload: _Payload | None = None
 
 
-class MastraResponseError(RuntimeError):
-    """正常な回答として確定できない配信を、本文を含まない理由で区別する。"""
-
-    def __init__(self, message: str, reason: str = "invalid_stream") -> None:
-        super().__init__(message)
-        self.reason = reason
+class MastraResponseError(ChatStreamError):
+    """正常な回答として確定できないMastra配信を、本文を含まない理由で区別する。"""
 
 
 class MastraClient:
-    """会話接続内のHTTPプールを所有し、発話単位で応答だけを解放する。"""
+    """会話接続内のHTTPプールを所有し、発話単位で応答だけを解放する。
+
+    specialistとfamilyの両バックエンドが共通に利用し、family選択時のみ
+    X-Sincro-Speaker-Id / X-Sincro-Speaker-NameヘッダーをAgentServerへ伝播する。
+    """
+
+    supports_speculative: bool = True
 
     def __init__(
         self,
@@ -54,9 +65,13 @@ class MastraClient:
         api_key: str,
         agent_id: str,
         timeout_seconds: float = 30.0,
+        *,
+        backend_kind: ChatBackendKind = DEFAULT_CHAT_BACKEND,
     ) -> None:
         """管理下のAPIと認証情報、接続・無受信待ちの上限秒数を保持する。"""
         self.base_url = base_url.rstrip("/")
+        self.agent_id = agent_id
+        self.backend_kind: ChatBackendKind = backend_kind
         self.url = f"{self.base_url}/api/agents/{quote(agent_id, safe='')}/stream"
         self.api_key = api_key
         self.session: aiohttp.ClientSession | None = None
@@ -103,6 +118,7 @@ class MastraClient:
         diagnostic: dict[str, object] = {
             "event": "agent_speculative_control",
             "peer": "agent_server",
+            "backend": self.backend_kind,
             "action": action,
             "session_id": session_id,
             "outcome": "success",
@@ -128,6 +144,23 @@ class MastraClient:
             diagnostic["duration_ms"] = (perf_counter() - started) * 1000
             logging.getLogger("sincro.MastraClient").info(diagnostic)
 
+    def stream_turn(self, turn: ChatTurnInput) -> AsyncGenerator[str]:
+        """ChatBackendClient契約の1ターン入力をMastraストリームへ委譲する。"""
+        if (
+            turn.speculative_id is None
+            and turn.on_response_started is None
+            and self.backend_kind != "family"
+        ):
+            return self.chat(turn.query, turn.session_id)
+        return self.chat(
+            turn.query,
+            turn.session_id,
+            speculative_id=turn.speculative_id,
+            on_response_started=turn.on_response_started,
+            speaker_id=turn.speaker_id,
+            speaker_name=turn.speaker_name,
+        )
+
     async def chat(
         self,
         query: str,
@@ -135,6 +168,8 @@ class MastraClient:
         *,
         speculative_id: str | None = None,
         on_response_started: Callable[[], None] | None = None,
+        speaker_id: str | None = None,
+        speaker_name: str | None = None,
     ) -> AsyncGenerator[str]:
         """HTTP/SSEの正常終端・取消・失敗を区別し、URL・要求・応答は記録しない。"""
         started = perf_counter()
@@ -143,6 +178,7 @@ class MastraClient:
         diagnostic: dict[str, object] = {
             "event": "agent_stream",
             "peer": "agent_server",
+            "backend": self.backend_kind,
             "stage": "stream",
             "session_id": session_id,
             "speculative": speculative_id is not None,
@@ -151,12 +187,18 @@ class MastraClient:
         try:
             stream_coro = (
                 self._chat(query, session_id)
-                if speculative_id is None and on_response_started is None
+                if (
+                    speculative_id is None
+                    and on_response_started is None
+                    and self.backend_kind != "family"
+                )
                 else self._chat(
                     query,
                     session_id,
                     speculative_id=speculative_id,
                     on_response_started=on_response_started,
+                    speaker_id=speaker_id,
+                    speaker_name=speaker_name,
                 )
             )
             async with aclosing(stream_coro) as stream:
@@ -180,6 +222,51 @@ class MastraClient:
             diagnostic["duration_ms"] = (perf_counter() - started) * 1000
             logging.getLogger("sincro.MastraClient").info(diagnostic)
 
+    def _build_headers(
+        self,
+        *,
+        speculative_id: str | None,
+        speaker_id: str | None,
+        speaker_name: str | None,
+    ) -> dict[str, str]:
+        """認証・投機ID・family向け話者メタデータヘッダーを組み立てる。"""
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        if speculative_id is not None:
+            headers["X-Sincro-Speculative-Id"] = speculative_id
+        # specialistの既存HTTP契約を変えないため、話者ヘッダーはfamilyバックエンド選択時だけ付与する。
+        if self.backend_kind == "family":
+            headers["X-Sincro-Speaker-Id"] = normalize_speaker_id(speaker_id)
+            encoded_name = encode_speaker_name_header(speaker_name)
+            if encoded_name is not None:
+                headers["X-Sincro-Speaker-Name"] = encoded_name
+        return headers
+
+    def _parse_sse_event(
+        self, value: str, *, finished: bool
+    ) -> tuple[str | None, bool]:
+        """SSEの1イベントJSONを検証し、読み上げ本文断片と正常finish到達状態を返す。"""
+        if finished:
+            raise MastraResponseError("Mastra sent an event after finish.")
+        event = _Event.model_validate_json(value)
+        if event.type in {"error", "abort"}:
+            raise MastraResponseError(
+                "Mastra interrupted the response.",
+                reason="remote_abort" if event.type == "abort" else "remote_error",
+            )
+        if event.type == "text-delta":
+            if event.payload is None or event.payload.text is None:
+                raise MastraResponseError("Mastra text-delta is missing text.")
+            return event.payload.text, False
+        if event.type == "finish":
+            result = event.payload.step_result if event.payload else None
+            if result is None or result.reason != "stop" or result.is_continued:
+                raise MastraResponseError(
+                    "Mastra response did not finish successfully."
+                )
+            return None, True
+        # step-finishやツール・推論通知は最終結果でも読み上げ本文でもない。
+        return None, False
+
     async def _chat(
         self,
         query: str,
@@ -187,6 +274,8 @@ class MastraClient:
         *,
         speculative_id: str | None = None,
         on_response_started: Callable[[], None] | None = None,
+        speaker_id: str | None = None,
+        speaker_name: str | None = None,
     ) -> AsyncGenerator[str]:
         """新しい発話だけを対応threadへ送り、成功finishと[DONE]を受けて終了する。
 
@@ -195,9 +284,11 @@ class MastraClient:
         """
         if self.session is None:
             raise RuntimeError("Mastra client is not open.")
-        headers = {"Authorization": f"Bearer {self.api_key}"}
-        if speculative_id is not None:
-            headers["X-Sincro-Speculative-Id"] = speculative_id
+        headers = self._build_headers(
+            speculative_id=speculative_id,
+            speaker_id=speaker_id,
+            speaker_name=speaker_name,
+        )
         async with (
             self.session.post(
                 self.url,
@@ -232,28 +323,11 @@ class MastraClient:
                             "Mastra ended without a successful finish."
                         )
                     return
-                if finished:
-                    raise MastraResponseError("Mastra sent an event after finish.")
-                event = _Event.model_validate_json(value)
-                if event.type in {"error", "abort"}:
-                    raise MastraResponseError(
-                        "Mastra interrupted the response.",
-                        reason="remote_abort"
-                        if event.type == "abort"
-                        else "remote_error",
-                    )
-                if event.type == "text-delta":
-                    if event.payload is None or event.payload.text is None:
-                        raise MastraResponseError("Mastra text-delta is missing text.")
-                    yield event.payload.text
-                elif event.type == "finish":
-                    result = event.payload.step_result if event.payload else None
-                    if result is None or result.reason != "stop" or result.is_continued:
-                        raise MastraResponseError(
-                            "Mastra response did not finish successfully."
-                        )
+                text, reached_finish = self._parse_sse_event(value, finished=finished)
+                if text is not None:
+                    yield text
+                if reached_finish:
                     finished = True
-                # step-finishやツール・推論通知は最終結果でも読み上げ本文でもない。
             raise MastraResponseError(
                 "Mastra stream ended before [DONE].", reason="unexpected_eof"
             )

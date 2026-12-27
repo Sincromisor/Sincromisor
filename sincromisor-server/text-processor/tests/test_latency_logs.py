@@ -64,6 +64,7 @@ def test_token_latency(monkeypatch, caplog, outcome):
     events = [r.msg for r in caplog.records if isinstance(r.msg, dict)]
     agent = next(e for e in events if e["event"] == "agent_stream")
     processing = next(e for e in events if e["event"] == "conversation_processing")
+    assert agent["backend"] == "specialist"
     for event in (agent, processing):
         assert event["outcome"] == ("success" if outcome == "empty" else outcome)
         assert "text" not in event

@@ -23,20 +23,30 @@
 - `ChatMessage`とテロップ / 音声合成への入力を組み立てる。
 - 必要に応じて `expression_code`を抽出し、本文から制御記号を除去する。
 
-## Mastraチャットの完了と失敗
+## チャットバックエンドの抽象とデプロイ時切替
 
-Go調停器は通常、確定認識だけを文章処理へ送り、履歴を複製して応答照合用に保持する。投機的LLM生成が有効な `chat` 接続に限り、休止検出時の暫定認識を `confirmed=false`・新規 `attempt_id` で先行送信し、Python の `MastraTextProcessorWorker` が投機要求として受理する（`sincro` モードの `PokeTextProcessorWorker` は引き続き `confirmed=false` を無視する）。
+Go調停器は通常、確定認識だけを文章処理へ送り、履歴を複製して応答照合用に保持する。投機的LLM生成が有効な `chat` 接続では、休止検出時の暫定認識を `confirmed=false`・新規 `attempt_id` で先行送信する。`ChatTextProcessorWorker` は使用する `ChatBackendClient` の `supports_speculative` 属性をそのまま引き継ぎ、`supports_speculative=True` のバックエンド（`specialist` / `family`）のみ投機要求を受理する（`supports_speculative=False` のバックエンドや `sincro` モードの `PokeTextProcessorWorker` は `confirmed=false` を無視する）。
 
-`chat`は `text_processor.mastra_worker.MastraTextProcessorWorker`を使う。`SINCRO_PROCESSOR_MASTRA_URL`、
-`SINCRO_PROCESSOR_MASTRA_TOKEN`、`SINCRO_PROCESSOR_MASTRA_AGENT_ID`はComposeからプロセス引数へ渡す。
-トークンが空ならchat接続時に失敗するため、Mastraを使わない `sincro`の起動を妨げない。
+`chat` 接続は `text_processor.chat_backend_factory.create_chat_worker` を介してバックエンドクライアントと共通ワーカー `text_processor.chat_worker.ChatTextProcessorWorker` を組み立てる（`text_processor.mastra_worker.MastraTextProcessorWorker` は Mastra 向けの互換ラッパー）。デプロイ時の環境変数 `SINCRO_CHAT_BACKEND`（`--chat-backend`、既定 `specialist`）で以下を切り替える。設定サンプルの正本は [examples/compose.env](../../../../examples/compose.env)、受け渡しは [compose/text-processor.yml](../../../../compose/text-processor.yml)、解析は [TextProcessorProcessArgument.py](../../../../sincromisor-server/text-processor/src/text_processor/models/TextProcessorProcessArgument.py) である。
 
-- [AgentServerのHTTP契約](agent-server.md#pythonから使うhttp契約)に従い、新しい発話だけを固定resource `sincromisor-local`と `sincromisor:${session_id}` threadへ送る。
+| バックエンド | 接続先・エージェント設定                                                                             | 話者情報伝播                                    | 投機的生成 | 備考                                    |
+| ------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------- | --------------------------------------- |
+| `specialist` | `SINCRO_PROCESSOR_MASTRA_URL` / `SINCRO_PROCESSOR_MASTRA_TOKEN` / `SINCRO_PROCESSOR_MASTRA_AGENT_ID` | なし（既存HTTP契約を維持）                      | 対応       | 既定（`sincromisor-character`）         |
+| `family`     | `SINCRO_PROCESSOR_MASTRA_URL` / `SINCRO_PROCESSOR_MASTRA_TOKEN` / `SINCRO_PROCESSOR_FAMILY_AGENT_ID` | `X-Sincro-Speaker-Id` / `X-Sincro-Speaker-Name` | 対応       | 既定 `sincromisor-family`               |
+| `worker`     | 外部 OpenAI 互換 API（後続タスクでクライアント接続を実装）                                           | 対象外                                          | 非対応予定 | 現行は `/chat` 接続時に明示エラーで拒否 |
+
+- 未知の `SINCRO_CHAT_BACKEND` は起動時の引数検証で拒否する。選択バックエンドに必要な接続設定（トークン、URL、エージェント ID 等）の欠落や未実装 `worker` の指定は `/chat` 接続時に明示エラーで拒否するため、チャット設定を使わない `sincro` 単独起動を妨げない。
+- `family` 選択時は `TextProcessorRequest.request_message.speaker_id` を `X-Sincro-Speaker-Id` ヘッダー（英数字・`:`・`-`・`_` の 1〜64 文字）へ伝播し、未指定・空値・汎用値（`user` 等）・許可文字種外の値は既定ユーザー `local-default` へ正規化する。`speaker_name` は制御文字を除去したうえでパーセントエンコードして `X-Sincro-Speaker-Name` へ付与し、未指定・空値時はヘッダーを省略する。
+
+### Mastraチャットの完了と失敗
+
+`specialist` および `family` の両バックエンドは共通の `MastraClient` を使い、[AgentServerのHTTP契約](agent-server.md#pythonから使うhttp契約)に従い、新しい発話だけを固定resource `sincromisor-local` と `sincromisor:${session_id}` thread へ送る。
+
 - `text-delta.payload.text`だけを句単位で配信する。表情コードは共通結果モデルへ委ね、ツール・推論・途中ステップは読み上げない。
 - `finish`の理由 `stop`、`isContinued: false`、続く `[DONE]`が揃ってから未完の末尾のテキストを渡し、履歴を一度だけ確定する。異常理由・取消・不正入力・途中EOFでは確定しない。
 - HTTP接続と無受信待ちは30秒、生成全体の上限と会話の自動再試行は設けない。ツール待ちにも同じ無受信上限が適用される。[AgentServerのMCP設定](agent-server.md)は待ち時間を最大20秒に制限する。
 
-- MastraのWorkerがWebSocket接続ごとに1つのClientSessionをイベントループ上で生成し、連続発話でHTTPプールを再利用する。発話の応答だけを都度解放し、受信・生成処理を回収してからSessionを閉じる。threadは要求のsession_idから決定する。
+- チャットワーカーがWebSocket接続ごとに1つのClientSessionをイベントループ上で生成し、連続発話でHTTPプールを再利用する。発話の応答だけを都度解放し、受信・生成処理を回収してからSessionを閉じる。threadは要求のsession_idから決定する。
 - 共通のWebSocket接続処理が非同期生成器とHTTP応答を所有する。切断と送信失敗でMastraの取消がllama-serverへ伝わり、生成スロットが停止する。
 
 ### 読み上げの分割
@@ -74,15 +84,15 @@ Poke・Mastraとも共通ワーカーが新規入力、送信済み応答断片�
 
 ## 内部処理の診断
 
-`agent_stream`はHTTP応答、SSEの正常終端、予期しないEOF、リモートエラー/中断、取消、時間切れを区別し、会話IDと処理時間を残す。WebSocket送信の失敗は処理段階 `send`と相手 `rtc`を付ける。URL、認証値、外部応答や例外の自由文は記録しない。失敗の伝播と会話内容の記録切替は維持する。
+`agent_stream`はHTTP応答、SSEの正常終端、予期しないEOF、リモートエラー/中断、取消、時間切れを区別し、選択バックエンド種別（`backend`: `specialist` / `family` / `worker`）、会話ID、処理時間を残す。WebSocket送信の失敗は処理段階 `send`と相手 `rtc`を付ける。URL、認証値、外部応答や例外の自由文は記録しない。失敗の伝播と会話内容の記録切替は維持する。
 
-`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。Mastra以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
+`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。チャットバックエンド以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
 
 ## 発話取消と投機的LLM生成
 
 受信と生成を分離し、対象試行の取消時は実行中の応答タスクとHTTP/SSE応答を閉じる。接続を維持して次の要求を処理する。
 
-`MastraTextProcessorWorker` は `confirmed=false` の投機要求を受理すると、`X-Sincro-Speculative-Id: <session_id>:<attempt_id>` ヘッダー付きで AgentServer へ要求を送り、確定採用前には Mastra の会話履歴を永続化させない。
+`supports_speculative=True` のチャットワーカー（`specialist` / `family` の Mastra クライアント）は `confirmed=false` の投機要求を受理すると、`X-Sincro-Speculative-Id: <session_id>:<attempt_id>` ヘッダー付きで AgentServer へ要求を送り、確定採用前には Mastra の会話履歴を永続化させない。
 
 - Go から `PipelineCommitControl`（`control="commit"`）を受信した場合、キュー待機中の投機要求は通常確定要求へ昇格し、実行中の投機要求は HTTP 200 ヘッダー到達後に、完了済みの投機要求は即時に `POST /api/sincro/speculative/commit` を送信する。
 - 完了済みの未採用投機に対して `PipelineCancelControl` を受信した場合は `POST /api/sincro/speculative/discard` を送信する。次の要求処理を開始する前に進行中の `commit` / `discard` HTTP 呼び出しを完了させて順序を直列化する。

@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `text-processor` にチャットバックエンドの抽象境界（ストリーミング応答、取消、任意の話者情報伝播、および `supports_speculative` による投機的生成の対応可否宣言）を導入していること。
-- [ ] デプロイ時の設定（設計文書で確定した環境変数・CLI 引数、例: `SINCRO_CHAT_BACKEND`）で `specialist`（既定）と `family` を選択でき、既存の `specialist` 選択時は従来の Mastra 契約・挙動（投機的生成、句単位配信、TTFT 診断ログ、取消処理）を完全に維持すること。
-- [ ] `family` 選択時は、`agent-server` の家族キャラクター用エージェントへ接続し、`TextProcessorRequest.request_message.speaker_id` 等の話者情報を設計どおり伝播できること（未設定・空値時は既定ユーザー扱い）。
-- [ ] 未知のバックエンド種別、または選択されたバックエンドに必要な設定が欠落している場合（`sincro` 単独起動を妨げない範囲で、設計どおり起動時または `chat` 接続時）に明確なエラーで拒否すること。
-- [ ] [TextProcessorProcessArgument.py](../../../sincromisor-server/text-processor/src/text_processor/models/TextProcessorProcessArgument.py)、[compose/text-processor.yml](../../../compose/text-processor.yml)、[examples/compose.env](../../../examples/compose.env)、[text-processor.md](../../../documents/design/backend/services/text-processor.md)、[compose.md](../../../documents/design/infrastructure/compose.md) を同期していること。
+- [x] `text-processor` にチャットバックエンドの抽象境界（ストリーミング応答、取消、任意の話者情報伝播、および `supports_speculative` による投機的生成の対応可否宣言）を導入していること。
+- [x] デプロイ時の設定（設計文書で確定した環境変数・CLI 引数、例: `SINCRO_CHAT_BACKEND`）で `specialist`（既定）と `family` を選択でき、既存の `specialist` 選択時は従来の Mastra 契約・挙動（投機的生成、句単位配信、TTFT 診断ログ、取消処理）を完全に維持すること。
+- [x] `family` 選択時は、`agent-server` の家族キャラクター用エージェントへ接続し、`TextProcessorRequest.request_message.speaker_id` 等の話者情報を設計どおり伝播できること（未設定・空値時は既定ユーザー扱い）。
+- [x] 未知のバックエンド種別、または選択されたバックエンドに必要な設定が欠落している場合（`sincro` 単独起動を妨げない範囲で、設計どおり起動時または `chat` 接続時）に明確なエラーで拒否すること。
+- [x] [TextProcessorProcessArgument.py](../../../sincromisor-server/text-processor/src/text_processor/models/TextProcessorProcessArgument.py)、[compose/text-processor.yml](../../../compose/text-processor.yml)、[examples/compose.env](../../../examples/compose.env)、[text-processor.md](../../../documents/design/backend/services/text-processor.md)、[compose.md](../../../documents/design/infrastructure/compose.md) を同期していること。
 
 ## 設計判断
 
@@ -62,7 +62,20 @@ uv run --no-config --group text-processor pytest sincromisor-server/text-process
 
 ## ドキュメント同期の要否
 
-要。チャットバックエンド切替の設定項目・既定値・構成を [text-processor.md](../../../documents/design/backend/services/text-processor.md) と [compose.md](../../../documents/design/infrastructure/compose.md) へ同期する。
+要。チャットバックエンド切替の設定項目・既定値・構成を [text-processor.md](../../../documents/design/backend/services/text-processor.md) と [compose.md](../../../documents/design/infrastructure/compose.md) へ同期済み。
+
+## 確認結果
+
+- `uv run --group dev ruff check`（今回変更・新規作成の全 Python ファイルおよび `sincromisor-server/text-processor/tests`）: PASS（`sincromisor-server/text-processor` 全体実行時は未変更の既存 `PokeText` / `PokeTextProcessorWorker` / `TextProcessor/__init__.py` に既存の `N999` が 4 件残存）
+- `uv run --group dev ruff format --check sincromisor-server/text-processor`: PASS（23 files already formatted）
+- `uv run --group dev --group text-processor ty check sincromisor-server/text-processor`: PASS（All checks passed）
+- `uv run --group dev --group text-processor pytest sincromisor-server/text-processor/tests`: PASS（91 passed）
+- `uv run --no-config --group dev --group text-processor pytest sincromisor-server/text-processor/tests`: PASS（91 passed）
+- `npm run infra:test:compose`: PASS（16/16 passed）
+- `docker compose --env-file examples/compose.env config --quiet`: PASS（`SINCRO_CHAT_BACKEND=specialist` / `SINCRO_PROCESSOR_FAMILY_AGENT_ID=sincromisor-family` の展開を確認）
+- `npm run tasks:check:structure`: PASS（`backend-structure: strict=9, warnings=0, failures=0`）
+- `node_modules/.bin/prettier --check`（変更した Markdown 3 ファイル）および `npm run tasks:fixlinks -- --check`: PASS
+- コメント点検: PASS
 
 ## 関連
 

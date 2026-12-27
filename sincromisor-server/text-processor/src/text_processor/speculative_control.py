@@ -15,7 +15,7 @@ from sincro_models import (
     TextProcessorResult,
 )
 
-from .mastra_client import MastraResponseError
+from .chat_backend import ChatStreamError
 
 _MAX_COMPLETED_SPECULATIVE = 16
 
@@ -41,7 +41,7 @@ class ActiveSpeculative:
 
 def normalize_speculative_failure_reason(error: Exception) -> SpeculativeFailureReason:
     """生成段階の例外をPipelineSpeculativeFailedの固定理由語彙へ正規化する。"""
-    if isinstance(error, MastraResponseError):
+    if isinstance(error, ChatStreamError):
         if error.reason in {
             "remote_error",
             "remote_abort",
