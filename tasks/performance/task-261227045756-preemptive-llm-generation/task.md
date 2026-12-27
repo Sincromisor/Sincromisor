@@ -49,16 +49,16 @@ Go `Coordinator` が以下の固定イベントを `INFO` で記録し、[loggin
 
 ## 完了条件（受け入れ条件）
 
-- [ ] 休止検出時点（未確定）の認識テキストから LLM 生成を先行開始し、その出力をターン確定まで保留（TTS 送出および確定チャット履歴への反映を待機）する投機的 LLM 生成を実装する。
+- [x] 休止検出時点（未確定）の認識テキストから LLM 生成を先行開始し、その出力をターン確定まで保留（TTS 送出および確定チャット履歴への反映を待機）する投機的 LLM 生成を実装する。
     - ターン確定時に認識テキストが先行入力と一致していれば、進行中または完了済みの先行応答をそのまま採用して即座に TTS へ流す。
     - 発話継続や確定テキストの変化（辞書補正による変化を含む）が生じた場合は、先行試行を[発話単位キャンセル機構](../../sincro-rtc/task-261227045741-utterance-cancel-contract-and-control/task.md)で破棄し、確定テキストで通常の応答生成へ切り替える。
-- [ ] **GPU 資源制約環境での安定稼働（サービス継続）**を担保する以下の保護機構を必須実装する。
+- [x] **GPU 資源制約環境での安定稼働（サービス継続）**を担保する以下の保護機構を必須実装する。
     - **既定無効（オプトイン）**: 環境変数・設定フラグで明示的に有効化しない限り動作せず、GPU 余裕のない環境では従来経路のまま安定動作すること。設定は `examples/compose.env`、Compose、設定クラス、設計文書へ同期する。
     - **同時実行上限と過負荷時自動スキップ**: 接続あたり同時 1 試行、およびプロセス全体での同時投機数上限を設け、上限到達時・進行中の確定応答待機時・直近のキャンセル／失敗過多時には投機的生成を自動でスキップし、確定応答を常に最優先してサービスを継続すること。
     - **安全なフォールバック**: 投機的生成がタイムアウト・エラー・スキップ・キャンセルされても、セッション切断や世代再初期化を起こさず、確定認識に基づく通常経路へ確実にフォールバックすること。
-- [ ] **Mastra Memory（会話履歴）の汚染防止**: 破棄・キャンセルされた投機的試行の入力・途中出力が Mastra の thread 履歴（`sincromisor:${session_id}`）へ混入しない仕組み（例: 確定採用時のみ履歴へ永続化する経路、または投機時と確定時の整合制御）を実装し、結合テストで検証する。
-- [ ] **ヒット率と無駄打ちコストの観測**: 投機的生成の開始回数、採用（再生へ到達）回数、破棄（発話継続／テキスト不一致）回数、過負荷スキップ回数を本文なしで構造化ログへ記録し、運用時にヒット率と GPU 負荷の妥当性を判断できるようにする。
-- [ ] [sincro-rtc.md](../../../documents/design/backend/services/sincro-rtc.md)、[text-processor.md](../../../documents/design/backend/services/text-processor.md)、[agent-server.md](../../../documents/design/backend/services/agent-server.md)、[audio-pipeline-websocket.md](../../../documents/design/contracts/audio-pipeline-websocket.md)、[compose.md](../../../documents/design/infrastructure/compose.md)、[logging.md](../../../documents/design/infrastructure/logging.md) を同期する。
+- [x] **Mastra Memory（会話履歴）の汚染防止**: 破棄・キャンセルされた投機的試行の入力・途中出力が Mastra の thread 履歴（`sincromisor:${session_id}`）へ混入しない仕組み（例: 確定採用時のみ履歴へ永続化する経路、または投機時と確定時の整合制御）を実装し、結合テストで検証する。
+- [x] **ヒット率と無駄打ちコストの観測**: 投機的生成の開始回数、採用（再生へ到達）回数、破棄（発話継続／テキスト不一致）回数、過負荷スキップ回数を本文なしで構造化ログへ記録し、運用時にヒット率と GPU 負荷の妥当性を判断できるようにする。
+- [x] [sincro-rtc.md](../../../documents/design/backend/services/sincro-rtc.md)、[text-processor.md](../../../documents/design/backend/services/text-processor.md)、[agent-server.md](../../../documents/design/backend/services/agent-server.md)、[audio-pipeline-websocket.md](../../../documents/design/contracts/audio-pipeline-websocket.md)、[compose.md](../../../documents/design/infrastructure/compose.md)、[logging.md](../../../documents/design/infrastructure/logging.md) を同期する。
 
 ## 設計判断
 
@@ -94,3 +94,14 @@ Go `Coordinator` が以下の固定イベントを `INFO` で記録し、[loggin
 
 - 依存タスク: [発話終端待機最適化](../../backend/task-261227045741-extractor-turn-wait-optimization/task.md)、[発話単位キャンセル機構](../../sincro-rtc/task-261227045741-utterance-cancel-contract-and-control/task.md)
 - 関連タスク: [1ターン実測タイムライン分析](../task-261227045735-voice-pipeline-critical-path-analysis/task.md)
+
+## 確認結果
+
+- 仕様レビュー: Gemini Neon（`task-reviewer`）`APPROVED`（自律補完 7 件、[review.md](./review.md)）
+- 独立評価: Gemini Neon（`impl-evaluator`）Attempt 2 `PASS`（ブランチ `codex/task-261227045756-preemptive-llm-generation`、`8f2ea728b` + `9f8fed002`、[eval.md](./eval.md)）
+- Go: `gofmt -l .`・`go vet ./...`・`go test -count=1 -race ./internal/config/... ./internal/pipeline/... ./internal/rtc/datachannel/... ./internal/rtc/network/...`（全 7 パッケージ PASS、実 WebSocket 結合テスト含む）
+- Python: `ruff check`（変更ファイル）・`ty check`・`pytest sincromisor-server/sincro-models/tests sincromisor-server/text-processor/tests sincromisor-server/voice-synthesizer/tests`（312 passed, 1 skipped）・`generate_fixtures.py --check`（PASS）
+- AgentServer: `npm --prefix sincromisor-server/agent-server test`（14 passed）・`tsc --noEmit`（PASS）
+- 横断・ゲート: `npm run tasks:check:structure`（warnings=0, failures=0）・`npm run infra:test:compose`（16 passed）・`npm run check:md`（PASS）・`npm run gate`（lint / build / test 194 passed / 1086 passed）
+- コメント点検: PASS（変更・新規追加した本番コードおよび理解に直接必要な範囲を `documents/rules/source-comments.md` で点検し、独立評価でも適合を確認）
+- 未実行（環境制約）: 実 GPU・実 `llama-server` 構成での実機結合測定（遅延短縮・同時接続継続性）および非ループバック IPv4 ホスト候補を要する Pion ローカル peer テスト
