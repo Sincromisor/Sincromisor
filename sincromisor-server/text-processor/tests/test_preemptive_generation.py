@@ -298,3 +298,101 @@ def test_in_flight_commit_waits_for_response_started_and_queued_commit_promotes(
         assert not any(event.startswith("spec:2:") for event in worker.events)
 
     asyncio.run(run())
+
+
+def test_commit_not_dropped_during_wait_pending_controls_or_task_startup() -> None:
+    """wait_pending_controls()待機中とcreate_task直後の両窓でcommitが欠落しないことを検証する。"""
+
+    class _BlockingControlWorker(_SpeculativeTestWorker):
+        def __init__(self) -> None:
+            super().__init__()
+            self.discard_started = asyncio.Event()
+            self.release_discard = asyncio.Event()
+
+        async def _discard_speculative(self, request: TextProcessorRequest) -> bool:
+            self.events.append(f"discard_start:{request.attempt_id}")
+            self.discard_started.set()
+            await self.release_discard.wait()
+            self.events.append(f"discard_done:{request.attempt_id}")
+            return True
+
+    async def run() -> None:
+        # 窓1: 先行試行1のdiscard HTTP完了待ち（wait_pending_controls）の間に試行2へcommitが届く。
+        worker = _BlockingControlWorker()
+        ws = _FakeWebSocket([])
+        task = asyncio.create_task(worker.communicate(ws))
+        try:
+            ws.push(
+                _request(
+                    speech_id=1, sequence_id=1, attempt_id=1, confirmed=False
+                ).to_msgpack()
+            )
+            await _wait_sent(ws, task, 2)
+            ws.push(
+                PipelineCancelControl(
+                    control="cancel",
+                    session_id="sess-1",
+                    speech_id=1,
+                    attempt_id=1,
+                    reason="superseded",
+                ).to_msgpack()
+            )
+            ws.push(
+                _request(
+                    speech_id=2, sequence_id=2, attempt_id=2, confirmed=False
+                ).to_msgpack()
+            )
+            await asyncio.wait_for(worker.discard_started.wait(), timeout=2.0)
+            # __process_requests が試行2をqueueから取り出して wait_pending_controls() で待つ間にcommitする。
+            await asyncio.sleep(0.02)
+            ws.push(
+                PipelineCommitControl(
+                    control="commit",
+                    session_id="sess-1",
+                    speech_id=2,
+                    attempt_id=2,
+                ).to_msgpack()
+            )
+            await asyncio.sleep(0.02)
+            worker.release_discard.set()
+            await _wait_sent(ws, task, 4)
+
+            # 窓2: 試行3がcreate_task直後・子タスク実行開始前のターンでcommitを受信しても取りこぼさない。
+            # __receive_requestsが試行3投入後に1回だけyieldすると、__process_requestsがcreate_task->await taskへ
+            # 進んだ直後（子タスク本体実行前）にcommitが処理される。
+            ws.push(
+                _request(
+                    speech_id=3, sequence_id=3, attempt_id=3, confirmed=False
+                ).to_msgpack()
+            )
+            loop = asyncio.get_running_loop()
+            loop.call_soon(
+                ws.push,
+                PipelineCommitControl(
+                    control="commit",
+                    session_id="sess-1",
+                    speech_id=3,
+                    attempt_id=3,
+                ).to_msgpack(),
+            )
+            await _wait_sent(ws, task, 6)
+            ws.push(
+                _request(
+                    speech_id=4, sequence_id=4, attempt_id=4, confirmed=True
+                ).to_msgpack()
+            )
+            await _wait_sent(ws, task, 8)
+            ws.push(None)
+            with pytest.raises(WebSocketDisconnect):
+                await task
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+        assert "confirmed:2" in worker.events
+        assert not any(event.startswith("spec:2:") for event in worker.events)
+        assert "commit:3" in worker.events
+        assert worker.events.index("commit:3") < worker.events.index("confirmed:4")
+
+    asyncio.run(run())

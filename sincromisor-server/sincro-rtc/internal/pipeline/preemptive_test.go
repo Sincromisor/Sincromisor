@@ -354,3 +354,96 @@ func TestPreemptiveFailureTimeoutAndConcurrencyLimitFallbackSafely(t *testing.T)
 		t.Fatalf("confirmedA2 = %+v factoryA.count=%d", confirmedA2, factoryA.count())
 	}
 }
+
+func TestPreemptiveCompletedUnadoptedTimeoutAndDirectCancelLogDiscard(t *testing.T) {
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	factory := &fakeFactory{t: t}
+	c, err := NewCoordinator(factory, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limiter := NewPreemptiveLimiter(1, nil)
+	if err := c.ConfigurePreemptive(PreemptiveConfig{
+		Enabled:       true,
+		PauseDuration: 20 * time.Millisecond,
+		SafetyTimeout: 70 * time.Millisecond,
+		Limiter:       limiter,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(context.Background(), "preempt-timeout-cancel", "chat"); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+
+	set := factory.setAt(t, 0)
+	requests := make(chan protocol.ProcessorRequest, 4)
+	cancels := make(chan protocol.PipelineCancelControl, 4)
+	set.processor.onRequest = func(req protocol.ProcessorRequest) { requests <- req }
+	set.processor.onCancel = func(ctrl protocol.PipelineCancelControl) { cancels <- ctrl }
+
+	// 1) 投機応答が完了済みでも確定認識が来ないまま安全タイムアウトすると破棄・スロット解放される。
+	set.extractor.results <- extractionForTest("preempt-timeout-cancel", 1, 1, false, pcmBytesForMS(200))
+	_ = receive(t, c.TextResults())
+	spec1 := receive(t, requests)
+	msg1 := protocol.ChatMessage{
+		SpeechID: 1, MessageID: "resp-1", MessageType: "system",
+		SpeakerID: "ai", SpeakerName: "AI", Message: "完了済み投機応答",
+	}
+	set.processor.results <- protocol.ProcessorResult{
+		AttemptID: spec1.AttemptID, SessionID: spec1.SessionID, SequenceID: spec1.SequenceID,
+		Confirmed:      false,
+		History:        protocol.ChatHistory{Messages: append(cloneMessages(spec1.History.Messages), msg1)},
+		RequestMessage: spec1.RequestMessage, ResponseMessage: msg1,
+		EndOfResponse: true, Raw: []byte{0x81},
+	}
+	timeoutCancel := receive(t, cancels)
+	if timeoutCancel.AttemptID == nil || *timeoutCancel.AttemptID != spec1.AttemptID {
+		t.Fatalf("timeoutCancel = %+v; want attempt=%d", timeoutCancel, spec1.AttemptID)
+	}
+	waitFor(t, func() bool {
+		s, _ := limiter.Snapshot()
+		return s == 0
+	})
+	// 発話1を確定して完了させてから発話2へ進む。
+	set.extractor.results <- extractionForTest("preempt-timeout-cancel", 1, 2, true, pcmBytesForMS(200))
+	_ = receive(t, c.TextResults())
+	confirmed1 := receive(t, requests)
+	set.processor.results <- protocol.ProcessorResult{
+		AttemptID: confirmed1.AttemptID, SessionID: confirmed1.SessionID, SequenceID: confirmed1.SequenceID,
+		Confirmed:      true,
+		History:        protocol.ChatHistory{Messages: append(cloneMessages(confirmed1.History.Messages), msg1)},
+		RequestMessage: confirmed1.RequestMessage, ResponseMessage: msg1,
+		EndOfResponse: true, Raw: []byte{0x82},
+	}
+	_ = receive(t, c.TextResults())
+	waitFor(t, func() bool {
+		_, conf := limiter.Snapshot()
+		return conf == 0
+	})
+
+	// 2) 未採用投機を CancelUtterance(..., "barge_in") で直接キャンセルすると破棄ログとスロット解放が走る。
+	set.extractor.results <- extractionForTest("preempt-timeout-cancel", 2, 3, false, pcmBytesForMS(200))
+	_ = receive(t, c.TextResults())
+	spec2 := receive(t, requests)
+	if err := c.CancelUtterance(2, nil, "barge_in"); err != nil {
+		t.Fatalf("CancelUtterance() error = %v", err)
+	}
+	bargeCancel := receive(t, cancels)
+	if bargeCancel.SpeechID != 2 || bargeCancel.Reason != "barge_in" {
+		t.Fatalf("bargeCancel = %+v", bargeCancel)
+	}
+	waitFor(t, func() bool {
+		s, _ := limiter.Snapshot()
+		return s == 0
+	})
+	_ = spec2
+
+	logs := logBuf.String()
+	if !strings.Contains(logs, `"msg":"preemptive_llm_discarded"`) ||
+		!strings.Contains(logs, `"reason":"timeout"`) ||
+		!strings.Contains(logs, `"reason":"barge_in"`) {
+		t.Fatalf("expected timeout and barge_in preemptive_llm_discarded logs, got:\n%s", logs)
+	}
+}

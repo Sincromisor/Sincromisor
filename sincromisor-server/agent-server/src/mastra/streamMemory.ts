@@ -74,6 +74,7 @@ function deduplicateMessages(saves: Save[]): Save["messages"] {
 	return [...messages.values()];
 }
 
+/** SSEのfinishイベントが異常終端や継続途中ではなく正常停止（stop）で完了したかを判定する。 */
 function isSuccessfulFinishEvent(event: Record<string, unknown>): boolean {
 	const payload = event.payload;
 	if (!payload || typeof payload !== "object" || !("stepResult" in payload)) {

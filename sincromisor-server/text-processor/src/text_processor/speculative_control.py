@@ -12,6 +12,7 @@ from sincro_models import (
     PipelineSpeculativeFailed,
     SpeculativeFailureReason,
     TextProcessorRequest,
+    TextProcessorResult,
 )
 
 from .mastra_client import MastraResponseError
@@ -85,6 +86,50 @@ def build_speculative_failed_frame(
         attempt_id=request.attempt_id,
         reason=normalize_speculative_failure_reason(error),
     ).to_msgpack()
+
+
+def build_processing_log(
+    *,
+    stage: str,
+    ids: dict[str, object],
+    failure: dict[str, object],
+    outcome: str,
+    start_t: float,
+    response_t: float,
+    first_token_at: float | None,
+    now_t: float,
+) -> dict[str, object]:
+    """TextProcessor要求の処理結果ログ項目を組み立てる。"""
+    return {
+        "event": "conversation_processing",
+        "stage": stage,
+        "peer": "rtc" if stage == "send" else "processor",
+        **failure,
+        **ids,
+        "outcome": outcome,
+        "response_time": response_t - start_t if response_t >= 0 else None,
+        "query_time": now_t - start_t,
+        "ttft_ms": (first_token_at - start_t) * 1000
+        if first_token_at is not None
+        else None,
+    }
+
+
+def build_response_log(
+    response: TextProcessorResult,
+    ids: dict[str, object],
+) -> dict[str, object]:
+    """対話本文ログが有効なときに記録する応答断片・確定本文のログ項目を組み立てる。"""
+    return {
+        "event": "conversation_final"
+        if response.end_of_response
+        else "conversation_fragment",
+        **ids,
+        "confirmed": response.end_of_response,
+        "text": response.response_message.message
+        if response.end_of_response
+        else response.voice_text,
+    }
 
 
 class SpeculativeTracker:

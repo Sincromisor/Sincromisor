@@ -171,10 +171,11 @@ func stopTimer(timer *time.Timer, ch *<-chan time.Time) {
 }
 
 // handleSafetyTimeout は安全タイムアウト満了時に未採用の投機試行を破棄する。
+// 応答生成が完了済みでも確定認識が未到着ならプロセス共有スロットを滞留させないため破棄する。
 func (c *Coordinator) handleSafetyTimeout(work *generationWork) {
 	c.mu.Lock()
 	var target *speculativeAttempt
-	if work.spec != nil && work.spec.current != nil && !work.spec.current.adopted && !work.spec.current.completed {
+	if work.spec != nil && work.spec.current != nil && !work.spec.current.adopted {
 		target = work.spec.current
 	}
 	c.mu.Unlock()

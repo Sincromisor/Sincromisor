@@ -30,10 +30,12 @@ func (c *Coordinator) logCancelledDrop(service pclient.Service, speechID, attemp
 // CancelOperation はロック下で確定した取消対象と下流送信先を保持する。
 // Session側がoutboundMuを解放した後にDispatchCancelでネットワークI/Oを実行するために分離する。
 type CancelOperation struct {
-	work    *generationWork
-	set     ClientSet
-	control protocol.PipelineCancelControl
-	active  bool
+	work                *generationWork
+	set                 ClientSet
+	control             protocol.PipelineCancelControl
+	active              bool
+	discardedSpecSpeech int64
+	discardedSpecID     int64
 }
 
 // CancelUtterance は出力の公開と直列化して対象を登録し、下流の枠待ちと独立して取消制御を送信する。
@@ -69,7 +71,7 @@ func (c *Coordinator) RegisterCancel(speechID int64, attemptID *int64, reason st
 		c.mu.Unlock()
 		return nil, nil
 	}
-	work.recordCancel(control)
+	discardedSpeechID, discardedAttemptID := work.recordCancel(control)
 	c.mu.Unlock()
 	filterOutput(c.textOut, func(value Output[protocol.ChatMessage]) bool {
 		return !value.Confirmed && value.Value.MessageType != "user" && control.Matches(value.Value.SpeechID, value.AttemptID)
@@ -77,13 +79,27 @@ func (c *Coordinator) RegisterCancel(speechID int64, attemptID *int64, reason st
 	filterOutput(c.synthOut, func(value Output[protocol.SynthesizerChunk]) bool {
 		return control.Matches(value.Value.SpeechID, value.Value.AttemptID)
 	})
-	return &CancelOperation{work: work, set: set, control: control, active: active}, nil
+	return &CancelOperation{
+		work:                work,
+		set:                 set,
+		control:             control,
+		active:              active,
+		discardedSpecSpeech: discardedSpeechID,
+		discardedSpecID:     discardedAttemptID,
+	}, nil
 }
 
 // DispatchCancel はRegisterCancelで確定した取消制御をロック外で下流サービスへ送信する。
 func (c *Coordinator) DispatchCancel(op *CancelOperation) error {
 	if op == nil {
 		return nil
+	}
+	if op.discardedSpecID > 0 {
+		count := c.preemptiveDiscarded.Add(1)
+		c.logger.Info("preemptive_llm_discarded",
+			"session_id", op.control.SessionID, "generation", op.work.number,
+			"speech_id", op.discardedSpecSpeech, "attempt_id", op.discardedSpecID,
+			"reason", op.control.Reason, "count", count)
 	}
 	c.logger.Info("utterance_cancel_requested", "session_id", op.control.SessionID, "generation", op.work.number, "speech_id", op.control.SpeechID, "attempt_id", op.control.AttemptID, "reason", op.control.Reason)
 	if !op.active {
@@ -125,7 +141,8 @@ func (work *generationWork) alreadyCancelled(control protocol.PipelineCancelCont
 }
 
 // recordCancel は世代内の直近64件を保持し、応答の照合表から対象要求を解放する。呼出元がmuを保持する。
-func (work *generationWork) recordCancel(control protocol.PipelineCancelControl) {
+// 未採用の投機試行を直接取り消した場合は、ロック外で破棄ログを記録できるよう対象IDを返す。
+func (work *generationWork) recordCancel(control protocol.PipelineCancelControl) (discardedSpeechID, discardedAttemptID int64) {
 	work.cancelled = append(work.cancelled, control)
 	if len(work.cancelled) > 64 {
 		work.cancelled = work.cancelled[1:]
@@ -144,6 +161,8 @@ func (work *generationWork) recordCancel(control protocol.PipelineCancelControl)
 				cur.cancelled = true
 				cur.buffered = nil
 				cur.lease.ReleaseDiscarded(false)
+				discardedSpeechID = cur.speechID
+				discardedAttemptID = cur.attemptID
 			}
 			work.spec.current = nil
 		}
@@ -161,6 +180,7 @@ func (work *generationWork) recordCancel(control protocol.PipelineCancelControl)
 			delete(work.conv.requests, key)
 		}
 	}
+	return discardedSpeechID, discardedAttemptID
 }
 
 // filterOutput は出力ロック下で対象を除き、他の項目のFIFO順序を保つ。

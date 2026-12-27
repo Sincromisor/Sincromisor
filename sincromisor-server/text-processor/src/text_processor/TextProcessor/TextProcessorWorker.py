@@ -25,7 +25,9 @@ from ..speculative_control import (
     ActiveSpeculative,
     PendingRequest,
     SpeculativeTracker,
+    build_processing_log,
     build_queue_cancelled_log,
+    build_response_log,
     build_speculative_failed_frame,
 )
 
@@ -146,15 +148,18 @@ class TextProcessorWorker:
         """受信順に要求を処理し、次要求開始前に先行のcommit/discard完了を待ち合わせる。"""
         while True:
             pending = await requests.get()
-            self._pending.remove(pending)
             request = pending.request
             if pending.cancelled or self._is_cancelled(request):
+                self._pending.remove(pending)
                 self._log_queue_cancelled(request)
                 continue
             if not request.confirmed and not self.supports_speculative:
+                self._pending.remove(pending)
                 continue
             # 完了済み投機のcommit/discardが次要求のPOST /streamに追い越されないよう直列化する。
+            # _pendingへ残したまま待機し、待機中に届いたcommitによる昇格を取りこぼさない。
             await self._speculative.wait_pending_controls()
+            self._pending.remove(pending)
             if pending.cancelled or self._is_cancelled(request):
                 self._log_queue_cancelled(request)
                 continue
@@ -165,9 +170,15 @@ class TextProcessorWorker:
                 "attempt_id": request.attempt_id,
             }
             speculative = (not request.confirmed) and (not pending.promoted)
+            # _pending除去と同一の同期ステップでbegin_activeを登録し、子タスク起動前のcommit欠落を防ぐ。
+            active_spec: ActiveSpeculative | None = (
+                self._speculative.begin_active(request) if speculative else None
+            )
             with self.diagnostic.operation("process"):
                 task = asyncio.create_task(
-                    self.__process_and_send(ws, request, speculative=speculative)
+                    self.__process_and_send(
+                        ws, request, speculative=speculative, active_spec=active_spec
+                    )
                 )
                 self._active = (request, task)
                 try:
@@ -181,6 +192,10 @@ class TextProcessorWorker:
                     ):
                         raise
                 finally:
+                    if active_spec is not None and not active_spec.finished.is_set():
+                        self._speculative.end_active(
+                            active_spec, completed_normally=False
+                        )
                     self._active = None
                     if (
                         isinstance(self.diagnostic.error, asyncio.CancelledError)
@@ -199,6 +214,7 @@ class TextProcessorWorker:
         request: TextProcessorRequest,
         *,
         speculative: bool,
+        active_spec: ActiveSpeculative | None,
     ) -> None:
         """応答の送信と終了記録を一つの取消可能な処理として所有する。"""
         start_t = perf_counter()
@@ -220,9 +236,6 @@ class TextProcessorWorker:
                     "text": request.request_message.message,
                 }
             )
-        active_spec: ActiveSpeculative | None = (
-            self._speculative.begin_active(request) if speculative else None
-        )
         outcome = "incomplete"
         failure: dict[str, object] = {}
         stage = "generate"
@@ -265,19 +278,16 @@ class TextProcessorWorker:
                     active_spec, completed_normally=completed_normally
                 )
             self.logger.info(
-                {
-                    "event": "conversation_processing",
-                    "stage": stage,
-                    "peer": "rtc" if stage == "send" else "processor",
-                    **failure,
-                    **ids,
-                    "outcome": outcome,
-                    "response_time": response_t - start_t if response_t >= 0 else None,
-                    "query_time": perf_counter() - start_t,
-                    "ttft_ms": (self._first_token_at - start_t) * 1000
-                    if self._first_token_at is not None
-                    else None,
-                }
+                build_processing_log(
+                    stage=stage,
+                    ids=ids,
+                    failure=failure,
+                    outcome=outcome,
+                    start_t=start_t,
+                    response_t=response_t,
+                    first_token_at=self._first_token_at,
+                    now_t=perf_counter(),
+                )
             )
 
     def _open_response_stream(
@@ -298,18 +308,7 @@ class TextProcessorWorker:
     ) -> None:
         """送信済みの応答本文は内容記録が有効な場合だけ記録する。"""
         if self.log_conversation:
-            self.logger.info(
-                {
-                    "event": "conversation_final"
-                    if response.end_of_response
-                    else "conversation_fragment",
-                    **ids,
-                    "confirmed": response.end_of_response,
-                    "text": response.response_message.message
-                    if response.end_of_response
-                    else response.voice_text,
-                }
-            )
+            self.logger.info(build_response_log(response, ids))
 
     def _mark_first_token(self) -> None:
         """句の集約前に初回の非空トークンの到達時刻を保持する。"""

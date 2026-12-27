@@ -144,6 +144,7 @@ export const mastra = new Mastra({
 				},
 			},
 			{
+				// 投機的生成でステージングした会話履歴をTextProcessorからの明示指示で確定保存または破棄する。
 				path: "/api/sincro/speculative/:action",
 				handler: async (c: ContextWithMastra) => {
 					if (!(await auth.getCurrentUser(c.req.raw))) {
