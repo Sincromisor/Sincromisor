@@ -169,7 +169,13 @@ class WorkerClient:
         normalized_key = (config.api_key or "").strip()
         self.api_key: str | None = normalized_key or None
         self.stream_tool_progress = config.stream_tool_progress
-        self.url = f"{self.base_url}{_CHAT_COMPLETIONS_PATH}"
+        # ベースURL、APIバージョン付きURL、完全エンドポイントを同じ形へ揃える。
+        prefix = (
+            self.base_url.removesuffix(_CHAT_COMPLETIONS_PATH)
+            if self.base_url.endswith(_CHAT_COMPLETIONS_PATH)
+            else self.base_url.removesuffix("/v1")
+        )
+        self.url = f"{prefix}{_CHAT_COMPLETIONS_PATH}"
         self.session: aiohttp.ClientSession | None = None
         # ツール実行中のSSE keepaliveは受信として扱い、完全な無受信時間だけ上限を課す。
         self.timeout = aiohttp.ClientTimeout(

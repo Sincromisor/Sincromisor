@@ -51,12 +51,12 @@ Go調停器は通常、確定認識だけを文章処理へ送り、履歴を複
 
 ### workerバックエンド（OpenAI互換 / hermes-agent）の完了と失敗
 
-`worker` バックエンドは `text_processor.worker_client.WorkerClient` を使い、外部または任意配備の OpenAI 互換 API（例: `hermes-agent`）へ `POST <SINCRO_PROCESSOR_WORKER_URL>/v1/chat/completions`（末尾スラッシュ有無を正規化）で接続する。
+`worker` バックエンドは `text_processor.worker_client.WorkerClient` を使い、外部または任意配備の OpenAI 互換 API（例: `hermes-agent`）へ `POST <SINCRO_PROCESSOR_WORKER_URL>/v1/chat/completions`（URL末尾の `/v1`、`/v1/chat/completions`、スラッシュの有無を正規化）で接続する。
 
 - リクエスト JSON には `model`（既定 `hermes-agent`）、`messages`（新規ユーザー発話のみ）、`stream: true`、`stream_tool_progress`（既定 `false`、ツール実行進捗の読み上げ混入を抑止）、`user: "sincromisor:<session_id>"` を設定する。HTTP ヘッダーには `Accept: text/event-stream`、`X-Session-Id: <session_id>` を付与し、`SINCRO_PROCESSOR_WORKER_API_KEY` 設定時のみ `Authorization: Bearer <key>` を送る（自動リダイレクトは無効化し、認証ヘッダーの誤転送を防ぐ）。
 - SSE の `choices[0].delta.content` の非空文字列だけを `SpeechPhrases` へ流し、ツール呼び出しや推論フィールド、空 `choices`（usage 通知等）、SSE コメント行は読み上げない。
 - `finish_reason == "stop"` と続く `data: [DONE]` の両方が揃った場合のみ未完の末尾を配信して確定する。`finish_reason == "length"` 等の非 `stop` 終了、SSE エラーチャンク（`error` フィールド）、HTTP 非 2xx、接続失敗、不正 JSON、途中 EOF、無受信タイムアウト（接続・読取りとも既定 30 秒）、Barge-in / 接続切断による取消では確定せず、HTTP ストリームを閉じて後続へ失敗または取消を伝える。
-- 自律ツール実行の副作用を防ぐため `supports_speculative = False` を宣言し、Go 調停器からの暫定投機要求（`confirmed=false`）では HTTP 要求を送信せず無視する。
+- 自律ツール実行の副作用を防ぐため `supports_speculative = False` を宣言し、Go 調停器からの暫定投機要求（`confirmed=false`）では HTTP 要求を送信せず `PipelineSpeculativeFailed`（`reason="failed"`）を返し、通常確定経路へ戻す。`SINCRO_PREEMPTIVE_LLM_ENABLED=false` を推奨する。
 - 接続先 URL、API キー、応答本文、外部エラー詳細の自由文は、例外メッセージおよび `agent_stream` 診断ログへ露出させない。
 
 ### 読み上げの分割

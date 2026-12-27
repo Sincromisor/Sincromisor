@@ -17,6 +17,7 @@ from sincro_models import (
     CancelTargets,
     PipelineCancelControl,
     PipelineCommitControl,
+    PipelineSpeculativeFailed,
     TextProcessorRequest,
     TextProcessorResult,
 )
@@ -39,7 +40,7 @@ class TextProcessorWorker:
     他方を必ず終了させるため、外部APIの応答待ちを接続終了後に残さない。
     """
 
-    # 投機的生成（confirmed=False）は supports_speculative=True を宣言したワーカーのみ受理する。
+    # 投機的生成（confirmed=False）は対応ワーカーのみ実行し、非対応時は失敗通知を返す。
     supports_speculative: bool = False
 
     def __init__(self) -> None:
@@ -155,6 +156,17 @@ class TextProcessorWorker:
                 continue
             if not request.confirmed and not self.supports_speculative:
                 self._pending.remove(pending)
+                # Go側が未対応の試行を採用せず確定要求を再送できるよう通知する。
+                with self.diagnostic.operation("send"):
+                    await ws.send_bytes(
+                        PipelineSpeculativeFailed(
+                            control="speculative_failed",
+                            session_id=request.session_id,
+                            speech_id=request.request_message.speech_id,
+                            attempt_id=request.attempt_id,
+                            reason="failed",
+                        ).to_msgpack()
+                    )
                 continue
             # 完了済み投機のcommit/discardが次要求のPOST /streamに追い越されないよう直列化する。
             # _pendingへ残したまま待機し、待機中に届いたcommitによる昇格を取りこぼさない。

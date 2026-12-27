@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
+import msgpack
 import pytest
 from fastapi import WebSocketDisconnect
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
@@ -13,6 +14,7 @@ from sincro_models import (
     ChatHistory,
     ChatMessage,
     PipelineCancelControl,
+    PipelineSpeculativeFailed,
     TextProcessorRequest,
     TextProcessorResult,
 )
@@ -523,7 +525,7 @@ def test_worker_disconnect_closes_http_and_session() -> None:
     asyncio.run(run())
 
 
-def test_worker_ignores_speculative_requests_without_http_calls() -> None:
+def test_worker_rejects_speculative_requests_without_http_calls() -> None:
     """supports_speculative=Falseによりconfirmed=Falseの投機要求ではHTTP要求を一切送らない。"""
 
     async def run() -> None:
@@ -539,6 +541,7 @@ def test_worker_ignores_speculative_requests_without_http_calls() -> None:
                 def __init__(self, frames: list[bytes]) -> None:
                     self._frames = list(frames)
                     self.sent: list[TextProcessorResult] = []
+                    self.failures: list[PipelineSpeculativeFailed] = []
                     self.complete = asyncio.Event()
 
                 async def receive_bytes(self) -> bytes:
@@ -548,6 +551,11 @@ def test_worker_ignores_speculative_requests_without_http_calls() -> None:
                     raise WebSocketDisconnect(1000)
 
                 async def send_bytes(self, pack: bytes) -> None:
+                    if msgpack.unpackb(pack).get("control") == "speculative_failed":
+                        self.failures.append(
+                            PipelineSpeculativeFailed.from_msgpack(pack)
+                        )
+                        return
                     result = TextProcessorResult.from_msgpack(pack)
                     self.sent.append(result)
                     if result.end_of_response:
@@ -570,6 +578,9 @@ def test_worker_ignores_speculative_requests_without_http_calls() -> None:
             with pytest.raises(WebSocketDisconnect):
                 await worker.communicate(ws)
 
+            assert [(f.reason, f.attempt_id, f.speech_id) for f in ws.failures] == [
+                ("failed", 1, _request().request_message.speech_id)
+            ]
             assert len(recorded) == 1
             assert recorded[0][2]["messages"] == [
                 {"role": "user", "content": "確定発話"}
@@ -681,3 +692,13 @@ def test_worker_ttft_ms_null_on_empty_and_preserved_after_first_token(
     assert events[1]["outcome"] == "failed"
     assert events[1]["reason"] == "length"
     assert isinstance(events[1]["ttft_ms"], float)
+
+
+@pytest.mark.parametrize(
+    "suffix", ["", "/", "/v1", "/v1/", "/v1/chat/completions", "/v1/chat/completions/"]
+)
+def test_worker_endpoint_url_normalization(suffix: str) -> None:
+    client = WorkerClient(
+        WorkerClientConfig(base_url="http://hermes-agent:8642" + suffix)
+    )
+    assert client.url == "http://hermes-agent:8642/v1/chat/completions"

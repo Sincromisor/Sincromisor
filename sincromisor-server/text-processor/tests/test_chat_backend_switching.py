@@ -9,12 +9,14 @@ from pathlib import Path
 from typing import Self
 from urllib.parse import unquote
 
+import msgpack
 import pytest
 from fastapi import WebSocketDisconnect
 from pydantic import ValidationError
 from sincro_models import (
     ChatHistory,
     ChatMessage,
+    PipelineSpeculativeFailed,
     TextProcessorRequest,
     TextProcessorResult,
 )
@@ -442,7 +444,7 @@ def test_factory_rejects_unknown_backend_directly() -> None:
         create_chat_backend_client(args)
 
 
-def test_non_speculative_backend_ignores_unconfirmed_requests() -> None:
+def test_non_speculative_backend_rejects_unconfirmed_requests() -> None:
     """supports_speculative=Falseのクライアントでは暫定投機要求を実行せず確定要求だけ処理する。"""
 
     class _NonSpeculativeClient:
@@ -478,6 +480,7 @@ def test_non_speculative_backend_ignores_unconfirmed_requests() -> None:
         def __init__(self, frames: list[bytes]) -> None:
             self._frames = list(frames)
             self.sent: list[TextProcessorResult] = []
+            self.failures: list[PipelineSpeculativeFailed] = []
 
         async def receive_bytes(self) -> bytes:
             if self._frames:
@@ -485,7 +488,10 @@ def test_non_speculative_backend_ignores_unconfirmed_requests() -> None:
             raise WebSocketDisconnect(1000)
 
         async def send_bytes(self, pack: bytes) -> None:
-            self.sent.append(TextProcessorResult.from_msgpack(pack))
+            if msgpack.unpackb(pack).get("control") == "speculative_failed":
+                self.failures.append(PipelineSpeculativeFailed.from_msgpack(pack))
+            else:
+                self.sent.append(TextProcessorResult.from_msgpack(pack))
 
     async def run() -> None:
         client = _NonSpeculativeClient()
@@ -503,6 +509,7 @@ def test_non_speculative_backend_ignores_unconfirmed_requests() -> None:
         )
         with pytest.raises(WebSocketDisconnect):
             await worker.communicate(socket)
+        assert [(f.reason, f.attempt_id) for f in socket.failures] == [("failed", 1)]
         assert [turn.query for turn in client.turns] == ["確定発話"]
         assert socket.sent[-1].attempt_id == 2
         assert socket.sent[-1].end_of_response is True
