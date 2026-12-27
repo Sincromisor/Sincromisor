@@ -8,12 +8,12 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] 確定コミット済みの会話ログを対象に、セッション終了または一定時間の無発話アイドル時に非同期で起動する記憶統合ワーカーを `agent-server` に実装していること。
-- [ ] 記憶統合ワーカーが LLM 応答を検証し、家族共有記憶・メンバープロフィール・エピソード要約・自己成長メモの自律的な追加・更新・重複統合・不要項目の削除（または整理）をトランザクション単位で LibSQL へ反映できること。
-- [ ] 小型モデルによる不正 JSON・スキーマ違反・接続失敗・タイムアウトが発生した場合、既存記憶を破壊せず未統合状態または安全スキップとして記録し、通常の会話応答へ悪影響を与えないこと。
-- [ ] 会話ストリームが進行中の場合は記憶統合の LLM 呼び出しを待機または延期し、単一スロット（`--parallel 1`）の会話レイテンシと競合しないこと。プロセス終了時には進行中の統合処理を安全に停止・回収すること。
-- [ ] 記憶統合専用の LLM 接続先・モデル・API キー（任意）を環境変数で独立指定でき、未指定時は既存の会話用 `SINCRO_AGENT_LLM_URL` / `SINCRO_AGENT_LLM_MODEL` を共用すること（`config.ts`、`compose/agent-server.yml`、`examples/compose.env` を同期）。
-- [ ] 記憶統合の実行結果（成否、更新件数、スキップ理由、所要時間）を本文・秘密情報なしで構造化ログへ記録し、[agent-server.md](../../../documents/design/backend/services/agent-server.md) と [compose.md](../../../documents/design/infrastructure/compose.md) を同期していること。
+- [x] 確定コミット済みの会話ログを対象に、セッション終了または一定時間の無発話アイドル時に非同期で起動する記憶統合ワーカーを `agent-server` に実装していること。
+- [x] 記憶統合ワーカーが LLM 応答を検証し、家族共有記憶・メンバープロフィール・エピソード要約・自己成長メモの自律的な追加・更新・重複統合・不要項目の削除（または整理）をトランザクション単位で LibSQL へ反映できること。
+- [x] 小型モデルによる不正 JSON・スキーマ違反・接続失敗・タイムアウトが発生した場合、既存記憶を破壊せず未統合状態または安全スキップとして記録し、通常の会話応答へ悪影響を与えないこと。
+- [x] 会話ストリームが進行中の場合は記憶統合の LLM 呼び出しを待機または延期し、単一スロット（`--parallel 1`）の会話レイテンシと競合しないこと。プロセス終了時には進行中の統合処理を安全に停止・回収すること。
+- [x] 記憶統合専用の LLM 接続先・モデル・API キー（任意）を環境変数で独立指定でき、未指定時は既存の会話用 `SINCRO_AGENT_LLM_URL` / `SINCRO_AGENT_LLM_MODEL` を共用すること（`config.ts`、`compose/agent-server.yml`、`examples/compose.env` を同期）。
+- [x] 記憶統合の実行結果（成否、更新件数、スキップ理由、所要時間）を本文・秘密情報なしで構造化ログへ記録し、[agent-server.md](../../../documents/design/backend/services/agent-server.md) と [compose.md](../../../documents/design/infrastructure/compose.md) を同期していること。
 
 ## 設計判断
 
@@ -70,3 +70,16 @@ npm run build
 
 - 依存タスク: [agent-server家族長期記憶ストア](../task-261228000424-agent-server-family-memory-store/task.md)
 - 並列タスク: [管理者ロール向けの家族記憶メンテナンスAPI](../task-261228000432-agent-server-family-memory-admin-api/task.md)
+
+## 確認結果
+
+- `sincromisor-server/agent-server/`:
+    - `npm run check`: PASS
+    - `npm test`: PASS（34件成功・0件失敗。新規追加の `familyMemoryConsolidation.test.ts` および `config.test.ts` / `logging.test.ts` 追加ケースを含む）
+    - `XDG_CONFIG_HOME=/tmp/sincro-xdg-config npm run build`: PASS
+- リポジトリルート:
+    - `npm run tasks:check:structure`: PASS（`frontend-structure` / `backend-structure` ともに failures 0）
+    - `docker compose --env-file examples/compose.env config --quiet`: PASS
+    - `npm run infra:test:compose`: PASS（16件成功・0件失敗）
+    - `node_modules/.bin/prettier --check`（変更 Markdown 4 ファイル）: PASS
+    - `npm run tasks:fixlinks -- --check`: PASS

@@ -158,6 +158,7 @@ AgentServer・llama-server・`consul-agent`・`consul-chat-registrar`は `restar
 Mastra APIとStudio Editorを同じ本番コンテナに置き、内部4111をホストの `127.0.0.1:4111`だけへ公開する。
 LLM設定と管理者が指定したトークンは `.env`から渡す。トークン未指定時は
 `service-initializer`が生成・保存したものをAgentServerとTextProcessorで共有する。
+`compose/agent-server.yml` は家族キャラクター（`sincromisor-family`）向けの記憶統合用 LLM 設定（`SINCRO_AGENT_MEMORY_LLM_URL`・`SINCRO_AGENT_MEMORY_LLM_MODEL`・`SINCRO_AGENT_MEMORY_LLM_API_KEY`、未指定時は会話用 LLM を共用）、無発話待機秒数（`SINCRO_AGENT_MEMORY_IDLE_SECONDS`、既定 `45` 秒。`SINCRO_LLAMA_SLEEP_IDLE_SECONDS` より短く保ち VRAM 解放前に統合を完了させる）、および注入トークン予算（`SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET`、既定 `512`）も `.env` から受け渡す。
 `with-token.sh`が読込み後に既存のサービスコマンドを `exec`し、死活確認も同じ読込みを使う。
 未選択のchat設定が空でも `full` / `backend` / `rtc`の構成確認は妨げない。
 死活確認は認証付きAPIを使う。認証・Editor・HTTP契約は[AgentServer](../backend/services/agent-server.md)を参照する。

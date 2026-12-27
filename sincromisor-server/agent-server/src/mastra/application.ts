@@ -11,11 +11,16 @@ import { MastraEditor } from "@mastra/editor";
 import { LibSQLStore } from "@mastra/libsql";
 import { createCharacterAgent } from "./agents/character.js";
 import { createFamilyAgent, FAMILY_AGENT_ID } from "./agents/family.js";
-import { readConfig } from "./config.js";
+import { readConfig, resolveMemoryLlmConfig } from "./config.js";
 import { failureFields } from "./failureDiagnostics.js";
 import { createSimpleAuthAdminAuthorizer } from "./familyMemory/adminAuth.js";
 import { createFamilyMemoryAdminMiddleware } from "./familyMemory/adminRoutes.js";
 import { createConsolidationCommitHook } from "./familyMemory/consolidationHook.js";
+import { createConsolidationLlmClient } from "./familyMemory/consolidationLlmClient.js";
+import {
+	createFamilyMemoryConsolidationWorker,
+	type FamilyMemoryConsolidationWorker,
+} from "./familyMemory/consolidationWorker.js";
 import {
 	createFamilyMemoryRepository,
 	type FamilyMemoryRepository,
@@ -71,9 +76,28 @@ export const familyMemory: FamilyMemoryRepository =
 	});
 await familyMemory.initialize();
 
-// Mastra.shutdown() で記憶リポジトリの LibSQL 接続も確実に解放するため、defaultStore.close に連動させる。
+const memoryLlmConfig = resolveMemoryLlmConfig(config);
+const consolidationLlmClient = createConsolidationLlmClient({
+	url: memoryLlmConfig.url,
+	model: memoryLlmConfig.model,
+	apiKey: memoryLlmConfig.apiKey,
+});
+
+/** 確定発話からアイドル時に自律記憶統合を実行する単一ワーカー。 */
+export const familyMemoryConsolidation: FamilyMemoryConsolidationWorker =
+	createFamilyMemoryConsolidationWorker({
+		repository: familyMemory,
+		llmClient: consolidationLlmClient,
+		streamActivity: guardMemory,
+		idleSeconds: config.SINCRO_AGENT_MEMORY_IDLE_SECONDS,
+		usesDedicatedLlm: !memoryLlmConfig.usesConversationLlm,
+		logger,
+	});
+
+// Mastra.shutdown() で進行中の記憶統合を先に安全停止してから LibSQL 接続を解放する。
 const closeDefaultStore = defaultStore.close.bind(defaultStore);
 defaultStore.close = async () => {
+	await familyMemoryConsolidation.stop();
 	await Promise.allSettled([closeDefaultStore(), familyMemory.close()]);
 };
 
@@ -176,6 +200,7 @@ async function handleAgentStream(
 					sessionId,
 					speaker,
 					logger,
+					onEnqueued: () => familyMemoryConsolidation.notifyActivity(),
 				})
 			: undefined;
 

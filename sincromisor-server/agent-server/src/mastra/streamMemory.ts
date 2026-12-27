@@ -1,6 +1,5 @@
 /** HTTP応答の正常終端および投機的生成の確定採用まで会話メッセージの保存を保留する。 */
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { ContextWithMastra } from "@mastra/core/server";
 import type { MemoryStorage } from "@mastra/core/storage";
 
 type Save = Parameters<MemoryStorage["saveMessages"]>[0];
@@ -38,10 +37,16 @@ export type SpeculativeDiscardResult = {
 	discarded: boolean;
 };
 
+/** `wrapStream` が参照・差し替えする最小 HTTP コンテキスト境界。 */
+export type StreamResponseContext = {
+	req: { raw: { signal: AbortSignal } };
+	res: Response;
+};
+
 /** 同一thread直列化と投機的生成のステージング保護を提供する境界。 */
 export type StreamMemoryGuard = {
 	wrapStream: (
-		c: ContextWithMastra,
+		c: StreamResponseContext,
 		next: () => Promise<void>,
 		thread: string,
 		speculativeId?: string,
@@ -55,6 +60,8 @@ export type StreamMemoryGuard = {
 		thread: string,
 		speculativeId: string,
 	) => SpeculativeDiscardResult;
+	getActiveStreamCount: () => number;
+	waitForIdleStreams: (signal?: AbortSignal) => Promise<void>;
 };
 
 // ステージングの保持期限（ms）と全体件数上限。通常確定は3秒以内だが安全余裕を持ちつつメモリ上限を守る。
@@ -121,7 +128,7 @@ function isSuccessfulFinishEvent(event: object): boolean {
 
 /** 同一threadの生成を直列化し、非同期処理内の保存を応答の生存期間と採用境界に結び付ける。 */
 export function protectStreamMemory(
-	store: MemoryStorage,
+	store: Pick<MemoryStorage, "saveMessages">,
 	now: () => number = Date.now,
 ): StreamMemoryGuard {
 	const context = new AsyncLocalStorage<Pending>();
@@ -129,6 +136,38 @@ export function protectStreamMemory(
 	const threads = new Map<string, Promise<void>>();
 	const inFlightByThread = new Map<string, Pending>();
 	const stagedByThread = new Map<string, StagedEntry>();
+	let activeStreamCount = 0;
+	const idleWaiters = new Set<() => void>();
+
+	const notifyIdleWaiters = () => {
+		if (activeStreamCount > 0 || idleWaiters.size === 0) return;
+		const waiters = [...idleWaiters];
+		idleWaiters.clear();
+		for (const wake of waiters) wake();
+	};
+
+	const waitForIdleStreams = (signal?: AbortSignal): Promise<void> => {
+		if (activeStreamCount === 0) return Promise.resolve();
+		if (signal?.aborted) {
+			const abortError = new Error("Aborted while waiting for idle streams");
+			abortError.name = "AbortError";
+			return Promise.reject(abortError);
+		}
+		return new Promise<void>((resolve, reject) => {
+			const onIdle = () => {
+				signal?.removeEventListener("abort", onAbort);
+				resolve();
+			};
+			const onAbort = () => {
+				idleWaiters.delete(onIdle);
+				const abortError = new Error("Aborted while waiting for idle streams");
+				abortError.name = "AbortError";
+				reject(abortError);
+			};
+			idleWaiters.add(onIdle);
+			signal?.addEventListener("abort", onAbort, { once: true });
+		});
+	};
 
 	store.saveMessages = async (args) => {
 		const pending = context.getStore();
@@ -200,7 +239,7 @@ export function protectStreamMemory(
 	};
 
 	const wrapStream = async (
-		c: ContextWithMastra,
+		c: StreamResponseContext,
 		next: () => Promise<void>,
 		thread: string,
 		speculativeId?: string,
@@ -212,6 +251,14 @@ export function protectStreamMemory(
 			release = resolve;
 		});
 		threads.set(thread, turn);
+		activeStreamCount += 1;
+		let streamReleased = false;
+		const releaseActiveStream = () => {
+			if (streamReleased) return;
+			streamReleased = true;
+			activeStreamCount -= 1;
+			notifyIdleWaiters();
+		};
 		await previous;
 		// 新しい生成（通常・投機問わず）が始まった時点で、未コミットの旧ステージングを自動破棄する。
 		stagedByThread.delete(thread);
@@ -248,6 +295,7 @@ export function protectStreamMemory(
 				pending.saves = [];
 				if (threads.get(thread) === turn) threads.delete(thread);
 				release();
+				releaseActiveStream();
 			}
 		};
 		try {
@@ -350,5 +398,11 @@ export function protectStreamMemory(
 		return { discarded };
 	};
 
-	return { wrapStream, commitSpeculative, discardSpeculative };
+	return {
+		wrapStream,
+		commitSpeculative,
+		discardSpeculative,
+		getActiveStreamCount: () => activeStreamCount,
+		waitForIdleStreams,
+	};
 }

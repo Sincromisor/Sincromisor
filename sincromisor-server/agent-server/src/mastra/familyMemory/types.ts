@@ -55,6 +55,9 @@ export const MEMORY_IMPORTANCE_MAX = 5 as const;
 /** 記憶スナップショットのプロンプト注入トークン予算の既定値。 */
 export const DEFAULT_MEMORY_PROMPT_TOKEN_BUDGET = 512 as const;
 
+/** 確定発話から非同期記憶統合を開始する無発話待機秒数の既定値。 */
+export const DEFAULT_MEMORY_IDLE_SECONDS = 45 as const;
+
 /** リクエスト境界で正規化された現在の話者情報。 */
 export type SpeakerContext = {
 	userId: string;

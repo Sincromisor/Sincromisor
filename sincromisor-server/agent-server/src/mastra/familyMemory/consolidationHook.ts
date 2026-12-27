@@ -71,11 +71,13 @@ export function createConsolidationCommitHook({
 	sessionId,
 	speaker,
 	logger,
+	onEnqueued,
 }: {
 	queueStore: Pick<ConsolidationQueueStore, "enqueueConsolidation">;
 	sessionId: string;
 	speaker: SpeakerContext;
 	logger: PinoLogger;
+	onEnqueued?: () => void;
 }): ((messages: CommittedMessages) => Promise<void>) | undefined {
 	if (speaker.role === "guest") return undefined;
 	return async (messages: CommittedMessages): Promise<void> => {
@@ -89,6 +91,7 @@ export function createConsolidationCommitHook({
 				userText: pair.userText,
 				assistantText: pair.assistantText,
 			});
+			onEnqueued?.();
 			logger.info("Family memory queued", {
 				event: "family_memory_queue",
 				outcome: "success",

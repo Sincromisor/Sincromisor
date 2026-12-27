@@ -4,15 +4,14 @@
 
 ## タスク一覧（自動生成 / 全 77 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
-| タスク                                                                                                                             | タイトル                                                                   | 判定 | 依存                                                                                                      |
-| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
-| [task-261214021435-analyzer-real-dialogue-quality](./task-261214021435-analyzer-real-dialogue-quality/task.md)                     | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | —    | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`      |
-| [task-261214021440-analyzer-adoption-reassessment](./task-261214021440-analyzer-adoption-reassessment/task.md)                     | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | —    | `task-261214021435-analyzer-real-dialogue-quality`, `task-261214021436-analyzer-deployment-and-cost-eval` |
-| [task-261228000432-agent-server-family-memory-consolidation](./task-261228000432-agent-server-family-memory-consolidation/task.md) | 家族キャラクター記憶の非同期・自律統合ジョブと記憶用LLM分離を実装する      | —    | `task-261228000424-agent-server-family-memory-store`                                                      |
+| タスク                                                                                                         | タイトル                                                                   | 判定 | 依存                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------- |
+| [task-261214021435-analyzer-real-dialogue-quality](./task-261214021435-analyzer-real-dialogue-quality/task.md) | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | —    | `task-261214021428-mecari-kana-and-normalizer-fix`, `task-261214021428-standard-analyzer-preprocess`      |
+| [task-261214021440-analyzer-adoption-reassessment](./task-261214021440-analyzer-adoption-reassessment/task.md) | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | —    | `task-261214021435-analyzer-real-dialogue-quality`, `task-261214021436-analyzer-deployment-and-cost-eval` |
 
-### done（完了） — 74 件
+### done（完了） — 75 件
 
 | タスク                                                                                                                                             | タイトル                                                                         | 判定    | 依存                                                                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -89,6 +88,7 @@
 | [task-261228000424-agent-server-family-memory-store](./task-261228000424-agent-server-family-memory-store/task.md)                                 | agent-serverに家族キャラクター用の長期記憶ストアと予算内プロンプト注入を実装する | ✅ PASS | `task-261228000414-chat-agent-backends-and-family-memory-design`                                                                                      |
 | [task-261228000424-text-processor-chat-backend-switching](./task-261228000424-text-processor-chat-backend-switching/task.md)                       | text-processorのチャットバックエンドを抽象化しデプロイ時切替を実装する           | ✅ PASS | `task-261228000414-chat-agent-backends-and-family-memory-design`                                                                                      |
 | [task-261228000432-agent-server-family-memory-admin-api](./task-261228000432-agent-server-family-memory-admin-api/task.md)                         | 管理者ロール向けの家族記憶メンテナンスAPIを実装する                              | ✅ PASS | `task-261228000424-agent-server-family-memory-store`                                                                                                  |
+| [task-261228000432-agent-server-family-memory-consolidation](./task-261228000432-agent-server-family-memory-consolidation/task.md)                 | 家族キャラクター記憶の非同期・自律統合ジョブと記憶用LLM分離を実装する            | ✅ PASS | `task-261228000424-agent-server-family-memory-store`                                                                                                  |
 | [task-261228000432-chat-worker-backend-hermes-adapter](./task-261228000432-chat-worker-backend-hermes-adapter/task.md)                             | hermes-agent向け作業エージェントバックエンドと任意配備を追加する                 | ✅ PASS | `task-261228000424-text-processor-chat-backend-switching`                                                                                             |
 
 <!-- AUTOGEN:tasks END -->

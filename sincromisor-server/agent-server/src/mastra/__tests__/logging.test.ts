@@ -90,3 +90,64 @@ new ConsoleLogger().error('private-library-message', {error:Object.assign(new Er
 	assert.equal(rows[2].exception_type, "LibsqlError");
 	assert.equal(rows[2].error_code, "SQLITE_FULL");
 });
+
+test("記憶統合イベントの許可属性のみを記録し、本文と記憶用APIキーを除外する", () => {
+	const result = spawnSync(
+		process.execPath,
+		[
+			"--import",
+			"tsx",
+			"--input-type=module",
+			"-e",
+			`
+import {createServiceLogger} from './src/mastra/logging.ts';
+const logger=createServiceLogger(false);
+logger.info('Family memory consolidation succeeded', {
+	event: 'family_memory_consolidate',
+	outcome: 'success',
+	processed_count: 3,
+	added_count: 2,
+	updated_count: 1,
+	deleted_count: 1,
+	uses_dedicated_llm: true,
+	duration_ms: 42,
+	content: '秘密の家族記憶本文',
+	apiKey: 'sk-private-memory-key',
+	url: 'https://secret.example.test/v1?key=private',
+});
+logger.warn('Family memory consolidation skipped', {
+	event: 'family_memory_consolidate',
+	outcome: 'skipped',
+	reason: 'invalid_json',
+	processed_count: 1,
+	retry_count: 1,
+	uses_dedicated_llm: false,
+	duration_ms: 15,
+	rawOutput: '会話本文リーク',
+});
+`,
+		],
+		{ encoding: "utf8" },
+	);
+	assert.equal(result.status, 0, result.stderr);
+	assert.equal(result.stderr, "");
+	assert(!result.stdout.includes("秘密の家族記憶本文"));
+	assert(!result.stdout.includes("sk-private-memory-key"));
+	assert(!result.stdout.includes("secret.example.test"));
+	assert(!result.stdout.includes("会話本文リーク"));
+	const rows = result.stdout
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line));
+	assert.equal(rows.length, 2);
+	assert.equal(rows[0].message, "Family memory consolidation succeeded");
+	assert.equal(rows[0].event, "family_memory_consolidate");
+	assert.equal(rows[0].processed_count, 3);
+	assert.equal(rows[0].added_count, 2);
+	assert.equal(rows[0].updated_count, 1);
+	assert.equal(rows[0].deleted_count, 1);
+	assert.equal(rows[0].uses_dedicated_llm, true);
+	assert.equal(rows[1].message, "Family memory consolidation skipped");
+	assert.equal(rows[1].reason, "invalid_json");
+	assert.equal(rows[1].retry_count, 1);
+});

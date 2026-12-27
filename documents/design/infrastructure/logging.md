@@ -239,6 +239,7 @@ TextProcessorが送る`memory.thread = sincromisor:<session_id>`を、認証済�
 `agent_request_dispatched`はHTTPのSSE応答を渡した時点であり、生成の正常完了を意味しない。発話ID・シーケンスIDはAgentServerで作らない。
 Studioの任意thread名は会話IDへ推測変換しない。MCPは接続開始・結果とツール開始・結果・所要時間を、設定上のサーバーIDとツール名だけで記録する。
 未設定は`mcp_inactive`、失敗は`outcome=failed`とし、ツール入出力・認証・相手先URLを記録しない。
+家族キャラクター記憶の非同期統合ワーカーは `event=family_memory_consolidate` として固定メッセージと処理件数（`processed_count`・`added_count`・`updated_count`・`deleted_count`・`retry_count`）、専用LLM利用有無（`uses_dedicated_llm`）、成否・スキップ理由（`outcome`・`reason`）、`duration_ms` だけを出力し、記憶本文・会話本文・APIキー・接続先URLを記録しない。
 
 固定llama-serverの[公式ログ設定](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)を起動ラッパーへ渡す。
 対話設定が有効なら`--log-jsonl --log-verbosity 3`、無効なら`--log-disable`を使う。
