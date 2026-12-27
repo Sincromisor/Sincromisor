@@ -27,6 +27,7 @@ services:
         volumes:
             - ${SINCRO_TRANSLATOR_MODEL_DIR:-../volumes/translator-models}:/opt/sincromisor/models/translator:ro
         environment:
+            PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
             SINCRO_TRANSLATOR_HOST: ${SINCRO_TRANSLATOR_HOST:-0.0.0.0}
             SINCRO_TRANSLATOR_PORT: ${SINCRO_TRANSLATOR_PORT:-8009}
             SINCRO_TRANSLATOR_PUBLIC_BIND_HOST: ${SINCRO_TRANSLATOR_PUBLIC_BIND_HOST:-speech-translator}

@@ -46,7 +46,8 @@
 - **起動時検証**: `config.json` 欠如（`model_not_found`）、設定不正（`invalid_config`）、話者・プロンプト用 ONNX 欠如（`invalid_model`）を起動時に検知し、明確なエラー分類を記録して失敗終了する。
 - **実行要件**: Linux + NVIDIA CUDA、bfloat16 対応 GPU、PyTorch・fla-core・torchao の CUDA 推論環境を必要とする。ルートの `speech-translator-cuda` 依存グループで導入する。通常の `speech-translator` グループと `full` には CUDA 推論依存を追加しない。
 - **weight-only 量子化（オプトイン）**: `SINCRO_TRANSLATOR_QUANTIZATION` / `--quantization` で既定の `bf16` に加えて `thinker-int8`・`thinker-int4`・`int4`（いずれも `torchao` の weight-only 量子化、INT4 は `TILE_PACKED_TO_4D` / `TINYGEMM` / `group_size=128`）を選択できる。`thinker_model.lm_head` は `embed_tokens` と重み共有されているため除外し、12 GB 級 GPU での起動時 OOM を避けるため対象層を 1 モジュールずつ GPU へ移して量子化する。`int4` では形状制約のある `talker.llm_decoder`（6565×1024）のみ自動で `bf16` のまま残す。不正値や `torchao` 欠如時は `bf16` へ暗黙フォールバックせず起動失敗させる。
-- **アイドル時 CPU 退避**: `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS` / `--idle-offload-seconds`（非負整数、既定 `300` 秒、`0` で常駐維持）により、起動完了またはセッション終了から無通信が続いた場合だけ、排他ロックと単一推論スレッド上でキャッシュ済み CUDA Graph・静的 KV 領域（`_thinker_static*`・`talker._decode_graphs`・`talker._trial_second_graph`）を破棄したうえでモデル本体と外付け声码器 `speech_decoder`（CosyVoice `flow` / `HiFT`）を CPU RAM へ退避し、CUDA 同期・GC・`empty_cache()` で VRAM を解放する。退避中も `GET /api/v1/SpeechTranslator/statuses` は HTTP `200`（`ready: true`）を維持する。次のセッション開始時に GPU へ自動復帰し、CUDA Graph は新しい GPU 配置上で遅延再構築される（接続から `ready` までの所要時間は重み転送と CUDA Graph 再構築を合わせて `int4` / `thinker-int4` で約 6 秒、`bf16` で約 8〜9 秒目安であり、PCIe 帯域が狭い環境で `bf16` を使う場合は `sincro-rtc` の 10 秒 `ready` 上限へ近づくため `thinker-int4` / `int4` 併用または `0` での常駐維持を検討する）。PyTorch の CUDA コンテキスト（数百 MiB）は残存し、退避中はモデル分のホスト RAM（`bf16` 約 14 GiB、`thinker-int4` 約 9 GiB、`int4` 約 8 GiB）を保持する。ホスト RAM が厳しい環境や初回接続時の数秒の復帰待ちを避けたい環境では `0` を指定する。`fake` エンジン時は `torch` を読み込まず無操作とする。
+- **CUDA メモリー確保**: Dockerfile と Compose は `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` を設定し、VRAM の断片化を抑える。
+- **アイドル時 CPU 退避**: `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS` / `--idle-offload-seconds`（非負整数、既定 `300` 秒、`0` で常駐維持）により、起動完了またはセッション終了から無通信が続いた場合だけ、排他ロックと単一推論スレッド上でキャッシュ済み CUDA Graph・静的 KV 領域（`_thinker_static*`・`talker._decode_graphs`・`talker._trial_second_graph`）を破棄したうえでモデル本体と外付け声码器 `speech_decoder`（CosyVoice `flow` / `HiFT`）を CPU RAM へ退避し、CUDA 同期・GC・`empty_cache()` で VRAM を解放する。退避中も `GET /api/v1/SpeechTranslator/statuses` は HTTP `200`（`ready: true`）を維持する。待機中の接続が最後に離脱した場合もアイドル退避を再予約する。次のセッション開始時に GPU へ自動復帰し、復帰直後のセッション生成失敗時は CPU へロールバックする。CUDA Graph は新しい GPU 配置上で遅延再構築される（接続から `ready` までの所要時間は重み転送と CUDA Graph 再構築を合わせて `int4` / `thinker-int4` で約 6 秒、`bf16` で約 8〜9 秒目安であり、PCIe 帯域が狭い環境で `bf16` を使う場合は `sincro-rtc` の 10 秒 `ready` 上限へ近づくため `thinker-int4` / `int4` 併用または `0` での常駐維持を検討する）。PyTorch の CUDA コンテキスト（数百 MiB）は残存し、退避中はモデル分のホスト RAM（`bf16` 約 14 GiB、`thinker-int4` 約 9 GiB、`int4` 約 8 GiB）を保持する。ホスト RAM が厳しい環境や初回接続時の数秒の復帰待ちを避けたい環境では `0` を指定する。`fake` エンジン時は `torch` を読み込まず無操作とする。
 - **対応方向**: 初期対応は `ja2en`、`en2ja`、`ja2ja`、`en2en` の 4 方向とし、モデル重みを再読込みせずセッション単位で方向と書き出ししきい値（各 0.2）を切り替える。
 
 ### 声色参照
@@ -65,7 +66,7 @@
 - 外部通信契約: [音声翻訳のWebSocket契約](../../contracts/speech-translator-websocket.md)
 - `GET /api/v1/SpeechTranslator/statuses`:
     - 準備完了時（HTTP `200`）: `{"worker_type": "SpeechTranslator", "ready": true, "engine": "livoice", "busy": false}`
-    - 未準備・起動失敗時（HTTP `503`）: `{"worker_type": "SpeechTranslator", "ready": false, "engine": "livoice", "busy": false, "error_code": "..."}`
+    - エンジン準備完了後にHTTP待受を開始する。準備中または起動失敗時はHTTP応答を返さない。
 - `POST /api/v1/SpeechTranslator/prewarm`:
     - 退避中エンジンの先読み復帰（`ensure_ready()`）を非同期予約し、完了後にアイドルタイマーを再武装する（`status`: `accepted` / `busy` / `noop`）。
 - `POST /api/v1/SpeechTranslator/offload`:

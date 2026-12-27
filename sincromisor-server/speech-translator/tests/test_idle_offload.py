@@ -123,6 +123,7 @@ class _StubOffloadEngine(TranslationEngine):
         return True
 
     def open(self, request: SpeechTranslatorInitializeRequest) -> TranslationSession:
+        self.ensure_ready()
         assert self.offloaded is False
         self.events.append("open")
         return _StubSession(self.events)
@@ -513,6 +514,77 @@ def test_session_waits_for_slow_prewarm_beyond_busy_timeout() -> None:
             assert not session_task.done()
             prewarm_release.set()
             await session_task
+        finally:
+            await worker.aclose()
+
+    asyncio.run(run())
+
+
+def test_worker_open_failure_after_restore_rolls_back_to_cpu(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine, model, flow, hift, _ = _make_stub_livoice_engine()
+    assert engine.offload_to_cpu()
+    monkeypatch.setattr(engine, "_gate_class", lambda _: object(), raising=False)
+    monkeypatch.setattr(engine, "_detector", object(), raising=False)
+    monkeypatch.setattr(
+        engine, "_make_session", Mock(side_effect=RuntimeError("simulated CUDA OOM"))
+    )
+
+    async def run() -> None:
+        worker = TranslatorWorker(engine, idle_offload_seconds=0)
+        try:
+            with pytest.raises(RuntimeError, match="simulated CUDA OOM"):
+                async with worker.session(REQUEST):
+                    pytest.fail("failed session was opened")
+            assert engine.is_offloaded_to_cpu
+            assert model.device == flow.device == hift.device == "cpu"
+        finally:
+            await worker.aclose()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("cancelled", [True, False])
+def test_departing_waiter_rearms_idle_timer(
+    monkeypatch: pytest.MonkeyPatch, cancelled: bool
+) -> None:
+    # 先行セッションの解放直後に待機側へタイムアウトや取消が配送される順序を固定する。
+    async def run() -> None:
+        engine = _StubOffloadEngine()
+        worker = TranslatorWorker(engine, idle_offload_seconds=0.02)
+        waiting = asyncio.Event()
+        released = asyncio.Event()
+        original_wait_for = asyncio.wait_for
+
+        async def wait_for(awaitable, timeout):
+            if not waiting.is_set():
+                waiting.set()
+                return await original_wait_for(awaitable, timeout)
+            # 先行処理がロックを返すまで待つが、この待機者は取得しない。
+            awaitable.close()
+            await released.wait()
+            raise TimeoutError
+
+        monkeypatch.setattr(asyncio, "wait_for", wait_for)
+        try:
+            async with worker.session(REQUEST):
+
+                async def wait_session():
+                    async with worker.session(REQUEST):
+                        pytest.fail("departing waiter acquired lock")
+
+                task = asyncio.create_task(wait_session())
+                # 後続が待機者として登録された後に先行セッションを終了する。
+                await asyncio.sleep(0)
+            if cancelled:
+                task.cancel()
+            else:
+                released.set()
+            expected = asyncio.CancelledError if cancelled else TranslatorBusyError
+            with pytest.raises(expected):
+                await task
+            assert await asyncio.to_thread(engine.offload_done.wait, 2.0)
         finally:
             await worker.aclose()
 

@@ -1,0 +1,13 @@
+id: task-261228012830-fix-speech-translator-offload-rollback-and-timer
+title: speech-translatorのGPU復帰ロールバックと待機キャンセル時退避タイマー・VRAM設定を修正する
+category: backend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-28
+closed_at: 2026-12-28
+legacy_ids: []

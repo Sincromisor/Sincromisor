@@ -331,15 +331,15 @@ class LIVoiceEngine(TranslationEngine):
         restored = self.ensure_ready()
         audio: list[bytes] = []
         reference = None
-        if request.voice_sample is not None:
-            with self._torch.inference_mode():
-                reference = FixedReference(
-                    decode_pcm_s16le(request.voice_sample),
-                    self._speaker,
-                    self._prompter,
-                )
-        gate = self._gate_class(self._detector)
         try:
+            if request.voice_sample is not None:
+                with self._torch.inference_mode():
+                    reference = FixedReference(
+                        decode_pcm_s16le(request.voice_sample),
+                        self._speaker,
+                        self._prompter,
+                    )
+            gate = self._gate_class(self._detector)
             session = self._make_session(request.direction, audio)
         except BaseException as error:
             # 復帰直後の CUDA Graph 再構築等で OOM した場合は中途半端なキャッシュを残さず回収する。

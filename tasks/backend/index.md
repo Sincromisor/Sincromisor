@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 78 件）
+## タスク一覧（自動生成 / 全 79 件）
 
-### done（完了） — 78 件
+### done（完了） — 79 件
 
 | タスク                                                                                                                                                       | タイトル                                                                                   | 判定    | 依存                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,6 +84,7 @@
 | [task-261228000432-agent-server-family-memory-consolidation](./task-261228000432-agent-server-family-memory-consolidation/task.md)                           | 家族キャラクター記憶の非同期・自律統合ジョブと記憶用LLM分離を実装する                      | ✅ PASS | `task-261228000424-agent-server-family-memory-store`                                                                                                  |
 | [task-261228000432-chat-worker-backend-hermes-adapter](./task-261228000432-chat-worker-backend-hermes-adapter/task.md)                                       | hermes-agent向け作業エージェントバックエンドと任意配備を追加する                           | ✅ PASS | `task-261228000424-text-processor-chat-backend-switching`                                                                                             |
 | [task-261228012830-fix-agent-server-family-memory-sqlite-and-admin-guard](./task-261228012830-fix-agent-server-family-memory-sqlite-and-admin-guard/task.md) | agent-server家族長期記憶のSQLite排他・外部キー保証と管理API・ロール境界を修正する          | ✅ PASS | —                                                                                                                                                     |
+| [task-261228012830-fix-speech-translator-offload-rollback-and-timer](./task-261228012830-fix-speech-translator-offload-rollback-and-timer/task.md)           | speech-translatorのGPU復帰ロールバックと待機キャンセル時退避タイマー・VRAM設定を修正する   | ✅ PASS | —                                                                                                                                                     |
 | [task-261228012830-fix-text-processor-worker-speculative-and-url](./task-261228012830-fix-text-processor-worker-speculative-and-url/task.md)                 | text-processorの投機未対応バックエンド応答とworker URL正規化・Dockerfile既定値を修正する   | ✅ PASS | —                                                                                                                                                     |
 | [task-261228012837-fix-agent-server-consolidation-budget-retry-and-api](./task-261228012837-fix-agent-server-consolidation-budget-retry-and-api/task.md)     | agent-server家族記憶の非同期統合プロンプト予算・再試行・専用LLM待機と明示起動APIを修正する | ✅ PASS | `task-261228012830-fix-agent-server-family-memory-sqlite-and-admin-guard`                                                                             |
 

@@ -53,7 +53,7 @@ class SessionWorker:
         self._text = ""
 
     def _open(self, request: SpeechTranslatorInitializeRequest) -> None:
-        self._engine.ensure_ready()
+        # 復帰とセッション生成の成否はエンジンが一体で管理する。
         self._session = self._engine.open(request)
 
     async def open(self, request: SpeechTranslatorInitializeRequest) -> None:
@@ -182,16 +182,22 @@ class TranslatorWorker:
         self._idle_generation += 1
         self._cancel_idle_timer()
         self._waiting_sessions += 1
+        acquired = False
         try:
             await self._wait_for_active_prewarm()
             if self._closing:
                 raise RuntimeError("Translator worker is shutting down")
             try:
                 await asyncio.wait_for(self._lock.acquire(), self._timeout)
+                acquired = True
             except TimeoutError:
                 raise TranslatorBusyError from None
         finally:
             self._waiting_sessions -= 1
+            # 先行保守・セッション終了時は待機者がいたため退避予約を見送る。
+            # 最後の待機者が排他権を得ず離脱した場合はここで再予約する。
+            if not acquired and self._waiting_sessions == 0 and not self._lock.locked():
+                self._arm_idle_timer()
         if self._closing:
             self._lock.release()
             raise RuntimeError("Translator worker is shutting down")
