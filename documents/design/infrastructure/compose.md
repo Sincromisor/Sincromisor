@@ -267,7 +267,10 @@ TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロント�
 `SINCRO_PION_FFMPEG_PATH`、`SINCRO_EXTRACTOR_CHAT_MAX_SILENCE_MS`（既定 `800`）、
 `SINCRO_EXTRACTOR_SINCRO_MAX_SILENCE_MS`（既定 `600`）、
 `SINCRO_BARGE_IN_ENABLED`（既定 `false`）、
-`SINCRO_BARGE_IN_MIN_SPEECH_MS`（既定 `200`）はPionコマンドへ直接渡す。
+`SINCRO_BARGE_IN_MIN_SPEECH_MS`（既定 `200`）、
+`SINCRO_PREEMPTIVE_LLM_ENABLED`（既定 `false`）、
+`SINCRO_PREEMPTIVE_LLM_MAX_CONCURRENT`（既定 `1`）、
+`SINCRO_PREEMPTIVE_LLM_PAUSE_MS`（既定 `250`）はPionコマンドへ直接渡す。
 `SINCRO_RECOGNIZER_LAYOUT` は同じコマンドの `--recognizer-layout` で会話モードの提供可否を指定する。既定値と試作配置の適用範囲は[配置とモード選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。
 
 通常運用は `.env`の `COMPOSE_PROFILES`に `full`または `rtc`を設定してPionを起動する。Pionは同じComposeの

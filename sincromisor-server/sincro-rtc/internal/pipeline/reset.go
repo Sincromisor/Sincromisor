@@ -95,6 +95,7 @@ func (c *Coordinator) requestReset(generation uint64, service pclient.Service, c
 	c.notifyGeneration(next)
 	c.mu.Unlock()
 	c.outputMu.Unlock()
+	c.releaseAllSpeculativeLeases(oldWork, "reset")
 
 	handedOff = true
 	c.goCoordinator("pipeline_reconnect", func() {

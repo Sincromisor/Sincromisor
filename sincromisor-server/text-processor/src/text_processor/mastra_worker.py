@@ -1,6 +1,6 @@
 """Mastra本文を既存の音声入力へ分割し、正常完了だけをチャット履歴へ確定する。"""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 
 from fastapi import WebSocket
@@ -14,6 +14,8 @@ from .TextProcessor.TextProcessorWorker import TextProcessorWorker
 
 class MastraTextProcessorWorker(TextProcessorWorker):
     """共通WebSocket処理の取消構造でMastraの非同期HTTPを所有する。"""
+
+    supports_speculative: bool = True
 
     def __init__(self, base_url: str, api_key: str, agent_id: str) -> None:
         """接続内で用いるAPI設定を保持し、会話履歴はMastraのMemoryへ委ねる。"""
@@ -41,15 +43,50 @@ class MastraTextProcessorWorker(TextProcessorWorker):
                 return
             raise
 
+    async def _commit_speculative(self, request: TextProcessorRequest) -> bool:
+        return await self.mastra_client.commit_speculative(
+            request.session_id, f"{request.session_id}:{request.attempt_id}"
+        )
+
+    async def _discard_speculative(self, request: TextProcessorRequest) -> bool:
+        return await self.mastra_client.discard_speculative(
+            request.session_id, f"{request.session_id}:{request.attempt_id}"
+        )
+
+    async def process_speculative_async(
+        self,
+        request: TextProcessorRequest,
+        *,
+        speculative_id: str,
+        on_response_started: Callable[[], None],
+    ) -> AsyncGenerator[TextProcessorResult]:
+        """投機要求としてX-Sincro-Speculative-Id付きでMastraストリームを実行する。"""
+        async with aclosing(
+            self._stream_mastra(
+                request,
+                speculative_id=speculative_id,
+                on_response_started=on_response_started,
+            )
+        ) as responses:
+            async for response in responses:
+                yield response
+
     async def process_async(
         self,
         request: TextProcessorRequest,
     ) -> AsyncGenerator[TextProcessorResult]:
-        """自然な句を送り、成功したHTTP終端後だけ保留末尾と確定結果を渡す。
+        """自然な句を送り、成功したHTTP終端後だけ保留末尾と確定結果を渡す。"""
+        async with aclosing(self._stream_mastra(request)) as responses:
+            async for response in responses:
+                yield response
 
-        表示用履歴はLLMへ再投入しない。表情コードの保持と除去は共通結果モデルへ
-        委ね、送信失敗・切断時にはaclosingからHTTP読取りまで取消を伝える。
-        """
+    async def _stream_mastra(
+        self,
+        request: TextProcessorRequest,
+        *,
+        speculative_id: str | None = None,
+        on_response_started: Callable[[], None] | None = None,
+    ) -> AsyncGenerator[TextProcessorResult]:
         response = TextProcessorResult.from_request(
             message_type=self.message_type,
             speaker_id=self.speaker_id,
@@ -57,11 +94,17 @@ class MastraTextProcessorWorker(TextProcessorWorker):
             request=request,
         )
         phrases = SpeechPhrases()
-        async with aclosing(
-            self.mastra_client.chat(
-                request.request_message.message, request.session_id
-            ),
-        ) as texts:
+        chat_stream = (
+            self.mastra_client.chat(request.request_message.message, request.session_id)
+            if speculative_id is None and on_response_started is None
+            else self.mastra_client.chat(
+                request.request_message.message,
+                request.session_id,
+                speculative_id=speculative_id,
+                on_response_started=on_response_started,
+            )
+        )
+        async with aclosing(chat_stream) as texts:
             async for text in texts:
                 if text:
                     self._mark_first_token()

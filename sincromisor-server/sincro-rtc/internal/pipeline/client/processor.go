@@ -36,7 +36,9 @@ func NewProcessor(cfg Config, resolver discovery.Resolver, logger *slog.Logger) 
 		cfg, ServiceProcessor, discovery.ServiceProcessor, resolver, logger,
 		"/api/v1/TextProcessor/"+cfg.TalkMode, nil, processorReadLimit,
 		func() { close(results) },
-		decodeResults(results, protocol.DecodeProcessorResult),
+		decodeResults(results, func(payload []byte) (protocol.ProcessorResult, error) {
+			return protocol.DecodeProcessorFrame(payload, cfg.SessionID)
+		}),
 	)
 	if err != nil {
 		return nil, err

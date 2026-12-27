@@ -41,6 +41,8 @@ type ManagerConfig struct {
 	Recorder observability.Recorder
 	// BargeInはchatモードにおける応答生成・再生中の割り込み停止設定を保持する。
 	BargeIn pipeline.BargeInConfig
+	// PreemptiveLLMはchatモードにおける投機的LLM生成の設定と共有リミッターを保持する。
+	PreemptiveLLM pipeline.PreemptiveConfig
 }
 
 // sessionBuildRequest はadmission後にSession resource境界へ渡す検証済みの作成入力をまとめる。
@@ -57,6 +59,7 @@ type sessionBuildRequest struct {
 	onClosed      func(string)
 	recorder      observability.Recorder
 	bargeIn       pipeline.BargeInConfig
+	preemptive    pipeline.PreemptiveConfig
 }
 
 // sessionBuilder はadmission reservation後にだけ到達するPeerConnection/codec作成境界である。
@@ -99,6 +102,9 @@ func NewManager(stunURL string, config ManagerConfig) (*Manager, error) {
 	if config.Recorder == nil {
 		config.Recorder = observability.Discard()
 	}
+	if config.PreemptiveLLM.Enabled && config.PreemptiveLLM.Limiter == nil {
+		config.PreemptiveLLM.Limiter = pipeline.NewPreemptiveLimiter(1, nil)
+	}
 	configuration := webrtc.Configuration{}
 	if stunURL != "" {
 		configuration.ICEServers = []webrtc.ICEServer{{URLs: []string{stunURL}}}
@@ -123,7 +129,7 @@ func NewManager(stunURL string, config ManagerConfig) (*Manager, error) {
 			logger:        manager.config.Logger,
 			onClosed:      request.onClosed,
 			api:           config.API,
-			options:       sessionOptions{playback: request.playback, recorder: request.recorder, translation: request.translation, bargeIn: request.bargeIn},
+			options:       sessionOptions{playback: request.playback, recorder: request.recorder, translation: request.translation, bargeIn: request.bargeIn, preemptive: request.preemptive},
 		})
 	}
 	return manager, nil

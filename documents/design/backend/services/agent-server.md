@@ -198,8 +198,14 @@ AgentServerの失敗は最大4段の`cause`から既知原因を選び、認識�
 
 採用版のlibSQL内部処理は注入できない `ConsoleLogger`を生成するため、公開クラスのログメソッドを固定イベントへの転送に差し替える。内部例外の文字列化による本文・資格情報の流出を防ぐ境界であり、専用の操作診断は別に残す。製品が内部ロガーの注入に対応した時点で差し替えを解消する。
 
-## 発話取消
+## 発話取消と投機的LLM生成の履歴保護
 
-HTTPストリームの会話メッセージ保存は正常終端まで保留し、切断された生成のメッセージは破棄する。同一threadの後続要求は先行要求の終了を待つ。
+HTTPストリームの会話メッセージ保存は正常終端（`finish` かつ `stepResult` 存在時は `reason="stop"`・`isContinued !== true`）まで保留し、切断・失敗した生成のメッセージは破棄する。同一threadの後続要求は先行要求の終了を待つ。
+
+投機的LLM生成（オプトイン・既定無効）では、`POST /api/agents/:agentId/stream` に HTTP ヘッダー `X-Sincro-Speculative-Id: <session_id>:<attempt_id>`（英数字・`:`・`-`・`_` の 1〜128 文字、`<session_id>:` 接頭辞一致必須）を付与する。SimpleAuth 認証確認後にヘッダーと `memory.thread`（`sincromisor:<session_id>`）の整合を検証し、不正値は HTTP 400 で拒否する。
+
+- 投機ストリームが正常終端した時点で未採用なら、DB へ書き込まずプロセス内の有界ステージング領域（thread あたり最大 1 件・総数上限 256 件・TTL 60 秒）へ保留する。同一 thread に次の要求が到着した時点で未コミットのステージングは自動破棄する。
+- SimpleAuth 保護下の `POST /api/sincro/speculative/commit`（`{session_id, speculative_id}`）は、進行中ストリームなら `threads` ロックを待たず正常終端時コミットを予約（`{committed: true, pending: true}`）、完了済みステージングなら原子的に取り出して `threads` 直列化内で 1 回だけ DB 保存（`{committed: true, pending: false}`）する。`POST /api/sincro/speculative/discard` は進行中予約またはステージングを冪等に破棄する。
+- MCP ツールを公開している環境では投機生成中にツールが先行実行され得るため、副作用のあるツールと併用する場合は既定の無効（`SINCRO_PREEMPTIVE_LLM_ENABLED=false`）を維持する。
 
 通信の破壊的変更は[音声パイプライン契約](../../contracts/audio-pipeline-websocket.md)を参照する。

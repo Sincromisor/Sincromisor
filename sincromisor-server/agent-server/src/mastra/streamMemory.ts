@@ -1,35 +1,164 @@
-/** HTTP応答の正常終端まで会話メッセージの保存を保留する。 */
+/** HTTP応答の正常終端および投機的生成の確定採用まで会話メッセージの保存を保留する。 */
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { MemoryStorage } from "@mastra/core/storage";
 import type { ContextWithMastra } from "@mastra/core/server";
+import type { MemoryStorage } from "@mastra/core/storage";
 
 type Save = Parameters<MemoryStorage["saveMessages"]>[0];
+
 type Pending = {
 	thread: string;
+	speculativeId?: string;
 	saves: Save[];
 	finished: boolean;
+	promoteToCommit: boolean;
+	discarded: boolean;
 };
 
-/** 同一threadの生成を直列化し、非同期処理内の保存を応答の生存期間に結び付ける。 */
-export function protectStreamMemory(store: MemoryStorage) {
+type StagedEntry = {
+	speculativeId: string;
+	saves: Save[];
+	expiresAtMs: number;
+};
+
+/** 投機的生成の採用結果。進行中への予約か完了済みコミットかを区別する。 */
+export type SpeculativeCommitResult = {
+	committed: boolean;
+	pending: boolean;
+};
+
+/** 投機的生成の破棄結果。対象が存在し破棄したかを表す。 */
+export type SpeculativeDiscardResult = {
+	discarded: boolean;
+};
+
+/** 同一thread直列化と投機的生成のステージング保護を提供する境界。 */
+export type StreamMemoryGuard = {
+	wrapStream: (
+		c: ContextWithMastra,
+		next: () => Promise<void>,
+		thread: string,
+		speculativeId?: string,
+	) => Promise<void>;
+	commitSpeculative: (
+		thread: string,
+		speculativeId: string,
+	) => Promise<SpeculativeCommitResult>;
+	discardSpeculative: (
+		thread: string,
+		speculativeId: string,
+	) => SpeculativeDiscardResult;
+};
+
+// ステージングの保持期限（ms）と全体件数上限。通常確定は3秒以内だが安全余裕を持ちつつメモリ上限を守る。
+const STAGED_TTL_MS = 60_000;
+const STAGED_MAX_ENTRIES = 256;
+
+const SPECULATIVE_ID_PATTERN = /^[A-Za-z0-9:_-]{1,128}$/;
+
+/** 投機的生成IDの形式とセッション接頭辞一致を検証する。 */
+export function isValidSpeculativeId(
+	speculativeId: string,
+	sessionId: string,
+): boolean {
+	if (!sessionId || !SPECULATIVE_ID_PATTERN.test(speculativeId)) return false;
+	return speculativeId.startsWith(`${sessionId}:`);
+}
+
+function deduplicateMessages(saves: Save[]): Save["messages"] {
+	const messages = new Map<string, Save["messages"][number]>();
+	for (const args of saves) {
+		for (const message of args.messages) {
+			messages.set(message.id, message);
+		}
+	}
+	return [...messages.values()];
+}
+
+function isSuccessfulFinishEvent(event: Record<string, unknown>): boolean {
+	const payload = event.payload;
+	if (!payload || typeof payload !== "object" || !("stepResult" in payload)) {
+		return true;
+	}
+	const stepResult = payload.stepResult;
+	if (!stepResult || typeof stepResult !== "object") {
+		return false;
+	}
+	const reason = "reason" in stepResult ? stepResult.reason : undefined;
+	const isContinued =
+		"isContinued" in stepResult ? stepResult.isContinued : undefined;
+	return reason === "stop" && isContinued !== true;
+}
+
+/** 同一threadの生成を直列化し、非同期処理内の保存を応答の生存期間と採用境界に結び付ける。 */
+export function protectStreamMemory(
+	store: MemoryStorage,
+	now: () => number = Date.now,
+): StreamMemoryGuard {
 	const context = new AsyncLocalStorage<Pending>();
 	const save = store.saveMessages.bind(store);
 	const threads = new Map<string, Promise<void>>();
+	const inFlightByThread = new Map<string, Pending>();
+	const stagedByThread = new Map<string, StagedEntry>();
+
 	store.saveMessages = async (args) => {
 		const pending = context.getStore();
 		if (
 			!pending ||
 			!args.messages.every((msg) => msg.threadId === pending.thread)
-		)
+		) {
 			return save(args);
+		}
 		if (!pending.finished) pending.saves.push(args);
 		return { messages: args.messages };
 	};
 
-	return async (
+	const pruneStaged = (currentMs: number) => {
+		for (const [key, entry] of stagedByThread) {
+			if (entry.expiresAtMs <= currentMs) stagedByThread.delete(key);
+		}
+		while (stagedByThread.size > STAGED_MAX_ENTRIES) {
+			const oldestKey = stagedByThread.keys().next().value;
+			if (oldestKey === undefined) break;
+			stagedByThread.delete(oldestKey);
+		}
+	};
+
+	const stageSaves = (thread: string, speculativeId: string, saves: Save[]) => {
+		const currentMs = now();
+		pruneStaged(currentMs);
+		stagedByThread.delete(thread);
+		stagedByThread.set(thread, {
+			speculativeId,
+			saves,
+			expiresAtMs: currentMs + STAGED_TTL_MS,
+		});
+		pruneStaged(currentMs);
+	};
+
+	const runSerialized = async <T>(
+		thread: string,
+		fn: () => Promise<T>,
+	): Promise<T> => {
+		const previous = threads.get(thread);
+		let release!: () => void;
+		const turn = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		threads.set(thread, turn);
+		await previous;
+		try {
+			return await fn();
+		} finally {
+			if (threads.get(thread) === turn) threads.delete(thread);
+			release();
+		}
+	};
+
+	const wrapStream = async (
 		c: ContextWithMastra,
 		next: () => Promise<void>,
 		thread: string,
+		speculativeId?: string,
 	) => {
 		const previous = threads.get(thread);
 		let release!: () => void;
@@ -38,17 +167,30 @@ export function protectStreamMemory(store: MemoryStorage) {
 		});
 		threads.set(thread, turn);
 		await previous;
-		const pending: Pending = { thread, saves: [], finished: false };
+		// 新しい生成（通常・投機問わず）が始まった時点で、未コミットの旧ステージングを自動破棄する。
+		stagedByThread.delete(thread);
+		const pending: Pending = {
+			thread,
+			speculativeId,
+			saves: [],
+			finished: false,
+			promoteToCommit: false,
+			discarded: false,
+		};
+		if (speculativeId) inFlightByThread.set(thread, pending);
 		const finish = async (commit: boolean) => {
 			if (pending.finished) return;
 			pending.finished = true;
+			if (inFlightByThread.get(thread) === pending) {
+				inFlightByThread.delete(thread);
+			}
 			try {
-				if (commit && pending.saves.length) {
-					const messages = new Map<string, Save["messages"][number]>();
-					for (const args of pending.saves)
-						for (const message of args.messages)
-							messages.set(message.id, message);
-					await save({ messages: [...messages.values()] });
+				if (commit && !pending.discarded && pending.saves.length) {
+					if (!speculativeId || pending.promoteToCommit) {
+						await save({ messages: deduplicateMessages(pending.saves) });
+					} else {
+						stageSaves(thread, speculativeId, pending.saves);
+					}
 				}
 			} finally {
 				pending.saves = [];
@@ -63,7 +205,7 @@ export function protectStreamMemory(store: MemoryStorage) {
 				return;
 			}
 			const original = c.res;
-			const reader = original.body!.getReader();
+			const reader = original.body.getReader();
 			const decoder = new TextDecoder();
 			let tail = "";
 			let complete = false;
@@ -83,10 +225,17 @@ export function protectStreamMemory(store: MemoryStorage) {
 						for (const line of lines) {
 							if (!line.startsWith("data: ")) continue;
 							try {
-								const event = JSON.parse(line.slice(6));
-								if (event.type === "finish") complete = true;
-								if (event.type === "error" || event.type === "abort")
+								const event = JSON.parse(line.slice(6)) as Record<
+									string,
+									unknown
+								>;
+								if (event.type === "finish") {
+									if (isSuccessfulFinishEvent(event)) complete = true;
+									else failed = true;
+								}
+								if (event.type === "error" || event.type === "abort") {
 									failed = true;
+								}
 							} catch {
 								/* 終端マーカーはJSONではない。 */
 							}
@@ -111,4 +260,55 @@ export function protectStreamMemory(store: MemoryStorage) {
 			throw error;
 		}
 	};
+
+	const commitSpeculative = async (
+		thread: string,
+		speculativeId: string,
+	): Promise<SpeculativeCommitResult> => {
+		// 進行中の投機要求ならthreadsロックを待たずに正常終端時コミットを予約し、デッドロックを防ぐ。
+		const active = inFlightByThread.get(thread);
+		if (
+			active &&
+			active.speculativeId === speculativeId &&
+			!active.finished &&
+			!active.discarded
+		) {
+			active.promoteToCommit = true;
+			return { committed: true, pending: true };
+		}
+		pruneStaged(now());
+		const entry = stagedByThread.get(thread);
+		if (!entry || entry.speculativeId !== speculativeId) {
+			return { committed: false, pending: false };
+		}
+		// ステージングから原子的に取り出してからthreads直列化内で保存し、二重コミットを防ぐ。
+		stagedByThread.delete(thread);
+		await runSerialized(thread, async () => {
+			if (entry.saves.length > 0) {
+				await save({ messages: deduplicateMessages(entry.saves) });
+			}
+		});
+		return { committed: true, pending: false };
+	};
+
+	const discardSpeculative = (
+		thread: string,
+		speculativeId: string,
+	): SpeculativeDiscardResult => {
+		let discarded = false;
+		const active = inFlightByThread.get(thread);
+		if (active && active.speculativeId === speculativeId && !active.finished) {
+			active.promoteToCommit = false;
+			active.discarded = true;
+			discarded = true;
+		}
+		const entry = stagedByThread.get(thread);
+		if (entry && entry.speculativeId === speculativeId) {
+			stagedByThread.delete(thread);
+			discarded = true;
+		}
+		return { discarded };
+	};
+
+	return { wrapStream, commitSpeculative, discardSpeculative };
 }

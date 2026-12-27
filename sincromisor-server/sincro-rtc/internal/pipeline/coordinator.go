@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	pclient "github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/client"
@@ -94,6 +95,12 @@ type Coordinator struct {
 	panicHandler   func(stage string)
 	bargeIn        BargeInConfig
 	bargeInHandler func(BargeInEvent) bool
+	preemptive     PreemptiveConfig
+
+	preemptiveStarted   atomic.Uint64
+	preemptiveAdopted   atomic.Uint64
+	preemptiveDiscarded atomic.Uint64
+	preemptiveSkipped   atomic.Uint64
 
 	mu         sync.Mutex
 	outputMu   sync.Mutex
@@ -125,17 +132,20 @@ type Coordinator struct {
 }
 
 type generationWork struct {
-	number    uint64
-	attemptID int64
-	cancelled []protocol.PipelineCancelControl
-	known     map[int64]*attemptState
-	recent    []attemptIdentity
-	bargeIn   bargeInTracker
-	ctx       context.Context
-	cancel    context.CancelFunc
-	input     *frameQueue
-	conv      *conversation
-	wg        sync.WaitGroup
+	number      uint64
+	attemptID   int64
+	cancelled   []protocol.PipelineCancelControl
+	known       map[int64]*attemptState
+	recent      []attemptIdentity
+	bargeIn     bargeInTracker
+	spec        *speculativeState
+	adoptReady  chan struct{}
+	pauseCancel chan struct{}
+	ctx         context.Context
+	cancel      context.CancelFunc
+	input       *frameQueue
+	conv        *conversation
+	wg          sync.WaitGroup
 
 	// 各段階の単一workerだけが加算し、再初期化は全workerのjoin後に読む。
 	// 送信成功と現世代での結果受理を数え、ブラウザー再生数は推測しない。

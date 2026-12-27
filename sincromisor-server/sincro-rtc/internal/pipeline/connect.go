@@ -96,6 +96,7 @@ func (c *Coordinator) connectUntilRunning(initial bool) (result error) {
 				work := &generationWork{
 					number: c.generation, ctx: workCtx, cancel: cancel,
 					input: newFrameQueue(c.observer), conv: newConversation(sessionID),
+					spec: newSpeculativeState(), adoptReady: make(chan struct{}, 1), pauseCancel: make(chan struct{}, 1),
 				}
 				c.set, c.work = set, work
 				err = c.transitionLocked(StateRunning)

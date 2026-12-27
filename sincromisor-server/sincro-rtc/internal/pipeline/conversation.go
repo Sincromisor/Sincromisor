@@ -59,33 +59,40 @@ func (c *Coordinator) acceptExtraction(
 	generation uint64,
 	conv *conversation,
 	value protocol.ExtractorResult,
-) (protocol.ExtractorResult, bool, error) {
+) (protocol.ExtractorResult, *speculativeAttempt, bool, error) {
 	c.mu.Lock()
 	if !c.runningGenerationLocked(generation) {
 		c.mu.Unlock()
 		c.recordStaleDrop(pclient.ServiceExtractor)
-		return protocol.ExtractorResult{}, false, nil
+		return protocol.ExtractorResult{}, nil, false, nil
 	}
 	last := c.extraction
 	if last.seen && (value.SequenceID <= last.sequenceID ||
 		value.SpeechID < last.speechID ||
 		(generation != last.generation && value.SpeechID <= last.speechID)) {
 		c.mu.Unlock()
-		return protocol.ExtractorResult{}, true, errors.New("extractor session identity did not increase")
+		return protocol.ExtractorResult{}, nil, true, errors.New("extractor session identity did not increase")
 	}
 	prevTracker := c.work.bargeIn
 	c.work.recordExtractionForBargeInLocked(value)
 	combined, err := conv.acceptExtraction(value)
+	var toDiscard *speculativeAttempt
+	var cancelPause bool
 	if err == nil {
 		c.extraction = extractionIdentity{
 			seen: true, generation: generation,
 			speechID: value.SpeechID, sequenceID: value.SequenceID,
 		}
+		toDiscard, cancelPause = c.work.handleExtractionForSpeculativeLocked(value)
 	} else {
 		c.work.bargeIn = prevTracker
 	}
+	work := c.work
 	c.mu.Unlock()
-	return combined, true, err
+	if cancelPause && work != nil {
+		work.signalPauseCancel()
+	}
+	return combined, toDiscard, true, err
 }
 
 // acceptExtraction は全入力の発話IDと通番を検証し、未送信差分だけを保留する。

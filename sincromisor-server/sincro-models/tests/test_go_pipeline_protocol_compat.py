@@ -15,6 +15,7 @@ from sincro_models import (
     ChatHistory,
     ChatMessage,
     PipelineCancelControl,
+    PipelineCommitControl,
     SpeechExtractorInitializeRequest,
     SpeechExtractorResult,
     TextProcessorRequest,
@@ -42,6 +43,15 @@ def test_go_payloads_decode_with_existing_pydantic_models() -> None:
         targets.add(control)
         assert targets.matches(42, 1)
         assert not targets.matches(42, 2)
+        commit = PipelineCommitControl.from_msgpack(
+            (output_dir / "pipeline_commit_control.msgpack").read_bytes()
+        )
+        assert commit == PipelineCommitControl(
+            control="commit",
+            session_id="fixture-session",
+            speech_id=42,
+            attempt_id=1,
+        )
         initialize = SpeechExtractorInitializeRequest.from_msgpack(
             (output_dir / "extractor_initialize.msgpack").read_bytes(),
         )

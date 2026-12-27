@@ -30,6 +30,7 @@ type RecognizerConnection interface {
 type ProcessorConnection interface {
 	SendRequest(context.Context, protocol.ProcessorRequest) error
 	SendCancel(context.Context, protocol.PipelineCancelControl) error
+	SendCommit(context.Context, protocol.PipelineCommitControl) error
 	Results() <-chan protocol.ProcessorResult
 	Events() <-chan Event
 }

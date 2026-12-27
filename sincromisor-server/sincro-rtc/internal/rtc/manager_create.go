@@ -105,8 +105,9 @@ func (m *Manager) Create(ctx context.Context, offer Offer) (result Answer, retur
 				offer.OnClosed(closedID)
 			}
 		},
-		recorder: m.config.Recorder,
-		bargeIn:  m.config.BargeIn,
+		recorder:   m.config.Recorder,
+		bargeIn:    m.config.BargeIn,
+		preemptive: m.config.PreemptiveLLM,
 	})
 	if err != nil {
 		// 診断モードは下流Coordinatorを持たず、構築の失敗原因をそのまま返す。

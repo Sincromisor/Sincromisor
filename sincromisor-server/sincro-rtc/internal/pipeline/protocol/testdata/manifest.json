@@ -39,6 +39,33 @@
     "sha256": "75e370b430d947b14cfc1a4bee4578db060161a112166177585d78e845b9f858",
     "wire_direction": "Go -> Python"
   },
+  "pipeline_commit_control.msgpack": {
+    "byte_length": 66,
+    "consumer": "TextProcessor",
+    "major_fields": [
+      "control",
+      "session_id",
+      "speech_id",
+      "attempt_id"
+    ],
+    "producer": "Go RTC pipeline",
+    "sha256": "45f490e2cd4a5e3a1492a3d030025f0547883fb105ae9146d797fd3bfaf29202",
+    "wire_direction": "Go -> Python"
+  },
+  "pipeline_speculative_failed.msgpack": {
+    "byte_length": 93,
+    "consumer": "Go RTC pipeline",
+    "major_fields": [
+      "control",
+      "session_id",
+      "speech_id",
+      "attempt_id",
+      "reason"
+    ],
+    "producer": "TextProcessor",
+    "sha256": "abae5a185c5e394efa6b5b0ffc039bfbe730a3a23b5f80b1d7520ca344ff85e5",
+    "wire_direction": "Python -> Go"
+  },
   "recognizer_missing_score.msgpack": {
     "byte_length": 112,
     "consumer": "Go RTC pipeline",

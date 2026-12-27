@@ -75,6 +75,9 @@
     - `--extractor-sincro-max-silence-ms` / `SINCRO_EXTRACTOR_SINCRO_MAX_SILENCE_MS`（既定 `600`）
     - `--barge-in-enabled` / `SINCRO_BARGE_IN_ENABLED`（既定 `false`、`true` または `false`）
     - `--barge-in-min-speech-ms` / `SINCRO_BARGE_IN_MIN_SPEECH_MS`（既定 `200`、範囲 `0..5000`）
+    - `--preemptive-llm-enabled` / `SINCRO_PREEMPTIVE_LLM_ENABLED`（既定 `false`、`true` または `false`）
+    - `--preemptive-llm-max-concurrent` / `SINCRO_PREEMPTIVE_LLM_MAX_CONCURRENT`（既定 `1`、範囲 `1..16`）
+    - `--preemptive-llm-pause-ms` / `SINCRO_PREEMPTIVE_LLM_PAUSE_MS`（既定 `250`、範囲 `50..2000`）
 - Docker Compose
     - `compose/sincro-rtc.yml`
 
@@ -161,3 +164,11 @@ Sessionは世代比較とキュー操作を同じ境界で適用し、`output.Pr
 アクティブな旧応答が1件以上ある場合のみ割り込み停止を発火し、`text_ch` へ `speech_cancelled` 通知を送ってフロントエンドの口形・テロップを即時停止する。同時に本文を含まない構造化ログ `barge_in_triggered`（`session_id`, `trigger_speech_id`, `cancelled_speech_ids`, `reason`, `count`）を記録する。
 
 通信の破壊的変更は[音声パイプライン契約](../../contracts/audio-pipeline-websocket.md)および[フロントエンドのRTC契約](../../contracts/frontend-rtc.md)を参照する。
+
+## 投機的LLM生成
+
+`chat` モードで `--preemptive-llm-enabled=true`（`SINCRO_PREEMPTIVE_LLM_ENABLED=true`）を有効にすると、暫定認識の到着後に新規抽出差分がない休止期間（`--preemptive-llm-pause-ms`、既定 `250` ms）を経過した時点で、1 発話につき最大 1 回の投機的 LLM 生成（`confirmed=false`）を先行開始する。GPU 資源が限られる環境でのスロット圧迫を防ぐため、既定は無効（`false`）とする。
+
+- **資源上限と確定応答優先**: `rtc.Manager` がプロセス共有の `PreemptiveLimiter` を所有し、プロセス全体で確定応答が 1 件でも生成中（`confirmed_active`）、同時投機上限（`--preemptive-llm-max-concurrent`、既定 `1`）到達時（`concurrency_limit`）、または連続 3 回の失敗・破棄による 30 秒クールダウン中（`cooldown`）は投機を自動スキップして確定応答を最優先する。
+- **保留と採用／破棄**: 採用前の応答は `Coordinator` 内の有界バッファ（最大 64 件）へ保留し、`text_ch`・確定履歴・`VoiceSynthesizer` へ送出しない。ターン確定時のテキストが先行入力と厳密一致した場合は `PipelineCommitControl` を送信し、保留分を即座に順次解放する。発話継続（`!Confirmed` 差分到着）・確定テキスト不一致・生成失敗（`PipelineSpeculativeFailed`）・15 秒安全タイムアウト時は、世代再初期化を起こさず `attempt_id` 指定の発話取消と通常確定経路へフォールバックする。
+- **観測**: 開始・採用・破棄・スキップの回数と固定理由を本文なしで構造化ログ（`preemptive_llm_started` / `preemptive_llm_adopted` / `preemptive_llm_discarded` / `preemptive_llm_skipped`）へ記録する。

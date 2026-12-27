@@ -136,6 +136,10 @@ type ProcessorResult struct {
 	// Raw は受信 MessagePack object 全体の防御的 copy である。
 	// DTO が slice を所有し、decode 後に caller が入力 payload を変更しても転送 byte 列は変わらない。
 	Raw []byte
+	// SpeculativeFailed は wire 上の control="speculative_failed" を順序保持のまま調停器へ伝える内部標識である。
+	SpeculativeFailed bool
+	// FailureReason は SpeculativeFailed=true のときの固定失敗理由語彙を保持する。
+	FailureReason string
 }
 
 // SynthesizerMora は synthesized voice と同期する mora の最小 timing 情報である。

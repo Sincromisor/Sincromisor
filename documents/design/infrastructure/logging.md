@@ -341,3 +341,14 @@ Vectorのhealthcheckは`Docker/logging/check-vector.sh`を使い、Vector HTTP A
 調停器は `utterance_cancel_requested`（セッション、世代、発話、試行、理由）と `utterance_cancel_stale_dropped`（セッション、サービス、発話、試行、件数）を記録する。本文・音声は含めない。意図的な取消の `conversation_processing`、`synthesis_processing`、`synthesis_delivery`、`synthesis_operation` はINFOの `outcome="cancelled"` とする。再生中止理由に `cancelled` を追加し、取消終端も合成受信件数に含める。
 
 Barge-in により進行中の応答を割り込み停止したときは、RTCセッションが `barge_in_triggered`（`session_id`, `trigger_speech_id`, `cancelled_speech_ids`, `reason`［`partial_transcript` / `confirmed_transcript`］, `count`）を INFO で記録する。本文・音声は含めず、誤割り込み頻度の観測に用いる。
+
+## 投機的LLM生成の観測
+
+投機的LLM生成のヒット率と無駄打ちコストを観測するため、Go調停器が本文・音声を含まない次の 4 イベントを INFO で記録する。
+
+- `preemptive_llm_started`（`session_id`, `generation`, `speech_id`, `attempt_id`, `count`, `active_speculative`）
+- `preemptive_llm_adopted`（`session_id`, `generation`, `speech_id`, `attempt_id`, `buffered_chunks`, `completed_before_confirm`, `count`）
+- `preemptive_llm_discarded`（`session_id`, `generation`, `speech_id`, `attempt_id`, `reason`［`speech_continued` / `text_mismatch` / `failed` / `timeout` / `barge_in` / `reset`］, `count`）
+- `preemptive_llm_skipped`（`session_id`, `generation`, `speech_id`, `reason`［`already_attempted` / `confirmed_active` / `cooldown` / `concurrency_limit`］, `count`）
+
+`TextProcessor` の `conversation_processing`・`agent_stream` には `speculative` 真偽値を付与し、AgentServer への commit / discard 制御結果は `agent_speculative_control`（`action`, `session_id`, `outcome`, `duration_ms`）で記録する。

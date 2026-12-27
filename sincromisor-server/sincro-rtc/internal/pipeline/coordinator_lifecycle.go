@@ -70,6 +70,7 @@ func (c *Coordinator) Close() error {
 		if work != nil {
 			work.cancel()
 			work.input.close()
+			c.releaseAllSpeculativeLeases(work, "reset")
 		}
 		if set != nil {
 			_ = set.Close()

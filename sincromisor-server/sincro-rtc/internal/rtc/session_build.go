@@ -127,7 +127,7 @@ func newSession(params sessionBuildParams) (*Session, error) {
 		done:         make(chan struct{}),
 		recorder:     recorder,
 	}
-	if err := configureSessionPipeline(session, params.coordinator, recorder, params.options.bargeIn); err != nil {
+	if err := configureSessionPipeline(session, params.coordinator, recorder, params.options.bargeIn, params.options.preemptive); err != nil {
 		return nil, err
 	}
 	dispatcher, err := newSessionDispatcher(session, recorder)
@@ -172,6 +172,7 @@ func configureSessionPipeline(
 	coordinator *pipeline.Coordinator,
 	recorder observability.Recorder,
 	bargeIn pipeline.BargeInConfig,
+	preemptive pipeline.PreemptiveConfig,
 ) error {
 	if coordinator == nil {
 		return nil
@@ -190,7 +191,12 @@ func configureSessionPipeline(
 		return err
 	}
 	if bargeIn.Enabled {
-		return coordinator.ConfigureBargeIn(bargeIn, session.handleBargeIn)
+		if err := coordinator.ConfigureBargeIn(bargeIn, session.handleBargeIn); err != nil {
+			return err
+		}
+	}
+	if preemptive.Enabled {
+		return coordinator.ConfigurePreemptive(preemptive)
 	}
 	return nil
 }
@@ -228,6 +234,7 @@ type sessionOptions struct {
 	playback    *playback.Material
 	recorder    observability.Recorder
 	bargeIn     pipeline.BargeInConfig
+	preemptive  pipeline.PreemptiveConfig
 }
 
 func closeCoordinator(coordinator *pipeline.Coordinator) func() error {

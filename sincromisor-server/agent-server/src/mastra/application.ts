@@ -13,7 +13,10 @@ import {
 	routeLibraryConsoleLogs,
 } from "./logging.js";
 import { connectMcp, readMcpConfig } from "./mcp.js";
-import { protectStreamMemory } from "./streamMemory.js";
+import {
+	isValidSpeculativeId,
+	protectStreamMemory,
+} from "./streamMemory.js";
 import { observeMemoryOperations } from "./runtimeDiagnostics.js";
 
 const config = readConfig(process.env);
@@ -78,10 +81,29 @@ export const mastra = new Mastra({
 					} catch {
 						/* 不正JSONの応答は本来のルートへ委ねる。 */
 					}
+					const rawSpeculativeId = c.req.raw.headers.get(
+						"x-sincro-speculative-id",
+					);
+					const speculativeId =
+						rawSpeculativeId !== null ? rawSpeculativeId.trim() : undefined;
+					if (rawSpeculativeId !== null) {
+						// 投機ヘッダー付与時はthreadとIDの整合を厳格検証し、guardMemory素通りによる即コミットを防ぐ。
+						if (
+							!sessionId ||
+							!speculativeId ||
+							!isValidSpeculativeId(speculativeId, sessionId)
+						) {
+							return c.json(
+								{ error: "Invalid speculative request header or session thread" },
+								400,
+							);
+						}
+					}
 					const ids = sessionId
 						? {
 								session_id: sessionId,
 								thread_id: `sincromisor:${sessionId}`,
+								...(speculativeId ? { speculative: true } : {}),
 							}
 						: {};
 					const start = performance.now();
@@ -91,7 +113,12 @@ export const mastra = new Mastra({
 					});
 					try {
 						if (sessionId && guardMemory)
-							await guardMemory(c, next, `sincromisor:${sessionId}`);
+							await guardMemory.wrapStream(
+								c,
+								next,
+								`sincromisor:${sessionId}`,
+								speculativeId,
+							);
 						else await next();
 						// SSEの応答を渡した時点であり、生成本文の正常完了を意味しない。
 						logger.info("Agent request dispatched", {
@@ -114,6 +141,62 @@ export const mastra = new Mastra({
 						);
 						throw error;
 					}
+				},
+			},
+			{
+				path: "/api/sincro/speculative/:action",
+				handler: async (c: ContextWithMastra) => {
+					if (!(await auth.getCurrentUser(c.req.raw))) {
+						return c.json({ error: "Unauthorized" }, 401);
+					}
+					if (c.req.method !== "POST") {
+						return c.json({ error: "Method Not Allowed" }, 405);
+					}
+					const action = c.req.param("action");
+					if (action !== "commit" && action !== "discard") {
+						return c.json({ error: "Not Found" }, 404);
+					}
+					let body: unknown;
+					try {
+						body = await c.req.raw.json();
+					} catch {
+						return c.json({ error: "Invalid JSON body" }, 400);
+					}
+					if (!body || typeof body !== "object") {
+						return c.json({ error: "Invalid request payload" }, 400);
+					}
+					const sessionId =
+						"session_id" in body && typeof body.session_id === "string"
+							? body.session_id.trim()
+							: "";
+					const speculativeId =
+						"speculative_id" in body && typeof body.speculative_id === "string"
+							? body.speculative_id.trim()
+							: "";
+					if (!isValidSpeculativeId(speculativeId, sessionId)) {
+						return c.json(
+							{ error: "Invalid session_id or speculative_id" },
+							400,
+						);
+					}
+					const thread = `sincromisor:${sessionId}`;
+					if (!guardMemory) {
+						return c.json(
+							action === "commit"
+								? { committed: false, pending: false }
+								: { discarded: false },
+							200,
+						);
+					}
+					if (action === "commit") {
+						const result = await guardMemory.commitSpeculative(
+							thread,
+							speculativeId,
+						);
+						return c.json(result, 200);
+					}
+					const result = guardMemory.discardSpeculative(thread, speculativeId);
+					return c.json(result, 200);
 				},
 			},
 			{

@@ -13,6 +13,8 @@ from sincro_models import (
     ChatHistory,
     ChatMessage,
     PipelineCancelControl,
+    PipelineCommitControl,
+    PipelineSpeculativeFailed,
     SpeechExtractorInitializeRequest,
     SpeechExtractorResult,
     SpeechRecognizerResult,
@@ -76,6 +78,18 @@ FIXTURE_METADATA = {
         "producer": "Go RTC pipeline",
         "consumer": "TextProcessor / VoiceSynthesizer",
         "wire_direction": "Go -> Python",
+        "major_fields": ["control", "session_id", "speech_id", "attempt_id", "reason"],
+    },
+    "pipeline_commit_control.msgpack": {
+        "producer": "Go RTC pipeline",
+        "consumer": "TextProcessor",
+        "wire_direction": "Go -> Python",
+        "major_fields": ["control", "session_id", "speech_id", "attempt_id"],
+    },
+    "pipeline_speculative_failed.msgpack": {
+        "producer": "TextProcessor",
+        "consumer": "Go RTC pipeline",
+        "wire_direction": "Python -> Go",
         "major_fields": ["control", "session_id", "speech_id", "attempt_id", "reason"],
     },
     "voice_synthesizer_chunk.msgpack": {
@@ -213,6 +227,19 @@ def build_payloads() -> dict[str, bytes]:
             speech_id=42,
             attempt_id=1,
             reason="barge_in",
+        ).to_msgpack(),
+        "pipeline_commit_control.msgpack": PipelineCommitControl(
+            control="commit",
+            session_id="fixture-session",
+            speech_id=42,
+            attempt_id=1,
+        ).to_msgpack(),
+        "pipeline_speculative_failed.msgpack": PipelineSpeculativeFailed(
+            control="speculative_failed",
+            session_id="fixture-session",
+            speech_id=42,
+            attempt_id=1,
+            reason="timeout",
         ).to_msgpack(),
         "voice_synthesizer_chunk.msgpack": VoiceSynthesizerChunk(
             attempt_id=1,

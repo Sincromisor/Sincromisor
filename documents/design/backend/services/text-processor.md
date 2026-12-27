@@ -25,7 +25,7 @@
 
 ## Mastraチャットの完了と失敗
 
-Go調停器は確定認識だけを文章処理へ送り、履歴を複製して応答照合用に保持する。暫定認識はフロントの表示更新だけに用い、文章処理への転送と照合用保持を行わない。Python側も確定していない要求には応答しない。
+Go調停器は通常、確定認識だけを文章処理へ送り、履歴を複製して応答照合用に保持する。投機的LLM生成が有効な `chat` 接続に限り、休止検出時の暫定認識を `confirmed=false`・新規 `attempt_id` で先行送信し、Python の `MastraTextProcessorWorker` が投機要求として受理する（`sincro` モードの `PokeTextProcessorWorker` は引き続き `confirmed=false` を無視する）。
 
 `chat`は `text_processor.mastra_worker.MastraTextProcessorWorker`を使う。`SINCRO_PROCESSOR_MASTRA_URL`、
 `SINCRO_PROCESSOR_MASTRA_TOKEN`、`SINCRO_PROCESSOR_MASTRA_AGENT_ID`はComposeからプロセス引数へ渡す。
@@ -78,9 +78,15 @@ Poke・Mastraとも共通ワーカーが新規入力、送信済み応答断片�
 
 `agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。Mastra以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
 
-## 発話取消
+## 発話取消と投機的LLM生成
 
 受信と生成を分離し、対象試行の取消時は実行中の応答タスクとHTTP/SSE応答を閉じる。接続を維持して次の要求を処理する。
+
+`MastraTextProcessorWorker` は `confirmed=false` の投機要求を受理すると、`X-Sincro-Speculative-Id: <session_id>:<attempt_id>` ヘッダー付きで AgentServer へ要求を送り、確定採用前には Mastra の会話履歴を永続化させない。
+
+- Go から `PipelineCommitControl`（`control="commit"`）を受信した場合、キュー待機中の投機要求は通常確定要求へ昇格し、実行中の投機要求は HTTP 200 ヘッダー到達後に、完了済みの投機要求は即時に `POST /api/sincro/speculative/commit` を送信する。
+- 完了済みの未採用投機に対して `PipelineCancelControl` を受信した場合は `POST /api/sincro/speculative/discard` を送信する。次の要求処理を開始する前に進行中の `commit` / `discard` HTTP 呼び出しを完了させて順序を直列化する。
+- 未コミットの投機要求が生成段階（`stage="generate"`）で失敗した場合のみ `PipelineSpeculativeFailed` を Go へ返して WebSocket 接続を維持し、確定時の通常経路へフォールバックさせる。採用後の失敗や WebSocket 送信失敗（`stage="send"`）は従来どおり接続異常とする。
 
 通信の破壊的変更は[音声パイプライン契約](../../contracts/audio-pipeline-websocket.md)を参照する。
 

@@ -45,6 +45,16 @@ func newFlags(cfg *Config) *flag.FlagSet {
 		return err
 	})
 	flags.IntVar(&cfg.BargeIn.MinSpeechMS, "barge-in-min-speech-ms", DefaultBargeInMinSpeechMS, "minimum continuous speech duration in ms for partial barge-in (0..5000)")
+	cfg.PreemptiveLLM.Enabled = DefaultPreemptiveLLMEnabled
+	flags.Func("preemptive-llm-enabled", "enable preemptive LLM generation in chat mode: true or false (default false)", func(value string) error {
+		enabled, err := parseStrictBool(value)
+		if err == nil {
+			cfg.PreemptiveLLM.Enabled = enabled
+		}
+		return err
+	})
+	flags.IntVar(&cfg.PreemptiveLLM.MaxConcurrent, "preemptive-llm-max-concurrent", DefaultPreemptiveLLMMaxConcurrent, "maximum concurrent preemptive LLM attempts per process (1..16)")
+	flags.IntVar(&cfg.PreemptiveLLM.PauseMS, "preemptive-llm-pause-ms", DefaultPreemptiveLLMPauseMS, "pause duration in ms after partial transcript before preemptive LLM starts (50..2000)")
 	flags.StringVar(&cfg.HTTPAddress, "http", "127.0.0.1:8080", "HTTP listen address")
 	flags.StringVar(&cfg.FrontendDir, "frontend-dir", "", "required: built frontend directory")
 	flags.StringVar(&cfg.STUNURL, "stun", "", "optional STUN URL")

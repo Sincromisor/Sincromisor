@@ -139,7 +139,9 @@ func (c *fakeRecognizer) Events() <-chan pclient.Event              { return c.e
 
 type fakeProcessor struct {
 	cancelError error
+	commitError error
 	onCancel    func(protocol.PipelineCancelControl)
+	onCommit    func(protocol.PipelineCommitControl)
 	results     chan protocol.ProcessorResult
 	events      chan pclient.Event
 	onRequest   func(protocol.ProcessorRequest)
@@ -180,6 +182,12 @@ func (c *fakeProcessor) SendCancel(_ context.Context, control protocol.PipelineC
 		c.onCancel(control)
 	}
 	return c.cancelError
+}
+func (c *fakeProcessor) SendCommit(_ context.Context, control protocol.PipelineCommitControl) error {
+	if c.onCommit != nil {
+		c.onCommit(control)
+	}
+	return c.commitError
 }
 func (c *fakeSynth) SendCancel(_ context.Context, control protocol.PipelineCancelControl) error {
 	if c.onCancel != nil {

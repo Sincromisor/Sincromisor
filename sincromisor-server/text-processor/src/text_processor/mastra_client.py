@@ -2,10 +2,10 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from time import perf_counter
-from typing import Self
+from typing import Literal, Self
 from urllib.parse import quote
 
 import aiohttp
@@ -56,9 +56,8 @@ class MastraClient:
         timeout_seconds: float = 30.0,
     ) -> None:
         """管理下のAPIと認証情報、接続・無受信待ちの上限秒数を保持する。"""
-        self.url = (
-            f"{base_url.rstrip('/')}/api/agents/{quote(agent_id, safe='')}/stream"
-        )
+        self.base_url = base_url.rstrip("/")
+        self.url = f"{self.base_url}/api/agents/{quote(agent_id, safe='')}/stream"
         self.api_key = api_key
         self.session: aiohttp.ClientSession | None = None
         # ツール待ちも無受信時間へ含める。本文が届き続ける生成全体は制限しない。
@@ -67,6 +66,7 @@ class MastraClient:
             connect=timeout_seconds,
             sock_read=timeout_seconds,
         )
+        self.control_timeout = aiohttp.ClientTimeout(total=5.0)
 
     async def __aenter__(self) -> Self:
         """WebSocket処理と同じイベントループ上で接続プールを生成する。"""
@@ -78,7 +78,64 @@ class MastraClient:
         if self.session is not None:
             await self.session.close()
 
-    async def chat(self, query: str, session_id: str) -> AsyncGenerator[str]:
+    async def commit_speculative(self, session_id: str, speculative_id: str) -> bool:
+        """採用された投機試行の会話履歴をAgentServerへコミットまたは予約する。"""
+        return await self._post_speculative_control(
+            "commit", session_id, speculative_id
+        )
+
+    async def discard_speculative(self, session_id: str, speculative_id: str) -> bool:
+        """破棄された投機試行のステージング履歴をAgentServerから明示破棄する。"""
+        return await self._post_speculative_control(
+            "discard", session_id, speculative_id
+        )
+
+    async def _post_speculative_control(
+        self,
+        action: Literal["commit", "discard"],
+        session_id: str,
+        speculative_id: str,
+    ) -> bool:
+        if self.session is None:
+            return False
+        started = perf_counter()
+        url = f"{self.base_url}/api/sincro/speculative/{action}"
+        diagnostic: dict[str, object] = {
+            "event": "agent_speculative_control",
+            "peer": "agent_server",
+            "action": action,
+            "session_id": session_id,
+            "outcome": "success",
+        }
+        try:
+            async with self.session.post(
+                url,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={"session_id": session_id, "speculative_id": speculative_id},
+                timeout=self.control_timeout,
+            ) as response:
+                response.raise_for_status()
+                body = await response.json()
+                key = "committed" if action == "commit" else "discarded"
+                result = bool(isinstance(body, dict) and body.get(key))
+                diagnostic[key] = result
+                return result
+        except Exception as error:  # noqa: BLE001  # reason: 投機制御HTTPの失敗は診断ログへ閉じ、通常会話の継続を妨げない。
+            diagnostic.update(failure_fields(error))
+            diagnostic["outcome"] = "failed"
+            return False
+        finally:
+            diagnostic["duration_ms"] = (perf_counter() - started) * 1000
+            logging.getLogger("sincro.MastraClient").info(diagnostic)
+
+    async def chat(
+        self,
+        query: str,
+        session_id: str,
+        *,
+        speculative_id: str | None = None,
+        on_response_started: Callable[[], None] | None = None,
+    ) -> AsyncGenerator[str]:
         """HTTP/SSEの正常終端・取消・失敗を区別し、URL・要求・応答は記録しない。"""
         started = perf_counter()
         # 初回の非空本文までの時間（ms）。未到達は None。
@@ -88,10 +145,21 @@ class MastraClient:
             "peer": "agent_server",
             "stage": "stream",
             "session_id": session_id,
+            "speculative": speculative_id is not None,
             "outcome": "success",
         }
         try:
-            async with aclosing(self._chat(query, session_id)) as stream:
+            stream_coro = (
+                self._chat(query, session_id)
+                if speculative_id is None and on_response_started is None
+                else self._chat(
+                    query,
+                    session_id,
+                    speculative_id=speculative_id,
+                    on_response_started=on_response_started,
+                )
+            )
+            async with aclosing(stream_coro) as stream:
                 async for text in stream:
                     if text and ttft_ms is None:
                         ttft_ms = (perf_counter() - started) * 1000
@@ -112,7 +180,14 @@ class MastraClient:
             diagnostic["duration_ms"] = (perf_counter() - started) * 1000
             logging.getLogger("sincro.MastraClient").info(diagnostic)
 
-    async def _chat(self, query: str, session_id: str) -> AsyncGenerator[str]:
+    async def _chat(
+        self,
+        query: str,
+        session_id: str,
+        *,
+        speculative_id: str | None = None,
+        on_response_started: Callable[[], None] | None = None,
+    ) -> AsyncGenerator[str]:
         """新しい発話だけを対応threadへ送り、成功finishと[DONE]を受けて終了する。
 
         呼出元は生成器をaclosingで所有する。HTTP失敗・不正イベント・異常終端・
@@ -120,10 +195,13 @@ class MastraClient:
         """
         if self.session is None:
             raise RuntimeError("Mastra client is not open.")
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        if speculative_id is not None:
+            headers["X-Sincro-Speculative-Id"] = speculative_id
         async with (
             self.session.post(
                 self.url,
-                headers={"Authorization": f"Bearer {self.api_key}"},
+                headers=headers,
                 json={
                     "messages": [{"role": "user", "content": query}],
                     "memory": {
@@ -134,6 +212,9 @@ class MastraClient:
             ) as response,
         ):
             response.raise_for_status()
+            # HTTP 200到達時点でAgentServer側がinFlight登録済みのため、保留中のcommit送信を解放する。
+            if on_response_started is not None:
+                on_response_started()
             finished = False
             data: list[str] = []
             async for raw_line in response.content:

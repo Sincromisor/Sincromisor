@@ -3,9 +3,8 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import aclosing
-from dataclasses import dataclass
 from logging import Logger
 from time import perf_counter
 
@@ -17,17 +16,18 @@ from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from sincro_models import (
     CancelTargets,
     PipelineCancelControl,
+    PipelineCommitControl,
     TextProcessorRequest,
     TextProcessorResult,
 )
 
-
-@dataclass(eq=False)
-class _PendingRequest:
-    """受理済み要求の取消状態を処理開始まで保持する。"""
-
-    request: TextProcessorRequest
-    cancelled: bool = False
+from ..speculative_control import (
+    ActiveSpeculative,
+    PendingRequest,
+    SpeculativeTracker,
+    build_queue_cancelled_log,
+    build_speculative_failed_frame,
+)
 
 
 class TextProcessorWorker:
@@ -37,14 +37,15 @@ class TextProcessorWorker:
     他方を必ず終了させるため、外部APIの応答待ちを接続終了後に残さない。
     """
 
+    # 投機的生成（confirmed=False）を処理できるのはMastraTextProcessorWorker（chat）のみ。
+    supports_speculative: bool = False
+
     def __init__(self) -> None:
         """接続ごとの話者情報と、処理時間の記録先を初期化する。"""
         self.logger: Logger = logging.getLogger("sincro." + self.__class__.__name__)
-
         # 要求ごとの初回トークン時刻（単調時計の秒）。未到達は None。
         self._first_token_at: float | None = None
         self.log_conversation = SincromisorLoggerConfig.conversation_enabled()
-
         self.message_type: str = "system"
         self.speaker_id: str = "system"
         self.speaker_name: str = "Glorious AI"
@@ -52,18 +53,17 @@ class TextProcessorWorker:
     async def communicate(
         self, ws: WebSocket, diagnostic: WebSocketDiagnostics | None = None
     ) -> None:
-        """確定済み要求を直列処理し、失敗・切断・取消時に両子処理を終了待機する。
-
-        WebSocketの受信・送信失敗と応答生成の例外はサービス入口へ伝える。
-        要求の到着待ちとHTTP待機のいずれでも、親の取消で後始末まで完了する。
-        """
+        """確定済み・投機要求を直列処理し、失敗・切断・取消時に両子処理を終了待機する。"""
         self.diagnostic = diagnostic or WebSocketDiagnostics(self.logger)
         self._cancelled = CancelTargets()
         self._session_id: str | None = None
         self._cancel_task: asyncio.Task[None] | None = None
         self._active: tuple[TextProcessorRequest, asyncio.Task[None]] | None = None
-        self._pending: list[_PendingRequest] = []
-        requests: asyncio.Queue[_PendingRequest] = asyncio.Queue()
+        self._pending: list[PendingRequest] = []
+        self._speculative = SpeculativeTracker(
+            self._commit_speculative, self._discard_speculative
+        )
+        requests: asyncio.Queue[PendingRequest] = asyncio.Queue()
         receive_task = asyncio.create_task(self.__receive_requests(ws, requests))
         process_task = asyncio.create_task(self.__process_requests(ws, requests))
         try:
@@ -75,16 +75,16 @@ class TextProcessorWorker:
                 for task in done:
                     task.result()
         finally:
-            # 入口が受ける主原因は確定済み。残る子処理の後始末取消では上書きしない。
             self.diagnostic.accept_failures = False
             await self.__cancel_all(receive_task, process_task)
+            await self._speculative.close()
 
     async def __receive_requests(
         self,
         ws: WebSocket,
-        requests: asyncio.Queue[_PendingRequest],
+        requests: asyncio.Queue[PendingRequest],
     ) -> None:
-        """受信を継続し、切断や空の不正な要求を進行中の応答処理へ即時に知らせる。"""
+        """受信を継続し、取消・採用制御と通常要求を進行中の応答処理へ即時に伝える。"""
         while True:
             with self.diagnostic.operation("receive"):
                 pack = await ws.receive_bytes()
@@ -95,32 +95,45 @@ class TextProcessorWorker:
                 if not isinstance(root, dict):
                     raise TypeError("Expected request map")
                 if "control" in root:
-                    control = PipelineCancelControl.model_validate(root)
-                    if self._session_id is None:
-                        self._session_id = control.session_id
-                    if control.session_id != self._session_id:
-                        raise ValueError("Cancel session differs")
-                    self._cancelled.add(control)
-                    for pending in self._pending:
-                        if self._is_cancelled(pending.request):
-                            pending.cancelled = True
-                    if self._active is not None:
-                        request, task = self._active
-                        if self._is_cancelled(request):
-                            self._cancel_task = task
-                            task.cancel()
+                    self._handle_control_frame(root)
                     continue
                 request = TextProcessorRequest.from_msgpack(pack)
-                if self._session_id is None:
-                    self._session_id = request.session_id
-                if request.session_id != self._session_id:
-                    raise ValueError("Request session differs")
-            pending = _PendingRequest(request, self._is_cancelled(request))
+                self._validate_session_id(request.session_id, "Request session differs")
+            pending = PendingRequest(request, self._is_cancelled(request))
             requests.put_nowait(pending)
             self._pending.append(pending)
 
+    def _validate_session_id(self, session_id: str, message: str) -> None:
+        if self._session_id is None:
+            self._session_id = session_id
+        if session_id != self._session_id:
+            raise ValueError(message)
+
+    def _handle_control_frame(self, root: dict[object, object]) -> None:
+        control_kind = root.get("control")
+        if control_kind == "cancel":
+            control = PipelineCancelControl.model_validate(root)
+            self._validate_session_id(control.session_id, "Cancel session differs")
+            self._cancelled.add(control)
+            for pending in self._pending:
+                if self._is_cancelled(pending.request):
+                    pending.cancelled = True
+            if self._active is not None:
+                request, task = self._active
+                if self._is_cancelled(request):
+                    self._cancel_task = task
+                    task.cancel()
+            self._speculative.handle_cancel(control)
+            return
+        if control_kind == "commit":
+            commit = PipelineCommitControl.model_validate(root)
+            self._validate_session_id(commit.session_id, "Commit session differs")
+            self._speculative.handle_commit(commit, self._pending)
+            return
+        raise ValueError("Unknown text processor control frame")
+
     def _is_cancelled(self, request: TextProcessorRequest) -> bool:
-        """確定応答の実行前と実行中で同じ取消対象を照合する。"""
+        """確定・投機応答の実行前と実行中で同じ取消対象を照合する。"""
         return self._cancelled.matches(
             request.request_message.speech_id, request.attempt_id
         )
@@ -128,28 +141,22 @@ class TextProcessorWorker:
     async def __process_requests(
         self,
         ws: WebSocket,
-        requests: asyncio.Queue[_PendingRequest],
+        requests: asyncio.Queue[PendingRequest],
     ) -> None:
-        """受信順に要求を処理し、応答中でも受信処理の切断を待たせない。"""
+        """受信順に要求を処理し、次要求開始前に先行のcommit/discard完了を待ち合わせる。"""
         while True:
             pending = await requests.get()
             self._pending.remove(pending)
             request = pending.request
             if pending.cancelled or self._is_cancelled(request):
-                self.logger.info(
-                    {
-                        "event": "conversation_processing",
-                        "stage": "queue",
-                        "session_id": request.session_id,
-                        "speech_id": request.request_message.speech_id,
-                        "attempt_id": request.attempt_id,
-                        "sequence_id": request.sequence_id,
-                        "outcome": "cancelled",
-                        "response_time": None,
-                        "query_time": 0.0,
-                        "ttft_ms": None,
-                    }
-                )
+                self._log_queue_cancelled(request)
+                continue
+            if not request.confirmed and not self.supports_speculative:
+                continue
+            # 完了済み投機のcommit/discardが次要求のPOST /streamに追い越されないよう直列化する。
+            await self._speculative.wait_pending_controls()
+            if pending.cancelled or self._is_cancelled(request):
+                self._log_queue_cancelled(request)
                 continue
             self.diagnostic.ids = {
                 "session_id": request.session_id,
@@ -157,35 +164,41 @@ class TextProcessorWorker:
                 "sequence_id": request.sequence_id,
                 "attempt_id": request.attempt_id,
             }
-            if request.confirmed:
-                with self.diagnostic.operation("process"):
-                    task = asyncio.create_task(self.__process_and_send(ws, request))
-                    self._active = (request, task)
-                    try:
-                        await task
-                    except asyncio.CancelledError:
-                        # 親の取消は接続終了、子だけの取消は次の要求へ進む。
-                        parent = asyncio.current_task()
-                        if (
-                            parent is None
-                            or parent.cancelling()
-                            or self._cancel_task is not task
-                        ):
-                            raise
-                    finally:
-                        self._active = None
-                        if (
-                            isinstance(self.diagnostic.error, asyncio.CancelledError)
-                            and self._cancel_task is task
-                        ):
-                            self.diagnostic.error = None
-                            self.diagnostic.failure = None
-                        self._cancel_task = None
+            speculative = (not request.confirmed) and (not pending.promoted)
+            with self.diagnostic.operation("process"):
+                task = asyncio.create_task(
+                    self.__process_and_send(ws, request, speculative=speculative)
+                )
+                self._active = (request, task)
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    parent = asyncio.current_task()
+                    if (
+                        parent is None
+                        or parent.cancelling()
+                        or self._cancel_task is not task
+                    ):
+                        raise
+                finally:
+                    self._active = None
+                    if (
+                        isinstance(self.diagnostic.error, asyncio.CancelledError)
+                        and self._cancel_task is task
+                    ):
+                        self.diagnostic.error = None
+                        self.diagnostic.failure = None
+                    self._cancel_task = None
+
+    def _log_queue_cancelled(self, request: TextProcessorRequest) -> None:
+        self.logger.info(build_queue_cancelled_log(request))
 
     async def __process_and_send(
         self,
         ws: WebSocket,
         request: TextProcessorRequest,
+        *,
+        speculative: bool,
     ) -> None:
         """応答の送信と終了記録を一つの取消可能な処理として所有する。"""
         start_t = perf_counter()
@@ -196,32 +209,37 @@ class TextProcessorWorker:
             "speech_id": request.request_message.speech_id,
             "sequence_id": request.sequence_id,
             "attempt_id": request.attempt_id,
+            "speculative": speculative,
         }
         if self.log_conversation:
             self.logger.info(
                 {
                     "event": "conversation_input",
                     **ids,
-                    "confirmed": True,
+                    "confirmed": request.confirmed,
                     "text": request.request_message.message,
                 }
             )
+        active_spec: ActiveSpeculative | None = (
+            self._speculative.begin_active(request) if speculative else None
+        )
         outcome = "incomplete"
         failure: dict[str, object] = {}
         stage = "generate"
+        completed_normally = False
         try:
-            async with aclosing(self.process_async(request=request)) as responses:
+            gen = self._open_response_stream(request, active_spec)
+            async with aclosing(gen) as responses:
                 async for response in responses:
                     stage = "send"
                     with self.diagnostic.operation("send"):
                         await ws.send_bytes(response.to_msgpack())
                     stage = "generate"
-                    # 句集約後の初回送信完了を秒単位で記録する。TTFTとは起点を共有する。
                     if response_t < 0:
                         response_t = perf_counter()
-                    # 送信に成功した確定だけを完了とする。途中失敗で本文を再出力しない。
                     if response.end_of_response:
                         outcome = "success"
+                        completed_normally = True
                     self._log_response(response, ids)
         except asyncio.CancelledError:
             outcome = "cancelled"
@@ -229,8 +247,23 @@ class TextProcessorWorker:
         except Exception as error:
             failure = failure_fields(error)
             outcome = "failed"
+            # 未コミット投機かつ生成段階の失敗だけは接続を維持し、Goへ通常フォールバックを促す。
+            if (
+                active_spec is not None
+                and not active_spec.committed
+                and stage == "generate"
+            ):
+                with self.diagnostic.operation("send"):
+                    await ws.send_bytes(build_speculative_failed_frame(request, error))
+                self.diagnostic.error = None
+                self.diagnostic.failure = None
+                return
             raise
         finally:
+            if active_spec is not None:
+                self._speculative.end_active(
+                    active_spec, completed_normally=completed_normally
+                )
             self.logger.info(
                 {
                     "event": "conversation_processing",
@@ -246,6 +279,19 @@ class TextProcessorWorker:
                     else None,
                 }
             )
+
+    def _open_response_stream(
+        self,
+        request: TextProcessorRequest,
+        active_spec: ActiveSpeculative | None,
+    ) -> AsyncGenerator[TextProcessorResult]:
+        if active_spec is None:
+            return self.process_async(request=request)
+        return self.process_speculative_async(
+            request=request,
+            speculative_id=f"{request.session_id}:{request.attempt_id}",
+            on_response_started=active_spec.response_started.set,
+        )
 
     def _log_response(
         self, response: TextProcessorResult, ids: dict[str, object]
@@ -274,9 +320,29 @@ class TextProcessorWorker:
         """全ての子処理を先に取消し、元の例外を隠さず後始末だけを完了する。"""
         for task in tasks:
             task.cancel()
-        # 発端の例外はcommunicateから伝播する。失敗済みの子を再送出すると
-        # 他方の回収が飛ぶため、ここでは両者の終了を必ず待つ。
         await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _commit_speculative(self, request: TextProcessorRequest) -> bool:
+        """サブクラスが投機試行の会話履歴を確定保存するためのフック。"""
+        return False
+
+    async def _discard_speculative(self, request: TextProcessorRequest) -> bool:
+        """サブクラスが投機試行のステージング履歴を明示破棄するためのフック。"""
+        return False
+
+    async def process_speculative_async(
+        self,
+        request: TextProcessorRequest,
+        *,
+        speculative_id: str,
+        on_response_started: Callable[[], None],
+    ) -> AsyncGenerator[TextProcessorResult]:
+        """投機要求用の非同期生成フック。既定では通常生成へ委譲する。"""
+        del speculative_id
+        on_response_started()
+        async with aclosing(self.process_async(request=request)) as responses:
+            async for response in responses:
+                yield response
 
     async def process_async(
         self,

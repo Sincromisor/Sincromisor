@@ -132,9 +132,26 @@ func (work *generationWork) recordCancel(control protocol.PipelineCancelControl)
 	}
 	for attempt, state := range work.known {
 		if control.Matches(state.speechID, attempt) {
+			state.speculative = false
 			state.cancelled = true
 			state.final = true
 			work.finishAttempt(attempt, state)
+		}
+	}
+	if work.spec != nil {
+		if cur := work.spec.current; cur != nil && control.Matches(cur.speechID, cur.attemptID) {
+			if !cur.adopted && !cur.cancelled && !cur.failed {
+				cur.cancelled = true
+				cur.buffered = nil
+				cur.lease.ReleaseDiscarded(false)
+			}
+			work.spec.current = nil
+		}
+		for attempt, entry := range work.spec.confirmedLeases {
+			if control.Matches(entry.speechID, attempt) {
+				entry.lease.Release(false)
+				delete(work.spec.confirmedLeases, attempt)
+			}
 		}
 	}
 	work.conv.mu.Lock()

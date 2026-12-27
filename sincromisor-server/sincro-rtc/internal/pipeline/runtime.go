@@ -1,7 +1,6 @@
 package pipeline
 
 import (
-	"errors"
 	"time"
 
 	pclient "github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/client"
@@ -34,7 +33,7 @@ func (c *Coordinator) extractorLoop(work *generationWork, extractor ExtractorCli
 			if !ok {
 				return
 			}
-			_, current, err := c.acceptExtraction(work.number, work.conv, value)
+			_, toDiscard, current, err := c.acceptExtraction(work.number, work.conv, value)
 			if !current {
 				continue
 			}
@@ -42,17 +41,36 @@ func (c *Coordinator) extractorLoop(work *generationWork, extractor ExtractorCli
 				c.runtimeFailure(work, pclient.ServiceExtractor, "validate_extraction", "invalid_data", "speech_id", value.SpeechID, "sequence_id", value.SequenceID)
 				return
 			}
+			if toDiscard != nil {
+				_ = c.discardSpeculative(work, toDiscard, "speech_continued", true)
+			}
 		}
 	}
 }
 
 // recognizerLoop は実送信要求だけを照合し、受理で次の送信を起こしてから表示を更新する。
-// 確定結果だけを履歴と文章処理へ渡し、暫定は同じメッセージの更新に使う。
+// 休止待機タイマー・投機安全タイムアウト・attemptID採番・確定一致採用を単一ループで直列化する。
 func (c *Coordinator) recognizerLoop(work *generationWork, recognizer RecognizerClient, processor ProcessorClient) {
+	var pauseTimer, safetyTimer *time.Timer
+	var pauseCh, safetyCh <-chan time.Time
+	defer func() {
+		stopTimer(pauseTimer, &pauseCh)
+		stopTimer(safetyTimer, &safetyCh)
+	}()
 	for {
 		select {
 		case <-work.ctx.Done():
 			return
+		case <-work.pauseCancel:
+			stopTimer(pauseTimer, &pauseCh)
+		case <-pauseCh:
+			pauseCh = nil
+			if timeout, started := c.startSpeculativeAttempt(work, processor); started {
+				resetTimer(&safetyTimer, &safetyCh, timeout)
+			}
+		case <-safetyCh:
+			safetyCh = nil
+			c.handleSafetyTimeout(work)
 		case value, ok := <-recognizer.Results():
 			if !ok {
 				return
@@ -64,8 +82,6 @@ func (c *Coordinator) recognizerLoop(work *generationWork, recognizer Recognizer
 				c.runtimeFailure(work, pclient.ServiceRecognizer, "validate_recognition", "invalid_data", "speech_id", value.SpeechID)
 				return
 			}
-			// 段階ログは照合用IDと完了状態だけを保持する。認識、会話、音声の内容を
-			// 運用ログへ入れてはならない。
 			c.logger.Info("pipeline stage reached",
 				"stage", "recognizer_result_received", "session_id", value.SessionID,
 				"speech_id", value.SpeechID, "confirmed", value.Confirmed)
@@ -81,33 +97,61 @@ func (c *Coordinator) recognizerLoop(work *generationWork, recognizer Recognizer
 				c.runtimeFailure(work, pclient.ServiceRecognizer, "publish_text", "backpressure_timeout", "speech_id", value.SpeechID)
 				return
 			}
-			// 暫定認識は表示だけを更新する。文章処理は確定にしか応答しないため、
-			// 履歴の複製・転送や、解放契機のない照合用要求を作らない。
-			if !accepted || !value.Confirmed || work.ctx.Err() != nil {
+			if !accepted || work.ctx.Err() != nil {
 				continue
 			}
-			work.attemptID++
-			request := protocol.ProcessorRequest{
-				AttemptID: work.attemptID,
-				SessionID: value.SessionID, SequenceID: value.SequenceID, Confirmed: value.Confirmed,
-				History: protocol.ChatHistory{Messages: history}, RequestMessage: message,
+			if !value.Confirmed {
+				if waitDur, ok := c.scheduleSpeculativeCandidate(work, value, message); ok {
+					resetTimer(&pauseTimer, &pauseCh, waitDur)
+				}
+				continue
 			}
-			c.mu.Lock()
-			if work.known == nil {
-				work.known = make(map[int64]*attemptState)
-			}
-			work.known[request.AttemptID] = &attemptState{speechID: message.SpeechID}
-			work.conv.rememberRequest(request)
-			c.mu.Unlock()
-			if err := processor.SendRequest(work.ctx, request); err != nil {
-				c.runtimeFailure(work, pclient.ServiceProcessor, "send_request", "write_failed", "speech_id", value.SpeechID)
+			stopTimer(pauseTimer, &pauseCh)
+			stopTimer(safetyTimer, &safetyCh)
+			adopted, adoptErr := c.tryAdoptSpeculativeOnConfirm(work, processor, message)
+			if adoptErr != nil {
 				return
 			}
-			c.logger.Info("pipeline stage reached",
-				"stage", "processor_request_sent", "session_id", request.SessionID,
-				"sequence_id", request.SequenceID, "confirmed", request.Confirmed)
+			if adopted {
+				continue
+			}
+			if !c.sendConfirmedProcessorRequest(work, processor, value, message, history) {
+				return
+			}
 		}
 	}
+}
+
+func (c *Coordinator) sendConfirmedProcessorRequest(
+	work *generationWork,
+	processor ProcessorClient,
+	value protocol.RecognizerResult,
+	message protocol.ChatMessage,
+	history []protocol.ChatMessage,
+) bool {
+	work.attemptID++
+	request := protocol.ProcessorRequest{
+		AttemptID: work.attemptID,
+		SessionID: value.SessionID, SequenceID: value.SequenceID, Confirmed: value.Confirmed,
+		History: protocol.ChatHistory{Messages: history}, RequestMessage: message,
+	}
+	c.mu.Lock()
+	if work.known == nil {
+		work.known = make(map[int64]*attemptState)
+	}
+	work.known[request.AttemptID] = &attemptState{speechID: message.SpeechID}
+	work.conv.rememberRequest(request)
+	c.mu.Unlock()
+	c.acquireConfirmedLease(work, message.SpeechID, request.AttemptID)
+	if err := processor.SendRequest(work.ctx, request); err != nil {
+		c.releaseConfirmedLease(work, request.AttemptID, false)
+		c.runtimeFailure(work, pclient.ServiceProcessor, "send_request", "write_failed", "speech_id", value.SpeechID)
+		return false
+	}
+	c.logger.Info("pipeline stage reached",
+		"stage", "processor_request_sent", "session_id", request.SessionID,
+		"sequence_id", request.SequenceID, "confirmed", request.Confirmed)
+	return true
 }
 
 func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorClient, synth SynthesizerClient) {
@@ -115,11 +159,21 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 		select {
 		case <-work.ctx.Done():
 			return
+		case <-work.adoptReady:
+			if !c.flushAdoptedSpeculative(work, synth) {
+				return
+			}
 		case value, ok := <-processor.Results():
 			if !ok {
 				return
 			}
 			if !c.isCurrentGeneration(work.number, pclient.ServiceProcessor) {
+				continue
+			}
+			if value.SpeculativeFailed {
+				if !c.handleSpeculativeFailedFrame(work, value) {
+					return
+				}
 				continue
 			}
 			if c.IsCancelled(work.number, value.ResponseMessage.SpeechID, value.AttemptID) {
@@ -139,20 +193,15 @@ func (c *Coordinator) processorLoop(work *generationWork, processor ProcessorCli
 				"sequence_id", value.SequenceID, "confirmed", value.Confirmed,
 				"end_of_response", value.EndOfResponse,
 				"voice_text_present", value.VoiceText != nil && *value.VoiceText != "")
-			_, accepted, err := c.publishProcessor(work.number, value, final)
-			if err != nil {
-				c.runtimeFailure(work, pclient.ServiceProcessor, "publish_text", "backpressure_timeout", "speech_id", value.ResponseMessage.SpeechID)
-				return
-			}
-			if !accepted || work.ctx.Err() != nil {
+			if !value.Confirmed && c.bufferSpeculativeResult(work, value, final) {
 				continue
 			}
-			if c.prepareSynthesis(work, value, final) {
-				if err = synth.SendResult(work.ctx, value); err != nil {
-					c.runtimeFailure(work, pclient.ServiceSynthesizer, "send_synthesis", "write_failed", "speech_id", value.ResponseMessage.SpeechID)
-					return
-				}
-				work.synthesisSent++
+			// 採用直後に後続チャンクが届いた場合も、保留分を先に解放して送出順序を守る。
+			if !c.flushAdoptedSpeculative(work, synth) {
+				return
+			}
+			if !c.deliverProcessorResult(work, synth, value, final) {
+				return
 			}
 		}
 	}
@@ -240,63 +289,4 @@ func (c *Coordinator) publishSynth(generation uint64, value protocol.Synthesizer
 	}
 	_, err := enqueueOutputLocked(c, pclient.ServiceSynthesizer, c.synthOut, Output[protocol.SynthesizerChunk]{Generation: generation, Value: value})
 	return err
-}
-
-// enqueueOutputLocked は呼び出し元が出力ロックを持つ間だけ、その世代のキューへ送る。
-// 再初期化の予約で待機を解除する。すでに送信できた結果は、同じロックで世代を進める前に確定する。
-func enqueueOutputLocked[T any](c *Coordinator, service pclient.Service, target chan Output[T], value Output[T]) (bool, error) {
-	c.mu.Lock()
-	if !c.runningGenerationLocked(value.Generation) {
-		c.mu.Unlock()
-		c.recordStaleDrop(service)
-		return false, nil
-	}
-	ctx := c.work.ctx
-	c.mu.Unlock()
-	timeout := c.wait(ctx, outputBackpressure)
-	retry := time.NewTicker(2 * time.Millisecond)
-	defer retry.Stop()
-	for {
-		c.mu.Lock()
-		current := c.runningGenerationLocked(value.Generation)
-		c.mu.Unlock()
-		if !current {
-			c.recordStaleDrop(service)
-			return false, nil
-		}
-		if outputCancelled(c, value) {
-			return false, nil
-		}
-		select {
-		case target <- value:
-			c.signalOutput(service)
-			return true, nil
-		default:
-		}
-		// キュー待ちの間は取消・世代更新が出力境界を取得できるようにする。
-		c.outputMu.Unlock()
-		var err error
-		select {
-		case <-timeout:
-			err = errors.New("pipeline output backpressure timeout")
-		case <-ctx.Done():
-			err = ErrClosed
-		case <-retry.C:
-		}
-		c.outputMu.Lock()
-		if err != nil {
-			return false, err
-		}
-	}
-}
-
-func outputCancelled[T any](c *Coordinator, value Output[T]) bool {
-	switch item := any(value.Value).(type) {
-	case protocol.SynthesizerChunk:
-		return c.IsCancelled(value.Generation, item.SpeechID, item.AttemptID)
-	case protocol.ChatMessage:
-		return item.MessageType != "user" && c.IsCancelled(value.Generation, item.SpeechID, value.AttemptID)
-	default:
-		return false
-	}
 }

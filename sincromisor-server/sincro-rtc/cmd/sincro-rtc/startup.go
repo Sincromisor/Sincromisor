@@ -93,6 +93,11 @@ func runWithBoundaries(
 			Enabled:     cfg.BargeIn.Enabled,
 			MinSpeechMS: cfg.BargeIn.MinSpeechMS,
 		},
+		PreemptiveLLM: pipeline.PreemptiveConfig{
+			Enabled:       cfg.PreemptiveLLM.Enabled,
+			PauseDuration: time.Duration(cfg.PreemptiveLLM.PauseMS) * time.Millisecond,
+			Limiter:       pipeline.NewPreemptiveLimiter(cfg.PreemptiveLLM.MaxConcurrent, time.Now),
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("create rtc manager: %w", err)

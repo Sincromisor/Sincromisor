@@ -1,6 +1,11 @@
 from .ChatHistory import ChatHistory
 from .ChatMessage import ChatMessage
 from .pipeline_cancel_control import CancelTargets, PipelineCancelControl
+from .pipeline_speculative_control import (
+    PipelineCommitControl,
+    PipelineSpeculativeFailed,
+    SpeculativeFailureReason,
+)
 from .speech_recognizer_result import SpeechRecognizerResult
 from .speech_translator import (
     SpeechTranslatorControlRequest,
@@ -22,6 +27,9 @@ __all__ = [
     "ChatHistory",
     "ChatMessage",
     "PipelineCancelControl",
+    "PipelineCommitControl",
+    "PipelineSpeculativeFailed",
+    "SpeculativeFailureReason",
     "SpeechExtractorInitializeRequest",
     "SpeechExtractorResult",
     "SpeechRecognizerResult",

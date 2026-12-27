@@ -40,6 +40,9 @@ func writePayloads(outputDir string) error {
 			attempt := int64(1)
 			return protocol.EncodePipelineCancelControl(protocol.PipelineCancelControl{Control: "cancel", SessionID: "fixture-session", SpeechID: 42, AttemptID: &attempt, Reason: "barge_in"})
 		},
+		"pipeline_commit_control.msgpack": func() ([]byte, error) {
+			return protocol.EncodePipelineCommitControl(protocol.PipelineCommitControl{Control: "commit", SessionID: "fixture-session", SpeechID: 42, AttemptID: 1})
+		},
 		"extractor_initialize.msgpack": func() ([]byte, error) {
 			return protocol.EncodeExtractorInitialize(protocol.ExtractorInitialize{
 				SessionID:         "fixture-session",

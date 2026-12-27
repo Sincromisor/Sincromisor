@@ -3,11 +3,13 @@ package pipeline
 import "github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/protocol"
 
 // attemptState は生成終了と合成未受信数を同じCoordinatorのmu下で保持する。
+// speculative=trueの間は完了済み未採用であってもwork.knownに留め、破棄時のSendCancel伝播を保証する。
 type attemptState struct {
-	speechID  int64
-	final     bool
-	pending   int
-	cancelled bool
+	speechID    int64
+	final       bool
+	pending     int
+	cancelled   bool
+	speculative bool
 }
 
 type attemptIdentity struct{ speechID, attemptID int64 }
@@ -40,7 +42,7 @@ func (c *Coordinator) finishSynthesis(work *generationWork, attemptID int64) {
 
 // finishAttempt は下流が完了した試行を有界の直近履歴へ移す。再生待ちの取消だけに使う。
 func (work *generationWork) finishAttempt(attemptID int64, state *attemptState) {
-	if !state.final || state.pending != 0 {
+	if !state.final || state.pending != 0 || (state.speculative && !state.cancelled) {
 		return
 	}
 	delete(work.known, attemptID)

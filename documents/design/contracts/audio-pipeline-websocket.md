@@ -253,11 +253,21 @@ Pythonの接続IDは各サービス内での診断用であり、MessagePackに�
 | Synthesizer   | 応答テキストから音声フレームが返る         |
 | 再接続        | 1系統切断後に4接続を新世代で一括再作成する |
 
-## 発話取消（破壊的変更）
+## 発話取消と投機的LLM生成制御（破壊的変更）
 
 文章処理要求・結果と逐次合成区間では `attempt_id`（1以上のint64）が必須となる。調停器が世代内で1から単調増加採番し、結果と全合成区間が同じ値を引き継ぐ。旧形式との通信互換性はない。
 
 両サービスへの既存WebSocketに `control="cancel"`、`session_id`、`speech_id`、`attempt_id`（`nil`なら全試行）、`reason`（`barge_in`、`superseded`、`client_cancel`）を持つ制御マップを送る。型・値・接続のセッションIDの不一致は接続異常となる。
+
+投機的LLM生成（`chat` モード・オプトイン）では、既存の `TextProcessorRequest` を `confirmed=false`・新規 `attempt_id` で送信し、`/api/v1/TextProcessor/{talk_mode}` 上に次の 2 種の制御マップを追加する（破壊的変更であり `sincro-models`・`sincro-rtc`・`text-processor`・互換性固定データを同時更新する）。
+
+| 方向               | モデル                      | 必須フィールド                                                                                                                                   |
+| ------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Go → TextProcessor | `PipelineCommitControl`     | `control: "commit"`、`session_id: string`、`speech_id: int64`（`>= 0`）、`attempt_id: int64`（`>= 1`）                                           |
+| TextProcessor → Go | `PipelineSpeculativeFailed` | `control: "speculative_failed"`、`session_id: string`、`speech_id: int64`（`>= 0`）、`attempt_id: int64`（`>= 1`）、`reason: string`（固定語彙） |
+
+- `PipelineSpeculativeFailed.reason` の固定語彙は `"timeout"` / `"remote_error"` / `"remote_abort"` / `"invalid_stream"` / `"unexpected_eof"` / `"failed"` とする。未知の `control` 値・理由語彙・`session_id` 不一致は接続異常（世代再初期化）とする。
+- `TextProcessorResult.Raw` は採用後も再符号化せず `VoiceSynthesizer` へ転送する。`VoiceSynthesizer` は `confirmed` に依存せず `voice_text`・`speech_id`・`attempt_id` のみで処理するため既存の連番・8枠・取消契約を維持する。
 
 合成区間の `cancelled` は必須のboolであり、取消終端だけ`true`となる。取消終端には空のPCM・本文・モーラを載せる。未送信要求は`sequence`と`sample_offset`が0、送信中の要求は次の`sequence`と送信済みサンプル数を返す。要求連番の順に終端を返し、Goの未完了枠を解放する。
 
