@@ -1,6 +1,7 @@
 """受信と認識を同じ接続に所属させ、切断で未開始推論を取り消す。"""
 
 import asyncio
+import logging
 from typing import TYPE_CHECKING
 
 from fastapi import WebSocket
@@ -10,11 +11,16 @@ from sincro_models import SpeechExtractorResult
 from .recognition_input import RecognitionInput
 
 if TYPE_CHECKING:
-    from .recognizer_worker import RecognitionExecution
+    from .recognizer_worker import RecognitionExecution, RecognitionSession
 
 # Goの要求上限とExtractorの送信期限へ合わせる。超過は本文なしで接続異常を記録する。
 MAX_REQUEST_BYTES = 1 << 20
 SEND_TIMEOUT_SECONDS = 5
+# throttled モードで最後の未確定パケットから追加入力が途絶えた休止を検知し、
+# 確定到着前に1回だけ先行認識を走らせるまでの待機秒数。
+PRE_CONFIRM_IDLE_DELAY_SECONDS = 0.2
+
+LOGGER = logging.getLogger("sincro.RecognitionConnection")
 
 
 async def recognize_connection(
@@ -50,6 +56,72 @@ async def _receive(
         await asyncio.sleep(0)
 
 
+async def _cancel_preconfirm(task: asyncio.Task[bool] | None) -> None:
+    """先行認識タスクを取り消し、重複キャンセルに耐えながら開始済み推論の回収を完了する。"""
+    if task is None:
+        return
+    if not task.done():
+        task.cancel()
+    cleanup = asyncio.gather(task, return_exceptions=True)
+    while not cleanup.done():
+        try:
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError:
+            # 終了要求が重なっても回収を中断せず、開始済み推論の完了と後続の解放を保証する。
+            continue
+
+
+async def _wait_preconfirm_for_confirmation(task: asyncio.Task[bool] | None) -> None:
+    """確定要求の直前に走っていた先行認識を合流し、失敗時は通常確定へ縮退する。"""
+    if task is None:
+        return
+    try:
+        await task
+    except asyncio.CancelledError:
+        raise
+    except (
+        Exception
+    ):  # reason: 先行認識の失敗で確定認識の本処理を中断せず通常経路へ縮退する。
+        LOGGER.warning("Pre-confirmation recognition failed.", exc_info=True)
+
+
+async def _wait_next_packet(
+    incoming: asyncio.Queue[bytes],
+    audio: RecognitionInput,
+    session: RecognitionSession,
+    execution: RecognitionExecution,
+) -> tuple[bytes, asyncio.Task[bool] | None]:
+    """次パケットを待つ。休止入りかつ空きGPU時だけ未確定末尾を1回先行認識する。"""
+    needs_preconfirm = getattr(session, "needs_preconfirm", None)
+    can_schedule = getattr(execution, "can_schedule_preconfirm", None)
+    preconfirm = getattr(execution, "preconfirm", None)
+    if (
+        audio.confirmed
+        or not callable(needs_preconfirm)
+        or not callable(can_schedule)
+        or not callable(preconfirm)
+        or not needs_preconfirm(audio.speech_id, audio.used)
+    ):
+        return await incoming.get(), None
+    try:
+        return await asyncio.wait_for(
+            incoming.get(), timeout=PRE_CONFIRM_IDLE_DELAY_SECONDS
+        ), None
+    except TimeoutError:
+        pass
+    preconfirm_task: asyncio.Task[bool] | None = None
+    if can_schedule():
+        snapshot = audio.snapshot_request()
+        if snapshot is not None:
+            preconfirm_task = asyncio.create_task(preconfirm(session, snapshot))
+    try:
+        pack = await incoming.get()
+    except BaseException:
+        await _cancel_preconfirm(preconfirm_task)
+        raise
+    return pack, preconfirm_task
+
+
 async def _recognize(
     ws: WebSocket,
     incoming: asyncio.Queue[bytes],
@@ -59,9 +131,12 @@ async def _recognize(
     """一要求ずつ認識・保存受渡し・送信する。取消時も実行器の回収後に音声を解放する。"""
     audio = RecognitionInput()
     session = execution.new_session()
+    preconfirm_task: asyncio.Task[bool] | None = None
     try:
         while True:
-            pack = await incoming.get()
+            pack, preconfirm_task = await _wait_next_packet(
+                incoming, audio, session, execution
+            )
             with diagnostic.operation("decode"):
                 request = SpeechExtractorResult.from_msgpack(pack)
             del pack
@@ -71,6 +146,11 @@ async def _recognize(
                 "sequence_id": request.sequence_id,
             }
             try:
+                if request.confirmed:
+                    await _wait_preconfirm_for_confirmation(preconfirm_task)
+                else:
+                    await _cancel_preconfirm(preconfirm_task)
+                preconfirm_task = None
                 with diagnostic.operation("process"):
                     audio.append(request)
                     result = await execution.recognize(
@@ -84,5 +164,6 @@ async def _recognize(
                 del request
     finally:
         # 実行器が開始済み推論を回収してから、例外の保持期間と無関係にPCMを解放する。
+        await _cancel_preconfirm(preconfirm_task)
         session.close()
         del session, audio

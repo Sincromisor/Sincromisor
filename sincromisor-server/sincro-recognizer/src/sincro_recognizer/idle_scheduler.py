@@ -68,6 +68,18 @@ class IdleOffloadScheduler:
         with self._lock:
             return len(self._timers)
 
+    def is_busy(self) -> bool:
+        """主実行スレッドに推論・先読み・退避のいずれかが稼働または待機中かを返す。"""
+        with self._lock:
+            return (
+                self._closing
+                or self._in_flight > 0
+                or self._prewarm_pending
+                or self._prewarm_running
+                or self._offload_pending
+                or self._offload_running
+            )
+
     def arm_initial(self) -> None:
         """モデル初期化完了後に初回アイドルタイマーを武装する。"""
         with self._lock:

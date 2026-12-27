@@ -23,6 +23,7 @@ from .confirmed_recognition import (
     ProperNounContextBiasingConfig,
     ProperNounNbestRerankingConfig,
 )
+from .confirmed_tail_cache import ConfirmedTailSnapshot, ExecutionDiagnostics
 from .nemo_decoder import (
     EncodedAudio,
     NemoDecoder,
@@ -164,3 +165,40 @@ class ParakeetWorker(ConfirmedRecognitionWorker):
         result, trace = self._recognize(request)
         result.result = [(text, None) for text, _ in result.result]
         return result, trace
+
+    def recognize_with_diagnostics(
+        self, request: SpeechExtractorResult, /
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None, ExecutionDiagnostics]:
+        """通常認識と診断を返し、本文スコアは欠測契約へ揃える。"""
+        result, trace, diagnostics = self._recognize_with_diagnostics(request)
+        result.result = [(text, None) for text, _ in result.result]
+        return result, trace, diagnostics
+
+    def recognize_partial_and_snapshot(
+        self,
+        request: SpeechExtractorResult,
+        /,
+        *,
+        from_preconfirm: bool = False,
+    ) -> tuple[
+        SpeechRecognizerResult,
+        dict[str, object] | None,
+        ConfirmedTailSnapshot,
+    ]:
+        """暫定応答は欠測スコアへ揃えつつ、スナップショットには辞書比較用の内部スコアを保持する。"""
+        result, trace, snapshot = self._recognize_partial_snapshot(
+            request, from_preconfirm=from_preconfirm
+        )
+        result.result = [(text, None) for text, _ in result.result]
+        return result, trace, snapshot
+
+    def confirm_from_snapshot(
+        self,
+        request: SpeechExtractorResult,
+        snapshot: ConfirmedTailSnapshot,
+        /,
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None, ExecutionDiagnostics]:
+        """スナップショット再利用で確定し、本文スコアを欠測契約へ揃えて返す。"""
+        result, trace, diagnostics = self._confirm_from_snapshot(request, snapshot)
+        result.result = [(text, None) for text, _ in result.result]
+        return result, trace, diagnostics

@@ -16,6 +16,7 @@ class RecognitionInput:
         self.session_id: str | None = None
         self.speech_id = -1
         self.sequence_id = -1
+        self.start_at = 0.0
         self.confirmed = True
         self.buffer = np.empty(0, dtype=np.int16)
         self.used = 0
@@ -39,8 +40,26 @@ class RecognitionInput:
         self.session_id = request.session_id
         self.speech_id = request.speech_id
         self.sequence_id = request.sequence_id
+        self.start_at = request.start_at
         self.confirmed = request.confirmed
         request.voice = self.buffer[: self.used]
+
+    def snapshot_request(self) -> SpeechExtractorResult | None:
+        """未確定発話の現在累積 PCM を独立コピーした先行認識用要求を返す。
+
+        元の内部バッファから切り離すことで、先行認識の実行中に次の差分が到着しても
+        バッファ再確保や上書きと競合しないようにする。
+        """
+        if self.confirmed or self.session_id is None or self.used <= 0:
+            return None
+        return SpeechExtractorResult(
+            session_id=self.session_id,
+            speech_id=self.speech_id,
+            sequence_id=self.sequence_id,
+            start_at=self.start_at,
+            confirmed=False,
+            voice=self.buffer[: self.used].copy(),
+        )
 
     def _validate(self, request: SpeechExtractorResult) -> None:
         """音声をコピーする前にGoの形式と接続内の順序を確認する。未確定音声は黙って捨てない。"""

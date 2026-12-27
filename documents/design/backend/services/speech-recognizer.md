@@ -31,11 +31,13 @@ Parakeetは固定重みをCPU経由で復元してからGPU上へ配置し、要
 
 GPU認識器（Parakeet）の推論精度は `SINCRO_RECOGNIZER_PRECISION`（CLI `--precision`）で `bf16`（既定）・`fp32`・`int8`（オプトイン）を選ぶ。`bf16` では特徴量前処理（`preprocessor`）をFP32のまま維持し、`encoder`・`decoder`・`joint` をBF16重みとCUDA autocastで推論する。`int8` はLLMや音声翻訳との常駐同居VRAMをさらに抑えたい場合の選択肢であり、`encoder`（Conformer）の全線形層を層単位でGPU転送しつつ `torchao` weight-only INT8 へ量子化する（`decoder`・`joint` はBF16、`preprocessor` はFP32、未使用CTCはCPU維持）。実測では `bf16` 比で割当VRAMを約1.2 GiBから約0.7 GiB（約505 MiB削減）へ圧縮しつつ、通常認識・文脈補強・N-best再デコード・アイドルCPU退避復帰のいずれも `bf16` と同一出力を維持する。未対応の値、`torchao` 欠如、ネイティブBF16非対応環境では暗黙に `bf16` や `fp32` へ戻さず起動エラーとする。コンテナは `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` を既定設定し、10秒以上の長い確定発話や辞書再デコードの終了時に未使用のCUDA予約キャッシュが128 MiB以上ある場合だけ `torch.cuda.empty_cache()` で回収する（暫定発話と通常の短い確定発話ではキャッシュを再利用する）。
 
-GPU認識器の暫定処理（`confirmed=False`）は `SINCRO_RECOGNIZER_PARTIAL_MODE`（CLI `--partial-mode`）で `throttled`（既定）・`cpu`・`gpu` から選ぶ。確定要求（`confirmed=True`）はモードにかかわらず常にGPU認識器と既存の固有名詞補正・再デコードで即時実行し、接続を跨いで暫定状態（前回本文・前回推論時刻・Kodama状態）を共有しない。
+GPU認識器の暫定処理（`confirmed=False`）は `SINCRO_RECOGNIZER_PARTIAL_MODE`（CLI `--partial-mode`）で `throttled`（既定）・`cpu`・`gpu` から選ぶ。確定要求（`confirmed=True`）はモードにかかわらず常にGPU認識器と既存の固有名詞補正・再デコードで確定し、接続を跨いで暫定状態（前回本文・前回推論時刻・Kodama状態・確定再利用スナップショット）を共有しない。
 
-- `throttled`（既定）: 直前のGPU暫定推論完了から実効間隔以内に実行順が回ってきた未確定要求はGPU推論をスキップし、同じ接続の直前暫定本文（初回は空文）で応答を返す。実効間隔は `SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS`（CLI `--partial-min-interval-ms`、正の整数、既定 `600` ms）を基準に累積音声長に応じて段階拡張する（5秒未満は1.0倍、5秒以上15秒未満は1.5倍、15秒以上は2.5倍）。短発話の体感応答性を保ちながら長発話のGPU推論回数と活性VRAM負荷を抑えられる。
-- `cpu`: 未確定要求だけを接続ごとの `speech-recognizer-cpu`（Kodama、CPU実行、辞書補正なし）へ委譲し、CPU暫定専用の単一スレッドで処理する。アイドル時CPU退避（`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS > 0`）を併用している場合は、発話の1回目のCPU暫定字幕を返し終えた直後に共有GPUモデルが退避中であれば主実行スレッドへ先読みGPU復帰を非同期予約し（発話中の再退避時は再予約する）、確定到着前の復帰待ちを抑える（先読み後に無通信が続けばアイドルタイマーを再武装して再退避する）。確定要求ではCPU状態を解放してから全累積PCMをGPUで確定認識する。`SINCRO_CPU_RECOGNIZER_MODEL_DIR`（CLI `--cpu-model-dir`、既定 `/opt/sincromisor/models/kodama`）の固定ハッシュ資材を起動時に検証し、欠如時は起動エラーとする。`cpu` 以外ではKodamaモデルを読み込まない。
-- `gpu`: 従来どおり全ての未確定要求をGPUで認識する。
+- `throttled`（既定）: 直前のGPU暫定推論完了から実効間隔以内に実行順が回ってきた未確定要求はGPU推論をスキップし、同じ接続の直前暫定本文（初回は空文）で応答を返す。実効間隔は `SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS`（CLI `--partial-min-interval-ms`、正の整数、既定 `600` ms）を基準に累積音声長に応じて段階拡張する（5秒未満は1.0倍、5秒以上15秒未満は1.5倍、15秒以上は2.5倍）。スロットルで未認識の有音末尾が残った状態で 200ms 追加入力が途絶えた休止入り時、主実行スレッドに待機・実行中ジョブがなく GPU モデルが退避中でない場合だけ、現在の累積 PCM を1回だけ先行認識（`execution_lane=primary_preconfirm`）して単一発話内スナップショットを更新する。過負荷・キュー滞留・退避中は先行認識を行わず通常確定へ縮退する。
+- `cpu`: 未確定要求だけを接続ごとの `speech-recognizer-cpu`（Kodama、CPU実行、辞書補正なし）へ委譲し、CPU暫定専用の単一スレッドで処理する。発話中のGPU推論および先行認識は行わない。アイドル時CPU退避（`SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS > 0`）を併用している場合は、発話の1回目のCPU暫定字幕を返し終えた直後に共有GPUモデルが退避中であれば主実行スレッドへ先読みGPU復帰を非同期予約し（発話中の再退避時は再予約する）、確定到着前の復帰待ちを抑える（先読み後に無通信が続けばアイドルタイマーを再武装して再退避する）。確定要求ではCPU状態を解放してからGPUで確定認識する。`SINCRO_CPU_RECOGNIZER_MODEL_DIR`（CLI `--cpu-model-dir`、既定 `/opt/sincromisor/models/kodama`）の固定ハッシュ資材を起動時に検証し、欠如時は起動エラーとする。`cpu` 以外ではKodamaモデルを読み込まない。
+- `gpu`: 従来どおり全ての未確定要求をGPUで認識し、単一発話内スナップショットを更新する。
+
+確定時のテール遅延を抑えるため、`throttled` / `gpu` モードでは直近の GPU 認識結果（内部数値スコア付き仮説と、文脈補強・N-best 有効時のみ CPU へ切り離したエンコード表現）を単一接続・単一発話内でのみ保持する。確定要求が直前の認識済み接頭辞（BLAKE2b 一致）に厳格無音（20ms 窓ごとに `peak <= 256` かつ `rms <= 64`、上限 4 秒）だけを付加した状態なら再エンコードを省いて確定昇格し、保留語がある場合だけ CPU 退避エンコードを一時的に GPU へ載せて既存の文脈補強・N-best 再デコードを実行する。発話再開で新しい有音 PCM が追加された場合はスナップショットを直ちに無効化して通常確定認識へフォールバックする。また通常確定認識（`cpu` モードを含むキャッシュ未利用経路）では、300ms の安全マージンを残して 200ms 以上短縮できる過剰な末尾無音だけをモデル入力から削り、保存サービス（`RecognitionStorage`）へは従来どおり完全な累積 PCM を 1 回だけ渡す。GPU テンソル自体は要求終了・確定・例外・切断時に必ず解放し、要求間で保持しない。
 
 環境別の選択指針として、CPU余力がある環境では `SINCRO_RECOGNIZER_PARTIAL_MODE=cpu`、CPUが限られる環境や暫定字幕もGPU品質を保ちたい環境では既定の `throttled`、最大追従が必要な環境では `gpu` を使う。GPU認識器を起動せず `chat` のみ運用したい場合は、[認識器の配置](../../infrastructure/compose.md#認識器の配置)の `SINCRO_RECOGNIZER_LAYOUT=cpu-chat` を選ぶ。
 
@@ -107,7 +109,7 @@ CSVの作成・配置・設定・読込み確認は[固有名詞辞書の利用�
 
 ## 共有モデルの実行と終了
 
-`recognition_execution`は実行した要求ごとに、専用スレッドへの投入から開始までの `queue_wait_ms`と、推論・補正の `execution_ms`を記録する。時刻差は単調時計で測り、会話・発話・通番と確定状態、成功・失敗と実行レーン（`execution_lane=primary` / `cpu_partial`）を添える。保存分離前の `execution_ms`にはローカル保存・S3保存が含まれていたため、過去ログと同じ意味の値として比較しない。`recognition_processing.query_time`も推論・補正の秒数であり、WebSocketの受信待ちや送信時間は含まない。
+`recognition_execution`は実行した要求ごとに、専用スレッドへの投入から開始までの `queue_wait_ms`と、推論・補正の `execution_ms`を記録する。時刻差は単調時計で測り、会話・発話・通番と確定状態、成功・失敗、実行レーン（`execution_lane=primary` / `cpu_partial` / `primary_preconfirm`）、および確定再利用診断（`confirmed_reuse=none` / `reused` / `reused_redecode` / `trimmed`、`preconfirmed`、`trimmed_samples`）を添える。保存分離前の `execution_ms`にはローカル保存・S3保存が含まれていたため、過去ログと同じ意味の値として比較しない。`recognition_processing.query_time`も推論・補正の秒数であり、WebSocketの受信待ちや送信時間は含まない。
 
 未開始で取り消された要求は実行記録を出さない。開始済み要求の実行結果は、呼出元が取消済みでも回収後に記録するため、`outcome=success`はブラウザーへの配送成功を意味しない。本文・音声・保存先・例外の自由文は追加しない。
 
@@ -141,4 +143,4 @@ NeMoの非公開の準備・入力処理・復元メソッドに依存するた�
 
 一回のWorker.recognizeがエンコード結果と有効長を所有し、通常認識のdecode_with_scoreと必要な補強・N-bestのdecode_candidatesへ同じ値を渡す。再試行はデコードだけを行い、補強採用後のN-best省略や候補の順位付けは維持する。内部のtranscribe_candidatesはdecode_candidatesへ置換し、呼出元もエンコード済み入力へ揃えた。WebSocket契約は変更しない。
 
-各再デコードは設定をfinallyで復元し、Workerは通常認識と全再試行の終了後、保存処理より前にテンソル参照を解放する。参照はWorkerのフィールドや結果・追跡情報へ保持せず、別発話・別接続・暫定から確定への持越しを行わない。取消は共有実行器がWorkerの終了まで回収するため、設定復元と要求内参照の解放を飛ばさない。失敗をログやFutureが保持してもGPUテンソルを残さないよう、完了した例外フレームの局所変数と呼出元のエンコード参照を解放する。例外の型・メッセージ・行情報は維持する。
+各再デコードは設定をfinallyで復元し、Workerは通常認識と全再試行の終了後、保存処理より前にGPUテンソル参照を解放する。GPUテンソル参照はWorkerのフィールドや結果・追跡情報へ保持せず、別発話・別接続・要求間への持越しを行わない（確定再利用用のエンコード表現は再デコード有効時だけCPUメモリへ切り離して単一発話内でのみ保持し、確定・発話切替・例外・切断時に破棄する）。取消は共有実行器がWorkerの終了まで回収するため、設定復元と要求内参照の解放を飛ばさない。失敗をログやFutureが保持してもGPUテンソルを残さないよう、完了した例外フレームの局所変数と呼出元のエンコード参照を解放する。例外の型・メッセージ・行情報は維持する。

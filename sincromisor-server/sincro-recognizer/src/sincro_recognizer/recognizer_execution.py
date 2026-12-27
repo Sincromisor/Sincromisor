@@ -25,7 +25,7 @@ from .recognition_storage import RecognitionStorage
 from .recognizer_worker import RecognitionModel, RecognitionSession
 
 # 実行レーンは認識実行ログにも使用する固定値。
-type ExecutionLane = Literal["primary", "cpu_partial"]
+type ExecutionLane = Literal["primary", "cpu_partial", "primary_preconfirm"]
 # 認識結果と確定時の保存用補正情報。
 type RecognitionOutput = tuple[SpeechRecognizerResult, dict[str, object] | None]
 
@@ -116,6 +116,65 @@ class RecognizerExecution:
         """推論・先読み非稼働時だけ即時 CPU 退避を単一推論スレッドへ投入する。"""
         return self._idle_scheduler.schedule_idle_offload_now()
 
+    def can_schedule_preconfirm(self) -> bool:
+        """主実行スレッドが空いており GPU モデルが稼働中（非退避）のときだけ先行認識を許可する。"""
+        with self._admission_lock:
+            return self._can_schedule_preconfirm_locked()
+
+    def _can_schedule_preconfirm_locked(self) -> bool:
+        if self._closing or self.worker is None:
+            return False
+        if self._idle_scheduler.is_busy():
+            return False
+        return not bool(getattr(self.worker, "is_offloaded_to_cpu", False))
+
+    async def preconfirm(
+        self,
+        session: RecognitionSession,
+        spe_result: SpeechExtractorResult,
+    ) -> bool:
+        """過負荷や退避中でない場合だけ、休止入りした未確定発話を主実行器で1回先行認識する。
+
+        キュー滞留・退避中・枠満杯時は例外にせず False を返し、既存の通常確定認識へ縮退する。
+        保存処理（RecognitionStorage）は呼び出さない。
+        """
+        try:
+            preconfirm_fn = getattr(session, "preconfirm", None)
+            if not callable(preconfirm_fn):
+                return False
+            inputs = deque([(spe_result, session)])
+            pending = self._submit_preconfirm_if_idle(inputs)
+            if pending is None:
+                return False
+            result = asyncio.wrap_future(pending)
+            try:
+                await asyncio.shield(result)
+            except asyncio.CancelledError:
+                await self._handle_cancellation(inputs, result, spe_result)
+                raise
+            return True
+        finally:
+            del spe_result, session
+
+    def _submit_preconfirm_if_idle(
+        self,
+        inputs: deque[tuple[SpeechExtractorResult, RecognitionSession]],
+    ) -> Future[RecognitionOutput | None] | None:
+        """主実行器が完全に空いている場合だけ先行認識を投入し、競合時は投入せず退避する。"""
+        with self._admission_lock:
+            if not self._can_schedule_preconfirm_locked():
+                inputs.clear()
+                return None
+            if not self.capacity.acquire(blocking=False):
+                inputs.clear()
+                return None
+            try:
+                return self._submit_reserved(inputs, "primary_preconfirm")
+            except BaseException:
+                self.capacity.release()
+                inputs.clear()
+                raise
+
     async def recognize(
         self,
         session: RecognitionSession,
@@ -176,7 +235,7 @@ class RecognizerExecution:
         lane: ExecutionLane,
     ) -> Future[RecognitionOutput | None]:
         """受付枠の予約後に投入し、実際のキュー回収まで枠を保持する。"""
-        primary = lane == "primary"
+        primary = lane != "cpu_partial"
         # CPU暫定はGPUモデルを使用しないため、GPU退避・先読みの稼働判定から分離する。
         executor = self.executor if primary else self._cpu_partial_executor
         if primary:
@@ -229,9 +288,20 @@ class RecognizerExecution:
             return None
         started = perf_counter()
         outcome = "failed"
+        diagnostics: dict[str, object] = {
+            "confirmed_reuse": "none",
+            "preconfirmed": False,
+            "trimmed_samples": 0,
+        }
         try:
             if self.worker is None:
                 raise RuntimeError("Recognizer is closed.")
+            if lane == "primary_preconfirm":
+                preconfirm_fn = getattr(session, "preconfirm", None)
+                if callable(preconfirm_fn):
+                    preconfirm_fn(request)
+                outcome = "success"
+                return None
             result = session.recognize(request)
             outcome = "success"
             return result
@@ -240,6 +310,11 @@ class RecognizerExecution:
             clear_frames(error.__traceback__)
             raise
         finally:
+            consume_diag = getattr(session, "consume_execution_diagnostics", None)
+            if callable(consume_diag):
+                extra = consume_diag()
+                if isinstance(extra, dict):
+                    diagnostics.update(extra)
             # 保存分離前の execution_ms とは意味が異なる。保存は専用イベントで測る。
             LOGGER.info(
                 {
@@ -252,6 +327,7 @@ class RecognizerExecution:
                     "queue_wait_ms": (started - queued_at) * 1000,
                     "execution_ms": (perf_counter() - started) * 1000,
                     "outcome": outcome,
+                    **diagnostics,
                 }
             )
             del request, session

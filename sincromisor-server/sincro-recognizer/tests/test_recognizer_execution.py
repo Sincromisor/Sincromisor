@@ -160,6 +160,9 @@ def test_wait_and_execution_timing(monkeypatch, caplog, fail):
             "queue_wait_ms": 2000.0,
             "execution_ms": 3000.0,
             "outcome": "failed" if fail else "success",
+            "confirmed_reuse": "none",
+            "preconfirmed": False,
+            "trimmed_samples": 0,
         }
     ]
 

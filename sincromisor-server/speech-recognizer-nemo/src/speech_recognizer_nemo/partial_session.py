@@ -11,6 +11,11 @@ from typing import Protocol
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 from sincro_recognizer.recognizer_worker import RecognitionSession
 
+from .confirmed_tail_cache import (
+    ConfirmedTailSnapshot,
+    ExecutionDiagnostics,
+    can_reuse_for_confirmed,
+)
 from .models.SpeechRecognizerNemoProcessArgument import RecognizerPartialMode
 
 DEFAULT_PARTIAL_MIN_INTERVAL_MS = 600
@@ -79,11 +84,87 @@ class PartialRecognitionSession:
         self._cpu_session: RecognitionSession | None = None
         self._prewarm_triggered_for_speech = False
         self._prewarm_hook_failed = False
+        self._tail_snapshot: ConfirmedTailSnapshot | None = None
+        self._preconfirm_attempted_samples: int | None = None
+        self._last_diagnostics: ExecutionDiagnostics = ExecutionDiagnostics()
         self._closed = False
 
     def uses_cpu_partial_executor(self, request: SpeechExtractorResult) -> bool:
         """不変のモード設定に従ってCPU暫定専用実行器へ振り分ける。"""
         return self._config.mode == "cpu" and not request.confirmed
+
+    def needs_preconfirm(self, speech_id: int, sample_count: int) -> bool:
+        """throttled モードで未認識の有音末尾が残る休止入り発話かを判定する。"""
+        if self._config.mode != "throttled" or sample_count <= 0:
+            return False
+        if not callable(getattr(self._worker, "recognize_partial_and_snapshot", None)):
+            return False
+        with self._lock:
+            if self._closed or self._active_speech_id != speech_id:
+                return False
+            if self._preconfirm_attempted_samples == sample_count:
+                return False
+            return not (
+                self._tail_snapshot is not None
+                and self._tail_snapshot.speech_id == speech_id
+                and self._tail_snapshot.sample_count >= sample_count
+            )
+
+    def preconfirm(self, request: SpeechExtractorResult) -> bool:
+        """休止入りした未確定発話を1回だけ GPU 認識し、確定再利用スナップショットを更新する。"""
+        try:
+            with self._lock:
+                sample_count = int(request.voice.size)
+                if (
+                    self._closed
+                    or self._config.mode != "throttled"
+                    or self._active_speech_id != request.speech_id
+                    or sample_count <= 0
+                    or self._preconfirm_attempted_samples == sample_count
+                ):
+                    self._last_diagnostics = ExecutionDiagnostics()
+                    return False
+                if (
+                    self._tail_snapshot is not None
+                    and self._tail_snapshot.speech_id == request.speech_id
+                    and self._tail_snapshot.sample_count >= sample_count
+                ):
+                    self._last_diagnostics = ExecutionDiagnostics()
+                    return False
+                self._preconfirm_attempted_samples = sample_count
+                recognize_snapshot = getattr(
+                    self._worker, "recognize_partial_and_snapshot", None
+                )
+                if not callable(recognize_snapshot):
+                    self._last_diagnostics = ExecutionDiagnostics()
+                    return False
+                result, _trace, snapshot = recognize_snapshot(
+                    request, from_preconfirm=True
+                )
+                self._tail_snapshot = snapshot
+                self._last_gpu_partial_at = self._clock()
+                self._last_partial_result = (
+                    list(result.result) if result.result else [("", None)]
+                )
+                self._last_diagnostics = ExecutionDiagnostics(
+                    confirmed_reuse="none", preconfirmed=True, trimmed_samples=0
+                )
+                return True
+        except BaseException as error:
+            clear_frames(error.__traceback__)
+            with self._lock:
+                self._tail_snapshot = None
+                self._last_diagnostics = ExecutionDiagnostics()
+            raise
+        finally:
+            del request
+
+    def consume_execution_diagnostics(self) -> dict[str, object]:
+        """直前の認識実行で記録した再利用・トリミング診断を1回だけ取り出す。"""
+        with self._lock:
+            diagnostics = self._last_diagnostics
+            self._last_diagnostics = ExecutionDiagnostics()
+        return diagnostics.to_log_fields()
 
     def recognize(
         self, request: SpeechExtractorResult
@@ -106,9 +187,11 @@ class PartialRecognitionSession:
         if self._closed:
             raise RuntimeError("Recognition session is closed")
         if request.confirmed:
-            # 確定時は補助CPU状態や暫定キャッシュを先に解放し、全累積PCMをGPUで確定する。
+            # 確定時は補助CPU状態や暫定キャッシュを直ちに取り出して解放し、
+            # 発話終了後へ一切持ち越さない。
+            snapshot = self._tail_snapshot
             self._reset_utterance_state()
-            return self._worker.recognize(request)
+            return self._recognize_confirmed_locked(request, snapshot)
         if (
             self._active_speech_id is not None
             and self._active_speech_id != request.speech_id
@@ -116,10 +199,50 @@ class PartialRecognitionSession:
             self._reset_utterance_state()
         self._active_speech_id = request.speech_id
         if self._config.mode == "gpu":
-            return self._worker.recognize(request)
+            return self._recognize_gpu_partial(request)
         if self._config.mode == "throttled":
             return self._recognize_throttled_partial(request)
         return self._recognize_cpu_partial(request)
+
+    def _recognize_confirmed_locked(
+        self,
+        request: SpeechExtractorResult,
+        snapshot: ConfirmedTailSnapshot | None,
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
+        """無音のみ付加された確定はスナップショット再利用、それ以外は通常確定認識を実行する。"""
+        confirm_snapshot = getattr(self._worker, "confirm_from_snapshot", None)
+        if callable(confirm_snapshot) and can_reuse_for_confirmed(snapshot, request):
+            result, trace, diagnostics = confirm_snapshot(request, snapshot)
+            self._last_diagnostics = diagnostics
+            return result, trace
+        recognize_diag = getattr(self._worker, "recognize_with_diagnostics", None)
+        if callable(recognize_diag):
+            result, trace, diagnostics = recognize_diag(request)
+            self._last_diagnostics = diagnostics
+            return result, trace
+        self._last_diagnostics = ExecutionDiagnostics()
+        return self._worker.recognize(request)
+
+    def _recognize_gpu_partial(
+        self, request: SpeechExtractorResult
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
+        """GPU 暫定を実行し、確定再利用用の非 GPU スナップショットを更新する。"""
+        self._last_diagnostics = ExecutionDiagnostics()
+        recognize_snapshot = getattr(
+            self._worker, "recognize_partial_and_snapshot", None
+        )
+        try:
+            if callable(recognize_snapshot):
+                result, trace, snapshot = recognize_snapshot(
+                    request, from_preconfirm=False
+                )
+                self._tail_snapshot = snapshot
+                return result, trace
+            return self._worker.recognize(request)
+        except BaseException as error:
+            clear_frames(error.__traceback__)
+            self._tail_snapshot = None
+            raise
 
     def close(self) -> None:
         """実行中の接続内推論を待ってから状態を解放し、以後の認識を拒否する。"""
@@ -148,6 +271,7 @@ class PartialRecognitionSession:
             self._last_gpu_partial_at is not None
             and (now - self._last_gpu_partial_at) < min_interval_sec
         ):
+            self._last_diagnostics = ExecutionDiagnostics()
             cached = (
                 list(self._last_partial_result)
                 if self._last_partial_result is not None
@@ -165,7 +289,7 @@ class PartialRecognitionSession:
                 None,
             )
         try:
-            result, trace = self._worker.recognize(request)
+            result, trace = self._recognize_gpu_partial(request)
         except BaseException as error:
             clear_frames(error.__traceback__)
             self._reset_utterance_state()
@@ -242,3 +366,5 @@ class PartialRecognitionSession:
         self._active_speech_id = None
         self._prewarm_triggered_for_speech = False
         self._prewarm_hook_failed = False
+        self._tail_snapshot = None
+        self._preconfirm_attempted_samples = None

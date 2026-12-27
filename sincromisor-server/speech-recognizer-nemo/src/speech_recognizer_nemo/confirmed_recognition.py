@@ -19,13 +19,20 @@ from sincro_recognizer.recognizer_post_processor import (
 from sincro_recognizer.recognizer_worker import RecognitionSession
 
 from .confirmed_redecode import (
-    ContextBiasingInputs,
-    NbestRerankingInputs,
     ProperNounContextBiasingConfig,
     ProperNounNbestRerankingConfig,
     RedecodeTracker,
-    run_confirmed_context_biasing,
-    run_confirmed_nbest_reranking,
+)
+from .confirmed_snapshot_reuse import (
+    SnapshotReuseContext,
+    run_redecode_stages,
+)
+from .confirmed_snapshot_reuse import confirm_from_snapshot as run_confirm_from_snapshot
+from .confirmed_snapshot_reuse import recognize_partial_snapshot as run_partial_snapshot
+from .confirmed_tail_cache import (
+    ConfirmedTailSnapshot,
+    ExecutionDiagnostics,
+    trim_excess_trailing_silence,
 )
 from .nemo_decoder import EncodedAudio, NemoDecoder
 from .partial_session import PartialRecognitionConfig, PartialRecognitionSession
@@ -66,7 +73,46 @@ class ConfirmedRecognitionWorker:
         self, request: SpeechExtractorResult, /
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
         """共有 GPU モデルで一要求を認識・補正する。派生クラスが本文スコア形式を確定する。"""
-        return self._recognize(request)
+        result, trace, _diag = self._recognize_with_diagnostics(request)
+        return result, trace
+
+    def recognize_with_diagnostics(
+        self, request: SpeechExtractorResult, /
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None, ExecutionDiagnostics]:
+        """通常認識を実行し、末尾無音トリミング等の診断情報を併せて返す。"""
+        return self._recognize_with_diagnostics(request)
+
+    def recognize_partial_and_snapshot(
+        self,
+        request: SpeechExtractorResult,
+        /,
+        *,
+        from_preconfirm: bool = False,
+    ) -> tuple[
+        SpeechRecognizerResult,
+        dict[str, object] | None,
+        ConfirmedTailSnapshot,
+    ]:
+        """未確定発話を GPU で認識し、確定再利用用の非 GPU スナップショットを返す。"""
+        return self._recognize_partial_snapshot(
+            request, from_preconfirm=from_preconfirm
+        )
+
+    def confirm_from_snapshot(
+        self,
+        request: SpeechExtractorResult,
+        snapshot: ConfirmedTailSnapshot,
+        /,
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None, ExecutionDiagnostics]:
+        """無音のみ付加された確定要求に対し、直前スナップショットを再利用して確定する。"""
+        return self._confirm_from_snapshot(request, snapshot)
+
+    @property
+    def needs_redecode_encoded_cache(self) -> bool:
+        """確定時に文脈補強または N-best 再デコードが動作し得る構成かを返す。"""
+        return self.post_processor.enabled and (
+            self.context_biasing_config.enabled or self.nbest_reranking_config.enabled
+        )
 
     def new_session(self) -> RecognitionSession:
         """接続固有の暫定認識状態（throttled 間隔・CPU 逐次状態）を持つセッションを返す。"""
@@ -144,13 +190,27 @@ class ConfirmedRecognitionWorker:
         spe_result: SpeechExtractorResult,
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
         """音声を認識・補正し、GPU 参照を含まない結果と保存用補正情報を返す。"""
+        result, trace, _diag = self._recognize_with_diagnostics(spe_result)
+        return result, trace
+
+    def _recognize_with_diagnostics(
+        self,
+        spe_result: SpeechExtractorResult,
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None, ExecutionDiagnostics]:
+        """通常経路で認識・補正し、確定時の過剰末尾無音トリミング診断も返す。"""
         start_t = perf_counter()
         # 暫定・確定とも一要求内だけで所有し、保存や次要求へ持ち越さない。
         encoded: EncodedAudio | None = None
         redecode_tracker = RedecodeTracker()
+        trimmed_samples = 0
         try:
             self._ensure_model_on_cuda()
-            encoded = self.s2t.encode(spe_result.voice)
+            encode_voice = spe_result.voice
+            if spe_result.confirmed:
+                encode_voice, trimmed_samples = trim_excess_trailing_silence(
+                    spe_result.voice
+                )
+            encoded = self.s2t.encode(encode_voice)
             raw_result = self.s2t.decode_with_score(encoded)
             sr_result = SpeechRecognizerResult(
                 session_id=spe_result.session_id,
@@ -185,7 +245,65 @@ class ConfirmedRecognitionWorker:
             perf_counter() - start_t,
             log_conversation=self.log_conversation,
         )
-        return sr_result, correction_trace
+        diagnostics = ExecutionDiagnostics(
+            confirmed_reuse="trimmed" if trimmed_samples > 0 else "none",
+            preconfirmed=False,
+            trimmed_samples=trimmed_samples,
+        )
+        return sr_result, correction_trace, diagnostics
+
+    def _recognize_partial_snapshot(
+        self,
+        spe_result: SpeechExtractorResult,
+        *,
+        from_preconfirm: bool,
+    ) -> tuple[
+        SpeechRecognizerResult,
+        dict[str, object] | None,
+        ConfirmedTailSnapshot,
+    ]:
+        """未確定発話を GPU 認識し、確定再利用用の非 GPU スナップショットを返す。"""
+        return run_partial_snapshot(
+            self._snapshot_reuse_context(),
+            spe_result,
+            keep_encoded_cpu=self.needs_redecode_encoded_cache,
+            from_preconfirm=from_preconfirm,
+        )
+
+    def _snapshot_reuse_context(self) -> SnapshotReuseContext:
+        """スナップショット再利用と通常再デコードで共有するワーカー依存コンテキストを返す。"""
+        return SnapshotReuseContext(
+            decoder=self.s2t,
+            logger=self.logger,
+            log_conversation=self.log_conversation,
+            dictionary=self.proper_noun_dictionary,
+            post_processor=self.post_processor,
+            context_biasing_config=self.context_biasing_config,
+            nbest_reranking_config=self.nbest_reranking_config,
+            retry_after_bias_failure=self.retry_after_bias_failure,
+            ensure_on_cuda=self._ensure_model_on_cuda,
+            maybe_clear_cuda_cache=lambda confirmed, voice_size, used_redecode: (
+                self._maybe_clear_cuda_cache(
+                    confirmed=confirmed,
+                    voice_size=voice_size,
+                    used_redecode=used_redecode,
+                )
+            ),
+            build_postprocess_trace=self._build_postprocess_trace,
+            select_phrases=self._biasing_phrases,
+            format_result=self._biasing_result,
+            fallback_recognize=self._recognize_with_diagnostics,
+        )
+
+    def _confirm_from_snapshot(
+        self,
+        spe_result: SpeechExtractorResult,
+        snapshot: ConfirmedTailSnapshot,
+    ) -> tuple[SpeechRecognizerResult, dict[str, object] | None, ExecutionDiagnostics]:
+        """直前の GPU 認識スナップショットを確定昇格する。"""
+        return run_confirm_from_snapshot(
+            self._snapshot_reuse_context(), spe_result, snapshot
+        )
 
     def _maybe_clear_cuda_cache(
         self,
@@ -235,50 +353,14 @@ class ConfirmedRecognitionWorker:
         if post_process_result.changed:
             sr_result.result = list(post_process_result.corrected_result)
 
-        biasing = run_confirmed_context_biasing(
-            ContextBiasingInputs(
-                decoder=self.s2t,
-                dictionary=self.proper_noun_dictionary,
-                config=self.context_biasing_config,
-                logger=self.logger,
-                select_phrases=self._biasing_phrases,
-                format_result=self._biasing_result,
-            ),
-            encoded,
-            post_process_result,
-            redecode_tracker,
+        run_redecode_stages(
+            self._snapshot_reuse_context(),
+            sr_result=sr_result,
+            encoded=encoded,
+            post_process_result=post_process_result,
+            correction_trace=correction_trace,
+            redecode_tracker=redecode_tracker,
         )
-        if biasing is not None:
-            correction_trace["context_biasing"] = biasing.trace
-            if biasing.adopted:
-                sr_result.result = list(biasing.selected_result)
-                correction_trace["decode_path"] = "context_biasing"
-            correction_trace["decision_reason"] = biasing.decision_reason
-            if not self.retry_after_bias_failure and biasing.failed:
-                del encoded
-                return correction_trace
-
-        decode_path = str(correction_trace["decode_path"])
-        nbest = run_confirmed_nbest_reranking(
-            NbestRerankingInputs(
-                decoder=self.s2t,
-                dictionary=self.proper_noun_dictionary,
-                post_processor=self.post_processor,
-                config=self.nbest_reranking_config,
-                logger=self.logger,
-            ),
-            encoded,
-            post_process_result,
-            tuple(sr_result.result),
-            decode_path,
-            redecode_tracker,
-        )
-        if nbest is not None:
-            correction_trace["nbest_reranking"] = nbest.trace
-            if nbest.adopted:
-                sr_result.result = list(nbest.selected_result)
-                correction_trace["decode_path"] = "nbest_rerank"
-            correction_trace["decision_reason"] = nbest.decision_reason
 
         # 失敗ログの traceback から辿れる呼出元フレームにもテンソルを残さない。
         del encoded
