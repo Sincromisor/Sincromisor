@@ -8,12 +8,12 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `agent-server` に、既存のスペシャリスト用エージェント（`sincromisor-character`）とは別建てで家族キャラクター用エージェントを登録し、両者が独立した設定・挙動で動作すること。
-- [ ] LibSQL（`SINCRO_AGENT_DB_URL`）上に、設計文書で定めた家族記憶スキーマ（家族共有記憶、メンバープロフィール・関係性、エピソード記憶、自己成長メモ、および FTS5 検索インデックス）とマイグレーション／リポジトリ層を実装していること。
-- [ ] 家族キャラクターへの会話要求時に、話者識別子（未指定時は既定ローカルユーザー）と家族共有記憶・関連エピソードを検索し、設定されたトークン予算内に収まるスナップショットを会話開始時プロンプトへ読み取り専用で注入すること（応答中のツール呼び出しによる記憶書き込みを行わないこと）。
-- [ ] 既存の [streamMemory.ts](../../../sincromisor-server/agent-server/src/mastra/streamMemory.ts) による発話取消・投機的生成のステージング保護を家族キャラクターでも維持し、正常確定・コミットされた会話メッセージだけが記憶更新対象（未統合キュー等）へ記録されること。
-- [ ] 既存の `sincromisor-character`（スペシャリスト）の会話履歴・テスト・Studio Editor 動作に回帰がないこと。
-- [ ] 実装に合わせて [agent-server.md](../../../documents/design/backend/services/agent-server.md) および関連設計文書を同期していること。
+- [x] `agent-server` に、既存のスペシャリスト用エージェント（`sincromisor-character`）とは別建てで家族キャラクター用エージェントを登録し、両者が独立した設定・挙動で動作すること。
+- [x] LibSQL（`SINCRO_AGENT_DB_URL`）上に、設計文書で定めた家族記憶スキーマ（家族共有記憶、メンバープロフィール・関係性、エピソード記憶、自己成長メモ、および FTS5 検索インデックス）とマイグレーション／リポジトリ層を実装していること。
+- [x] 家族キャラクターへの会話要求時に、話者識別子（未指定時は既定ローカルユーザー）と家族共有記憶・関連エピソードを検索し、設定されたトークン予算内に収まるスナップショットを会話開始時プロンプトへ読み取り専用で注入すること（応答中のツール呼び出しによる記憶書き込みを行わないこと）。
+- [x] 既存の [streamMemory.ts](../../../sincromisor-server/agent-server/src/mastra/streamMemory.ts) による発話取消・投機的生成のステージング保護を家族キャラクターでも維持し、正常確定・コミットされた会話メッセージだけが記憶更新対象（未統合キュー等）へ記録されること。
+- [x] 既存の `sincromisor-character`（スペシャリスト）の会話履歴・テスト・Studio Editor 動作に回帰がないこと。
+- [x] 実装に合わせて [agent-server.md](../../../documents/design/backend/services/agent-server.md) および関連設計文書を同期していること。
 
 ## 設計判断
 
@@ -57,6 +57,14 @@ npm run build
 - 既存の `sincromisor-character` テスト（`memory.test.ts`、`speculativeMemory.test.ts`、`streamDisconnect.test.ts` 等）がすべて通過すること。
 
 あわせてリポジトリルートで `npm run tasks:check:structure`、Prettier、`npm run tasks:fixlinks -- --check` を実行する。
+
+## 確認結果
+
+- `sincromisor-server/agent-server/` で `npm run check`（`tsc --noEmit`）通過。
+- `sincromisor-server/agent-server/` で `npm test` 通過（全 21 テスト成功。新規 7 テスト: 家族記憶プロンプト予算設定検証、一時ファイル LibSQL での 4 層 CRUD・FTS5 検索・論理削除即時除外・キュー遷移・トランザクションロールバック、話者ヘッダー正規化、複数ユーザー切替・予算内切り詰め・ゲスト制限、読み取り障害時の空記憶フォールバック＋警告ログ、実 HTTP での `sincromisor-family` / `sincromisor-character` 共存と投機・切断時キュー保護。既存 14 テストもすべて回帰なし）。
+- `sincromisor-server/agent-server/` で `npm run build`（`mastra build --studio && node preserve-dependency-overrides.mjs`）通過。
+- リポジトリルートで変更した Markdown に `node_modules/.bin/prettier --check`、`npm run tasks:check:structure`、`npm run tasks:fixlinks -- --check` を実行し通過。
+- コメント点検: PASS（新規・変更した `familyMemory/`、`agents/family.ts`、`prompts/family.ts`、`config.ts`、`logging.ts`、`streamMemory.ts`、`application.ts` の公開契約・不変条件・フォールバック理由・リソース所有者を読み手視点で確認）。
 
 ## ドキュメント同期の要否
 

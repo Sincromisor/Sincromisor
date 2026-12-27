@@ -139,7 +139,7 @@ flowchart LR
 
 - `agent-server` の構造化ログへ `family_memory_inject`（注入件数・推定トークン数・所要時間）、`family_memory_consolidate`（対象件数・add/update/delete 件数・成否/スキップ理由・所要時間）、`family_memory_admin`（操作種別・カテゴリ・対象 ID・成否）を追加する。いずれも本文・秘密情報を含めない。
 - `text-processor` の `agent_stream` ログへ選択バックエンド種別（`specialist` / `family` / `worker`）と `ttft_ms` を記録し、バックエンド間のレイテンシ比較と障害切り分けを行えるようにする。
-- 記憶の読み取りまたは非同期統合が失敗しても、`specialist` の動作および通常会話のフォールバック応答を不必要に停止させない（同期読み取り障害はログ記録のうえ空記憶で継続可とするか失敗とするかを実装タスクで明示テストする）。
+- 記憶の読み取りまたは非同期統合が失敗しても、`specialist` の動作および通常会話のフォールバック応答を不必要に停止させない（同期読み取り障害は構造化警告ログ `family_memory_inject` に `outcome: "fallback_empty"` を記録したうえで空記憶として継続する）。
 
 ## 変更時チェックリスト
 

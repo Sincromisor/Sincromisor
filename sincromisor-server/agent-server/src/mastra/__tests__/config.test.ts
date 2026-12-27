@@ -47,3 +47,35 @@ test("対話ログは既定有効、厳密なtrue/falseだけを受け取る", (
 		);
 	}
 });
+
+test("家族記憶プロンプト予算は既定512、正の整数のみを受け取る", () => {
+	const env = {
+		SINCRO_AGENT_ADMIN_TOKEN: "test-only-token-with-at-least-32-characters",
+		SINCRO_AGENT_LLM_URL: "http://llama:8080/v1",
+		SINCRO_AGENT_LLM_MODEL: "test",
+	};
+	assert.equal(
+		readConfig(env).SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET,
+		512,
+	);
+	assert.equal(
+		readConfig({
+			...env,
+			SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET: "1024",
+		}).SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET,
+		1024,
+	);
+	for (const invalid of ["", "0", "-10", "12.5", "private-budget"]) {
+		assert.throws(
+			() =>
+				readConfig({
+					...env,
+					SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET: invalid,
+				}),
+			(error: unknown) =>
+				error instanceof Error &&
+				error.message.includes("SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET") &&
+				!error.message.includes("private-budget"),
+		);
+	}
+});

@@ -5,6 +5,11 @@ import type { MemoryStorage } from "@mastra/core/storage";
 
 type Save = Parameters<MemoryStorage["saveMessages"]>[0];
 
+/** 確定コミット完了直後に呼び出すコールバック型。未確定・破棄ストリームでは呼ばれない。 */
+export type OnMessagesCommitted = (
+	messages: Save["messages"],
+) => Promise<void>;
+
 type Pending = {
 	thread: string;
 	speculativeId?: string;
@@ -12,12 +17,14 @@ type Pending = {
 	finished: boolean;
 	promoteToCommit: boolean;
 	discarded: boolean;
+	onCommitted?: OnMessagesCommitted;
 };
 
 type StagedEntry = {
 	speculativeId: string;
 	saves: Save[];
 	expiresAtMs: number;
+	onCommitted?: OnMessagesCommitted;
 };
 
 /** 投機的生成の採用結果。進行中への予約か完了済みコミットかを区別する。 */
@@ -38,6 +45,7 @@ export type StreamMemoryGuard = {
 		next: () => Promise<void>,
 		thread: string,
 		speculativeId?: string,
+		onCommitted?: OnMessagesCommitted,
 	) => Promise<void>;
 	commitSpeculative: (
 		thread: string,
@@ -74,8 +82,29 @@ function deduplicateMessages(saves: Save[]): Save["messages"] {
 	return [...messages.values()];
 }
 
+/** SSEデータ行からストリーム完了・失敗イベントを判定する。 */
+function inspectSseEventLine(line: string): "complete" | "failed" | undefined {
+	if (!line.startsWith("data: ")) return undefined;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(line.slice(6));
+	} catch {
+		return undefined;
+	}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		return undefined;
+	}
+	const type = "type" in parsed ? parsed.type : undefined;
+	if (type === "finish") {
+		return isSuccessfulFinishEvent(parsed) ? "complete" : "failed";
+	}
+	if (type === "error" || type === "abort") return "failed";
+	return undefined;
+}
+
 /** SSEのfinishイベントが異常終端や継続途中ではなく正常停止（stop）で完了したかを判定する。 */
-function isSuccessfulFinishEvent(event: Record<string, unknown>): boolean {
+function isSuccessfulFinishEvent(event: object): boolean {
+	if (!("payload" in event)) return true;
 	const payload = event.payload;
 	if (!payload || typeof payload !== "object" || !("stepResult" in payload)) {
 		return true;
@@ -124,7 +153,12 @@ export function protectStreamMemory(
 		}
 	};
 
-	const stageSaves = (thread: string, speculativeId: string, saves: Save[]) => {
+	const stageSaves = (
+		thread: string,
+		speculativeId: string,
+		saves: Save[],
+		onCommitted?: OnMessagesCommitted,
+	) => {
 		const currentMs = now();
 		pruneStaged(currentMs);
 		stagedByThread.delete(thread);
@@ -132,8 +166,18 @@ export function protectStreamMemory(
 			speculativeId,
 			saves,
 			expiresAtMs: currentMs + STAGED_TTL_MS,
+			onCommitted,
 		});
 		pruneStaged(currentMs);
+	};
+
+	const persistCommitted = async (
+		saves: Save[],
+		onCommitted?: OnMessagesCommitted,
+	): Promise<void> => {
+		const deduplicated = deduplicateMessages(saves);
+		await save({ messages: deduplicated });
+		if (onCommitted) await onCommitted(deduplicated);
 	};
 
 	const runSerialized = async <T>(
@@ -160,6 +204,7 @@ export function protectStreamMemory(
 		next: () => Promise<void>,
 		thread: string,
 		speculativeId?: string,
+		onCommitted?: OnMessagesCommitted,
 	) => {
 		const previous = threads.get(thread);
 		let release!: () => void;
@@ -177,6 +222,7 @@ export function protectStreamMemory(
 			finished: false,
 			promoteToCommit: false,
 			discarded: false,
+			onCommitted,
 		};
 		if (speculativeId) inFlightByThread.set(thread, pending);
 		const finish = async (commit: boolean) => {
@@ -188,9 +234,14 @@ export function protectStreamMemory(
 			try {
 				if (commit && !pending.discarded && pending.saves.length) {
 					if (!speculativeId || pending.promoteToCommit) {
-						await save({ messages: deduplicateMessages(pending.saves) });
+						await persistCommitted(pending.saves, pending.onCommitted);
 					} else {
-						stageSaves(thread, speculativeId, pending.saves);
+						stageSaves(
+							thread,
+							speculativeId,
+							pending.saves,
+							pending.onCommitted,
+						);
 					}
 				}
 			} finally {
@@ -201,12 +252,13 @@ export function protectStreamMemory(
 		};
 		try {
 			await context.run(pending, next);
-			if (!c.res.body || !c.res.ok) {
+			const original = c.res;
+			const originalBody = original.body;
+			if (!originalBody || !original.ok) {
 				await finish(false);
 				return;
 			}
-			const original = c.res;
-			const reader = original.body.getReader();
+			const reader = originalBody.getReader();
 			const decoder = new TextDecoder();
 			let tail = "";
 			let complete = false;
@@ -224,22 +276,9 @@ export function protectStreamMemory(
 						const lines = tail.split("\n");
 						tail = lines.pop() ?? "";
 						for (const line of lines) {
-							if (!line.startsWith("data: ")) continue;
-							try {
-								const event = JSON.parse(line.slice(6)) as Record<
-									string,
-									unknown
-								>;
-								if (event.type === "finish") {
-									if (isSuccessfulFinishEvent(event)) complete = true;
-									else failed = true;
-								}
-								if (event.type === "error" || event.type === "abort") {
-									failed = true;
-								}
-							} catch {
-								/* 終端マーカーはJSONではない。 */
-							}
+							const signal = inspectSseEventLine(line);
+							if (signal === "complete") complete = true;
+							else if (signal === "failed") failed = true;
 						}
 						controller.enqueue(result.value);
 					} catch (error) {
@@ -286,7 +325,7 @@ export function protectStreamMemory(
 		stagedByThread.delete(thread);
 		await runSerialized(thread, async () => {
 			if (entry.saves.length > 0) {
-				await save({ messages: deduplicateMessages(entry.saves) });
+				await persistCommitted(entry.saves, entry.onCommitted);
 			}
 		});
 		return { committed: true, pending: false };

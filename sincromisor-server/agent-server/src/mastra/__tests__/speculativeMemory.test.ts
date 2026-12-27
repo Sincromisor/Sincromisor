@@ -214,7 +214,7 @@ test("投機的生成のcommit・discard・自動破棄・進行中採用でMast
 	const [slowRes] = await slowResponsePromise;
 	assert.equal(slowRes.statusCode, 200);
 	let slowText = "";
-	slowRes.on("data", (chunk) => {
+	slowRes.on("data", (chunk: Buffer) => {
 		slowText += chunk.toString("utf8");
 	});
 	await slowStreamStartedPromise;

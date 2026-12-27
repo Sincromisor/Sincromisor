@@ -24,6 +24,7 @@ AgentServer・llama-server・専用Consulエージェントは `restart: unless-
 - `SINCRO_AGENT_LLM_URL`: `http://llama-server:8080/v1`。
 - `SINCRO_AGENT_LLM_MODEL`: 既定は`gemma-4-E2B-it`。配布構成でE4B/Q14へ変更する際は[本体とAPI別名の対応](../../infrastructure/compose.md#チャット用llm)に従う。接続先 `llama-server` の省VRAM推論設定（Flash Attention・KVキャッシュ `q8_0`・バッチ `512/256`）、アイドル時VRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS`、既定 `300` 秒・`0` で無効。スリープ明け初回はモデル再読込みで遅延が生じるが、E2B実測では約1.4秒で `MastraClient` の無受信30秒上限内に自動復帰する。大きいモデルや低速ストレージで遅延を避けたい場合は `0` で常駐維持する）およびCPUオフロード（`SINCRO_LLAMA_GPU_LAYERS` / `SINCRO_LLAMA_NO_KV_OFFLOAD`）は [チャット用LLM](../../infrastructure/compose.md#チャット用llm) で調整する。
 - `SINCRO_AGENT_DB_URL`: Compose内で `file:/data/mastra.db`に固定する。
+- `SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET`: 家族キャラクター（`sincromisor-family`）の長期記憶スナップショット注入上限トークン目安。既定は `512`（正の整数のみ受理）。
 
 既定の `.env`は `full,chat`を選び、`docker compose up`でモデル取得と認証準備を自動実行する。
 [初期化の流れ](../../infrastructure/compose.md#ローカル起動の原則)と
@@ -37,9 +38,12 @@ AgentServer・llama-server・専用Consulエージェントは `restart: unless-
 
 `src/mastra/`内の編集箇所は次のとおり。
 
-- [agents/character.ts](../../../../sincromisor-server/agent-server/src/mastra/agents/character.ts): キャラクター定義、生成設定、履歴設定。`createCharacterAgent`がモデルと保存領域を受け取る。
-- [prompts/character.ts](../../../../sincromisor-server/agent-server/src/mastra/prompts/character.ts): 初期プロンプト。会話指示だけを変更するときはこのファイルを編集する。
-- [application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts): 接続先、保存領域、認証、MCP、Editorを組み立て、エージェントを登録する。別の定義へ差し替えるときは生成関数のimportと呼出しを変更する。
+- [agents/character.ts](../../../../sincromisor-server/agent-server/src/mastra/agents/character.ts): スペシャリスト用キャラクター定義（`sincromisor-character`）、生成設定、履歴設定。`createCharacterAgent`がモデルと保存領域を受け取る。
+- [prompts/character.ts](../../../../sincromisor-server/agent-server/src/mastra/prompts/character.ts): スペシャリスト用初期プロンプト。会話指示だけを変更するときはこのファイルを編集する。
+- [agents/family.ts](../../../../sincromisor-server/agent-server/src/mastra/agents/family.ts): 家族キャラクター定義（`sincromisor-family`）。応答中の記憶書き込みツールを持たず、会話開始時に読み取り専用の長期記憶スナップショットを注入する。
+- [prompts/family.ts](../../../../sincromisor-server/agent-server/src/mastra/prompts/family.ts): 家族キャラクターの初期プロンプト（第1層: 人格の核）。Studioの公開済み設定がある場合はそちらが優先される。
+- `src/mastra/familyMemory/`: 単一LibSQL上の4層記憶スキーマ・FTS5検索（[schema.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/schema.ts)・[repository.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/repository.ts)）、話者ヘッダー解析（[speakerContext.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/speakerContext.ts)）、優先度順・予算内プロンプト注入（[promptSnapshot.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/promptSnapshot.ts)・[promptProcessor.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/promptProcessor.ts)）、および確定発話キュー連携（[consolidationHook.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/consolidationHook.ts)）。
+- [application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts): 接続先、保存領域、家族記憶リポジトリ、認証、MCP、Editorを組み立て、`sincromisor-character`と`sincromisor-family`を登録する。
 
 コード変更はビルドとサービス再作成で反映する。Studioの公開済み指示がある場合はそちらが優先されるため、稼働中の指示変更はEditorで編集・公開する。
 `npm run build`の後処理は、`package.json`の依存上書きをMastraの配布用の依存定義ファイルへ引き継ぎ、配布側のロックと導入済みパッケージを更新する。Mastra単体のビルドではこの指定が失われるため、コンテナも同じnpmスクリプトを使う。
@@ -123,7 +127,11 @@ Pythonからの会話は固定resource `sincromisor-local`とthread `sincromisor
 working memory、semantic recall、observational memoryは無効で、セッション横断の記憶は作らない。
 失敗後はWebSocketを終了し、新セッションで中断threadを再利用しない。
 
-現行の既定構成（`specialist` / `sincromisor-character`）を維持したまま、別建ての家族キャラクター（`sincromisor-family`）で長期記憶と管理者メンテナンスを提供する目標設計は [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md) および [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
+現行の既定構成（`specialist` / `sincromisor-character`）を維持したまま、別建ての家族キャラクター（`sincromisor-family`）を同じコンテナ・単一LibSQL上で提供する。家族キャラクターの長期記憶スキーマ、同期読み取り注入、および後続の非同期統合・管理者APIの全体設計は [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md) および [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
+
+- `sincromisor-family` への要求（`POST /api/agents/sincromisor-family/stream`）では、HTTPヘッダー `X-Sincro-Speaker-Id`（英数字・`:`・`-`・`_` の1〜64文字、未指定・不正時は `local-default`）、`X-Sincro-Speaker-Name`（URLデコード・制御文字除去）、`X-Sincro-Speaker-Role`（`admin` / `member` / `guest`、未指定時は `member`）を解析し、優先度順で `SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET` に収まるスナップショットを読み取り専用でシステムコンテキストへ注入する。`guest` ロールは家族共有記憶のみを参照し、統合キューへ書き込まない。
+- 記憶読み取り障害時は構造化警告ログ（`family_memory_inject`、`outcome: "fallback_empty"`）を記録したうえで、空記憶スナップショットとして通常会話を継続する。
+- `streamMemory.ts` の同一thread直列化・未完了応答破棄・投機ステージング保護は `sincromisor-family` にも適用し、正常確定または投機コミット完了時のみ `family_consolidation_queue` へ確定発話ペアを追記する（`sincromisor-character` の会話および未確定・取消・破棄発話は混入しない）。
 
 ## Pythonから使うHTTP契約
 
@@ -194,7 +202,7 @@ Pythonの生成API・認証・ストリーム契約は変更しない。
 PinoのJSONLを使い、認証済みstream要求のmemory.threadからsession_idを対応付ける。本文はTextProcessorを主記録元とし、任意の要求・例外全文は記録しない。MCPはサーバーID・ツール名・開始・結果・所要時間を残し、未設定も明示する。配布起動はstart.mjsを経由する。
 内容切替と互換性は[ログ基盤](../../infrastructure/logging.md#rtcagentserverllm)を参照する。
 
-モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。503、接続失敗、時間切れは既知の型・コードで分類する。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
+モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。503、接続失敗、時間切れは既知の型・コードで分類する。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。家族キャラクターの同期記憶注入では `family_memory_inject`（検証済み `speaker_id`・`injected_count`・`estimated_tokens`・`duration_ms`・成否）と確定キュー追記の `family_memory_queue` を記録し、記憶本文や会話本文・表示名は出力しない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
 
 AgentServerの失敗は最大4段の`cause`から既知原因を選び、認識した`exception_type`、既知の`error_code`、整数100〜599の`http_status`を添える。未知の型・コードは`unknown`とし、親・子ロガーとlibSQL内部ログでも同じ値の選別を行う。要求を終えるLLM・MCPツール・保存の失敗はerror、会話を継続できるMCP発見失敗はwarn、取消と成功はinfoとする。再試行と外部へ返す例外の契約は変えない。
 
