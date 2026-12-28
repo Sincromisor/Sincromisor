@@ -38,7 +38,7 @@ uvx --from huggingface-hub hf download tencent/LIVoice-Simul-4B --revision a132e
 
 - 24 GB級以上のGPUでチャット構成と併用する場合: `COMPOSE_PROFILES=full,chat,translate`
 - 16 GB級以下のGPUで単一ホストからリアルタイム音声翻訳だけを使う場合（音声認識やLLMを起動しない最小構成）: `COMPOSE_PROFILES=frontend,rtc,translate`
-- 分散配置で音声翻訳専用のGPUホストを用意する場合: `COMPOSE_PROFILES=translate`
+- 分散配置で音声翻訳専用のGPUホストを用意する場合: `COMPOSE_PROFILES=translate`。既存のConsulサーバーを共有するため、起動対象は[分散配置時のCompose手順](../design/infrastructure/compose.md#任意の音声翻訳)に従い明示する。
 
 ```dotenv
 COMPOSE_PROFILES=full,chat,translate
@@ -75,16 +75,18 @@ docker compose up -d
 docker compose ps speech-translator
 ```
 
-`speech-translator` が `healthy` になったら、ブラウザーで `http://localhost:8086/` を開き、トップページに「リアルタイム翻訳」が表示されることを確認する。
+既存のConsulサーバーを共有する分散配置では、上の一括起動の代わりに[Composeの翻訳専用ホスト起動対象](../design/infrastructure/compose.md#任意の音声翻訳)を明示して起動する。
+
+`speech-translator` が `healthy` になったら、ブラウザーで `http://localhost:8086/simple-vrm/?talkMode=translate` を開く。または `/simple-vrm/` の起動前設定で「リアルタイム音声翻訳」を選ぶ。翻訳方向と声色を設定して開始する。トップページの入口は「キャラクターと話す」と「キャラクターになる」の2つで、表示したい体験は設定でも変更できる。
 対応する翻訳方向は `ja2en`（日→英）、`en2ja`（英→日）、`ja2ja`、`en2en` である。
 
 ## うまくいかないとき
 
-| 症状                         | 確認すること                                                                                                                               |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 「リアルタイム翻訳」が出ない | `COMPOSE_PROFILES` に `translate` が含まれているか、`speech-translator` が `healthy` か、`SINCRO_TRANSLATE_MODE` が `off` でないか確認する |
-| コンテナが起動に失敗する     | `volumes/translator-models/config.json` の有無とUID 1001からの読み取り権限を確認する。モデル欠損時は自動取得せず失敗終了する               |
-| 起動や推論でVRAM不足になる   | GPU容量に合わせて `SINCRO_TRANSLATOR_QUANTIZATION` を `thinker-int4` または `int4` に変更し、16 GB級GPUではチャット構成と同時稼働しない    |
-| 初回接続時に数秒待たされる   | アイドル退避からのGPU復帰動作である。常駐させたい場合は `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=0` を指定して再作成する                    |
+| 症状                                   | 確認すること                                                                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 設定に「リアルタイム音声翻訳」が出ない | `COMPOSE_PROFILES` に `translate` が含まれているか、`speech-translator` が `healthy` か、`SINCRO_TRANSLATE_MODE` が `off` でないか確認する |
+| コンテナが起動に失敗する               | `volumes/translator-models/config.json` の有無とUID 1001からの読み取り権限を確認する。モデル欠損時は自動取得せず失敗終了する               |
+| 起動や推論でVRAM不足になる             | GPU容量に合わせて `SINCRO_TRANSLATOR_QUANTIZATION` を `thinker-int4` または `int4` に変更し、16 GB級GPUではチャット構成と同時稼働しない    |
+| 初回接続時に数秒待たされる             | アイドル退避からのGPU復帰動作である。常駐させたい場合は `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=0` を指定して再作成する                    |
 
 ログの確認方法は [ログの保存・検索と記録の切り替え](logging.md) を参照する。

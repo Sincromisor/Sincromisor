@@ -81,7 +81,7 @@ OBS更新時は同梱CEFの版を確認し、CSS対象を引き上げる際は�
 
 吹き出しは端末の現地時刻に合わせ、5時から「おはよう!」、11時から「こんにちは!」、17時から「こんばんは!」、23時から翌5時まで「おやすみ!」と表示する。`src/pages/main/greeting.ts`が次の切り替え時刻に更新し、非表示から戻ったときにも時刻を確認する。
 
-各リンクから会話ページへ直接進む。通常の体験は `/simple-vrm/?talkMode=chat`と `/simple-vrm/?talkMode=sincro`、音声診断は `/simple-vrm/?talkMode=echo`と `/simple-vrm/?talkMode=playback`を使う。トップでは選択状態を持たず、Reactの共通枠組み、RTC、機器取得を起動しない。
+各リンクから会話ページへ直接進む。通常の体験の入口は `/simple-vrm/?talkMode=chat`と `/simple-vrm/?talkMode=sincro`である。リアルタイム音声翻訳は `/simple-vrm/?talkMode=translate` へ直接進むか、`/simple-vrm/` の起動前設定で「リアルタイム音声翻訳」を選ぶ。音声診断は `/simple-vrm/?talkMode=echo`と `/simple-vrm/?talkMode=playback`を使う。トップでは選択状態を持たず、Reactの共通枠組み、RTC、機器取得を起動しない。
 
 `simpleVrm/mainVrm.ts`は既知の5値（`chat`、`sincro`、`translate`、`echo`、`playback`）だけを初期設定として `bootstrap`へ渡す。明示的な初期化が機器利用可否を確認して設定を適用し、購読・アイコン復元を接続した後、OBS自動開始を判断する。保存した利用者設定をページ既定値より後、URL設定より前に復元する。未指定・不正値は保存値を使い、利用者は起動前設定で変更できる。保存単位は既知のページ識別子で、URLの末尾表記に依存しない。詳細は[保存と復元](setting-and-debug-ui/settings-design.md#保存と復元)を参照する。
 

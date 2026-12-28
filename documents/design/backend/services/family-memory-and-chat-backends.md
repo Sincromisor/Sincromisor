@@ -5,7 +5,7 @@
 - `chat` モードの対話バックエンドを、デプロイ時設定 `SINCRO_CHAT_BACKEND` で `specialist`（既定・現行互換）、`family`（長期記憶・成長する家族キャラクター）、`worker`（`hermes-agent` 等の外部自律エージェント）の 3 種から選択できる構成を定める。
 - `family` は [AgentServer](agent-server.md)（Mastra + LibSQL）内に別エージェント `sincromisor-family` と 4 層記憶ストアを持ち、会話中の読み取り専用注入と会話後の非同期自律統合を分離することで、省 VRAM 最小構成と発話取消・投機生成保護を維持する。
 - 小型モデルでの誤記憶を補う管理者メンテナンス HTTP API、会話用とは独立した記憶統合用 LLM 設定、および将来の Passkey 認証・ロール連携に向けた識別子境界を定義する。
-- 本書は [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) に基づく目標設計であり、各機能は関連タスクで段階的に実装する。現行の既定動作は [AgentServer](agent-server.md) と [TextProcessor](text-processor.md) の `specialist` 構成である。
+- 本書は [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) に基づく実装済みの現行設計である。既定動作は [AgentServer](agent-server.md) と [TextProcessor](text-processor.md) の `specialist` 構成で、バックエンド切替・家族記憶・非同期統合・管理APIを利用できる。Passkey認証とユーザー・ロール連携の後続部分は目標設計として記載する。
 
 ## 対象範囲
 

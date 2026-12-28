@@ -178,7 +178,7 @@ Vectorはホストのjournal・Dockerソケット・ホストファイルシス�
 
 ## PythonのJSONL出力
 
-Uvicornのアクセス記録は各プロセスで一度だけ分類する。SpeechExtractor、SpeechRecognizer、SpeechRecognizerCPU、TextProcessor、VoiceSynthesizer は自サービスの `GET /api/v1/<サービス名>/statuses` の2xxを数える。5分経過後の最初の成功、または障害の直前に `event=health_probe`、`outcome=summary`、`probe_target`、`period_start`、`period_end`、`success_count` を出力する。プロセス終了時の未出力分は失効する。
+Uvicornのアクセス記録は各プロセスで一度だけ分類する。SpeechExtractor、SpeechRecognizer、SpeechRecognizerCPU、TextProcessor、VoiceSynthesizer、SpeechTranslator、JapaneseAnalyzer は自サービスの `GET /api/v1/<サービス名>/statuses` の2xxを数える。5分経過後の最初の成功、または障害の直前に `event=health_probe`、`outcome=summary`、`probe_target`、`period_start`、`period_end`、`success_count` を出力する。プロセス終了時の未出力分は失効する。
 死活確認の失敗・復旧は `outcome=failure` / `recovered`、他の要求の非2xxは `event=http_request_failed` と `http_status` で検索する。未知の雛形は `library_log` として扱い、いずれもクライアントやURL、元の引数は出力しない。
 
 4サービスは標準`logging`の共通設定を使い、Uvicornの既定設定による上書きを止める。
@@ -195,8 +195,8 @@ Uvicornのアクセス記録は各プロセスで一度だけ分類する。Spee
 
 `speech_endpoint` の `silence_samples` は最終発話位置から確定までの無音サンプル数、`silence_ms` は16kHzで換算したミリ秒である。`turn_inference_ms` は待ち行列を含む推論所要時間、`alignment_wait_ms` は推論完了から端数検証を経て確定するまでの経過時間（いずれもミリ秒）を表す。`model_complete` と `inference_failed` で推論を採用した場合に記録し、`silence_limit` では両項目を `null` とする。
 
-`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空 `text-delta` 受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。Mastra以外の処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
-PokeとMastraは同じ対話ワーカーを通る。NeMo補正の詳細追跡は機能用保存にのみ渡す。
+`agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空の応答断片（Mastraの `text-delta`、workerの `choices[0].delta.content`）受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。`worker` バックエンドでも計測し、LLMを使わないPoke処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
+Pokeとチャットバックエンドは共通のテキスト処理ワーカー境界を通る。NeMo補正の詳細追跡は機能用保存にのみ渡す。
 
 **破壊的変更**: Pythonの標準出力と`--log-file`は従来のテキストからJSONLへ変わる。
 ファイルは指定時だけ作成し、既存の10 MiB・100世代のローテーションを維持する。
@@ -239,6 +239,7 @@ TextProcessorが送る`memory.thread = sincromisor:<session_id>`を、認証済�
 `agent_request_dispatched`はHTTPのSSE応答を渡した時点であり、生成の正常完了を意味しない。発話ID・シーケンスIDはAgentServerで作らない。
 Studioの任意thread名は会話IDへ推測変換しない。MCPは接続開始・結果とツール開始・結果・所要時間を、設定上のサーバーIDとツール名だけで記録する。
 未設定は`mcp_inactive`、失敗は`outcome=failed`とし、ツール入出力・認証・相手先URLを記録しない。
+家族キャラクターは同期注入の `family_memory_inject`（`speaker_id`、`injected_count`、`estimated_tokens`、`outcome`、`duration_ms`）、確定発話の追記の `family_memory_queue`（`session_id`、`thread_id`、`speaker_id`、`outcome`、`duration_ms`）、管理APIの `family_memory_admin`（`actor_user_id`、`action`、`target_kind`、検証済み `target_id`、`outcome`、`status_code`、`duration_ms`）を記録する。失敗時は原因分類を含める。
 家族キャラクター記憶の非同期統合ワーカーは `event=family_memory_consolidate` として固定メッセージと処理件数（`processed_count`・`added_count`・`updated_count`・`deleted_count`・`retry_count`）、専用LLM利用有無（`uses_dedicated_llm`）、成否・スキップ理由（`outcome`・`reason`）、`duration_ms` だけを出力し、記憶本文・会話本文・APIキー・接続先URLを記録しない。
 
 固定llama-serverの[公式ログ設定](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)を起動ラッパーへ渡す。
@@ -271,7 +272,7 @@ llamaのJSONLの`time`は経過時間なので、中央の発生時刻にはDock
 
 Dockerサービス `sincro-voicevox` のクエリなしの `GET /version` は両設定で `event=health_probe`、`probe_target=VOICEVOX` として記録する。正常件数と期間、異常・復旧・状態不明の個別応答は[死活確認の集約](#死活確認の集約)と同じである。通常の合成要求や解析不能な行は詳細記録設定に従う。
 
-固定VOICEVOX ENGINE 0.26.0にはアクセスログの本文だけを止める起動設定がない。
+固定VOICEVOX ENGINE 0.26.2にはアクセスログの本文だけを止める起動設定がない。
 登録スクリプトのJSONは両設定で `service_registration` として残す。固定の段階と結果に対応する終了コード、または成功件数と期間（Unix秒）だけを検証して引き継ぐ。未知の組み合わせは `voicevox_diagnostic` とする。
 無効時はVectorが死活確認・登録結果以外の`sincro-voicevox`のイベント全体を共通メタデータと固定メッセージへ置換し、認識できるアクセス行からHTTPメソッドと状態だけを残す。
 URLエンコード本文も任意の別属性も中央へ残さない。代わりにエンジン内部の詳細診断も失われる。
@@ -352,4 +353,4 @@ Barge-in により進行中の応答を割り込み停止したときは、RTC�
 - `preemptive_llm_discarded`（`session_id`, `generation`, `speech_id`, `attempt_id`, `reason`［`speech_continued` / `text_mismatch` / `failed` / `timeout` / `barge_in` / `reset`］, `count`）
 - `preemptive_llm_skipped`（`session_id`, `generation`, `speech_id`, `reason`［`already_attempted` / `confirmed_active` / `cooldown` / `concurrency_limit`］, `count`）
 
-`TextProcessor` の `conversation_processing`・`agent_stream` には `speculative` 真偽値を付与し、AgentServer への commit / discard 制御結果は `agent_speculative_control`（`action`, `session_id`, `outcome`, `duration_ms`）で記録する。
+`TextProcessor` の `conversation_processing`・`agent_stream` には `speculative` 真偽値を付与し、AgentServer への commit / discard 制御結果は `agent_speculative_control`（`backend`, `action`, `session_id`, `outcome`, `committed`, `discarded`, `duration_ms`）で記録する。

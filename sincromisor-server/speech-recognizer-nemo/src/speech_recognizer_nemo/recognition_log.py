@@ -1,4 +1,4 @@
-"""GPU認識サービスで両モデルに共通する成功時の運用ログ。"""
+"""GPU版Parakeet認識サービスの成功時の運用ログ。"""
 
 from logging import Logger
 

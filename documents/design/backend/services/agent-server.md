@@ -15,7 +15,7 @@ StudioのAPI接続先は `MASTRA_AUTO_DETECT_URL=true`によりページと同�
 待受アドレス `0.0.0.0`をブラウザー向けURLとして使わない。
 
 `chat`プロファイルで起動し、llama-serverの死活確認成功を待つ。
-AgentServer・llama-server・専用Consulエージェントは `restart: unless-stopped`でホスト再起動後も復帰する。
+AgentServer・llama-server・ホスト共有の `consul-agent` は `restart: unless-stopped`でホスト再起動後も復帰する。
 手動停止したコンテナは自動復帰しない。Docker再起動時はComposeの依存待機を実行しないため、LLMのロード完了までは生成が失敗し得る。
 内部は `0.0.0.0:4111`、ホスト公開は `127.0.0.1:4111`のみ。
 公開フロントから管理画面へ転送しない。設定サンプルの正本は `examples/compose.env`。
@@ -131,7 +131,7 @@ Pythonからの会話は固定resource `sincromisor-local`とthread `sincromisor
 working memory、semantic recall、observational memoryは無効で、セッション横断の記憶は作らない。
 失敗後はWebSocketを終了し、新セッションで中断threadを再利用しない。
 
-現行の既定構成（`specialist` / `sincromisor-character`）を維持したまま、別建ての家族キャラクター（`sincromisor-family`）を同じコンテナ・単一LibSQL上で提供する。家族キャラクターの長期記憶スキーマ、同期読み取り注入、および後続の非同期統合・管理者APIの全体設計は [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md) および [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
+現行の既定構成（`specialist` / `sincromisor-character`）を維持したまま、別建ての家族キャラクター（`sincromisor-family`）を同じコンテナ・単一LibSQL上で提供する。家族キャラクターの長期記憶スキーマ、同期読み取り注入、非同期統合・管理者APIの全体設計は [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md) および [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
 
 - `sincromisor-family` への要求（`POST /api/agents/sincromisor-family/stream`）では、HTTPヘッダー `X-Sincro-Speaker-Id`（英数字・`:`・`-`・`_` の1〜64文字、未指定・不正時は `local-default`）、`X-Sincro-Speaker-Name`（URLデコード・制御文字除去）、`X-Sincro-Speaker-Role`（`admin` / `member` / `guest`、未指定時は登録済みの `guest` を保持し、それ以外は `member`、未知の非空値は `guest`）を解析し、優先度順で `SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET` に収まるスナップショットを読み取り専用でシステムコンテキストへ注入する。`guest` ロールは家族共有記憶のみを参照し、統合キューへ書き込まない。自動作成されたプロフィールの表示名がIDと同じ場合はヘッダーの表示名を優先する。
 - 記憶読み取り障害時は構造化警告ログ（`family_memory_inject`、`outcome: "fallback_empty"`）を記録したうえで、空記憶スナップショットとして通常会話を継続する。

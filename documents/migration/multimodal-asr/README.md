@@ -51,7 +51,7 @@ CPU認識器・配置と、[CPU暫定字幕とGemma確定転写](../../../tasks/
 ### 認識器の起動・監視への受け渡し
 
 起動・監視・実接続も上表に従う。Composeは各認識サービスの定義を保持し、配置ごとの`!override`で
-選択した認識器と専用Consulエージェントだけを`full` / `backend`へ含める。
+選択した認識器を `full` / `backend` へ含め、登録と探索はホスト共有の `consul-agent` を使う。
 設定例、分散時の公開先、旧配置の停止方法は[Compose設計](../../design/infrastructure/compose.md#認識器の配置)を参照する。
 分散配置では各ホストに同じ配置値を渡す。CPUが不在の場合はNeMoへ代替接続せず、接続・監視とも失敗とする。
 [Consul設計](../../design/infrastructure/consul.md#認識器の探索)に登録・探索・監視の契約を定める。

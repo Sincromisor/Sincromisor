@@ -2,7 +2,7 @@
 
 ## 状態
 
-提案。既定の `chat` 構成は現行の `specialist`（Mastra `sincromisor-character`、`gemma-4-E2B-it`）を維持し、本 ADR と [家族長期記憶と3種のチャットバックエンド](../backend/services/family-memory-and-chat-backends.md) に基づいて段階的に実装する。
+採用・実装済み。既定の `chat` 構成は `specialist`（Mastra `sincromisor-character`、`gemma-4-E2B-it`）を維持する。3種のバックエンド切替、家族長期記憶・非同期統合・管理APIは実装済みであり、[現行設計](../backend/services/family-memory-and-chat-backends.md)を参照する。Passkey認証とユーザー・ロール連携の後続実装は未完了である。
 
 ## 背景
 

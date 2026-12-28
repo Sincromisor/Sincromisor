@@ -6,7 +6,7 @@
 - GPUのParakeet（NeMo基盤）とCPUのKodamaを別サービスとして提供する。
 - 固有名詞補強は取り組み計画と辞書契約に分離する。
 
-NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
+NeMoコンテナはCUDA 13.5.1を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
 
 ## 対象範囲
 
@@ -26,7 +26,7 @@ NeMoコンテナはCUDA 13.0系を使う。ホスト側の条件は[Compose設�
 - 必要に応じて確定結果に後処理を適用する。
 - 結果をTextProcessorへ渡せるmsgpackモデルとして返す。
 
-Parakeetは固定重みをCPU経由で復元してからGPU上へ配置し、要求ごとの累積PCMをTDTで全文認識する。TDT専用運用で未使用となるCTCヘッド（`ctc_decoder`等）はCPU上に留めてVRAM消費を抑える。空文を含め本文のスコアは `nil` とし、辞書補正は確定時だけ適用する。仮説の数値スコアは候補の採否にだけ使う。サービス登録名・保存経路は両モデルで共通である。
+Parakeetは固定重みをCPU経由で復元してからGPU上へ配置し、要求ごとの累積PCMをTDTで全文認識する。TDT専用運用で未使用となるCTCヘッド（`ctc_decoder`等）はCPU上に留めてVRAM消費を抑える。空文を含め本文のスコアは `nil` とし、辞書補正は確定時だけ適用する。仮説の数値スコアは候補の採否にだけ使う。サービス登録名と保存経路はGPU版Parakeet専用の現行構成に従う。
 通常復号はCUDA Graphを無効にしてGPU上で実行する。採用版のNeMoによるグラフ初期化が、認識後のWebSocket接続の受付に影響するためである。辞書候補の再探索後も同じ設定に戻す。
 
 GPU認識器（Parakeet）の推論精度は `SINCRO_RECOGNIZER_PRECISION`（CLI `--precision`）で `bf16`（既定）・`fp32`・`int8`（オプトイン）を選ぶ。`bf16` では特徴量前処理（`preprocessor`）をFP32のまま維持し、`encoder`・`decoder`・`joint` をBF16重みとCUDA autocastで推論する。`int8` はLLMや音声翻訳との常駐同居VRAMをさらに抑えたい場合の選択肢であり、`encoder`（Conformer）の全線形層を層単位でGPU転送しつつ `torchao` weight-only INT8 へ量子化する（`decoder`・`joint` はBF16、`preprocessor` はFP32、未使用CTCはCPU維持）。実測では `bf16` 比で割当VRAMを約1.2 GiBから約0.7 GiB（約505 MiB削減）へ圧縮しつつ、通常認識・文脈補強・N-best再デコード・アイドルCPU退避復帰のいずれも `bf16` と同一出力を維持する。未対応の値、`torchao` 欠如、ネイティブBF16非対応環境では暗黙に `bf16` や `fp32` へ戻さず起動エラーとする。コンテナは `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` を既定設定し、10秒以上の長い確定発話や辞書再デコードの終了時に未使用のCUDA予約キャッシュが128 MiB以上ある場合だけ `torch.cuda.empty_cache()` で回収する（暫定発話と通常の短い確定発話ではキャッシュを再利用する）。
@@ -96,7 +96,7 @@ CSVの作成・配置・設定・読込み確認は[固有名詞辞書の利用�
 
 ## 運用ログ
 
-両GPUモデルの運用ログは`recognition_result`へ本文と会話・発話・シーケンスID、確定状態を記録する。`SINCRO_LOG_CONVERSATION_ENABLED=false`では本文イベントを出さず、処理時間と結果だけを残す。補正追跡の運用ログへの重複出力はしない。認識音声・結果ファイルとS3保存はこの設定の対象外である。
+GPU版Parakeetの運用ログは`recognition_result`へ本文と会話・発話・シーケンスID、確定状態を記録する。`SINCRO_LOG_CONVERSATION_ENABLED=false`では本文イベントを出さず、処理時間と結果だけを残す。補正追跡の運用ログへの重複出力はしない。認識音声・結果ファイルとS3保存はこの設定の対象外である。
 書式・例外情報・設定反映は[ログ基盤](../../infrastructure/logging.md#pythonのjsonl出力)を参照する。
 
 ## 参照

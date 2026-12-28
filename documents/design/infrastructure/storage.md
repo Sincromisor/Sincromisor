@@ -131,7 +131,7 @@ AgentServerとTextProcessorだけに `/run/sincromisor-auth`として読み取�
 ## Mastraの設定と会話
 
 `agent-data`名前付きボリュームをagent-serverの `/data`へ割り当てる。
-UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を置き、Editor設定と会話履歴を保存する。
+UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を置き、Editor設定と会話履歴、家族キャラクターの4層長期記憶（人格の核、家族共有記憶、メンバー記憶、エピソード・自己成長メモ）、FTS5索引と `family_consolidation_queue` を保存する。SQLiteはWALモードで、同じディレクトリの `mastra.db-wal` と `mastra.db-shm` も稼働中の保存状態に関わる。バックアップは接続を閉じた状態またはSQLiteの整合バックアップで取得する。
 管理者だけがバックアップを扱い、秘密を含む設定や会話をGitや公開検証資料へ保存しない。
 コンテナの再作成ではボリュームを維持し、初期指示で公開済み設定を上書きしない。
 詳細な認証・thread分離は[AgentServer](../backend/services/agent-server.md)を参照する。

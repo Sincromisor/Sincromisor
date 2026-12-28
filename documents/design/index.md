@@ -62,7 +62,7 @@
 - [AgentServer](backend/services/agent-server.md)
     - Mastra API、管理者用Studio、会話履歴と認証
 - [家族長期記憶と3種のチャットバックエンド](backend/services/family-memory-and-chat-backends.md)
-    - `specialist` / `family` / `worker` のデプロイ時切替、家族向け4層記憶モデルと非同期統合、管理者メンテナンス境界（目標設計）
+    - `specialist` / `family` / `worker` のデプロイ時切替、家族向け4層記憶モデルと非同期統合、管理者メンテナンス境界（実装済み）。Passkey認証連携は後続の目標設計
 - [VoiceSynthesizer](backend/services/voice-synthesizer.md)
     - 応答テキストから音声フレームへの変換
 - [JapaneseAnalyzer](backend/services/japanese-analyzer.md)

@@ -6,7 +6,7 @@ from typing import Literal, Self
 from pydantic import Field, field_validator, model_validator
 from sincro_config import SincromisorArgumentParser
 
-# 既存の内部サービスポート（8001〜8007）と重複しないポート。
+# 既存の内部サービスポート（8001〜8006）と重複しないポート。
 DEFAULT_ANALYZER_PORT = 8008
 # VOICEVOX標準APIの既定ポート。
 DEFAULT_VOICEVOX_PORT = 50021
