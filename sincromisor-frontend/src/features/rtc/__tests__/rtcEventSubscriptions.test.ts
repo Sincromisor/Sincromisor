@@ -147,6 +147,7 @@ it("接続準備の途中失敗はチャネルと購読を回収し、再試行�
             onTextMessage: vi.fn(),
             sendIceCandidate: vi.fn(),
             sincroConfig: {
+                authMode: "disabled",
                 offerURL: "/offer",
                 candidateURL: "/candidate",
                 conversationModes: ["chat"],

@@ -38,6 +38,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const config: SincroRTCConfig = {
+    authMode: "disabled",
     offerURL: "/offer",
     candidateURL: "/candidate",
     iceServers: [],

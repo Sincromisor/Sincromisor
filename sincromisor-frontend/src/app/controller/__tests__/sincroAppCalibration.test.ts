@@ -65,6 +65,7 @@ beforeEach(() => {
         vi.fn().mockResolvedValue({
             ok: true,
             json: async () => ({
+                authMode: "disabled",
                 offerURL: "/offer",
                 candidateURL: "/candidate",
                 conversationModes: ["chat", "sincro"],

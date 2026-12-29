@@ -14,9 +14,24 @@ import (
 // unknown/closed/revision conflict/capacityはtyped errorで返し、HTTP境界が404/410/409/429へ
 // 変換する。duplicateは成功扱いだがPionへ再適用せず、新規Sessionへfallbackしない。
 func (m *Manager) AddCandidate(sessionID string, revision uint64, candidate *Candidate) (duplicate bool, err error) {
+	return m.AddCandidateForOwner(sessionID, "", revision, candidate)
+}
+
+// AddCandidateForOwner は所有者検証付きでactive Sessionのcurrent revisionへTrickle ICE candidateを適用する。
+//
+// ownerUserIDが非空のときは対象Sessionの所有者と照合し、不一致をErrSessionForbiddenで拒否する。
+func (m *Manager) AddCandidateForOwner(
+	sessionID string,
+	ownerUserID string,
+	revision uint64,
+	candidate *Candidate,
+) (duplicate bool, err error) {
 	session, err := m.activeSession(sessionID)
 	if err != nil {
 		return false, err
+	}
+	if ownerUserID != "" && session.owner.UserID != ownerUserID {
+		return false, ErrSessionForbidden
 	}
 	init := webrtc.ICECandidateInit{}
 	if candidate != nil {
@@ -41,6 +56,9 @@ func (m *Manager) Update(ctx context.Context, offer UpdateOffer) (Answer, error)
 	session, err := m.activeSession(offer.SessionID)
 	if err != nil {
 		return Answer{}, err
+	}
+	if offer.OwnerUserID != "" && session.owner.UserID != offer.OwnerUserID {
+		return Answer{}, ErrSessionForbidden
 	}
 	if offer.Type != "offer" || strings.TrimSpace(offer.SDP) == "" {
 		return Answer{}, errors.New("update offer fields are invalid")

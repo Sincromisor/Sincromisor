@@ -91,10 +91,15 @@ func (m *Manager) Create(ctx context.Context, offer Offer) (result Answer, retur
 			return Answer{}, ctx.Err()
 		}
 	}
+	owner := offer.Owner
+	if owner.UserID == "" {
+		owner = DefaultLocalOwner
+	}
 	session, err = m.buildSession(sessionBuildRequest{
 		translation:   translation,
 		id:            sessionID,
 		talkMode:      offer.TalkMode,
+		owner:         owner,
 		gatherTimeout: gatherTimeout,
 		coordinator:   coordinator,
 		synthDecoder:  m.config.SynthDecoder,

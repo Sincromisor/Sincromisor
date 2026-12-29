@@ -116,6 +116,7 @@ beforeEach(() => {
         vi.fn().mockResolvedValue({
             ok: true,
             json: async () => ({
+                authMode: "disabled",
                 offerURL: "/offer",
                 candidateURL: "/candidate",
                 conversationModes: ["chat", "sincro"],
@@ -225,6 +226,7 @@ it("接続直前に提供対象外となったモードを選び直して再試�
     vi.mocked(fetch).mockResolvedValueOnce(
         new Response(
             JSON.stringify({
+                authMode: "disabled",
                 offerURL: "/offer",
                 candidateURL: "/candidate",
                 conversationModes: ["chat"],
@@ -245,6 +247,7 @@ it("接続直前に提供対象外となったモードを選び直して再試�
     vi.mocked(fetch).mockResolvedValueOnce(
         new Response(
             JSON.stringify({
+                authMode: "disabled",
                 offerURL: "/offer",
                 candidateURL: "/candidate",
                 conversationModes: ["chat"],

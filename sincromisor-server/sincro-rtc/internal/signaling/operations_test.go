@@ -162,6 +162,9 @@ func (p *panicSessions) Update(context.Context, rtc.UpdateOffer) (rtc.Answer, er
 func (*panicSessions) AddCandidate(string, uint64, *rtc.Candidate) (bool, error) {
 	return false, nil
 }
+func (*panicSessions) AddCandidateForOwner(string, string, uint64, *rtc.Candidate) (bool, error) {
+	return false, nil
+}
 func (*panicSessions) Count() int                             { return 1 }
 func (p *panicSessions) CloseSession(_ string, reason string) { p.closedReason = reason }
 

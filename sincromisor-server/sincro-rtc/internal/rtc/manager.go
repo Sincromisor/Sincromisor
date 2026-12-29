@@ -52,6 +52,7 @@ type sessionBuildRequest struct {
 	translation   *translate.Bridge
 	id            string
 	talkMode      string
+	owner         SessionOwner
 	gatherTimeout time.Duration
 	coordinator   *pipeline.Coordinator
 	synthDecoder  *synthdecode.Decoder
@@ -120,6 +121,7 @@ func NewManager(stunURL string, config ManagerConfig) (*Manager, error) {
 		return newSession(sessionBuildParams{
 			id:            request.id,
 			talkMode:      request.talkMode,
+			owner:         request.owner,
 			configuration: manager.configuration,
 			gatherTimeout: request.gatherTimeout,
 			coordinator:   request.coordinator,

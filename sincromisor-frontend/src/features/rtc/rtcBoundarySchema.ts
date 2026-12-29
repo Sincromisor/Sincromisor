@@ -9,6 +9,7 @@ const iceServerConfigSchema = z.object({
 });
 
 const sincroRtcConfigSchema = z.object({
+    authMode: z.enum(["disabled", "passkey"]),
     offerURL: z.string(),
     candidateURL: z.string(),
     iceServers: z.array(iceServerConfigSchema),
@@ -60,8 +61,10 @@ const speechCancelledPayloadSchema = z.object({
 });
 
 export type IceServerConfig = z.infer<typeof iceServerConfigSchema>;
-/** 検証済みの設定応答。新規接続先・ICE設定と、設定画面で選択できる通常の会話モードを持つ。 */
+/** 検証済みの設定応答。認証モード・新規接続先・ICE設定と、設定画面で選択できる通常の会話モードを持つ。 */
 export type SincroRTCConfig = z.infer<typeof sincroRtcConfigSchema>;
+/** シグナリング設定が通知する認証動作モード。 */
+export type SincroAuthMode = SincroRTCConfig["authMode"];
 /** Offer Answerのwire表現。revision欠落はinitial接続のlegacy判定にだけ使用する。 */
 export type OfferResponse = z.infer<typeof offerResponseSchema>;
 export type IceCandidateResponse = z.infer<typeof iceCandidateResponseSchema>;

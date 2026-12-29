@@ -75,6 +75,7 @@ func serve(
 			Recorder:         recorder,
 			Metrics:          metricsHandler,
 			AuthHandler:      authHandler,
+			Authenticator:    authHandler,
 		},
 	).Handler()
 	server := &http.Server{

@@ -39,6 +39,7 @@ type SessionService interface {
 	Create(context.Context, rtc.Offer) (rtc.Answer, error)
 	Update(context.Context, rtc.UpdateOffer) (rtc.Answer, error)
 	AddCandidate(string, uint64, *rtc.Candidate) (bool, error)
+	AddCandidateForOwner(string, string, uint64, *rtc.Candidate) (bool, error)
 	Count() int
 }
 
@@ -59,6 +60,7 @@ type Server struct {
 	recorder       observability.Recorder
 	metrics        http.Handler
 	authHandler    http.Handler
+	authenticator  SessionAuthenticator
 	diagnosticRate diagnosticRate
 	mutationHook   func()
 }
@@ -78,6 +80,7 @@ type Options struct {
 	Recorder         observability.Recorder
 	Metrics          http.Handler
 	AuthHandler      http.Handler
+	Authenticator    SessionAuthenticator
 }
 
 // New は signaling handler、initial Offer registry、session dependencyを固定する。
@@ -102,6 +105,7 @@ func New(
 	var recorder observability.Recorder
 	var metrics http.Handler
 	var authHandler http.Handler
+	var authenticator SessionAuthenticator
 	var translator translate.Resolver
 	var layout config.RecognizerLayout
 	var gpuNotifier GPUActivityNotifier
@@ -115,20 +119,22 @@ func New(
 		recorder = options[0].Recorder
 		metrics = options[0].Metrics
 		authHandler = options[0].AuthHandler
+		authenticator = options[0].Authenticator
 	}
 	return &Server{
-		sessions:    sessions,
-		offers:      offers,
-		frontendDir: frontendDir,
-		iceServers:  iceServers,
-		layout:      layout,
-		translator:  translator,
-		gpuNotifier: gpuNotifier,
-		logger:      logger,
-		state:       state,
-		recorder:    recorder,
-		metrics:     metrics,
-		authHandler: authHandler,
+		sessions:      sessions,
+		offers:        offers,
+		frontendDir:   frontendDir,
+		iceServers:    iceServers,
+		layout:        layout,
+		translator:    translator,
+		gpuNotifier:   gpuNotifier,
+		logger:        logger,
+		state:         state,
+		recorder:      recorder,
+		metrics:       metrics,
+		authHandler:   authHandler,
+		authenticator: authenticator,
 	}
 }
 

@@ -121,6 +121,7 @@
 
 ```json
 {
+    "authMode": "disabled",
     "offerURL": "/api/v1/RTCSignalingServer/offer",
     "candidateURL": "/api/v1/RTCSignalingServer/candidate",
     "iceServers": [],
@@ -128,9 +129,9 @@
 }
 ```
 
-`conversationModes`はこの配置で受理する通常の会話モードを返す。現行と試作両モードは上例の両方、試作チャット専用は `["chat"]` である。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。リアルタイム音声翻訳が有効かつ提供可能な配置では、ここに `"translate"` を追加して返す（例: `["chat", "sincro", "translate"]` または `["chat", "translate"]`）。診断用の `echo` と `playback` はこの一覧に含めない。
+`authMode` は認証動作モード（`"disabled"` または `"passkey"`）を返す必須フィールドである。`conversationModes`はこの配置で受理する通常の会話モードを返す。現行と試作両モードは上例の両方、試作チャット専用は `["chat"]` である。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。リアルタイム音声翻訳が有効かつ提供可能な配置では、ここに `"translate"` を追加して返す（例: `["chat", "sincro", "translate"]` または `["chat", "translate"]`）。診断用の `echo` と `playback` はこの一覧に含めない。
 
-この必須フィールドおよび `"translate"` の追加は破壊的変更であり、Goとフロントを同時に更新する。設定応答は `Cache-Control: no-store` とし、新しい接続では配置を再確認する。保存したモードが利用できなければ、その理由を表示して利用者の選び直しを待つ。
+`authMode`・`conversationModes` および `"translate"` の追加は破壊的変更であり、Goとフロントを同時に更新する。設定応答は `Cache-Control: no-store` とし、新しい接続では配置を再確認する。保存したモードが利用できなければ、その理由を表示して利用者の選び直しを待つ。
 
 ### Offer要求
 
@@ -303,7 +304,8 @@
 
 ## エラーの扱い
 
-- JSONの構文・型、フィールドの有無、UUID/ULID/revisionの形式、SDP/candidate不正はHTTP 400を返す。
+- JSONの構文・型、フィールドの有無、UUID/ULID/revisionの形式、SDP/candidate不正、および未知フィールド（ブラウザー自己申告の `user_id`・`role`・`speaker_id` 等を含む）はHTTP 400を返す。
+- `SINCRO_AUTH_MODE=passkey` 時は `/offer`・`/candidate` に有効な `sincro_session` Cookie と CSRF 検証（`Origin` 完全一致・`Sec-Fetch-Site: same-origin`・`Content-Type: application/json`）を必須とし、未認証は HTTP 401、権限外モード（非 `admin` の `echo` / `playback`）や他ユーザー所有 `session_id` への更新 Offer・ICE 候補送信は HTTP 403 で拒否する。初回 Offer 受理時に検証済みセッションから確定した `(user_id, display_name, role)` を RTC セッションへ固定し、`disabled` 時は `local-default` / `""` / `member` を割り当てる。`POST .../diagnostics` は認証不要のまま維持する。
 - 不明セッションはHTTP 404、終了セッションと有効な初回Offer終了を示す記録はHTTP 410を返す。
 - 要求ID/SDP/revision/`talk_mode`の競合と並行更新はHTTP 409を返す。
 - HTTP本文の1 MiB超過、SDPの256 KiB超過、候補文字列の8 KiB超過はHTTP 413を返す。
@@ -313,8 +315,8 @@
 - 候補の形式異常はHTTP 400で拒否する。フロント側の終了・再接続条件は以下に従う。
 - `expression_code`の未知値や欠落はフロント側で中立として扱う。
 
-フロントエンドは400、409、413、応答解析・識別情報不一致、再試行回数の使い切りを当該PeerConnection
-世代の回復不能な失敗として扱う。候補キューを破棄してPeerConnectionを終了し、
+フロントエンドは400、401、403、409、413、応答解析・識別情報不一致、再試行回数の使い切りを当該PeerConnection
+世代の回復不能な失敗として扱う。401・403は自動再試行せず認証・認可失敗として分類・通知し、候補キューを破棄してPeerConnectionを終了する。
 AppControllerの明示的な再開始またはページ再読み込みまで新セッションを自動作成しない。候補送信失敗も
 単体破棄せず、同じ世代を失敗させる。
 

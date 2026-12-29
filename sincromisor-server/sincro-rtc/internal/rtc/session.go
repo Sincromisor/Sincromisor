@@ -40,8 +40,10 @@ type Session struct {
 	translateFailed atomic.Bool
 	id              string
 	talkMode        string
-	pc              *webrtc.PeerConnection
-	pipeline        *pipeline.Coordinator
+	// owner は初回Offer受理時に確定し、セッション終了まで変更されない所有者情報である。
+	owner    SessionOwner
+	pc       *webrtc.PeerConnection
+	pipeline *pipeline.Coordinator
 	// echoは下流サービスを使わず、入力PCMをoutputへ直接渡す診断経路である。
 	echo bool
 	// playbackは下流を使わず、process共有の不変素材をsession単位で周回する診断経路である。
@@ -77,6 +79,11 @@ type Session struct {
 	negotiateUpdate func(context.Context, string) (webrtc.SessionDescription, bool, error)
 	// productionではaddCandidateへ固定し、revision/dedupe/limit通過後だけ呼ぶPion適用境界である。
 	candidateApplier func(webrtc.ICECandidateInit) error
+}
+
+// Owner はセッション作成時に固定された認証済み利用者情報を返す。
+func (s *Session) Owner() SessionOwner {
+	return s.owner
 }
 
 // synthSpeechDecoderはprocess-wide decoderとdecode完了競合testを共有する非所有境界である。

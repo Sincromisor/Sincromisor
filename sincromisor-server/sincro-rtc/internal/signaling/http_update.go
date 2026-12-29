@@ -17,6 +17,7 @@ func (s *Server) handleUpdateOffer(
 	request *http.Request,
 	payload offerRequest,
 	sessionID string,
+	ownerUserID string,
 ) {
 	if len(payload.SDP) > maxSDPBytes {
 		writeError(writer, http.StatusRequestEntityTooLarge, "Offer SDP is too large.")
@@ -40,10 +41,13 @@ func (s *Server) handleUpdateOffer(
 	answer, err = s.sessions.Update(ctx, rtc.UpdateOffer{
 		SDP: payload.SDP, Type: payload.Type, TalkMode: payload.TalkMode,
 		SessionID: sessionID, OfferRequestID: requestID, Revision: revision,
+		OwnerUserID: ownerUserID,
 	})
 	switch {
 	case err == nil:
 		writeJSON(writer, http.StatusOK, answer)
+	case errors.Is(err, rtc.ErrSessionForbidden):
+		writeError(writer, http.StatusForbidden, "Session belongs to another user.")
 	case errors.Is(err, rtc.ErrSessionUnknown):
 		writeError(writer, http.StatusNotFound, "Session not found.")
 	case errors.Is(err, rtc.ErrSessionClosed):

@@ -24,6 +24,8 @@ var (
 	ErrSessionClosed = errors.New("rtc session is closed")
 	// ErrOfferConflict は request identity、revision、SDP、talk mode の競合を表す。
 	ErrOfferConflict = errors.New("rtc update offer conflicts with session state")
+	// ErrSessionForbidden は要求元の認証済みユーザーが対象セッションの所有者ではないことを表す。
+	ErrSessionForbidden = errors.New("rtc session belongs to another user")
 	// ErrCandidateLimit は current revision の異なる candidate が上限へ到達したことを表す。
 	ErrCandidateLimit = errors.New("rtc candidate limit reached")
 )

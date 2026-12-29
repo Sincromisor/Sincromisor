@@ -31,6 +31,10 @@ func (s *Server) handleCandidate(writer http.ResponseWriter, request *http.Reque
 		writeError(writer, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
+	owner, ok := s.authorizeSignalingRequest(writer, request)
+	if !ok {
+		return
+	}
 	var payload candidateRequest
 	if err := decodeJSON(writer, request, &payload); err != nil {
 		if errors.Is(err, errRequestBodyTooLarge) {
@@ -53,21 +57,32 @@ func (s *Server) handleCandidate(writer http.ResponseWriter, request *http.Reque
 		writeError(writer, status, message)
 		return
 	}
+	ownerUserID := ""
+	if s.authEnabled() {
+		ownerUserID = owner.UserID
+	}
 	s.withSessionMutation(payload.SessionID, func() {
-		s.applyCandidate(writer, payload, candidate)
+		s.applyCandidate(writer, payload, ownerUserID, candidate)
 	})
 }
 
 func (s *Server) applyCandidate(
 	writer http.ResponseWriter,
 	payload candidateRequest,
+	ownerUserID string,
 	candidate *rtc.Candidate,
 ) {
 	var err error
-	_, err = s.sessions.AddCandidate(payload.SessionID, payload.OfferRevision, candidate)
+	if ownerUserID != "" {
+		_, err = s.sessions.AddCandidateForOwner(payload.SessionID, ownerUserID, payload.OfferRevision, candidate)
+	} else {
+		_, err = s.sessions.AddCandidate(payload.SessionID, payload.OfferRevision, candidate)
+	}
 	switch {
 	case err == nil:
 		writeJSON(writer, http.StatusOK, candidateResponse{Status: true})
+	case errors.Is(err, rtc.ErrSessionForbidden):
+		writeError(writer, http.StatusForbidden, "Session belongs to another user.")
 	case errors.Is(err, rtc.ErrSessionUnknown):
 		writeError(writer, http.StatusNotFound, "Session not found.")
 	case errors.Is(err, rtc.ErrSessionClosed):

@@ -35,6 +35,7 @@ type fakeSessions struct {
 	resourceBuildCalls atomic.Int32
 	lastOffer          rtc.Offer
 	lastUpdate         rtc.UpdateOffer
+	lastCandidateOwner string
 }
 
 func (f *fakeSessions) Update(_ context.Context, update rtc.UpdateOffer) (rtc.Answer, error) {
@@ -57,7 +58,12 @@ func (f *fakeSessions) Create(ctx context.Context, offer rtc.Offer) (rtc.Answer,
 	return f.answer, f.createErr
 }
 
-func (f *fakeSessions) AddCandidate(_ string, revision uint64, candidate *rtc.Candidate) (bool, error) {
+func (f *fakeSessions) AddCandidate(sessionID string, revision uint64, candidate *rtc.Candidate) (bool, error) {
+	return f.AddCandidateForOwner(sessionID, "", revision, candidate)
+}
+
+func (f *fakeSessions) AddCandidateForOwner(_ string, ownerUserID string, revision uint64, candidate *rtc.Candidate) (bool, error) {
+	f.lastCandidateOwner = ownerUserID
 	f.lastRevision = revision
 	f.lastCandidate = candidate
 	return !f.candidateApplied, f.candidateErr

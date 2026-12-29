@@ -30,6 +30,7 @@ it("接続モードに応じて認識中から吹き出しを選び、履歴に�
     const manager = TalkManager.getManager();
     const controller = new SincroRtcSessionController({ setLocalAudioTrack: vi.fn() }, manager, {
         getConfig: async () => ({
+            authMode: "disabled",
             offerURL: "/offer",
             candidateURL: "/candidate",
             iceServers: [],

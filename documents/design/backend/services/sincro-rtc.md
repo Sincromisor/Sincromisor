@@ -93,6 +93,7 @@
     - `GET/PATCH /api/v1/admin/users`、`DELETE /api/v1/admin/users/{user_id}/passkeys/{credential_id}`、`POST /api/v1/admin/users/{user_id}/recovery`、`GET/POST/DELETE /api/v1/admin/invites`
     - `SINCRO_AUTH_MODE=disabled`（既定）では `GET /api/v1/auth/me` のみ `{ "mode": "disabled", "authenticated": false, ... }` を返し、その他の `/api/v1/auth/*`・`/api/v1/admin/*` は HTTP 404 でフェイルクローズする。
     - `passkey` モードの状態変更 API は `Origin` 完全一致・`Sec-Fetch-Site: same-origin`・`Content-Type: application/json` で CSRF を防御し、認証・管理操作を `event=auth_event`（Cookie・生トークン・チャレンジ・公開鍵生バイト列を含まない）として記録する。
+    - RTC シグナリング連携: `config.json` は `authMode`（`"disabled"` / `"passkey"`）を返し、`passkey` 時は `/offer`・`/candidate` にセッション Cookie と CSRF 検証を必須とする。初回 Offer で確定した `(user_id, display_name, role)` を RTC セッションへ固定し、非 `admin` の `echo` / `playback` や他ユーザー所有 `session_id` への更新 Offer・Candidate は HTTP 403、未認証は HTTP 401 で拒否する（`POST .../diagnostics` は認証不要）。
 - Docker Compose
     - `compose/sincro-rtc.yml`（名前付きボリューム `sincro-auth-data` を `/var/lib/sincromisor/auth` へマウント）
 

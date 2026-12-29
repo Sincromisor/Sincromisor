@@ -1,3 +1,5 @@
+import { classifyRtcSignalingFailure } from "./rtcAuthFailure";
+
 /**
  * RTC の `talkMode` 別に利用者へ表示する接続開始メッセージおよび終端失敗メッセージを組み立てる。
  */
@@ -16,9 +18,16 @@ export function buildRtcStartSystemMessage(talkMode: string): string {
 
 /**
  * 再試行できない終端失敗時の利用者向けエラー文言を返す。
- * サーバー内部パス等を露出せず、モードに応じた復旧手順を示す。
+ * サーバー内部パス等を露出せず、認証・権限エラーまたはモードに応じた復旧手順を示す。
  */
 export function buildRtcTerminalFailureMessage(talkMode: string, error: unknown): string {
+    const authKind = classifyRtcSignalingFailure(error);
+    if (authKind === "unauthenticated") {
+        return "認証が必要です。サインインページ（/auth/）からPasskeyでサインインしてください。";
+    }
+    if (authKind === "forbidden") {
+        return "この操作を実行する権限がありません。権限またはセッション状態を確認してください。";
+    }
     if (talkMode === "playback") {
         return "サンプル音声の再生を開始できませんでした。RTCサーバーの接続と再生素材（voice.opus・synthesis.json）を確認してください。";
     }

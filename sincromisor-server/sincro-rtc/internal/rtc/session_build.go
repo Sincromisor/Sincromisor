@@ -24,6 +24,7 @@ import (
 type sessionBuildParams struct {
 	id            string
 	talkMode      string
+	owner         SessionOwner
 	configuration webrtc.Configuration
 	gatherTimeout time.Duration
 	coordinator   *pipeline.Coordinator
@@ -108,10 +109,15 @@ func newSession(params sessionBuildParams) (*Session, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	addRollback(cancel)
 
+	owner := params.owner
+	if owner.UserID == "" {
+		owner = DefaultLocalOwner
+	}
 	session := &Session{
 		translation:  params.options.translation,
 		id:           params.id,
 		talkMode:     params.talkMode,
+		owner:        owner,
 		echo:         params.talkMode == "echo",
 		playback:     params.options.playback,
 		pc:           pc,

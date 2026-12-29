@@ -137,6 +137,7 @@ async function settle(): Promise<void> {
 function createClient(track = createAudioTrack(), mode = "chat"): RTCTalkClient {
     const client = new RTCTalkClient({
         sincroConfig: {
+            authMode: "disabled",
             candidateURL: "/candidate",
             conversationModes: ["chat", "sincro", "translate"],
             iceServers: [],
@@ -150,6 +151,7 @@ function createClient(track = createAudioTrack(), mode = "chat"): RTCTalkClient 
 }
 
 const refreshed: SincroRTCConfig = {
+    authMode: "disabled",
     offerURL: "/next-offer",
     candidateURL: "/next-candidate",
     iceServers: [{ urls: "stun:example.test" }],

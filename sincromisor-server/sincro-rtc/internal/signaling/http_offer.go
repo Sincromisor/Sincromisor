@@ -128,6 +128,10 @@ func (s *Server) handleOffer(writer http.ResponseWriter, request *http.Request) 
 		writeError(writer, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
+	owner, ok := s.authorizeSignalingRequest(writer, request)
+	if !ok {
+		return
+	}
 	var payload offerRequest
 	if err := decodeJSON(writer, request, &payload); err != nil {
 		if errors.Is(err, errRequestBodyTooLarge) {
@@ -147,8 +151,12 @@ func (s *Server) handleOffer(writer http.ResponseWriter, request *http.Request) 
 			writeError(writer, http.StatusBadRequest, "Invalid session_id.")
 			return
 		}
+		ownerUserID := ""
+		if s.authEnabled() {
+			ownerUserID = owner.UserID
+		}
 		s.withSessionMutation(sessionID, func() {
-			s.handleUpdateOffer(writer, request, payload, sessionID)
+			s.handleUpdateOffer(writer, request, payload, sessionID, ownerUserID)
 		})
 		return
 	}
@@ -156,13 +164,23 @@ func (s *Server) handleOffer(writer http.ResponseWriter, request *http.Request) 
 	if !ok {
 		return
 	}
+	if s.authEnabled() && !isTalkModeAuthorized(owner.Role, payload.TalkMode) {
+		writeError(writer, http.StatusForbidden, "Insufficient role for requested talk_mode.")
+		return
+	}
+	fingerprintInput := []byte(payload.SDP)
+	if s.authEnabled() {
+		// 別ユーザーによる同一offer_request_id/SDPの衝突でAnswerが漏洩しないよう所有者IDを指紋へ含める。
+		fingerprintInput = append([]byte(owner.UserID+"\x00"), fingerprintInput...)
+	}
 	// Session admissionより先にregistryへ登録し、SDPと初回設定をUUIDへSHA-256で結び付ける。
-	answer, err := s.offers.Resolve(request.Context(), validated.requestID, []byte(payload.SDP), rtc.Offer{
+	answer, err := s.offers.Resolve(request.Context(), validated.requestID, fingerprintInput, rtc.Offer{
 		SDP:            payload.SDP,
 		Type:           payload.Type,
 		TalkMode:       payload.TalkMode,
 		OfferRequestID: validated.requestID,
 		Translate:      validated.translateSettings,
+		Owner:          owner,
 	})
 	if err != nil {
 		s.writeOfferResolveError(writer, err)

@@ -14,6 +14,7 @@ import {
 describe("parseSincroRTCConfig", () => {
     it("accepts single and multiple ICE server URLs", () => {
         const config = parseSincroRTCConfig({
+            authMode: "disabled",
             offerURL: "/api/v1/RTCSignalingServer/offer",
             candidateURL: "/api/v1/RTCSignalingServer/candidate",
             conversationModes: ["chat", "sincro"],
@@ -163,15 +164,36 @@ describe("parseTelopChannelPayload", () => {
     });
 });
 
-it("翻訳モードの提供を受理する", () => {
-    expect(
+it("翻訳モードとpasskey認証モードの提供を受理する", () => {
+    const parsed = parseSincroRTCConfig({
+        authMode: "passkey",
+        offerURL: "/offer",
+        candidateURL: "/candidate",
+        iceServers: [],
+        conversationModes: ["translate"],
+    });
+    expect(parsed.conversationModes).toEqual(["translate"]);
+    expect(parsed.authMode).toBe("passkey");
+});
+
+it("未知のauthModeまたは欠落を拒否する", () => {
+    expect(() =>
+        parseSincroRTCConfig({
+            authMode: "unknown",
+            offerURL: "/offer",
+            candidateURL: "/candidate",
+            iceServers: [],
+            conversationModes: ["chat"],
+        }),
+    ).toThrow();
+    expect(() =>
         parseSincroRTCConfig({
             offerURL: "/offer",
             candidateURL: "/candidate",
             iceServers: [],
-            conversationModes: ["translate"],
-        }).conversationModes,
-    ).toEqual(["translate"]);
+            conversationModes: ["chat"],
+        }),
+    ).toThrow();
 });
 
 describe("parseTextChannelPayload", () => {

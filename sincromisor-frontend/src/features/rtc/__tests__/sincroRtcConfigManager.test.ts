@@ -9,12 +9,13 @@ afterEach(() => {
 
 it("取得中の要求は共有し、失敗や配置切替の後は新しい設定を通知する", async () => {
     const config = {
+        authMode: "disabled" as const,
         offerURL: "/offer",
         candidateURL: "/candidate",
         iceServers: [],
         conversationModes: ["chat"],
     };
-    const both = { ...config, conversationModes: ["chat", "sincro"] };
+    const both = { ...config, authMode: "passkey" as const, conversationModes: ["chat", "sincro"] };
     const fetchMock = vi
         .fn<typeof fetch>()
         .mockRejectedValueOnce(new Error("unavailable"))

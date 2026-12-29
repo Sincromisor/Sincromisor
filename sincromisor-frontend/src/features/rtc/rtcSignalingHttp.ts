@@ -1,4 +1,5 @@
 import { frontendLogger } from "../../shared/logging/appLogger";
+import { notifyRtcAuthFailure } from "./rtcAuthFailure";
 
 /** typed failureの復旧判断に使うsignaling operation区分。 */
 export type RtcSignalingOperation = "initial-offer" | "update-offer" | "candidate";
@@ -101,6 +102,12 @@ async function executeRtcSignalingWithRetry(request: RtcSignalingRequest): Promi
                 return value;
             }
             if (!isRetryableStatus(response.status) || execution === MAX_HTTP_EXECUTIONS) {
+                if (response.status === 401 || response.status === 403) {
+                    notifyRtcAuthFailure({
+                        operation: request.operation,
+                        status: response.status,
+                    });
+                }
                 throw new RtcSignalingHttpError(
                     `RTC signaling failed: ${response.status} ${response.statusText}`,
                     { operation: request.operation, status: response.status },
@@ -168,6 +175,7 @@ async function executeRequest(
     try {
         const response = await fetchImplementation(params.url, {
             body: params.body,
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             method: "POST",
             signal: controller.signal,

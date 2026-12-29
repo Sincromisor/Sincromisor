@@ -11,6 +11,7 @@ it.each([undefined, "old-session"])(
     "新規Offerの配置拒否で設定だけを再取得する（置換元=%s）",
     async (previousSessionId) => {
         const config = {
+            authMode: "disabled",
             offerURL: "/offer",
             candidateURL: "/candidate",
             iceServers: [],

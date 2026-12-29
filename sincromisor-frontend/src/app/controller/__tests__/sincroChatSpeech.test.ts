@@ -42,6 +42,7 @@ async function chat() {
     vi.spyOn(performance, "now").mockImplementation(() => now);
     const controller = new SincroRtcSessionController({ setLocalAudioTrack: vi.fn() }, talk, {
         getConfig: async () => ({
+            authMode: "disabled",
             offerURL: "/offer",
             candidateURL: "/candidate",
             iceServers: [],
