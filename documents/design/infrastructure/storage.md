@@ -130,7 +130,7 @@ AgentServer、TextProcessor、および `sincro-rtc`（家族記憶管理プロ�
 
 ## 認証データベース（`sincro-auth-data`）
 
-`sincro-auth-data` 名前付きボリュームを `sincro-rtc` の `/var/lib/sincromisor/auth`（UID 1001、権限 `700`）へマウントし、SQLite（WAL モード、権限 `600`）の `auth.db` を保存する。`SINCRO_AUTH_MODE=disabled`（既定）では初期化を行わず、`passkey` モードまたは `sincro-rtc auth` CLI 実行時に `auth_users`・`auth_passkeys`・`auth_sessions`・`auth_invites` を冪等に初期化する。セッション ID および招待・ブートストラップ・復旧トークンは SHA-256 ハッシュのみを保存し、生トークンは DB やログへ残さない。
+`sincro-auth-data` 名前付きボリュームを `sincro-rtc` の `/var/lib/sincromisor/auth`（UID 1001、権限 `700`）へマウントし、SQLite（WAL モード、権限 `600`）の `auth.db` を保存する。`SINCRO_AUTH_MODE=disabled`（既定）では初期化を行わず、`passkey` モードまたは `sincro-rtc auth` CLI 実行時に `auth_users`・`auth_passkeys`・`auth_sessions`・`auth_invites` を冪等に初期化する。セッション ID および招待・ブートストラップ・復旧トークンは SHA-256 ハッシュのみを保存し、生トークンは DB やログへ残さない。`agent-data` の `family_members` と不変 `user_id` で紐付くため、バックアップ・復元は両ボリュームを停止中に WAL 補助ファイルを含めて対で保全する（運用手順は [Passkey認証の利用ガイド](../../guides/passkey-auth.md#5-バックアップと復元) を参照）。
 
 ## Mastraの設定と会話
 

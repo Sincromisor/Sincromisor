@@ -1,0 +1,17 @@
+id: task-261230011316-passkey-auth-deployment-and-user-guide
+title: Passkey認証とユーザー管理の導入・運用ガイドを作成しREADMEと設定例を同期する
+category: documentation
+status: done
+depends_on:
+  - task-261230011259-passkey-auth-cli-ops-and-startup-diagnostics
+  - task-261230011301-fix-talk-home-auth-navigation-and-responsive
+  - task-261230011309-fix-auth-page-ux-and-profile-management
+  - task-261230011309-fix-admin-console-ux-and-pagination
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-30
+closed_at: 2026-12-30
+legacy_ids: []

@@ -208,3 +208,4 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 - [フロントエンドのRTC契約](../contracts/frontend-rtc.md)
 - [音声パイプラインのWebSocket契約](../contracts/audio-pipeline-websocket.md)
 - [別端末からの利用と分散配置](../../guides/network-deployment.md)
+- [ユーザー管理とPasskey認証の利用ガイド](../../guides/passkey-auth.md)
