@@ -123,8 +123,8 @@ S3のバケット・認証準備は `s3-bootstrap`が担い、認識と音声合
 `service-initializer`が暗号学的乱数32バイトを16進表記にしたトークンを生成し、
 `service-auth`名前付きボリュームの `/auth/token`へ保存する。
 一時ファイルから改名して確定し、既存トークンは再生成しない。
-AgentServerとTextProcessorだけに `/run/sincromisor-auth`として読み取り専用で渡す。
-両サービスのUIDが異なるためファイルは0444とし、ホストや他サービスへはマウントしない。
+AgentServer、TextProcessor、および `sincro-rtc`（家族記憶管理プロキシ用）へ `/run/sincromisor-auth` として読み取り専用で渡す。
+各サービスのUIDが異なるためファイルは0444とし、ホストや他サービスへはマウントしない。
 管理者が明示した環境変数を優先し、未指定時だけこのファイルを使う。
 トークンをログやGitへ出力しない。
 

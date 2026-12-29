@@ -9,7 +9,7 @@
 - [実行時の処理の流れ](architecture/runtime-flow.md)
     - 起動から会話成立までの代表的な処理の流れ
 - [Passkey認証とユーザー・ロール管理の統合設計](architecture/passkey-auth-and-roles.md)
-    - 標準 WebAuthn ライブラリを用いた `sincro-rtc` 統合認証、ロール権限、識別子伝播契約、管理 UI 配置と段階実装計画（目標設計）
+    - 標準 WebAuthn ライブラリを用いた `sincro-rtc` 統合認証、ロール権限、識別子伝播契約、`/auth/`・`/admin/` 管理 UI 配置（実装済み）
 
 ## 契約
 
@@ -62,7 +62,7 @@
 - [AgentServer](backend/services/agent-server.md)
     - Mastra API、管理者用Studio、会話履歴と認証
 - [家族長期記憶と3種のチャットバックエンド](backend/services/family-memory-and-chat-backends.md)
-    - `specialist` / `family` / `worker` のデプロイ時切替、家族向け4層記憶モデルと非同期統合、管理者メンテナンス境界（実装済み）。Passkey認証連携は後続の目標設計
+    - `specialist` / `family` / `worker` のデプロイ時切替、家族向け4層記憶モデルと非同期統合、管理者メンテナンスおよび Passkey ロール連携境界（実装済み）
 - [VoiceSynthesizer](backend/services/voice-synthesizer.md)
     - 応答テキストから音声フレームへの変換
 - [JapaneseAnalyzer](backend/services/japanese-analyzer.md)

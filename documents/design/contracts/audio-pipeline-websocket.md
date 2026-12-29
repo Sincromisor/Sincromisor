@@ -279,4 +279,4 @@ Pythonの接続IDは各サービス内での診断用であり、MessagePackに�
 
 - `documents/design/contracts/frontend-rtc.md`
 - `documents/design/archive/legacy-flat/networking_websocket.md`
-- [Passkey認証とユーザー・ロール管理の統合設計](../architecture/passkey-auth-and-roles.md)（将来の認証導入時に予定している `TextProcessorRequest.speaker_role` 追加箇所）
+- [Passkey認証とユーザー・ロール管理の統合設計](../architecture/passkey-auth-and-roles.md)（`TextProcessorRequest.speaker_role` と認証済み話者識別子の伝播設計）

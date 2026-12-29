@@ -1,5 +1,10 @@
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
-import { deletePasskey, fetchPasskeys, logoutSession } from "../../features/auth/authApiClient";
+import {
+    AuthApiError,
+    deletePasskey,
+    fetchPasskeys,
+    logoutSession,
+} from "../../features/auth/authApiClient";
 import type { AuthUser, PasskeyRecord } from "../../features/auth/authSchemas";
 import { formatAuthErrorMessage, runAddPasskey } from "../../features/auth/passkeyCeremony";
 import { ConfirmActionDialog } from "../../features/auth/react/confirmActionDialog";
@@ -9,7 +14,7 @@ type PasskeyListSectionProps = {
     user: AuthUser;
     nextPath: string;
     passkeySupported: boolean;
-    onLoggedOut: () => void;
+    onLoggedOut: (reason?: string) => void;
 };
 
 /**
@@ -33,20 +38,34 @@ export function PasskeyListSection({
     const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
     const addLabelInputId = useId();
 
-    const loadPasskeys = useCallback(async (signal?: AbortSignal) => {
-        setLoading(true);
-        try {
-            const list = await fetchPasskeys(signal);
-            setPasskeys(list);
-        } catch (error: unknown) {
-            if (signal?.aborted) return;
-            setErrorMessage(formatAuthErrorMessage(error));
-        } finally {
-            if (!signal?.aborted) {
-                setLoading(false);
+    const handleSessionOrError = useCallback(
+        (error: unknown) => {
+            if (error instanceof AuthApiError && error.status === 401) {
+                onLoggedOut("セッションの有効期限が切れました。再度サインインしてください。");
+                return;
             }
-        }
-    }, []);
+            setErrorMessage(formatAuthErrorMessage(error));
+        },
+        [onLoggedOut],
+    );
+
+    const loadPasskeys = useCallback(
+        async (signal?: AbortSignal) => {
+            setLoading(true);
+            try {
+                const list = await fetchPasskeys(signal);
+                setPasskeys(list);
+            } catch (error: unknown) {
+                if (signal?.aborted) return;
+                handleSessionOrError(error);
+            } finally {
+                if (!signal?.aborted) {
+                    setLoading(false);
+                }
+            }
+        },
+        [handleSessionOrError],
+    );
 
     useEffect(() => {
         const controller = new AbortController();
@@ -65,9 +84,7 @@ export function PasskeyListSection({
                 setNewLabel("");
                 setStatusMessage("新しい Passkey を追加しました。");
             })
-            .catch((error: unknown) => {
-                setErrorMessage(formatAuthErrorMessage(error));
-            })
+            .catch(handleSessionOrError)
             .finally(() => {
                 setAdding(false);
             });
@@ -84,9 +101,7 @@ export function PasskeyListSection({
                 setPasskeys((current) => current.filter((item) => item.credential_id !== targetId));
                 setStatusMessage("Passkey を削除しました。");
             })
-            .catch((error: unknown) => {
-                setErrorMessage(formatAuthErrorMessage(error));
-            })
+            .catch(handleSessionOrError)
             .finally(() => {
                 setDeletingBusy(false);
                 setDeletingTarget(undefined);
@@ -100,9 +115,7 @@ export function PasskeyListSection({
             .then(() => {
                 onLoggedOut();
             })
-            .catch((error: unknown) => {
-                setErrorMessage(formatAuthErrorMessage(error));
-            })
+            .catch(handleSessionOrError)
             .finally(() => {
                 setLoggingOut(false);
             });

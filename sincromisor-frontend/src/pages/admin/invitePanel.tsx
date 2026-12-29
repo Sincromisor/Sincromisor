@@ -4,9 +4,9 @@ import {
     buildAbsoluteInviteUrl,
     formatAdminErrorMessage,
     formatInviteKindLabel,
+    handleAdminAuthFailure,
 } from "../../features/admin/adminGuard";
 import type { AdminInviteRecord } from "../../features/admin/adminSchemas";
-import { AuthApiError } from "../../features/auth/authApiClient";
 import type { AuthRole } from "../../features/auth/authSchemas";
 import { formatAuthRoleLabel, formatJstDateTime } from "../../features/auth/talkAuthGuard";
 
@@ -15,6 +15,7 @@ type InvitePanelProps = {
     issuedLink?: { label: string; url: string };
     onIssuedLink: (link: { label: string; url: string }) => void;
     onInvitesChanged: () => void;
+    onUnauthorized: () => void;
     onForbidden: () => void;
 };
 
@@ -27,6 +28,7 @@ export function InvitePanel({
     issuedLink,
     onIssuedLink,
     onInvitesChanged,
+    onUnauthorized,
     onForbidden,
 }: InvitePanelProps) {
     const [role, setRole] = useState<AuthRole>("member");
@@ -55,10 +57,7 @@ export function InvitePanel({
                 onInvitesChanged();
             })
             .catch((error: unknown) => {
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setErrorMessage(formatAdminErrorMessage(error));
             })
             .finally(() => {
@@ -88,10 +87,7 @@ export function InvitePanel({
                 onInvitesChanged();
             })
             .catch((error: unknown) => {
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setErrorMessage(formatAdminErrorMessage(error));
             })
             .finally(() => {

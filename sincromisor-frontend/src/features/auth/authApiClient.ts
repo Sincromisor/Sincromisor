@@ -93,7 +93,7 @@ async function readErrorMessage(response: Response): Promise<string | undefined>
         const raw: unknown = await response.json();
         const parsed = apiErrorBodySchema.safeParse(raw);
         if (!parsed.success) return undefined;
-        return parsed.data.error ?? parsed.data.message;
+        return parsed.data.detail ?? parsed.data.error ?? parsed.data.message;
     } catch {
         // JSON 以外のエラー本文（プロキシの HTML 等）はステータスコードのみで扱う。
         return undefined;

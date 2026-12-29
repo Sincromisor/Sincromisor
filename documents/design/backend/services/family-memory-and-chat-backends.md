@@ -5,7 +5,7 @@
 - `chat` モードの対話バックエンドを、デプロイ時設定 `SINCRO_CHAT_BACKEND` で `specialist`（既定・現行互換）、`family`（長期記憶・成長する家族キャラクター）、`worker`（`hermes-agent` 等の外部自律エージェント）の 3 種から選択できる構成を定める。
 - `family` は [AgentServer](agent-server.md)（Mastra + LibSQL）内に別エージェント `sincromisor-family` と 4 層記憶ストアを持ち、会話中の読み取り専用注入と会話後の非同期自律統合を分離することで、省 VRAM 最小構成と発話取消・投機生成保護を維持する。
 - 小型モデルでの誤記憶を補う管理者メンテナンス HTTP API、会話用とは独立した記憶統合用 LLM 設定、および将来の Passkey 認証・ロール連携に向けた識別子境界を定義する。
-- 本書は [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) に基づく実装済みの現行設計である。既定動作は [AgentServer](agent-server.md) と [TextProcessor](text-processor.md) の `specialist` 構成で、バックエンド切替・家族記憶・非同期統合・管理APIを利用できる。Passkey認証とユーザー・ロール連携の後続部分は目標設計として記載する。
+- 本書は [ADR-261228](../../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) に基づく実装済みの現行設計である。既定動作は [AgentServer](agent-server.md) と [TextProcessor](text-processor.md) の `specialist` 構成で、バックエンド切替・家族記憶・非同期統合・管理APIを利用でき、Passkey認証とユーザー・ロール連携は [Passkey認証とユーザー・ロール管理の統合設計](../../architecture/passkey-auth-and-roles.md) として実装済みである。
 
 ## 対象範囲
 
@@ -125,9 +125,9 @@ flowchart LR
 - 全操作は入力を `zod` で検証し、未認証は HTTP 401、不正入力は HTTP 400、対象不在は HTTP 404 を返す。
 - 構造化ログには実行主体 ID・操作種別・対象カテゴリ・対象 ID・成否を記録し、記憶本文や認証トークンを記録しない。
 
-## 将来の Passkey 認証・ユーザー管理との接続境界
+## Passkey 認証・ユーザー管理との接続境界
 
-認証実装は後続タスクへ分離するが、記憶・会話境界では次の識別子と権限モデルを前提とする。
+記憶・会話境界では、`sincro-rtc` の Passkey 認証基盤と次の識別子・権限モデルで接続している。
 
 - **不変の `user_id`**: 表示名や呼び方は変更されるため、全記憶の紐付けには不変 ID（`^[A-Za-z0-9:_-]{1,64}$`）を用いる。認証未導入フェーズでは既定のローカルユーザー `local-default` を使用し、検証時は明示的な話者 ID を渡して複数ユーザー挙動を確認する。
 - **ロール（`role`）と権限**:

@@ -4,9 +4,12 @@ import {
     patchAdminUser,
     revokeAdminUserPasskey,
 } from "../../features/admin/adminApiClient";
-import { buildAbsoluteInviteUrl, formatAdminErrorMessage } from "../../features/admin/adminGuard";
+import {
+    buildAbsoluteInviteUrl,
+    formatAdminErrorMessage,
+    handleAdminAuthFailure,
+} from "../../features/admin/adminGuard";
 import type { AdminUserRecord, FamilyMemberProfile } from "../../features/admin/adminSchemas";
-import { AuthApiError } from "../../features/auth/authApiClient";
 import type { AuthRole, PasskeyRecord } from "../../features/auth/authSchemas";
 import { ConfirmActionDialog } from "../../features/auth/react/confirmActionDialog";
 import { formatAuthRoleLabel, formatJstDateTime } from "../../features/auth/talkAuthGuard";
@@ -18,6 +21,7 @@ type MemberUserCardProps = {
     familyMemoryAvailable: boolean;
     onUpdated: () => void;
     onIssuedRecovery: (link: { label: string; url: string }) => void;
+    onUnauthorized: () => void;
     onForbidden: () => void;
 };
 
@@ -31,6 +35,7 @@ export function MemberUserCard({
     familyMemoryAvailable,
     onUpdated,
     onIssuedRecovery,
+    onUnauthorized,
     onForbidden,
 }: MemberUserCardProps) {
     const [role, setRole] = useState<AuthRole>(user.role);
@@ -46,10 +51,7 @@ export function MemberUserCard({
     }, [user.role]);
 
     const handleApiError = (error: unknown) => {
-        if (error instanceof AuthApiError && error.status === 403) {
-            onForbidden();
-            return;
-        }
+        if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
         setErrorMessage(formatAdminErrorMessage(error));
     };
 

@@ -53,15 +53,28 @@ export function consumeAuthFragmentFromLocation(
     return parsed;
 }
 
+function hasAsciiControlChar(value: string): boolean {
+    for (let i = 0; i < value.length; i += 1) {
+        const code = value.charCodeAt(i);
+        if (code <= 0x1f || code === 0x7f) return true;
+    }
+    return false;
+}
+
 /**
  * `?next=` の戻り先パスを検証し、安全な同一オリジン相対パスだけを返す。
- * 外部 URL やプロトコル相対 URL（`//example.com`）は拒否し `/simple-vrm/` へ戻す。
+ * 外部 URL・プロトコル相対 URL（`//example.com`）・WHATWG URL 解析で除去され得る ASCII 制御文字は拒否する。
  */
 export function resolveSafeNextPath(search: string, fallback = "/simple-vrm/"): string {
     const params = new URLSearchParams(search);
     const candidate = params.get("next")?.trim();
     if (!candidate) return fallback;
-    if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.includes("\\")) {
+    if (
+        hasAsciiControlChar(candidate) ||
+        !candidate.startsWith("/") ||
+        candidate.startsWith("//") ||
+        candidate.includes("\\")
+    ) {
         return fallback;
     }
     if (candidate.startsWith("/auth")) return fallback;

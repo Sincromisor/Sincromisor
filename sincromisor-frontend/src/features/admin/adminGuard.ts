@@ -60,6 +60,23 @@ export function buildAbsoluteInviteUrl(origin: string, relativePath: string): st
     return `${normalizedOrigin}${normalizedPath}`;
 }
 
+/** API 失敗が HTTP 401（セッション失効）または HTTP 403（権限不足）であれば対応ハンドラを実行して true を返す。 */
+export function handleAdminAuthFailure(
+    error: unknown,
+    handlers: { onUnauthorized: () => void; onForbidden: () => void },
+): boolean {
+    if (!(error instanceof AuthApiError)) return false;
+    if (error.status === 401) {
+        handlers.onUnauthorized();
+        return true;
+    }
+    if (error.status === 403) {
+        handlers.onForbidden();
+        return true;
+    }
+    return false;
+}
+
 /** 管理者画面・家族記憶プロキシの API エラーを日本語案内文へ変換する。 */
 export function formatAdminErrorMessage(error: unknown): string {
     if (error instanceof AuthApiError) {

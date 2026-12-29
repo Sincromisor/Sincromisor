@@ -6,9 +6,9 @@ import {
 import {
     formatAdminErrorMessage,
     formatFamilyMemoryKindLabel,
+    handleAdminAuthFailure,
 } from "../../features/admin/adminGuard";
 import { FAMILY_MEMORY_CATEGORIES, type FamilyMemoryItem } from "../../features/admin/adminSchemas";
-import { AuthApiError } from "../../features/auth/authApiClient";
 import { formatJstDateTime } from "../../features/auth/talkAuthGuard";
 
 type FamilyMemoryItemCardProps = {
@@ -16,6 +16,7 @@ type FamilyMemoryItemCardProps = {
     memberNameById: Map<string, string>;
     onUpdated: (item: FamilyMemoryItem) => void;
     onRequestDelete: (item: FamilyMemoryItem) => void;
+    onUnauthorized: () => void;
     onForbidden: () => void;
 };
 
@@ -25,6 +26,7 @@ export function FamilyMemoryItemCard({
     memberNameById,
     onUpdated,
     onRequestDelete,
+    onUnauthorized,
     onForbidden,
 }: FamilyMemoryItemCardProps) {
     const [editing, setEditing] = useState(false);
@@ -74,10 +76,7 @@ export function FamilyMemoryItemCard({
                 onUpdated(saved);
             })
             .catch((error: unknown) => {
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setErrorMessage(formatAdminErrorMessage(error));
             })
             .finally(() => setSaving(false));

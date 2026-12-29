@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-    AuthApiError,
     deletePasskey,
     fetchAuthMe,
     fetchLoginOptions,
@@ -106,17 +105,23 @@ describe("authApiClient", () => {
         );
     });
 
-    it("非 2xx 応答はステータスとサーバー文言を保持した AuthApiError を送出する", async () => {
-        vi.spyOn(globalThis, "fetch").mockResolvedValue(
-            jsonResponse({ error: "Cannot remove the last passkey for this user." }, 409),
-        );
+    it("非 2xx 応答の detail / error の双方を AuthApiError へ取り込む", async () => {
+        vi.spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(
+                jsonResponse({ detail: "Cannot remove the last passkey for this user." }, 409),
+            )
+            .mockResolvedValueOnce(jsonResponse({ error: "Forbidden" }, 403));
 
         await expect(deletePasskey("last-cred")).rejects.toMatchObject({
             name: "AuthApiError",
             status: 409,
             serverMessage: "Cannot remove the last passkey for this user.",
         });
-        await expect(logoutSession()).rejects.toBeInstanceOf(AuthApiError);
+        await expect(logoutSession()).rejects.toMatchObject({
+            name: "AuthApiError",
+            status: 403,
+            serverMessage: "Forbidden",
+        });
     });
 
     it("Passkey 一覧の last_used_at: null を undefined へ変換する", async () => {

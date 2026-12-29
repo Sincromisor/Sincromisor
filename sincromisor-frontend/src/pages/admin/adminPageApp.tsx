@@ -64,6 +64,12 @@ export function AdminPageApp() {
         return () => controller.abort();
     }, [checkAccess]);
 
+    const handleUnauthorized = useCallback(() => {
+        window.location.assign(
+            buildAuthRedirectUrl(window.location.pathname, window.location.search),
+        );
+    }, []);
+
     const handleForbidden = useCallback(() => {
         setDecision((current) => {
             if (current && (current.state === "allowed" || current.state === "forbidden")) {
@@ -219,6 +225,7 @@ export function AdminPageApp() {
                             hidden={activeTab !== "members"}
                         >
                             <MemberManagementTab
+                                onUnauthorized={handleUnauthorized}
                                 onForbidden={handleForbidden}
                                 onUsersLoaded={setUsers}
                             />
@@ -228,7 +235,11 @@ export function AdminPageApp() {
                             aria-labelledby="admin-tab-memory"
                             hidden={activeTab !== "memory"}
                         >
-                            <FamilyMemoryTab users={users} onForbidden={handleForbidden} />
+                            <FamilyMemoryTab
+                                users={users}
+                                onUnauthorized={handleUnauthorized}
+                                onForbidden={handleForbidden}
+                            />
                         </div>
                     </>
                 )}

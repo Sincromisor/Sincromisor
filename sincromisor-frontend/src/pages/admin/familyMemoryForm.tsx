@@ -3,23 +3,28 @@ import {
     type CreateFamilyMemoryPayload,
     createFamilyMemoryItem,
 } from "../../features/admin/adminApiClient";
-import { formatAdminErrorMessage } from "../../features/admin/adminGuard";
+import { formatAdminErrorMessage, handleAdminAuthFailure } from "../../features/admin/adminGuard";
 import {
     type AdminUserRecord,
     FAMILY_MEMORY_CATEGORIES,
     type FamilyMemoryItem,
     type FamilyMemoryKind,
 } from "../../features/admin/adminSchemas";
-import { AuthApiError } from "../../features/auth/authApiClient";
 
 type FamilyMemoryFormProps = {
     users: AdminUserRecord[];
     onCreated: (item: FamilyMemoryItem) => void;
+    onUnauthorized: () => void;
     onForbidden: () => void;
 };
 
 /** 共有記憶・メンバー記憶・エピソード・自己成長メモを新規登録するフォーム。 */
-export function FamilyMemoryForm({ users, onCreated, onForbidden }: FamilyMemoryFormProps) {
+export function FamilyMemoryForm({
+    users,
+    onCreated,
+    onUnauthorized,
+    onForbidden,
+}: FamilyMemoryFormProps) {
     const [kind, setKind] = useState<FamilyMemoryKind>("shared");
     const [userId, setUserId] = useState(users[0]?.user_id ?? "");
     const [category, setCategory] = useState<string>(FAMILY_MEMORY_CATEGORIES[0]);
@@ -69,10 +74,7 @@ export function FamilyMemoryForm({ users, onCreated, onForbidden }: FamilyMemory
                 onCreated(created);
             })
             .catch((error: unknown) => {
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setErrorMessage(formatAdminErrorMessage(error));
             })
             .finally(() => setSubmitting(false));

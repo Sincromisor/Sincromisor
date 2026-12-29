@@ -2,7 +2,7 @@
 
 ## 状態
 
-採用・実装済み。既定の `chat` 構成は `specialist`（Mastra `sincromisor-character`、`gemma-4-E2B-it`）を維持する。3種のバックエンド切替、家族長期記憶・非同期統合・管理APIは実装済みであり、[現行設計](../backend/services/family-memory-and-chat-backends.md)を参照する。Passkey認証とユーザー・ロール連携の後続実装は未完了である。
+採用・実装済み。既定の `chat` 構成は `specialist`（Mastra `sincromisor-character`、`gemma-4-E2B-it`）を維持する。3種のバックエンド切替、家族長期記憶・非同期統合・管理APIは実装済みであり、[現行設計](../backend/services/family-memory-and-chat-backends.md)を参照する。Passkey認証とユーザー・ロール連携も [ADR-261228 Passkey認証とユーザー・ロール管理の統合方式](ADR-261228-passkey-auth-and-role-management.md) に基づき実装済みである。
 
 ## 背景
 
@@ -27,7 +27,7 @@
 - **同期パス（話す）と非同期パス（覚える・成長する）を分離する**: 会話中は読み取り専用の予算内プロンプト注入のみを行い、応答中の記憶書き込みツール呼び出しを行わない。自律的な記憶の追加・更新・統合・削除は、`streamMemory.ts` で確定コミットされた発話だけを対象に、セッション終了または無発話アイドル時の非同期ワーカーで実行する。
 - **会話用 LLM と記憶統合用 LLM を独立設定できるようにする**: 未指定時は既定の `llama-server` を共用しつつ、任意設定で記憶統合だけ大型ローカルモデルや外部 OpenAI 互換 API を指定できる構成とする。また、小型モデルでの誤記憶を補うため、管理者認可保護下の記憶メンテナンス HTTP API を設ける。
 - **`worker`（`hermes-agent` 等）は任意バックエンドとして分離する**: OpenAI 互換ストリーミング（`/v1/chat/completions`、`stream_tool_progress: false`）で接続し、自律ツール実行の副作用防止のため投機的生成は無効（`supports_speculative = False`）とする。既定の `full,chat` プロファイルには同梱しない。
-- **将来の Passkey 認証・ロール連携に備えた識別子境界を先行定義する**: 記憶の紐付けには不変の `user_id`（認証導入前は既定値 `local-default`）と `role`（`admin` / `member` / `guest`）の型を前提にし、認証・ユーザー管理の本設計と実装は後続タスクへ分離する。
+- **Passkey 認証・ロール連携との識別子境界**: 記憶の紐付けには不変の `user_id`（認証無効時は既定値 `local-default`）と `role`（`admin` / `member` / `guest`）の型を用い、認証・ユーザー管理の実装詳細は [Passkey認証とユーザー・ロール管理の統合設計](../architecture/passkey-auth-and-roles.md) へ分離する。
 
 ## 検討した選択肢
 
@@ -43,7 +43,7 @@
 - **互換性**: 既定値 `SINCRO_CHAT_BACKEND=specialist` では既存の `sincromisor-character`、MessagePack 契約、フロントエンド RTC 契約へ破壊的変更を生じさせない。
 - **保守範囲**: `agent-server` に家族記憶ストア・非同期統合ワーカー・管理者メンテナンス API、`text-processor` にバックエンド抽象と `worker` クライアントが追加される。
 - **小型モデル時の制約**: `gemma-4-E2B-it` などの小型モデルでは自律記憶統合の構造化出力が失敗し得るため、検証失敗時に既存記憶を破壊せず安全にスキップする保護と、管理者メンテナンス API・記憶用 LLM の独立設定で運用上の逃げ道を確保する。
-- **Passkey 認証導入前の制約**: 認証未導入の間は、既定ユーザー `local-default`（または検証用の明示話者 ID）で動作し、実運用での厳格なユーザー識別とロール認可は後続の Passkey 認証統合で有効化する。
+- **認証モードとの両立**: `SINCRO_AUTH_MODE=disabled`（既定）では既定ユーザー `local-default` で動作し、`SINCRO_AUTH_MODE=passkey` では `sincro-rtc` の Passkey セッションから確定した `user_id` / `role` による識別とロール認可が有効になる。
 
 ## 見直し条件
 

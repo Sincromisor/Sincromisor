@@ -4,17 +4,17 @@ import {
     fetchAdminUsers,
     fetchFamilyMembers,
 } from "../../features/admin/adminApiClient";
-import { formatAdminErrorMessage } from "../../features/admin/adminGuard";
+import { formatAdminErrorMessage, handleAdminAuthFailure } from "../../features/admin/adminGuard";
 import type {
     AdminInviteRecord,
     AdminUserRecord,
     FamilyMemberProfile,
 } from "../../features/admin/adminSchemas";
-import { AuthApiError } from "../../features/auth/authApiClient";
 import { InvitePanel } from "./invitePanel";
 import { MemberUserCard } from "./memberUserCard";
 
 type MemberManagementTabProps = {
+    onUnauthorized: () => void;
     onForbidden: () => void;
     onUsersLoaded?: (users: AdminUserRecord[]) => void;
 };
@@ -24,7 +24,11 @@ type MemberManagementTabProps = {
  * ユーザー・招待一覧と家族記憶メンバープロフィールを並列取得し、
  * AgentServer 未接続時でもユーザー・招待管理自体は継続できるよう分離して扱う。
  */
-export function MemberManagementTab({ onForbidden, onUsersLoaded }: MemberManagementTabProps) {
+export function MemberManagementTab({
+    onUnauthorized,
+    onForbidden,
+    onUsersLoaded,
+}: MemberManagementTabProps) {
     const [users, setUsers] = useState<AdminUserRecord[]>([]);
     const [invites, setInvites] = useState<AdminInviteRecord[]>([]);
     const [familyProfiles, setFamilyProfiles] = useState<Map<string, FamilyMemberProfile>>(
@@ -52,10 +56,7 @@ export function MemberManagementTab({ onForbidden, onUsersLoaded }: MemberManage
                 onUsersLoaded?.(userList);
             } catch (error: unknown) {
                 if (signal?.aborted) return;
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setErrorMessage(formatAdminErrorMessage(error));
                 setLoading(false);
                 return;
@@ -68,10 +69,7 @@ export function MemberManagementTab({ onForbidden, onUsersLoaded }: MemberManage
                 setFamilyNotice(undefined);
             } catch (error: unknown) {
                 if (signal?.aborted) return;
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setFamilyMemoryAvailable(false);
                 setFamilyNotice(formatAdminErrorMessage(error));
             } finally {
@@ -80,7 +78,7 @@ export function MemberManagementTab({ onForbidden, onUsersLoaded }: MemberManage
                 }
             }
         },
-        [onForbidden, onUsersLoaded],
+        [onForbidden, onUnauthorized, onUsersLoaded],
     );
 
     useEffect(() => {
@@ -96,6 +94,7 @@ export function MemberManagementTab({ onForbidden, onUsersLoaded }: MemberManage
                 issuedLink={issuedLink}
                 onIssuedLink={setIssuedLink}
                 onInvitesChanged={() => void loadAll()}
+                onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
             />
 
@@ -125,6 +124,7 @@ export function MemberManagementTab({ onForbidden, onUsersLoaded }: MemberManage
                                 familyMemoryAvailable={familyMemoryAvailable}
                                 onUpdated={() => void loadAll()}
                                 onIssuedRecovery={setIssuedLink}
+                                onUnauthorized={onUnauthorized}
                                 onForbidden={onForbidden}
                             />
                         ))}

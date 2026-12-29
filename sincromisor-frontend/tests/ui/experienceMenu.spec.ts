@@ -66,6 +66,7 @@ test("模擬トラックで失敗回復とメニュー終了・再開始を確�
     await page.route("**/api/v1/RTCSignalingServer/config.json", (route) =>
         route.fulfill({
             json: {
+                authMode: "disabled",
                 conversationModes: ["chat", "sincro"],
                 iceServers: [],
                 offerURL: "/fixture/rtc",

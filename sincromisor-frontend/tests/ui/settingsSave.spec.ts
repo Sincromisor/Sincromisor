@@ -17,6 +17,7 @@ test("起動前後で未保存の入力を保持し、最新値を再試行し�
     await page.route("**/api/v1/RTCSignalingServer/config.json", (route) =>
         route.fulfill({
             json: {
+                authMode: "disabled",
                 conversationModes: ["chat", "sincro"],
                 iceServers: [],
                 offerURL: "/fixture/rtc",
@@ -66,6 +67,7 @@ test("保存した会話モードを配置変更後も保持し、自分で選�
     await page.route("**/api/v1/RTCSignalingServer/config.json", (route) =>
         route.fulfill({
             json: {
+                authMode: "disabled",
                 iceServers: [],
                 conversationModes: modes,
                 offerURL: "/fixture/rtc",

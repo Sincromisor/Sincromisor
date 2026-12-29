@@ -55,6 +55,8 @@ describe("authFragment", () => {
         expect(resolveSafeNextPath("?next=%2Fadmin%2F")).toBe("/admin/");
         expect(resolveSafeNextPath("?next=https%3A%2F%2Fevil.example")).toBe("/simple-vrm/");
         expect(resolveSafeNextPath("?next=%2F%2Fevil.example")).toBe("/simple-vrm/");
+        expect(resolveSafeNextPath("?next=%2F%09%2Fevil.example")).toBe("/simple-vrm/");
+        expect(resolveSafeNextPath("?next=%2F%0A%2Fevil.example")).toBe("/simple-vrm/");
         expect(resolveSafeNextPath("?next=%2Fauth%2F")).toBe("/simple-vrm/");
         expect(resolveSafeNextPath("")).toBe("/simple-vrm/");
     });

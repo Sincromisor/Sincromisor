@@ -369,7 +369,7 @@ AppControllerの明示的な再開始またはページ再読み込みまで新�
 - `documents/design/backend/services/sincro-rtc.md`
 - `documents/design/frontend/app-shell.md`
 - `documents/design/archive/legacy-flat/networking_rtc.md`
-- [Passkey認証とユーザー・ロール管理の統合設計](../architecture/passkey-auth-and-roles.md)（将来の認証導入時に予定している `config.json`・`/offer`・`/candidate` の契約拡張箇所）
+- [Passkey認証とユーザー・ロール管理の統合設計](../architecture/passkey-auth-and-roles.md)（`config.json`・`/offer`・`/candidate` の認証・認可拡張とセッション所有者検証）
 
 ## ブラウザー診断の受付
 

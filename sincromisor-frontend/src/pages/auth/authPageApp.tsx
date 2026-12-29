@@ -84,8 +84,8 @@ export function AuthPageApp() {
             });
     };
 
-    const handleLoggedOut = () => {
-        setNotice("ログアウトしました。");
+    const handleLoggedOut = (reason?: string) => {
+        setNotice(reason ?? "ログアウトしました。");
         setMe((current) =>
             current
                 ? { ...current, authenticated: false, user: undefined }

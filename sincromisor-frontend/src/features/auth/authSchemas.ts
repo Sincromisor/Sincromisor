@@ -147,8 +147,9 @@ export const addPasskeyOptionsResponseSchema = z.object({
     public_key: webAuthnCreationOptionsSchema,
 });
 
-/** API エラー応答の本文スキーマ。 */
+/** API エラー応答の本文スキーマ。`sincro-rtc` は `detail`、`agent-server` は `error` を返すため両方を受理する。 */
 export const apiErrorBodySchema = z.object({
+    detail: z.string().optional(),
     error: z.string().optional(),
     message: z.string().optional(),
 });

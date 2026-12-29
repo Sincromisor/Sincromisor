@@ -2,10 +2,10 @@
 
 ## 要約
 
-- 標準 WebAuthn ライブラリ（Go `github.com/go-webauthn/webauthn`＋ブラウザー `@simplewebauthn/browser`）を `sincro-rtc` へ統合し、外部 IdP や追加コンテナを増やさずにローカル／オンプレミス完結の Passkey 認証とユーザー・ロール管理を実現する目標設計を定める。
+- 標準 WebAuthn ライブラリ（Go `github.com/go-webauthn/webauthn`＋ブラウザー `@simplewebauthn/browser`）を `sincro-rtc` へ統合し、外部 IdP や追加コンテナを増やさずにローカル／オンプレミス完結の Passkey 認証とユーザー・ロール管理を実現する現行設計を定める。
 - 既定値 `SINCRO_AUTH_MODE=disabled` では従来の無認証ローカル起動（`docker compose up` → `local-default`）を完全維持し、`passkey` モード有効時のみ `HttpOnly` サーバー側セッションと `admin` / `member` / `guest` 認可を有効化する。
 - フロントエンドの自己申告を信用せず、`sincro-rtc` が認証済みセッションから確定した不変 `user_id` と `role` を `text-processor` 経由で `agent-server` へ伝播し、管理操作も `sincro-rtc` の認可中継で保護する。
-- 本書は [ADR-261228 Passkey認証とユーザー・ロール管理の統合方式](../decisions/ADR-261228-passkey-auth-and-role-management.md) に基づく統合設計であり、後続の複数実装タスクの基準仕様とする。
+- 本書は [ADR-261228 Passkey認証とユーザー・ロール管理の統合方式](../decisions/ADR-261228-passkey-auth-and-role-management.md) に基づく実装済みの統合設計である。
 
 ## 対象範囲
 
@@ -162,25 +162,27 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 
 ## 設定と可観測性
 
-### 追加予定の環境変数（正本: `examples/compose.env`）
+### 環境変数（正本: `examples/compose.env`）
 
-| 環境変数                       | 既定値                              | 消費先       | 役割                                                              |
-| ------------------------------ | ----------------------------------- | ------------ | ----------------------------------------------------------------- |
-| `SINCRO_AUTH_MODE`             | `disabled`                          | `sincro-rtc` | `disabled`（既定）または `passkey`                                |
-| `SINCRO_AUTH_RP_ID`            | 空欄（`passkey` 時必須）            | `sincro-rtc` | WebAuthn RP ID（`localhost` または DNS ホスト名。IP 不可）        |
-| `SINCRO_AUTH_RP_NAME`          | `Sincromisor`                       | `sincro-rtc` | Passkey 登録プロンプトに表示するサービス名                        |
-| `SINCRO_AUTH_ORIGINS`          | 空欄（`passkey` 時必須）            | `sincro-rtc` | 許可する Origin 一覧（カンマ区切り、完全一致検証）                |
-| `SINCRO_AUTH_DB_PATH`          | `/var/lib/sincromisor/auth/auth.db` | `sincro-rtc` | SQLite 保存先パス（`sincro-auth-data` ボリューム内）              |
-| `SINCRO_AUTH_AGENT_SERVER_URL` | `http://agent-server:4111`          | `sincro-rtc` | 管理者記憶 API 中継先の内部 `agent-server` URL（`family` 利用時） |
+| 環境変数                        | 既定値                              | 消費先       | 役割                                                                  |
+| ------------------------------- | ----------------------------------- | ------------ | --------------------------------------------------------------------- |
+| `SINCRO_AUTH_MODE`              | `disabled`                          | `sincro-rtc` | `disabled`（既定）または `passkey`                                    |
+| `SINCRO_AUTH_RP_ID`             | 空欄（`passkey` 時必須）            | `sincro-rtc` | WebAuthn RP ID（`localhost` または DNS ホスト名。IP 不可）            |
+| `SINCRO_AUTH_RP_NAME`           | `Sincromisor`                       | `sincro-rtc` | Passkey 登録プロンプトに表示するサービス名                            |
+| `SINCRO_AUTH_ORIGINS`           | 空欄（`passkey` 時必須）            | `sincro-rtc` | 許可する Origin 一覧（カンマ区切り、完全一致検証）                    |
+| `SINCRO_AUTH_DB_PATH`           | `/var/lib/sincromisor/auth/auth.db` | `sincro-rtc` | SQLite 保存先パス（`sincro-auth-data` ボリューム内）                  |
+| `SINCRO_AUTH_AGENT_SERVER_URL`  | `http://agent-server:4111`          | `sincro-rtc` | 管理者記憶 API 中継先の内部 `agent-server` URL（`family` 利用時）     |
+| `SINCRO_AGENT_ADMIN_TOKEN`      | 空欄（未指定時はファイル参照）      | `sincro-rtc` | `agent-server` 管理者 API 中継用の内部 Bearer トークン                |
+| `SINCRO_AGENT_ADMIN_TOKEN_FILE` | `/run/sincromisor-auth/token`       | `sincro-rtc` | `SINCRO_AGENT_ADMIN_TOKEN` 未指定時に読み込む共有トークンファイルパス |
 
 ### 構造化ログと機密情報保護
 
 - `sincro-rtc` に固定イベント `auth_event`（`action`: `login`/`register`/`logout`/`invite_create`/`role_change`/`passkey_revoke`/`admin_proxy`、`outcome`、`actor_user_id`、`target_user_id`、`status_code`）を追加する。
 - セッション Cookie、招待生トークン、WebAuthn チャレンジ・公開鍵生バイト列、`SINCRO_AGENT_ADMIN_TOKEN`、家族記憶本文は一切ログ・エラー応答へ出力しない。
 
-## 後続の実装タスク分割案
+## 実装フェーズ構成（完了済み）
 
-本機能は認証・公開通信契約・複数サービスをまたぐ高リスク変更であるため、以下の 4 段階に分割して起票・実装する。各段階は既定 `SINCRO_AUTH_MODE=disabled` の非回帰を必須条件とする。
+本機能は認証・公開通信契約・複数サービスをまたぐ高リスク変更であるため、以下の 4 段階（詳細 7 タスク）に分割して実装した。各段階とも既定 `SINCRO_AUTH_MODE=disabled` の非回帰を維持している。
 
 | 段階    | 推奨カテゴリ | 仮タイトル案                                                                           | 主な対象範囲と依存                                                                                                                                                                                                                  |
 | ------- | ------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -190,6 +190,11 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         await expect(adminPage.getByText("管理者太郎")).toBeVisible();
         await expect(adminPage.getByText("管理者仮想端末")).toBeVisible();
 
+        // 1b. 最後の Passkey 削除が HTTP 409 detail を解析した日本語案内で拒否されることを確認
+        await adminPage.getByRole("button", { name: "削除" }).click();
+        await adminPage.getByRole("button", { name: "削除する" }).click();
+        await expect(adminPage.getByText(/最後の Passkey は削除できません/)).toBeVisible();
+
         // 2. ログアウト → Passkey ログイン往復を確認
         await adminPage.getByRole("button", { name: "ログアウト" }).click();
         await expect(adminPage.getByRole("button", { name: "Passkey でサインイン" })).toBeVisible();

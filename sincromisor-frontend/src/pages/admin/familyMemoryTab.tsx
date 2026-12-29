@@ -6,19 +6,20 @@ import {
 import {
     formatAdminErrorMessage,
     formatFamilyMemoryKindLabel,
+    handleAdminAuthFailure,
 } from "../../features/admin/adminGuard";
 import type {
     AdminUserRecord,
     FamilyMemoryItem,
     FamilyMemoryKind,
 } from "../../features/admin/adminSchemas";
-import { AuthApiError } from "../../features/auth/authApiClient";
 import { ConfirmActionDialog } from "../../features/auth/react/confirmActionDialog";
 import { FamilyMemoryForm } from "./familyMemoryForm";
 import { FamilyMemoryItemCard } from "./familyMemoryItemCard";
 
 type FamilyMemoryTabProps = {
     users: AdminUserRecord[];
+    onUnauthorized: () => void;
     onForbidden: () => void;
 };
 
@@ -26,7 +27,7 @@ type FamilyMemoryTabProps = {
  * 管理者コンソールの「家族記憶メンテナンス」タブ。
  * 種別・対象メンバー・FTS5 検索語による絞り込み一覧、新規作成、編集、確認付き削除を提供する。
  */
-export function FamilyMemoryTab({ users, onForbidden }: FamilyMemoryTabProps) {
+export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMemoryTabProps) {
     const [kindFilter, setKindFilter] = useState<FamilyMemoryKind | "">("");
     const [userFilter, setUserFilter] = useState("");
     const [queryInput, setQueryInput] = useState("");
@@ -66,10 +67,7 @@ export function FamilyMemoryTab({ users, onForbidden }: FamilyMemoryTabProps) {
                 setTotal(response.total);
             } catch (error: unknown) {
                 if (signal?.aborted) return;
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setErrorMessage(formatAdminErrorMessage(error));
             } finally {
                 if (!signal?.aborted) {
@@ -77,7 +75,7 @@ export function FamilyMemoryTab({ users, onForbidden }: FamilyMemoryTabProps) {
                 }
             }
         },
-        [appliedQuery, kindFilter, onForbidden, userFilter],
+        [appliedQuery, kindFilter, onForbidden, onUnauthorized, userFilter],
     );
 
     useEffect(() => {
@@ -104,10 +102,7 @@ export function FamilyMemoryTab({ users, onForbidden }: FamilyMemoryTabProps) {
                 setStatusMessage("記憶を削除しました。");
             })
             .catch((error: unknown) => {
-                if (error instanceof AuthApiError && error.status === 403) {
-                    onForbidden();
-                    return;
-                }
+                if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
                 setErrorMessage(formatAdminErrorMessage(error));
             })
             .finally(() => {
@@ -124,6 +119,7 @@ export function FamilyMemoryTab({ users, onForbidden }: FamilyMemoryTabProps) {
                     setStatusMessage("記憶を作成しました。");
                     void loadItems();
                 }}
+                onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
             />
 
@@ -227,6 +223,7 @@ export function FamilyMemoryTab({ users, onForbidden }: FamilyMemoryTabProps) {
                                     setStatusMessage("記憶を更新しました。");
                                 }}
                                 onRequestDelete={setDeletingTarget}
+                                onUnauthorized={onUnauthorized}
                                 onForbidden={onForbidden}
                             />
                         ))}

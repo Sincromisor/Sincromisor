@@ -2,7 +2,7 @@
 
 ## 状態
 
-提案。既定のローカル構成は認証無効（`SINCRO_AUTH_MODE=disabled`）を維持し、本 ADR と [Passkey認証とユーザー・ロール管理の統合設計](../architecture/passkey-auth-and-roles.md) に基づいて段階的に実装する。
+採用・実装済み。既定のローカル構成は認証無効（`SINCRO_AUTH_MODE=disabled`）を維持しつつ、本 ADR と [Passkey認証とユーザー・ロール管理の統合設計](../architecture/passkey-auth-and-roles.md) に基づく `sincro-rtc` 認証・認可、音声パイプラインの話者ロール伝播、家族記憶管理プロキシ、および `/auth/`・`/admin/` フロントエンド画面を実装済みである。
 
 ## 背景
 
