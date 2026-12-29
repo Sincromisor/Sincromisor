@@ -4,15 +4,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 3 件）
+## 進行中タスク（open 4 件 / blocked 3 件）
 
-### open（未完） — 3 件
+### open（未完） — 4 件
 
-| カテゴリ                              | タスク                                                                                                                                       | タイトル                                                                   | 依存状況                                                  |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [backend](./backend/index.md)         | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                       | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                   | 解決済み（着手可）                                        |
-| [backend](./backend/index.md)         | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                       | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する | `task-261214021435-analyzer-real-dialogue-quality` (open) |
-| [performance](./performance/index.md) | [task-261227193715-barge-in-preemptive-real-env-validation](./performance/task-261227193715-barge-in-preemptive-real-env-validation/task.md) | 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する      | 解決済み（着手可）                                        |
+| カテゴリ                              | タスク                                                                                                                                              | タイトル                                                                                      | 依存状況                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [backend](./backend/index.md)         | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                              | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                                      | 解決済み（着手可）                                        |
+| [backend](./backend/index.md)         | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                              | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する                    | `task-261214021435-analyzer-real-dialogue-quality` (open) |
+| [frontend](./frontend/index.md)       | [task-261230013831-fix-passkey-auth-and-admin-review-edge-cases](./frontend/task-261230013831-fix-passkey-auth-and-admin-review-edge-cases/task.md) | Passkey認証・管理者UIのレース条件・ページング削除ずれ・無効リンク再入力とエラー表示を修正する | なし（着手可）                                            |
+| [performance](./performance/index.md) | [task-261227193715-barge-in-preemptive-real-env-validation](./performance/task-261227193715-barge-in-preemptive-real-env-validation/task.md)        | 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する                         | 解決済み（着手可）                                        |
 
 ### blocked（停止中） — 3 件
 
@@ -22,7 +23,7 @@
 | [performance](./performance/index.md)                         | [task-261101110037-dialogue-endpoint-evaluation](./performance/task-261101110037-dialogue-endpoint-evaluation/task.md)                                                 | MediaPipeの入力窓と対話の発話終端の評価基準を確定する | サンプル位置を事前注釈した利用許可済み日本語実音声の準備待ち |
 | [performance](./performance/index.md)                         | [task-261107202017-smart-turn-quality](./performance/task-261107202017-smart-turn-quality/task.md)                                                                     | 発話終端の実音声比較と採用基準を整備する              | 利用許可済みの日本語実音声録音と事前注釈の準備待ち           |
 
-## カテゴリ別集計（全 26 カテゴリ / 全 989 件）
+## カテゴリ別集計（全 26 カテゴリ / 全 991 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -34,7 +35,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 53   | 53   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 0    | 0      | 148  | 149  |
+| [frontend](./frontend/index.md)                                             | 1    | 0      | 148  | 150  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
@@ -50,7 +51,7 @@
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 10   | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
-| [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 83   | 89   |
+| [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 84   | 90   |
 | [task-management](./task-management/index.md)                               | 0    | 0      | 49   | 49   |
 
 <!-- AUTOGEN:tasks END -->

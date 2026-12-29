@@ -153,6 +153,11 @@ func runCreateRecovery(
 	if trimmedUserID == "" {
 		return &CLIError{Code: "user_id_required", Hint: "user-id is required for create-recovery"}
 	}
+	if err := ValidateUserID(trimmedUserID); err != nil {
+		// 未検証の生引数が誤って秘密値を含む可能性を避け、target_user_idは記録しない。
+		logCLIAuthEvent(logger, "recovery_create", "failed", "")
+		return err
+	}
 	if *ttl <= 0 {
 		return &CLIError{Code: "invalid_ttl", Hint: "ttl must be positive"}
 	}
@@ -257,6 +262,11 @@ func runRevokeSessions(
 	trimmedUserID := strings.TrimSpace(*userID)
 	if trimmedUserID == "" {
 		return &CLIError{Code: "user_id_required", Hint: "user-id is required for revoke-sessions"}
+	}
+	if err := ValidateUserID(trimmedUserID); err != nil {
+		// 未検証の生引数が誤って秘密値を含む可能性を避け、target_user_idは記録しない。
+		logCLIAuthEvent(logger, "session_revoke", "failed", "")
+		return err
 	}
 
 	store, err := OpenStore(*dbPath, now)

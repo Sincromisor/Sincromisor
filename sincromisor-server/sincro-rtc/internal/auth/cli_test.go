@@ -194,4 +194,17 @@ func TestRunCLIListUsersRevokeSessionsAndOriginURL(t *testing.T) {
 	if _, _, err := store.ValidateSession(ctx, sessToken, 0); !errors.Is(err, ErrSessionInvalid) {
 		t.Fatalf("ValidateSession after revoke-sessions = %v, want ErrSessionInvalid", err)
 	}
+
+	// 3. 不正形式の--user-idはOpenStoreやログ記録前に拒否され、生引数がJSONLへ出力されない。
+	secretInput := "secret token with spaces/should-not-log"
+	for _, cmd := range []string{"create-recovery", "revoke-sessions"} {
+		logBuf.Reset()
+		err := runCLIWithClock(ctx, []string{cmd, "--db-path", dbPath, "--user-id", secretInput}, &stdout, logger, func() time.Time { return now })
+		if !errors.Is(err, ErrInvalidInput) {
+			t.Fatalf("%s(invalid user_id) error = %v, want ErrInvalidInput", cmd, err)
+		}
+		if strings.Contains(logBuf.String(), "secret") {
+			t.Fatalf("%s leaked raw invalid user_id into log: %s", cmd, logBuf.String())
+		}
+	}
 }

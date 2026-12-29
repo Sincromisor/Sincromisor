@@ -212,7 +212,9 @@ func TestHTTPProfileUpdatePreviewAndSessionRevocation(t *testing.T) {
 	if rec := doAuthRequest(t, handler, http.MethodGet, "/api/v1/auth/passkeys", origin, adminCookie3, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("adminCookie3 should be revoked after logout-all, got %d", rec.Code)
 	}
-	if !strings.Contains(logBuf.String(), `"action":"profile_update"`) || !strings.Contains(logBuf.String(), `"action":"logout_all"`) {
+	if !strings.Contains(logBuf.String(), `"action":"profile_update"`) ||
+		!strings.Contains(logBuf.String(), `"action":"logout_all"`) ||
+		!strings.Contains(logBuf.String(), `"action":"invite_preview"`) {
 		t.Fatalf("audit logs missing expected actions: %s", logBuf.String())
 	}
 }

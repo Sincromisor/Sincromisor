@@ -73,8 +73,8 @@ func ValidationCode(err error) string {
 	return ""
 }
 
-// FirstValidAuthOrigin はカンマ区切りOrigin一覧から先頭の正規化済みhttp(s)オリジンを返す。
-// 値が存在しないかURL構文を満たさない場合は空文字を返す。
+// FirstValidAuthOrigin はカンマ区切りOrigin一覧から先頭の正規化済みWebAuthn許容オリジンを返す。
+// IPリテラル・不正DNS名・localhost以外のhttpスキーム等はvalidateAuthOriginと同じ規則で除外する。
 func FirstValidAuthOrigin(raw string) string {
 	for _, part := range strings.Split(raw, ",") {
 		candidate := strings.TrimSpace(part)
@@ -85,16 +85,13 @@ func FirstValidAuthOrigin(raw string) string {
 		if err != nil {
 			continue
 		}
-		scheme := strings.ToLower(parsed.Scheme)
 		host := strings.ToLower(parsed.Hostname())
-		if (scheme != "http" && scheme != "https") || host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		if host == "" {
 			continue
 		}
-		normalized := scheme + "://" + host
-		if port := parsed.Port(); port != "" {
-			normalized += ":" + port
+		if normalized, err := validateAuthOrigin(candidate, host); err == nil {
+			return normalized
 		}
-		return normalized
 	}
 	return ""
 }

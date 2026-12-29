@@ -210,3 +210,20 @@ func TestLoadAuthRejectsInvalidConfigurations(t *testing.T) {
 		})
 	}
 }
+
+func TestFirstValidAuthOriginEnforcesWebAuthnSafetyRules(t *testing.T) {
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{raw: "http://192.168.1.10:8086,https://192.168.1.10,http://sincro.home.arpa", want: ""},
+		{raw: "http://192.168.1.10:8086, https://Sincro.Home.Arpa:8443", want: "https://sincro.home.arpa:8443"},
+		{raw: "http://localhost:8086", want: "http://localhost:8086"},
+		{raw: "https://sincro.home.arpa/path", want: ""},
+	}
+	for _, tc := range tests {
+		if got := FirstValidAuthOrigin(tc.raw); got != tc.want {
+			t.Fatalf("FirstValidAuthOrigin(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+}

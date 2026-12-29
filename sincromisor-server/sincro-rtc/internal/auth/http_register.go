@@ -42,6 +42,7 @@ func (h *Handler) handleRegisterPreview(w http.ResponseWriter, r *http.Request) 
 	invite, err := h.store.PeekInvite(r.Context(), strings.TrimSpace(req.Token))
 	if err != nil {
 		status, msg := mapAuthError(err)
+		h.logAuthEvent("invite_preview", "failed", "", "", status)
 		writeJSONError(w, status, msg)
 		return
 	}
@@ -51,6 +52,7 @@ func (h *Handler) handleRegisterPreview(w http.ResponseWriter, r *http.Request) 
 			displayNameHint = targetUser.DisplayName
 		}
 	}
+	h.logAuthEvent("invite_preview", "success", "", invite.TargetUserID, http.StatusOK)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"kind":              invite.Kind,
 		"role":              invite.Role,
