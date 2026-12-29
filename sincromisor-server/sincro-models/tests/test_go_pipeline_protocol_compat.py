@@ -95,9 +95,40 @@ def test_go_payloads_decode_with_existing_pydantic_models() -> None:
             session_id="fixture-session",
             sequence_id=7,
             confirmed=True,
+            speaker_role="member",
             history=ChatHistory(messages=[expected_message]),
             request_message=expected_message,
         )
+
+
+@pytest.mark.parametrize("bad_role", ["owner", "", 123, None])
+def test_text_processor_request_rejects_invalid_speaker_role(bad_role: object) -> None:
+    msg = ChatMessage(
+        speech_id=1,
+        message_id="01J00000000000000000000001",
+        message_type="user",
+        speaker_id="local-default",
+        speaker_name="",
+        expression_code=None,
+        message="テスト",
+        created_at=1_700_000_001.25,
+    )
+    valid = TextProcessorRequest(
+        session_id="s1",
+        sequence_id=1,
+        confirmed=True,
+        speaker_role="admin",
+        history=ChatHistory(messages=[msg]),
+        request_message=msg,
+    )
+    raw = msgpack.unpackb(valid.to_msgpack())
+    raw["speaker_role"] = bad_role
+    with pytest.raises(ValidationError):
+        TextProcessorRequest.from_msgpack(msgpack.packb(raw))
+
+    del raw["speaker_role"]
+    with pytest.raises(ValueError, match="speaker_role"):
+        TextProcessorRequest.from_msgpack(msgpack.packb(raw))
 
 
 def test_legacy_extractor_initialization_defaults_to_first_ids() -> None:

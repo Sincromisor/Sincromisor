@@ -41,4 +41,11 @@ func TestEncodeRejectsNilRequiredCollections(t *testing.T) {
 		!strings.Contains(err.Error(), "ProcessorRequest.history.messages") {
 		t.Fatalf("EncodeProcessorRequest() error = %v", err)
 	}
+	if _, err := EncodeProcessorRequest(ProcessorRequest{
+		AttemptID:   1,
+		SpeakerRole: "invalid",
+		History:     ChatHistory{Messages: []ChatMessage{}},
+	}); err == nil || !strings.Contains(err.Error(), "ProcessorRequest.speaker_role") {
+		t.Fatalf("EncodeProcessorRequest(invalid speaker_role) error = %v", err)
+	}
 }

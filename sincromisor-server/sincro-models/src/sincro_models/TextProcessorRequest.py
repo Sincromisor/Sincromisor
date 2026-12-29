@@ -1,10 +1,13 @@
 # ruff: noqa: N999  # reason: 既存の公開import名を維持する。
-from typing import Any
+from typing import Any, Literal
 
 import msgpack
 from pydantic import BaseModel, Field
 
 from .ChatHistory import ChatHistory, ChatMessage
+
+# 認証済み話者ロールの固定語彙。Go調停器からTextProcessor・AgentServerへ伝播する。
+SpeakerRole = Literal["admin", "member", "guest"]
 
 
 # Go pipeline coordinatorで生成され、
@@ -21,16 +24,21 @@ class TextProcessorRequest(BaseModel):
     # 発話が(request_messageの生成が)完了していたらTrue、
     # 未完了ならFalse。
     confirmed: bool = False
+    # 認証済み話者ロール（固定語彙: admin / member / guest）。
+    # from_msgpack では必須項目として検証し、未知値を拒否する。
+    speaker_role: SpeakerRole = "member"
     # 会話履歴
     history: ChatHistory
     request_message: ChatMessage
 
     @classmethod
     def from_msgpack(cls, pack: bytes) -> TextProcessorRequest:
-        """MessagePackの要求を履歴・メッセージごと検証する。復号・モデル検証の失敗は伝播する。"""
+        """MessagePackの要求を履歴・メッセージ・話者ロールごと検証する。復号・モデル検証の失敗は伝播する。"""
         contents = msgpack.unpackb(pack)
         if "attempt_id" not in contents:
             raise ValueError("Missing attempt_id")
+        if "speaker_role" not in contents:
+            raise ValueError("Missing speaker_role")
         return TextProcessorRequest(**contents)
 
     def __msgpack_pack(self, obj):
@@ -47,6 +55,7 @@ class TextProcessorRequest(BaseModel):
                 "sequence_id": self.sequence_id,
                 "attempt_id": self.attempt_id,
                 "confirmed": self.confirmed,
+                "speaker_role": self.speaker_role,
                 "history": self.history,
                 "request_message": self.request_message,
             },

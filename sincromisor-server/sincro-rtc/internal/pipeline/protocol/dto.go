@@ -106,6 +106,8 @@ type ProcessorRequest struct {
 	SequenceID int64 `msgpack:"sequence_id"`
 	// Confirmed は request message の元発話が確定済みかを表す。
 	Confirmed bool `msgpack:"confirmed"`
+	// SpeakerRole は認証済みセッション所有者の権限ロール（admin / member / guest）である。
+	SpeakerRole string `msgpack:"speaker_role"`
 	// History は request を処理する前の確定済み会話履歴である。
 	History ChatHistory `msgpack:"history"`
 	// RequestMessage は今回 TextProcessor が処理する user message である。

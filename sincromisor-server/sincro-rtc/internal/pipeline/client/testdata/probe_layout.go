@@ -133,7 +133,7 @@ func respond(ctx context.Context, set client.Set, recognized protocol.Recognizer
 		text.WriteString(token.Text)
 	}
 	msg := protocol.ChatMessage{SpeechID: 1, MessageID: session + "-user", MessageType: "user", SpeakerID: "user", SpeakerName: "利用者", Message: text.String(), CreatedAt: float64(time.Now().UnixMilli()) / 1000}
-	if err := set.Processor().SendRequest(ctx, protocol.ProcessorRequest{SessionID: session, SequenceID: 1, Confirmed: true, History: protocol.ChatHistory{Messages: []protocol.ChatMessage{}}, RequestMessage: msg}); err != nil {
+	if err := set.Processor().SendRequest(ctx, protocol.ProcessorRequest{AttemptID: 1, SessionID: session, SequenceID: 1, Confirmed: true, SpeakerRole: "member", History: protocol.ChatHistory{Messages: []protocol.ChatMessage{}}, RequestMessage: msg}); err != nil {
 		return nil, err
 	}
 	responses := []protocol.ChatMessage{}

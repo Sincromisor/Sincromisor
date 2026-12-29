@@ -28,6 +28,10 @@ DEFAULT_WORKER_STREAM_TOOL_PROGRESS: bool = False
 
 # Passkey認証導入前および汎用話者ID時に用いる不変の既定ローカルユーザーID。
 DEFAULT_SPEAKER_ID: str = "local-default"
+# 認証済み話者ロールの固定語彙と既定値。
+SpeakerRole = Literal["admin", "member", "guest"]
+DEFAULT_SPEAKER_ROLE: SpeakerRole = "member"
+_VALID_SPEAKER_ROLES: frozenset[str] = frozenset({"admin", "member", "guest"})
 
 # 家族記憶ストアと共有する不変user_idの許可文字種と長さ上限。
 _SPEAKER_ID_PATTERN = re.compile(r"^[A-Za-z0-9:_-]{1,64}$")
@@ -57,6 +61,7 @@ class ChatTurnInput:
     session_id: str
     speaker_id: str | None = None
     speaker_name: str | None = None
+    speaker_role: SpeakerRole = DEFAULT_SPEAKER_ROLE
     speculative_id: str | None = None
     on_response_started: Callable[[], None] | None = None
 
@@ -74,6 +79,7 @@ class ChatTurnInput:
             session_id=request.session_id,
             speaker_id=request.request_message.speaker_id,
             speaker_name=request.request_message.speaker_name,
+            speaker_role=request.speaker_role,
             speculative_id=speculative_id,
             on_response_started=on_response_started,
         )
@@ -133,6 +139,23 @@ def normalize_speaker_id(speaker_id: str | None) -> str:
     if _SPEAKER_ID_PATTERN.fullmatch(stripped) is None:
         return DEFAULT_SPEAKER_ID
     return stripped
+
+
+def normalize_speaker_role(speaker_role: str | None) -> SpeakerRole:
+    """話者ロールをAgentServerのX-Sincro-Speaker-Role固定語彙へ正規化する。
+
+    未指定時は既定ロール（member）を返し、未知の非空値は安全側（guest）へ倒す。
+    """
+    if speaker_role is None:
+        return DEFAULT_SPEAKER_ROLE
+    normalized = speaker_role.strip().lower()
+    if normalized == "admin":
+        return "admin"
+    if normalized == "member":
+        return "member"
+    if normalized == "guest":
+        return "guest"
+    return "guest"
 
 
 def encode_speaker_name_header(speaker_name: str | None) -> str | None:

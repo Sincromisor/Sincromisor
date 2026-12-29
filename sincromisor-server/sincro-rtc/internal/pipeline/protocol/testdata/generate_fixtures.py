@@ -61,7 +61,13 @@ FIXTURE_METADATA = {
         "producer": "Go RTC pipeline",
         "consumer": "TextProcessor",
         "wire_direction": "Go -> Python",
-        "major_fields": ["attempt_id", "history", "request_message", "confirmed"],
+        "major_fields": [
+            "attempt_id",
+            "speaker_role",
+            "history",
+            "request_message",
+            "confirmed",
+        ],
     },
     "text_processor_result.msgpack": {
         "producer": "TextProcessor",
@@ -208,6 +214,7 @@ def build_payloads() -> dict[str, bytes]:
             session_id="fixture-session",
             sequence_id=7,
             confirmed=True,
+            speaker_role="member",
             history=history,
             request_message=request_message,
         ).to_msgpack(),

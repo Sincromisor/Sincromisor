@@ -17,8 +17,10 @@ from .chat_backend import (
     ChatBackendKind,
     ChatStreamError,
     ChatTurnInput,
+    SpeakerRole,
     encode_speaker_name_header,
     normalize_speaker_id,
+    normalize_speaker_role,
 )
 
 
@@ -54,7 +56,7 @@ class MastraClient:
     """会話接続内のHTTPプールを所有し、発話単位で応答だけを解放する。
 
     specialistとfamilyの両バックエンドが共通に利用し、family選択時のみ
-    X-Sincro-Speaker-Id / X-Sincro-Speaker-NameヘッダーをAgentServerへ伝播する。
+    X-Sincro-Speaker-Id / X-Sincro-Speaker-Name / X-Sincro-Speaker-RoleヘッダーをAgentServerへ伝播する。
     """
 
     supports_speculative: bool = True
@@ -159,6 +161,7 @@ class MastraClient:
             on_response_started=turn.on_response_started,
             speaker_id=turn.speaker_id,
             speaker_name=turn.speaker_name,
+            speaker_role=turn.speaker_role,
         )
 
     async def chat(
@@ -170,6 +173,7 @@ class MastraClient:
         on_response_started: Callable[[], None] | None = None,
         speaker_id: str | None = None,
         speaker_name: str | None = None,
+        speaker_role: SpeakerRole | None = None,
     ) -> AsyncGenerator[str]:
         """HTTP/SSEの正常終端・取消・失敗を区別し、URL・要求・応答は記録しない。"""
         started = perf_counter()
@@ -199,6 +203,7 @@ class MastraClient:
                     on_response_started=on_response_started,
                     speaker_id=speaker_id,
                     speaker_name=speaker_name,
+                    speaker_role=speaker_role,
                 )
             )
             async with aclosing(stream_coro) as stream:
@@ -228,6 +233,7 @@ class MastraClient:
         speculative_id: str | None,
         speaker_id: str | None,
         speaker_name: str | None,
+        speaker_role: SpeakerRole | None = None,
     ) -> dict[str, str]:
         """認証・投機ID・family向け話者メタデータヘッダーを組み立てる。"""
         headers = {"Authorization": f"Bearer {self.api_key}"}
@@ -239,6 +245,7 @@ class MastraClient:
             encoded_name = encode_speaker_name_header(speaker_name)
             if encoded_name is not None:
                 headers["X-Sincro-Speaker-Name"] = encoded_name
+            headers["X-Sincro-Speaker-Role"] = normalize_speaker_role(speaker_role)
         return headers
 
     def _parse_sse_event(
@@ -276,6 +283,7 @@ class MastraClient:
         on_response_started: Callable[[], None] | None = None,
         speaker_id: str | None = None,
         speaker_name: str | None = None,
+        speaker_role: SpeakerRole | None = None,
     ) -> AsyncGenerator[str]:
         """新しい発話だけを対応threadへ送り、成功finishと[DONE]を受けて終了する。
 
@@ -288,6 +296,7 @@ class MastraClient:
             speculative_id=speculative_id,
             speaker_id=speaker_id,
             speaker_name=speaker_name,
+            speaker_role=speaker_role,
         )
         async with (
             self.session.post(

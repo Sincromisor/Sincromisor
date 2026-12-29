@@ -131,9 +131,12 @@ func (c *Coordinator) sendConfirmedProcessorRequest(
 ) bool {
 	work.attemptID++
 	request := protocol.ProcessorRequest{
-		AttemptID: work.attemptID,
-		SessionID: value.SessionID, SequenceID: value.SequenceID, Confirmed: value.Confirmed,
-		History: protocol.ChatHistory{Messages: history}, RequestMessage: message,
+		AttemptID:   work.attemptID,
+		SessionID:   value.SessionID,
+		SequenceID:  value.SequenceID,
+		Confirmed:   value.Confirmed,
+		SpeakerRole: c.speakerIdentity().Role,
+		History:     protocol.ChatHistory{Messages: history}, RequestMessage: message,
 	}
 	c.mu.Lock()
 	// 世代の有効性確認とリース登録を同じロック下で行う。

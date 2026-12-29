@@ -188,7 +188,8 @@ func (c *Coordinator) startSpeculativeAttempt(work *generationWork, processor Pr
 	history := append(cloneMessages(c.history), cand.message)
 	req := protocol.ProcessorRequest{
 		AttemptID: attemptID, SessionID: c.sessionID, SequenceID: cand.sequenceID,
-		Confirmed: false, History: protocol.ChatHistory{Messages: history}, RequestMessage: cand.message,
+		Confirmed: false, SpeakerRole: c.speakerIdentity().Role,
+		History: protocol.ChatHistory{Messages: history}, RequestMessage: cand.message,
 	}
 	if work.known == nil {
 		work.known = make(map[int64]*attemptState)

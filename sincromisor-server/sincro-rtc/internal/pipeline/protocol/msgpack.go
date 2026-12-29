@@ -61,6 +61,11 @@ func EncodeProcessorRequest(value ProcessorRequest) ([]byte, error) {
 	if value.History.Messages == nil {
 		return nil, fieldError("ProcessorRequest", "history.messages", "must be a list, not nil")
 	}
+	switch value.SpeakerRole {
+	case "admin", "member", "guest":
+	default:
+		return nil, fieldError("ProcessorRequest", "speaker_role", "must be admin, member, or guest")
+	}
 	return encode("ProcessorRequest", value)
 }
 

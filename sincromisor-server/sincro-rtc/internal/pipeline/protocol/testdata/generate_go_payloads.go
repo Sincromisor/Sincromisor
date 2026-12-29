@@ -74,6 +74,7 @@ func writePayloads(outputDir string) error {
 				SessionID:      "fixture-session",
 				SequenceID:     7,
 				Confirmed:      true,
+				SpeakerRole:    "member",
 				History:        protocol.ChatHistory{Messages: []protocol.ChatMessage{requestMessage}},
 				RequestMessage: requestMessage,
 			})

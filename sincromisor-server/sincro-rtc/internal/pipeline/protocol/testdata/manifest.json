@@ -91,16 +91,17 @@
     "wire_direction": "Python -> Go"
   },
   "text_processor_request.msgpack": {
-    "byte_length": 469,
+    "byte_length": 489,
     "consumer": "TextProcessor",
     "major_fields": [
       "attempt_id",
+      "speaker_role",
       "history",
       "request_message",
       "confirmed"
     ],
     "producer": "Go RTC pipeline",
-    "sha256": "8f58a16679732d5cf796285864a2d5dc7fb20e59276dc5213a0d3e8cb80afc74",
+    "sha256": "3b68e19d6894c1c392555385ac7ad213388599ae348c5babcf55d8b685e83d71",
     "wire_direction": "Go -> Python"
   },
   "text_processor_result.msgpack": {

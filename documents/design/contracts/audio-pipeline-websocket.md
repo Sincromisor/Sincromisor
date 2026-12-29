@@ -79,7 +79,7 @@ Goは音声認識処理結果から別モデルの `TextProcessorRequest`を生�
 | `SpeechRecognizerResult`           | `session_id: string`、`speech_id: int64`、`sequence_id: int64`、`start_at: float`、`confirmed: bool`、`result: list<[string, float \| nil]>`                                                                                                                                         |
 | `ChatMessage`                      | `speech_id: int64`、`message_id: string`、`message_type: string`、`speaker_id: string`、`speaker_name: string`、`expression_code: int64 \| nil`、`message: string`、`created_at: float`                                                                                              |
 | `ChatHistory`                      | `messages: list<ChatMessage>`                                                                                                                                                                                                                                                        |
-| `TextProcessorRequest`             | `attempt_id: int64`、`session_id: string`、`sequence_id: int64`、`confirmed: bool`、`history: ChatHistory`、`request_message: ChatMessage`                                                                                                                                           |
+| `TextProcessorRequest`             | `attempt_id: int64`、`session_id: string`、`sequence_id: int64`、`confirmed: bool`、`speaker_role: string`（固定語彙 `"admin"` / `"member"` / `"guest"`）、`history: ChatHistory`、`request_message: ChatMessage`                                                                    |
 | `TextProcessorResult`              | `attempt_id: int64`、`session_id: string`、`sequence_id: int64`、`confirmed: bool`、`history: ChatHistory`、`request_message: ChatMessage`、`response_message: ChatMessage`、`end_of_response: bool`、`voice_text: string \| nil`                                                    |
 | `VoiceSynthesizerChunk`            | `attempt_id: int64`、`cancelled: bool`、`request_id: int64`、`speech_id: int64`、`sequence: int64`、`sample_offset: int64`、`final: bool`、`pcm: binary`、`message: string`、`mora_queue: list<Mora>`。`Mora`は `vowel: string \| nil`、`length: float`、`text: string \| nil`を持つ |
 
@@ -270,6 +270,10 @@ Pythonの接続IDは各サービス内での診断用であり、MessagePackに�
 - `TextProcessorResult.Raw` は採用後も再符号化せず `VoiceSynthesizer` へ転送する。`VoiceSynthesizer` は `confirmed` に依存せず `voice_text`・`speech_id`・`attempt_id` のみで処理するため既存の連番・8枠・取消契約を維持する。
 
 合成区間の `cancelled` は必須のboolであり、取消終端だけ`true`となる。取消終端には空のPCM・本文・モーラを載せる。未送信要求は`sequence`と`sample_offset`が0、送信中の要求は次の`sequence`と送信済みサンプル数を返す。要求連番の順に終端を返し、Goの未完了枠を解放する。
+
+## 認証済み話者IDとロールの伝播（破壊的変更）
+
+**破壊的変更**: `TextProcessorRequest` へ必須フィールド `speaker_role: string`（固定語彙 `"admin"` / `"member"` / `"guest"`）を追加した。`sincro-rtc` は RTC セッション所有者の確定済み `(user_id, display_name, role)` を `ChatMessage.speaker_id`・`ChatMessage.speaker_name`・`TextProcessorRequest.speaker_role` へ設定して送出する（`SINCRO_AUTH_MODE=disabled` 時は `local-default` / `""` / `"member"`）。`sincro-models` と Go 符号化境界は未知の `speaker_role` および欠落を検証で拒否する。`ChatMessage`・`TextProcessorResult`・`VoiceSynthesizerChunk` のスキーマは変更しない。`text-processor` は `family` バックエンド呼び出し時のみ `X-Sincro-Speaker-Role` ヘッダーへ転送し、`specialist` / `worker` バックエンドと `sincro` モードへ影響を与えない。
 
 ## 参照
 

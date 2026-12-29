@@ -96,6 +96,7 @@ type Coordinator struct {
 	bargeIn        BargeInConfig
 	bargeInHandler func(BargeInEvent) bool
 	preemptive     PreemptiveConfig
+	speaker        SpeakerIdentity
 
 	preemptiveStarted   atomic.Uint64
 	preemptiveAdopted   atomic.Uint64
@@ -176,5 +177,6 @@ func newCoordinatorWithHooks(factory ClientSetFactory, logger *slog.Logger, jitt
 		closeDone:         make(chan struct{}),
 		observer:          discardObserver{},
 		panicHandler:      func(string) {},
+		speaker:           DefaultSpeakerIdentity,
 	}, nil
 }

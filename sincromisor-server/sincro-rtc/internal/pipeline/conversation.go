@@ -20,6 +20,7 @@ type conversation struct {
 	// muは抽出の順序、未送信・未応答の認識、文章処理の照合と現在の表示を保護する。
 	mu        sync.Mutex
 	sessionID string
+	speaker   SpeakerIdentity
 	speechID  int64
 	sequence  int64
 	open      bool
@@ -42,10 +43,18 @@ type extractionIdentity struct {
 	sequenceID int64
 }
 
-// newConversation は世代内の照合状態を初期化する。再初期化時はこの値全体を交換する。
+// newConversation は世代内の照合状態を既定話者で初期化する。
 func newConversation(sessionID string) *conversation {
+	return newConversationWithSpeaker(sessionID, DefaultSpeakerIdentity)
+}
+
+// newConversationWithSpeaker は認証済み話者情報を固定して世代内の照合状態を初期化する。
+func newConversationWithSpeaker(sessionID string, speaker SpeakerIdentity) *conversation {
+	if speaker.UserID == "" {
+		speaker = DefaultSpeakerIdentity
+	}
 	return &conversation{
-		sessionID: sessionID, speechID: -1, sequence: -1,
+		sessionID: sessionID, speaker: speaker, speechID: -1, sequence: -1,
 		recognitionReady: make(chan struct{}, 1),
 		outstanding:      make(map[int64]protocol.ExtractorResult), requests: make(map[int64]protocol.ProcessorRequest),
 	}
@@ -148,9 +157,13 @@ func (c *conversation) recognitionMessage(value protocol.RecognizerResult) proto
 		text.WriteString(token.Text)
 	}
 	if c.currentUser == nil {
+		speaker := c.speaker
+		if speaker.UserID == "" {
+			speaker = DefaultSpeakerIdentity
+		}
 		c.currentUser = &protocol.ChatMessage{
 			SpeechID: value.SpeechID, MessageID: ulid.Make().String(), MessageType: "user",
-			SpeakerID: "user", SpeakerName: "User",
+			SpeakerID: speaker.UserID, SpeakerName: speaker.DisplayName,
 			CreatedAt: float64(time.Now().UnixNano()) / float64(time.Second),
 		}
 	}

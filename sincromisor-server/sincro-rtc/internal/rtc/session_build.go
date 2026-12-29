@@ -196,6 +196,13 @@ func configureSessionPipeline(
 	}); err != nil {
 		return err
 	}
+	if err := coordinator.ConfigureSpeaker(pipeline.SpeakerIdentity{
+		UserID:      session.owner.UserID,
+		DisplayName: session.owner.DisplayName,
+		Role:        session.owner.Role,
+	}); err != nil {
+		return err
+	}
 	if bargeIn.Enabled {
 		if err := coordinator.ConfigureBargeIn(bargeIn, session.handleBargeIn); err != nil {
 			return err

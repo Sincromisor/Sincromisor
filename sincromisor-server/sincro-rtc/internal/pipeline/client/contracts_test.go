@@ -185,7 +185,7 @@ func TestTypedClientsUseFixedEndpointsAndBinaryContracts(t *testing.T) {
 		result := make(chan protocol.ProcessorResult, 1)
 		go func() { result <- <-client.Results() }()
 		err = client.SendRequest(context.Background(), protocol.ProcessorRequest{AttemptID: 1,
-			SessionID: "fixture-session", SequenceID: 7, Confirmed: true,
+			SessionID: "fixture-session", SequenceID: 7, Confirmed: true, SpeakerRole: "member",
 			History:        protocol.ChatHistory{Messages: []protocol.ChatMessage{}},
 			RequestMessage: protocol.ChatMessage{},
 		})
