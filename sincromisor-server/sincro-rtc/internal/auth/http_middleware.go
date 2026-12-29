@@ -115,10 +115,12 @@ func (h *Handler) buildMux() *http.ServeMux {
 		mux.HandleFunc(AdminAPIPrefix, failClosed)
 		return mux
 	}
+	mux.HandleFunc(AuthAPIPrefix+"register/preview", h.handleRegisterPreview)
 	mux.HandleFunc(AuthAPIPrefix+"register/options", h.handleRegisterOptions)
 	mux.HandleFunc(AuthAPIPrefix+"register/verify", h.handleRegisterVerify)
 	mux.HandleFunc(AuthAPIPrefix+"login/options", h.handleLoginOptions)
 	mux.HandleFunc(AuthAPIPrefix+"login/verify", h.handleLoginVerify)
+	mux.HandleFunc(AuthAPIPrefix+"logout-all", h.handleLogoutAll)
 	mux.HandleFunc(AuthAPIPrefix+"logout", h.handleLogout)
 	mux.HandleFunc(AuthAPIPrefix+"passkeys/options", h.handlePasskeyOptions)
 	mux.HandleFunc(AuthAPIPrefix+"passkeys/verify", h.handlePasskeyAdd)

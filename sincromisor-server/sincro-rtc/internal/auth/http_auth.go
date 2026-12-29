@@ -23,6 +23,10 @@ type authMeResponse struct {
 
 type loginOptionsRequest struct{}
 
+type patchMeRequest struct {
+	DisplayName string `json:"display_name"`
+}
+
 type loginVerifyRequest struct {
 	ChallengeID string          `json:"challenge_id"`
 	Response    json.RawMessage `json:"response"`
@@ -37,10 +41,21 @@ func toAuthUserDTO(user User) *authUserDTO {
 }
 
 func (h *Handler) handleMe(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
+		h.handleGetMe(w, r)
+	case http.MethodPatch:
+		if h.cfg.Mode != config.AuthModePasskey {
+			writeJSONError(w, http.StatusNotFound, "Authentication is disabled.")
+			return
+		}
+		h.handlePatchMe(w, r)
+	default:
 		writeJSONError(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
 	}
+}
+
+func (h *Handler) handleGetMe(w http.ResponseWriter, r *http.Request) {
 	if h.cfg.Mode != config.AuthModePasskey {
 		writeJSON(w, http.StatusOK, authMeResponse{
 			Mode:          config.AuthModeDisabled,
@@ -66,6 +81,35 @@ func (h *Handler) handleMe(w http.ResponseWriter, r *http.Request) {
 		resp.User = toAuthUserDTO(user)
 	}
 	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *Handler) handlePatchMe(w http.ResponseWriter, r *http.Request) {
+	if status, msg := h.ValidateCSRF(r); status != 0 {
+		writeJSONError(w, status, msg)
+		return
+	}
+	user, ok := h.requireAuthenticated(w, r)
+	if !ok {
+		return
+	}
+	var req patchMeRequest
+	if status, msg := decodeStrictJSON(w, r, &req); status != 0 {
+		writeJSONError(w, status, msg)
+		return
+	}
+	updated, err := h.store.UpdateUser(r.Context(), user.UserID, UpdateUserParams{
+		DisplayName: &req.DisplayName,
+	})
+	if err != nil {
+		status, msg := mapAuthError(err)
+		h.logAuthEvent("profile_update", "failed", user.UserID, user.UserID, status)
+		writeJSONError(w, status, msg)
+		return
+	}
+	h.logAuthEvent("profile_update", "success", user.UserID, user.UserID, http.StatusOK)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"user": toAuthUserDTO(updated),
+	})
 }
 
 func (h *Handler) handleLoginOptions(w http.ResponseWriter, r *http.Request) {
@@ -196,6 +240,29 @@ func (h *Handler) handleLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	h.clearSessionCookie(w, r)
 	h.logAuthEvent("logout", "success", user.UserID, user.UserID, http.StatusNoContent)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) handleLogoutAll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if status, msg := h.ValidateCSRF(r); status != 0 {
+		writeJSONError(w, status, msg)
+		return
+	}
+	user, ok := h.requireAuthenticated(w, r)
+	if !ok {
+		return
+	}
+	if _, err := h.store.RevokeUserSessionsWithCount(r.Context(), user.UserID); err != nil {
+		h.logAuthEvent("logout_all", "failed", user.UserID, user.UserID, http.StatusInternalServerError)
+		writeJSONError(w, http.StatusInternalServerError, "Failed to revoke sessions.")
+		return
+	}
+	h.clearSessionCookie(w, r)
+	h.logAuthEvent("logout_all", "success", user.UserID, user.UserID, http.StatusNoContent)
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -193,7 +193,11 @@ func (h *Handler) handlePasskeyByID(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadRequest, "Invalid credential_id.")
 		return
 	}
-	if err := h.store.DeletePasskey(r.Context(), user.UserID, credID); err != nil {
+	keepSessionToken := ""
+	if cookie, cookieErr := r.Cookie(SessionCookieName); cookieErr == nil {
+		keepSessionToken = cookie.Value
+	}
+	if err := h.store.DeletePasskeyAndRevokeSessions(r.Context(), user.UserID, credID, keepSessionToken); err != nil {
 		status, msg := mapAuthError(err)
 		h.logAuthEvent("passkey_revoke", "failed", user.UserID, user.UserID, status)
 		writeJSONError(w, status, msg)

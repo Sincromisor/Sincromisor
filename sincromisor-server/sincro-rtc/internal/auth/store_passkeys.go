@@ -152,6 +152,29 @@ func (s *Store) UpdatePasskeyUsage(
 
 // DeletePasskey は指定ユーザーのPasskeyを削除する。最後の1本を削除する操作はErrLastPasskeyで拒否する。
 func (s *Store) DeletePasskey(ctx context.Context, userID string, credentialID []byte) error {
+	return s.deletePasskeyTx(ctx, userID, credentialID, false, "")
+}
+
+// DeletePasskeyAndRevokeSessions は指定ユーザーのPasskeyを削除し、同一トランザクションでセッションを失効する。
+//
+// keepSessionRawTokenが空の場合は対象ユーザーの全アクティブセッションを失効する（管理者失効用）。
+// 空でない場合は該当トークンに対応する現在セッションを除いた他セッションを一括失効する（本人削除用）。
+func (s *Store) DeletePasskeyAndRevokeSessions(
+	ctx context.Context,
+	userID string,
+	credentialID []byte,
+	keepSessionRawToken string,
+) error {
+	return s.deletePasskeyTx(ctx, userID, credentialID, true, keepSessionRawToken)
+}
+
+func (s *Store) deletePasskeyTx(
+	ctx context.Context,
+	userID string,
+	credentialID []byte,
+	revokeSessions bool,
+	keepSessionRawToken string,
+) error {
 	return s.withTx(ctx, func(tx *sql.Tx) error {
 		var owner string
 		err := tx.QueryRowContext(
@@ -183,6 +206,27 @@ func (s *Store) DeletePasskey(ctx context.Context, userID string, credentialID [
 			credentialID, userID,
 		); err != nil {
 			return fmt.Errorf("delete passkey: %w", err)
+		}
+		if revokeSessions {
+			nowStr := formatTime(s.now().UTC())
+			if keepSessionRawToken == "" {
+				if _, err := tx.ExecContext(
+					ctx,
+					`UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`,
+					nowStr, userID,
+				); err != nil {
+					return fmt.Errorf("revoke all sessions after passkey delete: %w", err)
+				}
+			} else {
+				if _, err := tx.ExecContext(
+					ctx,
+					`UPDATE auth_sessions SET revoked_at = ?
+					 WHERE user_id = ? AND revoked_at IS NULL AND session_id_hash != ?`,
+					nowStr, userID, HashToken(keepSessionRawToken),
+				); err != nil {
+					return fmt.Errorf("revoke other sessions after passkey delete: %w", err)
+				}
+			}
 		}
 		return nil
 	})

@@ -79,6 +79,10 @@ func (h *Handler) handleAdminUserByID(w http.ResponseWriter, r *http.Request) {
 		h.handleAdminCreateUserRecovery(w, r, parts[0])
 		return
 	}
+	if len(parts) == 2 && parts[1] == "revoke-sessions" {
+		h.handleAdminRevokeUserSessions(w, r, parts[0])
+		return
+	}
 	if len(parts) == 3 && parts[1] == "passkeys" && parts[2] != "" {
 		h.handleAdminDeleteUserPasskey(w, r, parts[0], parts[2])
 		return
@@ -147,7 +151,7 @@ func (h *Handler) handleAdminDeleteUserPasskey(
 		writeJSONError(w, http.StatusBadRequest, "Invalid credential_id.")
 		return
 	}
-	if err := h.store.DeletePasskey(r.Context(), targetUserID, credID); err != nil {
+	if err := h.store.DeletePasskeyAndRevokeSessions(r.Context(), targetUserID, credID, ""); err != nil {
 		status, msg := mapAuthError(err)
 		h.logAuthEvent("passkey_revoke", "failed", actor.UserID, targetUserID, status)
 		writeJSONError(w, status, msg)
@@ -182,5 +186,32 @@ func (h *Handler) handleAdminCreateUserRecovery(w http.ResponseWriter, r *http.R
 		"token":  rawToken,
 		"path":   "/auth/#recovery=" + rawToken,
 		"invite": toAdminInviteDTO(inv),
+	})
+}
+
+func (h *Handler) handleAdminRevokeUserSessions(w http.ResponseWriter, r *http.Request, targetUserID string) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if status, msg := h.ValidateCSRF(r); status != 0 {
+		writeJSONError(w, status, msg)
+		return
+	}
+	actor, ok := h.requireAdmin(w, r)
+	if !ok {
+		return
+	}
+	revokedCount, err := h.store.RevokeUserSessionsWithCount(r.Context(), targetUserID)
+	if err != nil {
+		status, msg := mapAuthError(err)
+		h.logAuthEvent("session_revoke", "failed", actor.UserID, targetUserID, status)
+		writeJSONError(w, status, msg)
+		return
+	}
+	h.logAuthEvent("session_revoke", "success", actor.UserID, targetUserID, http.StatusOK)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"user_id":          targetUserID,
+		"revoked_sessions": revokedCount,
 	})
 }

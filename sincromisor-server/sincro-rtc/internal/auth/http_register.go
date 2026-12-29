@@ -7,6 +7,10 @@ import (
 	"time"
 )
 
+type registerPreviewRequest struct {
+	Token string `json:"token"`
+}
+
 type registerOptionsRequest struct {
 	Token       string `json:"token"`
 	DisplayName string `json:"display_name"`
@@ -16,6 +20,42 @@ type registerVerifyRequest struct {
 	ChallengeID string          `json:"challenge_id"`
 	Label       string          `json:"label"`
 	Response    json.RawMessage `json:"response"`
+}
+
+// handleRegisterPreview は招待・ブートストラップ・復旧トークンを消費せずに種別・ロール・候補表示名を返す。
+// URLフラグメント経由だけでなく手動貼り付け時にも復旧と招待を正確に判別するために使う。
+func (h *Handler) handleRegisterPreview(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	if status, msg := h.ValidateCSRF(r); status != 0 {
+		writeJSONError(w, status, msg)
+		return
+	}
+	var req registerPreviewRequest
+	if status, msg := decodeStrictJSON(w, r, &req); status != 0 {
+		writeJSONError(w, status, msg)
+		return
+	}
+
+	invite, err := h.store.PeekInvite(r.Context(), strings.TrimSpace(req.Token))
+	if err != nil {
+		status, msg := mapAuthError(err)
+		writeJSONError(w, status, msg)
+		return
+	}
+	displayNameHint := invite.DisplayNameHint
+	if invite.Kind == InviteKindRecovery {
+		if targetUser, userErr := h.store.GetUser(r.Context(), invite.TargetUserID); userErr == nil {
+			displayNameHint = targetUser.DisplayName
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"kind":              invite.Kind,
+		"role":              invite.Role,
+		"display_name_hint": displayNameHint,
+	})
 }
 
 func (h *Handler) handleRegisterOptions(w http.ResponseWriter, r *http.Request) {

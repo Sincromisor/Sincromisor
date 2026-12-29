@@ -64,7 +64,7 @@ flowchart LR
 ### セッション Cookie と CSRF 防御
 
 - サインイン成功時に 32 バイト暗号学的乱数の不透明トークンを発行し、`Set-Cookie: sincro_session=<token>; HttpOnly; SameSite=Lax; Path=/`（`SINCRO_AUTH_ORIGINS` が `https://` の場合は `Secure` 必須）で返す。
-- セッション有効期限は絶対期限 30 日・アイドル期限 7 日（定数固定。稼働中は 1 時間間隔で期限切れセッションを定期削除）とし、権限変更・アカウント無効化時は対象 `user_id` のセッションを一括失効する。
+- セッション有効期限は絶対期限 30 日・アイドル期限 7 日（定数固定。稼働中は 1 時間間隔で期限切れセッションを定期削除）とし、権限変更・アカウント無効化・管理者による Passkey 失効時は対象 `user_id` の全セッションを一括失効する。本人による Passkey 削除時は現在セッション以外のアクティブセッションを一括失効する。
 - 状態変更 API（`/api/v1/auth/*`、`/api/v1/admin/*`、`/api/v1/RTCSignalingServer/offer`・`candidate`）では、既存 `/diagnostics` と同様に `Origin` と `SINCRO_AUTH_ORIGINS` の完全一致、`Sec-Fetch-Site: same-origin`（ヘッダー存在時）、および `Content-Type: application/json` を検証して CSRF を防ぐ。
 
 ## HTTPS / Origin・RP ID 要件とローカル／LAN 制約
@@ -129,15 +129,16 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 
 ### 認証・管理 HTTP エンドポイント概要（`sincro-rtc` 提供）
 
-| メソッドとパス                                          | 認可         | 用途                                                                    |
-| ------------------------------------------------------- | ------------ | ----------------------------------------------------------------------- |
-| `GET /api/v1/auth/me`                                   | 公開         | 認証モード（`disabled`/`passkey`）、初期化済否、現在ユーザー情報        |
-| `POST /api/v1/auth/login/options`・`.../verify`         | 公開         | Passkey ログインの WebAuthn Assertion 開始・検証、`sincro_session` 発行 |
-| `POST /api/v1/auth/register/options`・`.../verify`      | 招待トークン | 初回管理者・招待・復旧トークンによる Passkey 登録完了                   |
-| `POST /api/v1/auth/logout`                              | 認証済み     | 現在セッションの失効と Cookie 削除                                      |
-| `GET/POST/DELETE /api/v1/auth/passkeys`                 | 認証済み     | 自分の Passkey 一覧・追加登録・削除（最後の 1 本は 409 拒否）           |
-| `GET/PATCH /api/v1/admin/users`・`POST .../invites`     | `admin` のみ | メンバー一覧・ロール変更・無効化・招待/復旧トークン発行・Passkey 失効   |
-| `GET/POST/PATCH/DELETE /api/v1/admin/family-memory/...` | `admin` のみ | `agent-server` の `/api/sincro/family-memory/...` への認可付き内部中継  |
+| メソッドとパス                                          | 認可            | 用途                                                                                                                 |
+| ------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `GET/PATCH /api/v1/auth/me`                             | 公開 / 認証済み | 認証モード・現在ユーザー情報の取得（GET）、自分の表示名変更（PATCH）                                                 |
+| `POST /api/v1/auth/login/options`・`.../verify`         | 公開            | Passkey ログインの WebAuthn Assertion 開始・検証、`sincro_session` 発行（失敗時は 401 統一）                         |
+| `POST /api/v1/auth/register/preview`                    | 招待トークン    | トークン非消費で種別・ロール・候補表示名を確認（無効・期限切れは 400）                                               |
+| `POST /api/v1/auth/register/options`・`.../verify`      | 招待トークン    | 初回管理者・招待・復旧トークンによる Passkey 登録完了                                                                |
+| `POST /api/v1/auth/logout`・`.../logout-all`            | 認証済み        | 現在セッション失効（`logout`）または自分の全セッション一括失効（`logout-all`）と Cookie 削除                         |
+| `GET/POST/DELETE /api/v1/auth/passkeys`                 | 認証済み        | 自分の Passkey 一覧・追加登録・削除（最後の 1 本は 409 拒否。削除時は現在セッション以外を失効）                      |
+| `GET/PATCH /api/v1/admin/users`・`POST .../invites`     | `admin` のみ    | メンバー一覧・ロール/表示名変更・無効化・招待/復旧発行・Passkey 失効（全セッション失効）・`POST .../revoke-sessions` |
+| `GET/POST/PATCH/DELETE /api/v1/admin/family-memory/...` | `admin` のみ    | `agent-server` の `/api/sincro/family-memory/...` への認可付き内部中継                                               |
 
 ## 認証無効時（既定ローカル構成）との両立方針
 

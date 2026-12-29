@@ -96,8 +96,8 @@
     - `SINCRO_AUTH_MODE=passkey` 稼働中は 1 時間間隔で期限切れセッションを定期削除し、終了コンテキストで停止・待機する。
     - 起動・CLI 失敗時は環境値・URL・生トークンを露出せず、`flag`・`error_type` に加えて固定の `detail_code`（および CLI 失敗時は安全な `hint`）を標準エラーの JSONL へ記録する。
 - 認証・ユーザー管理 HTTP API（`configs/Caddyfile` が `/api/v1/auth/*`・`/api/v1/admin/*` を `RTCSignalingServer.service.consul:8001` へ転送）
-    - `GET /api/v1/auth/me`、`POST /api/v1/auth/register/{options,verify}`、`POST /api/v1/auth/login/{options,verify}`、`POST /api/v1/auth/logout`、`GET/POST/DELETE /api/v1/auth/passkeys`（および `.../options`・`.../verify`）
-    - `GET/PATCH /api/v1/admin/users`、`DELETE /api/v1/admin/users/{user_id}/passkeys/{credential_id}`、`POST /api/v1/admin/users/{user_id}/recovery`、`GET/POST/DELETE /api/v1/admin/invites`
+    - `GET/PATCH /api/v1/auth/me`、`POST /api/v1/auth/register/{preview,options,verify}`、`POST /api/v1/auth/login/{options,verify}`（失敗時は 401 統一）、`POST /api/v1/auth/{logout,logout-all}`、`GET/POST/DELETE /api/v1/auth/passkeys`（および `.../options`・`.../verify`。本人削除時は現在セッション以外を失効）
+    - `GET/PATCH /api/v1/admin/users`、`DELETE /api/v1/admin/users/{user_id}/passkeys/{credential_id}`（対象ユーザーの全セッションを失効）、`POST /api/v1/admin/users/{user_id}/recovery`、`POST /api/v1/admin/users/{user_id}/revoke-sessions`、`GET/POST/DELETE /api/v1/admin/invites`
     - 家族記憶管理プロキシ（`admin` 専用・許可パス限定）: `GET/POST /api/v1/admin/family-memory/items`、`PATCH/DELETE /api/v1/admin/family-memory/items/{id}`、`GET /api/v1/admin/family-memory/members`、`PUT/DELETE /api/v1/admin/family-memory/members/{userId}` を内部 `agent-server` の `/api/sincro/family-memory/*` へ中継する。ブラウザーの `Cookie` 等を転送せず、内部設定の `Authorization: Bearer <SINCRO_AGENT_ADMIN_TOKEN>`・`X-Sincro-Speaker-Role: admin`・`X-Sincro-Admin-User-Id: <actor_user_id>` のみを付与する。
     - `SINCRO_AUTH_MODE=disabled`（既定）では `GET /api/v1/auth/me` のみ `{ "mode": "disabled", "authenticated": false, ... }` を返し、その他の `/api/v1/auth/*`・`/api/v1/admin/*` は HTTP 404 でフェイルクローズする。
     - `passkey` モードの状態変更 API は `Origin` 完全一致・`Sec-Fetch-Site: same-origin`・`Content-Type: application/json` で CSRF を防御し、認証・管理操作を `event=auth_event`（Cookie・生トークン・チャレンジ・公開鍵生バイト列を含まない）として記録する。
