@@ -1,0 +1,14 @@
+id: task-261228012008-frontend-passkey-auth-page-and-talk-guard
+title: フロントエンドにPasskey認証ページと会話画面の認証連携を実装する
+category: frontend
+status: done
+depends_on:
+  - task-261228012008-sincro-rtc-signaling-auth-and-session-ownership
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-28
+closed_at: 2026-12-29
+legacy_ids: []

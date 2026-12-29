@@ -27,6 +27,12 @@ const pageRouteAliases = [
         devRoutes: ["/", "/index.html"],
     },
     {
+        inputName: "auth",
+        source: "pages/auth/index.html",
+        publicPath: "auth/index.html",
+        devRoutes: ["/auth", "/auth/", "/auth/index.html"],
+    },
+    {
         inputName: "simple_vrm",
         source: "pages/simpleVrm/index.html",
         publicPath: "simple-vrm/index.html",
@@ -178,6 +184,9 @@ export default defineConfig({
                                 // AudioWorklet非対応端末でも通常ページを起動できるよう遅延読み込みを維持する。
                                 if (id.includes("/wlipsync/")) {
                                     return "vendor_wlipsync";
+                                }
+                                if (id.includes("/@simplewebauthn/")) {
+                                    return "vendor_webauthn";
                                 }
                                 if (id.includes("/hls.js/")) {
                                     return "vendor_hls";

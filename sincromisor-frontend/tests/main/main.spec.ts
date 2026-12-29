@@ -85,6 +85,7 @@ test("体験と音声診断のリンクから選んだ設定へ直接進む", as
     await page.route("**/api/v1/RTCSignalingServer/config.json", (route) =>
         route.fulfill({
             json: {
+                authMode: "disabled",
                 conversationModes: ["chat", "sincro"],
                 iceServers: [],
                 offerURL: "/fixture/rtc",

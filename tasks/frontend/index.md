@@ -2,9 +2,15 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 143 件）
+## タスク一覧（自動生成 / 全 145 件）
 
-### done（完了） — 142 件
+### open（未完） — 1 件
+
+| タスク                                                                                                                                         | タイトル                                                                     | 判定 | 依存                                                                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| [task-261228012008-frontend-admin-console-users-and-family-memory](./task-261228012008-frontend-admin-console-users-and-family-memory/task.md) | フロントエンドに管理者コンソールとメンバー・家族記憶メンテナンスUIを実装する | —    | `task-261228012008-family-memory-admin-proxy-and-role-auth`, `task-261228012008-frontend-passkey-auth-page-and-talk-guard` |
+
+### done（完了） — 143 件
 
 | タスク                                                                                                                                 | タイトル                                                                          | 判定    | 依存                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -149,6 +155,7 @@
 | [task-261220051232-frontend-low-gpu-and-mediapipe-delegate](./task-261220051232-frontend-low-gpu-and-mediapipe-delegate/task.md)       | サーバー同居環境向けにMediaPipeのCPU委譲とVRM省GPU描画設定を追加する              | ✅ PASS | —                                                                                                                                                                       |
 | [task-261220142325-frontend-vrm-idle-variable-fps](./task-261220142325-frontend-vrm-idle-variable-fps/task.md)                         | VRM描画の静止待機時に可変フレームレートでGPU負荷を抑える                          | ✅ PASS | —                                                                                                                                                                       |
 | [task-261227045729-frontend-jitter-buffer-delay-metric](./task-261227045729-frontend-jitter-buffer-delay-metric/task.md)               | フロントエンドのWebRTC診断にジッターバッファ平均遅延を追加する                    | ✅ PASS | —                                                                                                                                                                       |
+| [task-261228012008-frontend-passkey-auth-page-and-talk-guard](./task-261228012008-frontend-passkey-auth-page-and-talk-guard/task.md)   | フロントエンドにPasskey認証ページと会話画面の認証連携を実装する                   | ✅ PASS | `task-261228012008-sincro-rtc-signaling-auth-and-session-ownership`                                                                                                     |
 | [task-261228012830-fix-frontend-translate-error-loop-and-copy](./task-261228012830-fix-frontend-translate-error-loop-and-copy/task.md) | translateモードのerror受信時再接続ループ抑止とUI文言・プリセットURL解決を修正する | ✅ PASS | —                                                                                                                                                                       |
 
 ### superseded（廃止） — 1 件

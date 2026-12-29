@@ -33,6 +33,7 @@
         "@lookingglass/webxr": "^0.6.0",
         "@mediapipe/tasks-vision": "^1.4.0",
         "@pixiv/three-vrm": "^3.6.1",
+        "@simplewebauthn/browser": "^14.2.0",
         "hls.js": "^1.7.5",
         "onnxruntime-web": "^1.31.1",
         "react": "^19.3.1",

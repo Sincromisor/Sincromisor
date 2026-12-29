@@ -14,6 +14,7 @@ import {
     registeredPackages,
     subscribePackages,
 } from "../../character/scene/packages/sceneRegistry";
+import { AuthHeaderBar } from "../../features/auth/react/authHeaderBar";
 import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnouncer";
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
@@ -135,6 +136,7 @@ function SincroShellHeader() {
                     </div>
                 )}
                 <div id="sincroHeaderBox__toolChrome">
+                    <AuthHeaderBar />
                     <TranslateStatus />
                     <div id="sincroDebugMenuRoot">
                         <RightToolMenu />

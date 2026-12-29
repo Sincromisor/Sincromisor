@@ -79,6 +79,73 @@ div#sincroHeaderBox {
         display: flex;
         align-items: center;
     }
+
+    & nav.sincroAuthHeaderBar {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin-right: 8px;
+        padding: 6px 10px;
+        border: 1px solid var(--sincro-main-overlay-border-strong, rgba(157, 190, 232, 0.24));
+        border-radius: 14px;
+        background: var(
+            --sincro-main-overlay-surface,
+            linear-gradient(160deg, rgba(26, 29, 37, 0.92), rgba(14, 16, 22, 0.86))
+        );
+        color: var(--sincro-color-overlay-text-primary, #eef3fb);
+        font-size: 13px;
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+    }
+
+    & span.sincroAuthHeaderBar__user {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 180px;
+    }
+
+    & span.sincroAuthHeaderBar__name {
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    & span.sincroAuthHeaderBar__role {
+        padding: 1px 7px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    & a.sincroAuthHeaderBar__link,
+    & button.sincroAuthHeaderBar__button {
+        display: inline-flex;
+        align-items: center;
+        min-height: 30px;
+        padding: 2px 8px;
+        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.08);
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    & a.sincroAuthHeaderBar__link:hover,
+    & button.sincroAuthHeaderBar__button:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.18);
+    }
+
+    & button.sincroAuthHeaderBar__button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
 }
 
 @media (max-width: 720px) {

@@ -1,0 +1,359 @@
+@import "./fonts.css";
+
+:root {
+    --portal-paper: #fffcf6;
+    --portal-surface: #ffffff;
+    --portal-surface-soft: #f7f1e8;
+    --portal-ink: #2f2320;
+    --portal-muted: #5d4d47;
+    --portal-accent: #b83f1a;
+    --portal-accent-strong: #923012;
+    --portal-danger: #a51e28;
+    --portal-danger-strong: #82151d;
+    --portal-focus: #146a73;
+    --portal-rule: #ded1c3;
+    --portal-ok-bg: #eef7f1;
+    --portal-ok-ink: #175c34;
+    --portal-warn-bg: #fdf4e5;
+    --portal-warn-ink: #7a4b00;
+    --portal-error-bg: #fdecec;
+    --portal-error-ink: #8a1822;
+    --portal-font: "BIZ UDPGothic", "UDPGothic", sans-serif;
+    color-scheme: light;
+    background: var(--portal-paper);
+    color: var(--portal-ink);
+    font: 15px/1.65 var(--portal-font);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--portal-paper);
+    color: var(--portal-ink);
+    font-family: var(--portal-font);
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+:focus-visible {
+    outline: 3px solid var(--portal-focus);
+    outline-offset: 2px;
+}
+
+.sincroPortalShell {
+    width: min(100% - 24px, 980px);
+    margin: 0 auto;
+    padding: 20px 0 48px;
+}
+
+.sincroPortalHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--portal-rule);
+}
+
+.sincroPortalBrand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--portal-ink);
+}
+
+.sincroPortalBrand img {
+    width: clamp(140px, 24vw, 190px);
+    height: auto;
+    display: block;
+}
+
+.sincroPortalNav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.sincroPortalNav a {
+    color: var(--portal-ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 6px;
+    font-size: 0.92rem;
+}
+
+.sincroPortalNav a:hover {
+    color: var(--portal-accent);
+}
+
+.sincroPortalHeading {
+    margin: 0 0 8px;
+    font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+    line-height: 1.3;
+}
+
+.sincroPortalLead {
+    margin: 0 0 20px;
+    color: var(--portal-muted);
+}
+
+.sincroPortalStack {
+    display: grid;
+    gap: 20px;
+}
+
+.sincroPortalCard {
+    background: var(--portal-surface);
+    border: 1px solid var(--portal-rule);
+    border-radius: 14px;
+    padding: clamp(16px, 2.5vw, 24px);
+}
+
+.sincroPortalCard h2 {
+    margin: 0 0 12px;
+    font-size: 1.15rem;
+    line-height: 1.4;
+}
+
+.sincroPortalCard h3 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+}
+
+.sincroPortalBanner {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    margin-bottom: 16px;
+}
+
+.sincroPortalBanner--info {
+    background: var(--portal-surface-soft);
+    border-color: var(--portal-rule);
+}
+
+.sincroPortalBanner--ok {
+    background: var(--portal-ok-bg);
+    color: var(--portal-ok-ink);
+    border-color: color-mix(in srgb, var(--portal-ok-ink) 28%, transparent);
+}
+
+.sincroPortalBanner--warn {
+    background: var(--portal-warn-bg);
+    color: var(--portal-warn-ink);
+    border-color: color-mix(in srgb, var(--portal-warn-ink) 28%, transparent);
+}
+
+.sincroPortalBanner--error {
+    background: var(--portal-error-bg);
+    color: var(--portal-error-ink);
+    border-color: color-mix(in srgb, var(--portal-error-ink) 32%, transparent);
+}
+
+.sincroPortalForm {
+    display: grid;
+    gap: 14px;
+}
+
+.sincroPortalField {
+    display: grid;
+    gap: 6px;
+}
+
+.sincroPortalField label {
+    font-weight: 700;
+    font-size: 0.92rem;
+}
+
+.sincroPortalHint {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--portal-muted);
+}
+
+.sincroPortalInput,
+.sincroPortalSelect,
+.sincroPortalTextarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 11px;
+    border-radius: 8px;
+    border: 1px solid #bcaea0;
+    background: #fff;
+    color: var(--portal-ink);
+}
+
+.sincroPortalTextarea {
+    min-height: 88px;
+    resize: vertical;
+}
+
+.sincroPortalActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.sincroPortalButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    background: var(--portal-accent);
+    color: #fff;
+}
+
+.sincroPortalButton:hover:not(:disabled) {
+    background: var(--portal-accent-strong);
+}
+
+.sincroPortalButton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.sincroPortalButton--secondary {
+    background: var(--portal-surface-soft);
+    color: var(--portal-ink);
+    border-color: var(--portal-rule);
+}
+
+.sincroPortalButton--secondary:hover:not(:disabled) {
+    background: #ece2d4;
+}
+
+.sincroPortalButton--danger {
+    background: var(--portal-danger);
+    color: #fff;
+}
+
+.sincroPortalButton--danger:hover:not(:disabled) {
+    background: var(--portal-danger-strong);
+}
+
+.sincroPortalBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: var(--portal-surface-soft);
+    border: 1px solid var(--portal-rule);
+}
+
+.sincroPortalList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.sincroPortalListItem {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--portal-rule);
+    border-radius: 10px;
+    background: var(--portal-paper);
+}
+
+.sincroPortalMeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 0.85rem;
+    color: var(--portal-muted);
+}
+
+.sincroPortalCode {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    word-break: break-all;
+}
+
+/* モーダル背面のスクロール連鎖を防ぎ、閉じた状態を上書きしないよう [open] でのみレイアウト指定する。 */
+dialog.sincroPortalDialog {
+    padding: 0;
+    border: 1px solid var(--portal-rule);
+    border-radius: 14px;
+    max-width: min(460px, calc(100vw - 24px));
+    width: 100%;
+    background: var(--portal-surface);
+    color: var(--portal-ink);
+    box-shadow: 0 20px 48px rgba(32, 22, 18, 0.24);
+}
+
+dialog.sincroPortalDialog:modal {
+    overscroll-behavior: contain;
+}
+
+dialog.sincroPortalDialog::backdrop {
+    background: rgba(34, 24, 20, 0.56);
+    overflow: hidden;
+    overscroll-behavior: contain;
+}
+
+dialog.sincroPortalDialog[open] .sincroPortalDialog__body {
+    display: grid;
+    gap: 14px;
+    padding: 20px;
+}
+
+.sincroPortalDialog__title {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.sincroPortalDialog__description {
+    margin: 0;
+    color: var(--portal-muted);
+}
+
+.sincroPortalDialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+@media (max-width: 480px) {
+    .sincroPortalShell {
+        width: min(100% - 16px, 980px);
+        padding-top: 14px;
+    }
+
+    .sincroPortalButton {
+        width: 100%;
+    }
+}
