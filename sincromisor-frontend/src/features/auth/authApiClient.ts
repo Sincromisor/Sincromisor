@@ -4,17 +4,21 @@ import {
     type AddPasskeyOptionsResponse,
     type AuthMeResponse,
     type AuthSessionResponse,
+    type AuthUser,
     addPasskeyOptionsResponseSchema,
     apiErrorBodySchema,
     authMeResponseSchema,
     authSessionResponseSchema,
+    authUserUpdateResponseSchema,
     type LoginOptionsResponse,
     loginOptionsResponseSchema,
     type PasskeyRecord,
     passkeyAddResponseSchema,
     passkeyListResponseSchema,
     type RegisterOptionsResponse,
+    type RegisterPreviewResponse,
     registerOptionsResponseSchema,
+    registerPreviewResponseSchema,
 } from "./authSchemas";
 
 const AUTH_API_TIMEOUT_MS = 15_000 as const;
@@ -105,6 +109,35 @@ export function fetchAuthMe(signal?: AbortSignal): Promise<AuthMeResponse> {
     return requestAuthJson("/api/v1/auth/me", { method: "GET", signal }, authMeResponseSchema);
 }
 
+/** 認証済み本人の表示名を更新する。 */
+export async function updateMyDisplayName(displayName: string): Promise<AuthUser> {
+    const data = await requestAuthJson(
+        "/api/v1/auth/me",
+        {
+            method: "PATCH",
+            body: { display_name: displayName },
+        },
+        authUserUpdateResponseSchema,
+    );
+    return data.user;
+}
+
+/** 招待・初回管理者設定・端末復旧トークンを消費せずに種別・ロール・候補表示名を確認する。 */
+export function previewInviteToken(
+    token: string,
+    signal?: AbortSignal,
+): Promise<RegisterPreviewResponse> {
+    return requestAuthJson(
+        "/api/v1/auth/register/preview",
+        {
+            method: "POST",
+            body: { token },
+            signal,
+        },
+        registerPreviewResponseSchema,
+    );
+}
+
 /** 初回管理者設定・招待・端末復旧の WebAuthn 登録オプションを取得する。 */
 export function fetchRegisterOptions(params: {
     token: string;
@@ -173,6 +206,11 @@ export function verifyLogin(params: {
 /** 現在のセッションを失効させてログアウトする。 */
 export function logoutSession(): Promise<void> {
     return requestAuthNoContent("/api/v1/auth/logout", { method: "POST", body: {} });
+}
+
+/** 自分の全端末のアクティブセッションを一括失効してログアウトする。 */
+export function logoutAllSessions(): Promise<void> {
+    return requestAuthNoContent("/api/v1/auth/logout-all", { method: "POST", body: {} });
 }
 
 /** 自分の登録済み Passkey 一覧を取得する。 */

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchAuthMe } from "../../features/auth/authApiClient";
+import { fetchAuthMe, logoutSession } from "../../features/auth/authApiClient";
 import {
     type AuthFragmentToken,
     consumeAuthFragmentFromLocation,
+    resolveExplicitNextPath,
     resolveSafeNextPath,
 } from "../../features/auth/authFragment";
 import type { AuthMeResponse, AuthUser } from "../../features/auth/authSchemas";
@@ -19,6 +20,7 @@ import { PasskeyListSection } from "./passkeyListSection";
  *
  * 初回表示で URL フラグメント（`#bootstrap=` / `#invite=` / `#recovery=`）をメモリへ取り込んで履歴から消し、
  * `GET /api/v1/auth/me` の結果に応じて「無効通知」「サインイン・招待登録」「Passkey 管理」を切り替える。
+ * 明示的な `?next=` 指定時はサインイン・登録完了後に自動で元の画面へ戻す。
  */
 export function AuthPageApp() {
     const [fragmentToken, setFragmentToken] = useState<AuthFragmentToken | undefined>(() =>
@@ -28,10 +30,12 @@ export function AuthPageApp() {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | undefined>(undefined);
     const [loginBusy, setLoginBusy] = useState(false);
+    const [switchingAccount, setSwitchingAccount] = useState(false);
     const [loginError, setLoginError] = useState<string | undefined>(undefined);
     const [notice, setNotice] = useState<string | undefined>(undefined);
 
     const passkeySupported = isPasskeySupportedInBrowser();
+    const explicitNextPath = resolveExplicitNextPath(window.location.search);
     const nextPath = resolveSafeNextPath(window.location.search);
 
     const refreshAuthState = useCallback(async (signal?: AbortSignal) => {
@@ -59,6 +63,10 @@ export function AuthPageApp() {
     const handleAuthenticated = (user: AuthUser, message: string) => {
         setFragmentToken(undefined);
         setLoginError(undefined);
+        if (explicitNextPath) {
+            window.location.assign(explicitNextPath);
+            return;
+        }
         setNotice(message);
         setMe({
             mode: "passkey",
@@ -84,6 +92,12 @@ export function AuthPageApp() {
             });
     };
 
+    const handleUserUpdated = (updated: AuthUser) => {
+        setMe((current) =>
+            current ? { ...current, authenticated: true, user: updated } : current,
+        );
+    };
+
     const handleLoggedOut = (reason?: string) => {
         setNotice(reason ?? "ログアウトしました。");
         setMe((current) =>
@@ -91,6 +105,21 @@ export function AuthPageApp() {
                 ? { ...current, authenticated: false, user: undefined }
                 : { mode: "passkey", initialized: true, authenticated: false, user: undefined },
         );
+    };
+
+    const handleLogoutForInvite = () => {
+        setSwitchingAccount(true);
+        setLoginError(undefined);
+        void logoutSession()
+            .then(() => {
+                handleLoggedOut("ログアウトしました。招待・復旧リンクの登録を続けてください。");
+            })
+            .catch((error: unknown) => {
+                setLoginError(formatAuthErrorMessage(error));
+            })
+            .finally(() => {
+                setSwitchingAccount(false);
+            });
     };
 
     return (
@@ -152,12 +181,39 @@ export function AuthPageApp() {
                 )}
 
                 {!loading && me?.mode === "passkey" && me.authenticated && me.user && (
-                    <PasskeyListSection
-                        user={me.user}
-                        nextPath={nextPath}
-                        passkeySupported={passkeySupported}
-                        onLoggedOut={handleLoggedOut}
-                    />
+                    <div className="sincroPortalStack">
+                        {fragmentToken && (
+                            <section
+                                className="sincroPortalBanner sincroPortalBanner--warn"
+                                role="alert"
+                            >
+                                <p style={{ margin: "0 0 10px" }}>
+                                    招待・復旧リンクを受け取りましたが、現在は「
+                                    <strong>{me.user.display_name}</strong>
+                                    」でサインイン中です。新しいアカウント登録や別端末の復旧を進めるには一度ログアウトしてください。
+                                </p>
+                                <div className="sincroPortalActions">
+                                    <button
+                                        type="button"
+                                        className="sincroPortalButton"
+                                        onClick={handleLogoutForInvite}
+                                        disabled={switchingAccount}
+                                    >
+                                        {switchingAccount
+                                            ? "ログアウト中..."
+                                            : "ログアウトして手続きへ進む"}
+                                    </button>
+                                </div>
+                            </section>
+                        )}
+                        <PasskeyListSection
+                            user={me.user}
+                            nextPath={nextPath}
+                            passkeySupported={passkeySupported}
+                            onUserUpdated={handleUserUpdated}
+                            onLoggedOut={handleLoggedOut}
+                        />
+                    </div>
                 )}
 
                 {!loading && me?.mode === "passkey" && !me.authenticated && (

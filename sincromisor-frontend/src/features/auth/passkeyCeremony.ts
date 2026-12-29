@@ -54,22 +54,15 @@ export async function runInvitePasskeyRegistration(params: {
 
 /**
  * Discoverable Credential を用いて Passkey でサインインする。
- * サーバー側が未登録鍵として HTTP 404 を返した場合は Signal API で認証器へ通知する。
+ * サーバーはアカウント・鍵の存在列挙を防ぐため失敗時に HTTP 401 を統一返却する。
  */
 export async function runPasskeyLogin(): Promise<AuthSessionResponse> {
     const options = await fetchLoginOptions();
     const response = await executeAuthenticationCeremony(options.public_key);
-    try {
-        return await verifyLogin({
-            challengeId: options.challenge_id,
-            response,
-        });
-    } catch (error) {
-        if (error instanceof AuthApiError && error.status === 404) {
-            await notifyUnknownCredentialSafely(options.public_key.rpId, response.id);
-        }
-        throw error;
-    }
+    return verifyLogin({
+        challengeId: options.challenge_id,
+        response,
+    });
 }
 
 /** ログイン済みアカウントへ新しい Passkey を追加登録する。 */

@@ -72,6 +72,18 @@ export const authSessionResponseSchema = z.object({
     user: authUserSchema,
 });
 
+/** `PATCH /api/v1/auth/me` の応答スキーマ。 */
+export const authUserUpdateResponseSchema = z.object({
+    user: authUserSchema,
+});
+
+/** `POST /api/v1/auth/register/preview` の応答スキーマ。 */
+export const registerPreviewResponseSchema = z.object({
+    kind: inviteKindSchema,
+    role: authRoleSchema,
+    display_name_hint: z.string(),
+});
+
 const authenticatorTransportSchema = z.enum([
     "ble",
     "cable",
@@ -161,6 +173,7 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 export type AuthMeResponse = z.infer<typeof authMeResponseSchema>;
 export type PasskeyRecord = z.infer<typeof passkeyRecordSchema>;
 export type AuthSessionResponse = z.infer<typeof authSessionResponseSchema>;
+export type RegisterPreviewResponse = z.infer<typeof registerPreviewResponseSchema>;
 export type RegisterOptionsResponse = z.infer<typeof registerOptionsResponseSchema>;
 export type LoginOptionsResponse = z.infer<typeof loginOptionsResponseSchema>;
 export type AddPasskeyOptionsResponse = z.infer<typeof addPasskeyOptionsResponseSchema>;

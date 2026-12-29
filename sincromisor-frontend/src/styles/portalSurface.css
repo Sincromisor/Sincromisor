@@ -302,6 +302,25 @@ textarea {
     word-break: break-all;
 }
 
+.sincroPortalDetails {
+    background: var(--portal-surface);
+    border: 1px solid var(--portal-rule);
+    border-radius: 14px;
+    padding: clamp(14px, 2.2vw, 20px);
+}
+
+.sincroPortalDetails > summary {
+    cursor: pointer;
+    font-weight: 700;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+}
+
+.sincroPortalDetails[open] > summary {
+    margin-bottom: 14px;
+}
+
 /* モーダル背面のスクロール連鎖を防ぎ、閉じた状態を上書きしないよう [open] でのみレイアウト指定する。 */
 dialog.sincroPortalDialog {
     padding: 0;

@@ -195,17 +195,21 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         await adminPage.getByRole("button", { name: "削除する" }).click();
         await expect(adminPage.getByText(/最後の Passkey は削除できません/)).toBeVisible();
 
-        // 2. ログアウト → Passkey ログイン往復を確認
-        await adminPage.getByRole("button", { name: "ログアウト" }).click();
+        // 1c. 自分の表示名変更（PATCH /api/v1/auth/me）を確認
+        await adminPage.getByLabel("表示名").fill("管理者太郎（更新）");
+        await adminPage.getByRole("button", { name: "表示名を変更" }).click();
+        await expect(adminPage.getByText("表示名を更新しました。")).toBeVisible();
+        await expect(adminPage.getByText("管理者太郎（更新）")).toBeVisible();
+
+        // 2. ログアウト → ?next=/admin/ 付きサインインで管理者コンソールへ自動遷移することを確認
+        await adminPage.getByRole("button", { name: "ログアウト", exact: true }).click();
         await expect(adminPage.getByRole("button", { name: "Passkey でサインイン" })).toBeVisible();
+        await adminPage.goto(`${env.baseUrl}/auth/?next=%2Fadmin%2F`);
         await adminPage.getByRole("button", { name: "Passkey でサインイン" }).click();
-        await expect(
-            adminPage.getByRole("heading", { name: "サインイン中のアカウント" }),
-        ).toBeVisible();
+        await expect(adminPage).toHaveURL(`${env.baseUrl}/admin/`);
+        await expect(adminPage.getByRole("heading", { name: "管理者コンソール" })).toBeVisible();
 
         // 3. /admin/ で家族招待リンク発行と呼び方・続柄保存
-        await adminPage.goto(`${env.baseUrl}/admin/`);
-        await expect(adminPage.getByRole("heading", { name: "管理者コンソール" })).toBeVisible();
         await adminPage.getByLabel("表示名の候補（任意）").fill("家族花子");
         await adminPage.getByRole("button", { name: "招待リンクを発行" }).click();
 
@@ -245,14 +249,14 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         await expect(adminPage.getByText("記憶を削除しました。")).toBeVisible();
         await expect(adminPage.getByText("日曜日は特製カレーの日")).toHaveCount(0);
 
-        // 5. 別コンテキスト（独立 Cookie + 独立仮想認証器）で非 admin メンバー登録 → /admin/ 403 拒否
+        // 5. 別コンテキスト（独立 Cookie + 独立仮想認証器）で非 admin メンバー登録 → 候補表示名プリフィル・/admin/ 403 拒否・全端末ログアウト
         const memberContext = await browser.newContext();
         const memberPage = await memberContext.newPage();
         await attachVirtualAuthenticator(memberContext, memberPage);
 
         await memberPage.goto(inviteUrl);
         expect(await memberPage.evaluate(() => window.location.hash)).toBe("");
-        await memberPage.getByLabel("表示名").fill("家族花子");
+        await expect(memberPage.getByLabel("表示名")).toHaveValue("家族花子");
         await memberPage.getByRole("button", { name: "Passkey を登録してサインイン" }).click();
         await expect(
             memberPage.getByRole("heading", { name: "サインイン中のアカウント" }),
@@ -271,6 +275,11 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
             return { users: usersRes.status, memory: memoryRes.status };
         });
         expect(forbiddenStatuses).toEqual({ users: 403, memory: 403 });
+
+        await memberPage.goto(`${env.baseUrl}/auth/`);
+        await memberPage.getByRole("button", { name: "すべての端末からログアウト" }).click();
+        await memberPage.getByRole("button", { name: "すべてログアウト" }).click();
+        await expect(memberPage.getByText("すべての端末からログアウトしました。")).toBeVisible();
 
         await adminContext.close();
         await memberContext.close();

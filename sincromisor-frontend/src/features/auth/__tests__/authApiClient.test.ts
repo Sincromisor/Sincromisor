@@ -4,7 +4,10 @@ import {
     fetchAuthMe,
     fetchLoginOptions,
     fetchPasskeys,
+    logoutAllSessions,
     logoutSession,
+    previewInviteToken,
+    updateMyDisplayName,
 } from "../authApiClient";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -144,5 +147,52 @@ describe("authApiClient", () => {
         const list = await fetchPasskeys();
         expect(list).toHaveLength(1);
         expect(list[0]?.last_used_at).toBeUndefined();
+    });
+
+    it("PATCH /api/v1/auth/me・POST /api/v1/auth/register/preview・POST /api/v1/auth/logout-all が JSON ヘッダー付きで動作する", async () => {
+        const fetchMock = vi
+            .spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(
+                jsonResponse({
+                    user: { user_id: "usr-1", display_name: "新しい名前", role: "member" },
+                }),
+            )
+            .mockResolvedValueOnce(
+                jsonResponse({
+                    kind: "recovery",
+                    role: "member",
+                    display_name_hint: "新しい名前",
+                }),
+            )
+            .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+        const updated = await updateMyDisplayName("新しい名前");
+        expect(updated.display_name).toBe("新しい名前");
+        expect(fetchMock).toHaveBeenNthCalledWith(
+            1,
+            "/api/v1/auth/me",
+            expect.objectContaining({
+                method: "PATCH",
+                headers: expect.objectContaining({ "Content-Type": "application/json" }),
+                body: JSON.stringify({ display_name: "新しい名前" }),
+            }),
+        );
+
+        const preview = await previewInviteToken("rec-token-1");
+        expect(preview).toEqual({
+            kind: "recovery",
+            role: "member",
+            display_name_hint: "新しい名前",
+        });
+
+        await logoutAllSessions();
+        expect(fetchMock).toHaveBeenNthCalledWith(
+            3,
+            "/api/v1/auth/logout-all",
+            expect.objectContaining({
+                method: "POST",
+                headers: expect.objectContaining({ "Content-Type": "application/json" }),
+            }),
+        );
     });
 });

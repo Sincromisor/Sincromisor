@@ -62,23 +62,41 @@ function hasAsciiControlChar(value: string): boolean {
 }
 
 /**
- * `?next=` の戻り先パスを検証し、安全な同一オリジン相対パスだけを返す。
- * 外部 URL・プロトコル相対 URL（`//example.com`）・WHATWG URL 解析で除去され得る ASCII 制御文字は拒否する。
+ * `?next=` に明示指定された安全な同一オリジン相対パスだけを返す。
+ * 未指定・外部 URL・プロトコル相対 URL・ASCII 制御文字・`/auth` 自身は `undefined` を返す。
  */
-export function resolveSafeNextPath(search: string, fallback = "/simple-vrm/"): string {
+export function resolveExplicitNextPath(search: string): string | undefined {
     const params = new URLSearchParams(search);
     const candidate = params.get("next")?.trim();
-    if (!candidate) return fallback;
+    if (!candidate) return undefined;
     if (
         hasAsciiControlChar(candidate) ||
         !candidate.startsWith("/") ||
         candidate.startsWith("//") ||
         candidate.includes("\\")
     ) {
-        return fallback;
+        return undefined;
     }
-    if (candidate.startsWith("/auth")) return fallback;
+    if (candidate.startsWith("/auth")) return undefined;
     return candidate;
+}
+
+/**
+ * `?next=` の戻り先パスを検証し、安全な同一オリジン相対パスまたは既定先を返す。
+ */
+export function resolveSafeNextPath(search: string, fallback = "/simple-vrm/"): string {
+    return resolveExplicitNextPath(search) ?? fallback;
+}
+
+/** 戻り先パスに応じた日本語ボタン文言を返す。 */
+export function formatNextPathLabel(nextPath: string): string {
+    if (nextPath.startsWith("/admin")) {
+        return "管理者コンソールへ戻る";
+    }
+    if (nextPath === "/") {
+        return "トップページへ戻る";
+    }
+    return "会話画面へ進む";
 }
 
 /** 認証が必要な画面から `/auth/` へ遷移するためのリダイレクト URL を組み立てる。 */

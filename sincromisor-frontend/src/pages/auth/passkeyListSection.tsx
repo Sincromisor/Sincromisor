@@ -1,37 +1,34 @@
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
-import {
-    AuthApiError,
-    deletePasskey,
-    fetchPasskeys,
-    logoutSession,
-} from "../../features/auth/authApiClient";
+import { AuthApiError, deletePasskey, fetchPasskeys } from "../../features/auth/authApiClient";
 import type { AuthUser, PasskeyRecord } from "../../features/auth/authSchemas";
 import { formatAuthErrorMessage, runAddPasskey } from "../../features/auth/passkeyCeremony";
 import { ConfirmActionDialog } from "../../features/auth/react/confirmActionDialog";
-import { formatAuthRoleLabel, formatJstDateTime } from "../../features/auth/talkAuthGuard";
+import { formatJstDateTime } from "../../features/auth/talkAuthGuard";
+import { AccountSummarySection } from "./accountSummarySection";
 
 type PasskeyListSectionProps = {
     user: AuthUser;
     nextPath: string;
     passkeySupported: boolean;
+    onUserUpdated: (user: AuthUser) => void;
     onLoggedOut: (reason?: string) => void;
 };
 
 /**
  * ログイン済みユーザー向けのアカウント概要・Passkey 管理・ログアウト操作セクション。
- * 最後の 1 件削除はサーバーから HTTP 409 で拒否され、追加を促す日本語エラーを案内する。
+ * 最後の 1 件削除はサーバーから HTTP 409 で拒否され、削除成功時は操作中の現在セッション以外を失効する。
  */
 export function PasskeyListSection({
     user,
     nextPath,
     passkeySupported,
+    onUserUpdated,
     onLoggedOut,
 }: PasskeyListSectionProps) {
     const [passkeys, setPasskeys] = useState<PasskeyRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [newLabel, setNewLabel] = useState("");
     const [adding, setAdding] = useState(false);
-    const [loggingOut, setLoggingOut] = useState(false);
     const [deletingTarget, setDeletingTarget] = useState<PasskeyRecord | undefined>(undefined);
     const [deletingBusy, setDeletingBusy] = useState(false);
     const [statusMessage, setStatusMessage] = useState<string | undefined>(undefined);
@@ -99,7 +96,7 @@ export function PasskeyListSection({
         void deletePasskey(targetId)
             .then(() => {
                 setPasskeys((current) => current.filter((item) => item.credential_id !== targetId));
-                setStatusMessage("Passkey を削除しました。");
+                setStatusMessage("Passkey を削除し、他の端末のセッションを失効させました。");
             })
             .catch(handleSessionOrError)
             .finally(() => {
@@ -108,49 +105,15 @@ export function PasskeyListSection({
             });
     };
 
-    const handleLogout = () => {
-        setLoggingOut(true);
-        setErrorMessage(undefined);
-        void logoutSession()
-            .then(() => {
-                onLoggedOut();
-            })
-            .catch(handleSessionOrError)
-            .finally(() => {
-                setLoggingOut(false);
-            });
-    };
-
     return (
         <div className="sincroPortalStack">
-            <section className="sincroPortalCard" aria-labelledby="account-summary-heading">
-                <h2 id="account-summary-heading">サインイン中のアカウント</h2>
-                <div className="sincroPortalActions" style={{ marginBottom: "14px" }}>
-                    <strong>{user.display_name}</strong>
-                    <span className="sincroPortalBadge">{formatAuthRoleLabel(user.role)}</span>
-                </div>
-                <div className="sincroPortalActions">
-                    <a className="sincroPortalButton" href={nextPath}>
-                        会話画面へ進む
-                    </a>
-                    {user.role === "admin" && (
-                        <a
-                            className="sincroPortalButton sincroPortalButton--secondary"
-                            href="/admin/"
-                        >
-                            管理者コンソールを開く
-                        </a>
-                    )}
-                    <button
-                        type="button"
-                        className="sincroPortalButton sincroPortalButton--secondary"
-                        onClick={handleLogout}
-                        disabled={loggingOut}
-                    >
-                        {loggingOut ? "ログアウト中..." : "ログアウト"}
-                    </button>
-                </div>
-            </section>
+            <AccountSummarySection
+                user={user}
+                nextPath={nextPath}
+                onUserUpdated={onUserUpdated}
+                onLoggedOut={onLoggedOut}
+                onError={handleSessionOrError}
+            />
 
             <section className="sincroPortalCard" aria-labelledby="passkey-list-heading">
                 <h2 id="passkey-list-heading">登録済み Passkey</h2>
@@ -235,7 +198,7 @@ export function PasskeyListSection({
             <ConfirmActionDialog
                 open={deletingTarget !== undefined}
                 title="Passkey を削除しますか？"
-                description={`「${deletingTarget?.label || "名前未設定の Passkey"}」を削除すると、この Passkey ではサインインできなくなります。`}
+                description={`「${deletingTarget?.label || "名前未設定の Passkey"}」を削除すると、この Passkey ではサインインできなくなり、操作中のこの端末を除く他端末のセッションも失効します。`}
                 confirmLabel="削除する"
                 pending={deletingBusy}
                 onConfirm={handleConfirmDelete}

@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
     buildAuthRedirectUrl,
     consumeAuthFragmentFromLocation,
+    formatNextPathLabel,
     parseAuthFragment,
+    resolveExplicitNextPath,
     resolveSafeNextPath,
 } from "../authFragment";
 
@@ -65,5 +67,14 @@ describe("authFragment", () => {
         expect(buildAuthRedirectUrl("/simple-vrm/", "?talkMode=chat")).toBe(
             "/auth/?next=%2Fsimple-vrm%2F%3FtalkMode%3Dchat",
         );
+    });
+
+    it("明示的な next 指定の有無と戻り先ラベルを正しく判定する", () => {
+        expect(resolveExplicitNextPath("")).toBeUndefined();
+        expect(resolveExplicitNextPath("?next=https%3A%2F%2Fevil.example")).toBeUndefined();
+        expect(resolveExplicitNextPath("?next=%2Fadmin%2F")).toBe("/admin/");
+        expect(formatNextPathLabel("/admin/")).toBe("管理者コンソールへ戻る");
+        expect(formatNextPathLabel("/")).toBe("トップページへ戻る");
+        expect(formatNextPathLabel("/simple-vrm/")).toBe("会話画面へ進む");
     });
 });
