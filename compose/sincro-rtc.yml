@@ -67,8 +67,11 @@ services:
             SINCRO_AUTH_RP_NAME: ${SINCRO_AUTH_RP_NAME:-Sincromisor}
             SINCRO_AUTH_ORIGINS: ${SINCRO_AUTH_ORIGINS:-}
             SINCRO_AUTH_DB_PATH: ${SINCRO_AUTH_DB_PATH:-/var/lib/sincromisor/auth/auth.db}
+            SINCRO_AUTH_AGENT_SERVER_URL: ${SINCRO_AUTH_AGENT_SERVER_URL:-http://agent-server:4111}
+            SINCRO_AGENT_ADMIN_TOKEN: ${SINCRO_AGENT_ADMIN_TOKEN:-}
         volumes:
             - sincro-auth-data:/var/lib/sincromisor/auth
+            - service-auth:/run/sincromisor-auth:ro
         ports:
             - ${SINCRO_PION_MEDIA_UDP_PORT}:${SINCRO_PION_MEDIA_UDP_PORT}/udp
         networks:
@@ -96,6 +99,7 @@ services:
 
 volumes:
     sincro-auth-data:
+    service-auth:
 
 networks:
     sincromisor-net:

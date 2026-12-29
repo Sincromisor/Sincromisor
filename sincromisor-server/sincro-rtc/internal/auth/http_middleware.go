@@ -32,6 +32,7 @@ type HandlerConfig struct {
 	Store          *Store
 	Challenges     *ChallengeStore
 	Verifier       WebAuthnVerifier
+	FamilyProxy    *FamilyMemoryProxy
 	Logger         *slog.Logger
 	AbsoluteTTL    time.Duration
 	IdleTTL        time.Duration
@@ -46,6 +47,7 @@ type Handler struct {
 	store          *Store
 	challenges     *ChallengeStore
 	verifier       WebAuthnVerifier
+	familyProxy    *FamilyMemoryProxy
 	logger         *slog.Logger
 	absoluteTTL    time.Duration
 	idleTTL        time.Duration
@@ -76,6 +78,7 @@ func NewHandler(cfg HandlerConfig) (*Handler, error) {
 		store:          cfg.Store,
 		challenges:     cfg.Challenges,
 		verifier:       cfg.Verifier,
+		familyProxy:    cfg.FamilyProxy,
 		logger:         logger,
 		absoluteTTL:    absTTL,
 		idleTTL:        idleTTL,
@@ -127,6 +130,8 @@ func (h *Handler) buildMux() *http.ServeMux {
 	mux.HandleFunc(AdminAPIPrefix+"invites", h.handleAdminInvites)
 	if h.adminSubrouter != nil {
 		mux.Handle(AdminAPIPrefix+"family-memory/", h.requireAdminHandler(h.adminSubrouter))
+	} else {
+		mux.HandleFunc(AdminAPIPrefix+"family-memory/", h.handleAdminFamilyMemory)
 	}
 	mux.HandleFunc(AuthAPIPrefix, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSONError(w, http.StatusNotFound, "Auth endpoint not found.")

@@ -206,7 +206,7 @@ Pythonの生成API・認証・ストリーム契約は変更しない。
 
 ## 家族記憶メンテナンスHTTP API（管理者向け）
 
-小型ローカルモデルによる誤記憶の修正や家族メンバー情報の管理を行うため、`/api/sincro/family-memory/...` 名前空間に管理者向け REST JSON API を提供する。`127.0.0.1:4111` 限定公開および `SimpleAuth`（`Authorization: Bearer <管理者トークン>` または Studio ログイン Cookie）で保護し、公開フロントエンドからは転送しない。認可判定は [adminAuth.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminAuth.ts) の `authorizeFamilyMemoryAdmin` に集約しており、将来の Passkey 認証導入時はこの境界で `admin` ロール判定へ差し替える。
+小型ローカルモデルによる誤記憶の修正や家族メンバー情報の管理を行うため、`/api/sincro/family-memory/...` 名前空間に管理者向け REST JSON API を提供する。`127.0.0.1:4111` 限定公開および `SimpleAuth`（`Authorization: Bearer <管理者トークン>` または Studio ログイン Cookie）で保護し、公開フロントエンドからは直接転送しない。認可判定は [adminAuth.ts](../../../../sincromisor-server/agent-server/src/mastra/familyMemory/adminAuth.ts) の `authorizeFamilyMemoryAdmin` に集約しており、`SimpleAuth` 検証に加えて `sincro-rtc` 管理プロキシが付与する `X-Sincro-Speaker-Role`（付与時は `admin` 以外を HTTP 403 拒否）と `X-Sincro-Admin-User-Id`（形式 `^[A-Za-z0-9:_-]{1,64}$` 検証済み値を監査ログ `family_memory_admin` の `actor_user_id` へ相関記録。不正形式は HTTP 403）を検査する。ホスト直接 `127.0.0.1:4111`＋`SimpleAuth` の既存運用では両ヘッダー未指定のまま従来どおり利用できる。
 
 | メソッドとパス                                     | 主な入力・クエリ                                                                                                    | 正常応答                                   |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |

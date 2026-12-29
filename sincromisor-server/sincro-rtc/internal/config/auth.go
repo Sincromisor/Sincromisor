@@ -20,6 +20,10 @@ const (
 	DefaultAuthRPName = "Sincromisor"
 	// DefaultAuthDBPath は認証SQLiteデータベースの既定保存先パスである。
 	DefaultAuthDBPath = "/var/lib/sincromisor/auth/auth.db"
+	// DefaultAuthAgentServerURL は管理者家族記憶プロキシの既定転送先URLである。
+	DefaultAuthAgentServerURL = "http://agent-server:4111"
+	// DefaultAgentAdminTokenFile はCompose初期化コンテナが生成する内部管理者トークンの既定パスである。
+	DefaultAgentAdminTokenFile = "/run/sincromisor-auth/token"
 )
 
 // AuthConfig はsincro-rtcのPasskey認証・セッション管理に関する起動時設定を保持する。
@@ -39,6 +43,12 @@ type AuthConfig struct {
 	Origins []string
 	// DBPath は認証状態（ユーザー・Passkey・セッション・招待）を保存するSQLiteファイルパスである。
 	DBPath string
+	// AgentServerURL は管理者向け家族記憶APIを中継する内部agent-serverのベースURLである。
+	AgentServerURL string
+	// AgentAdminToken はagent-server管理者API呼び出し用のBearerトークン（環境変数指定時）である。
+	AgentAdminToken string
+	// AgentAdminTokenFile はAgentAdminToken未指定時にトークンを読み取るファイルパスである。
+	AgentAdminTokenFile string
 }
 
 // Validate は認証設定の整合性とWebAuthnのセキュリティ要件を検証し、Originsを正規化する。
@@ -63,6 +73,21 @@ func (c *AuthConfig) Validate() error {
 		c.RPName = DefaultAuthRPName
 	} else {
 		c.RPName = strings.TrimSpace(c.RPName)
+	}
+	if strings.TrimSpace(c.AgentServerURL) == "" {
+		c.AgentServerURL = DefaultAuthAgentServerURL
+	} else {
+		normalizedURL, err := validateAgentServerURL(strings.TrimSpace(c.AgentServerURL))
+		if err != nil {
+			return &FlagError{Name: "auth-agent-server-url", Err: err}
+		}
+		c.AgentServerURL = normalizedURL
+	}
+	c.AgentAdminToken = strings.TrimSpace(c.AgentAdminToken)
+	if strings.TrimSpace(c.AgentAdminTokenFile) == "" {
+		c.AgentAdminTokenFile = DefaultAgentAdminTokenFile
+	} else {
+		c.AgentAdminTokenFile = strings.TrimSpace(c.AgentAdminTokenFile)
 	}
 	if mode == AuthModeDisabled {
 		c.Origins = nil
@@ -208,6 +233,18 @@ func validateDNSName(name string) error {
 	return nil
 }
 
+func validateAgentServerURL(raw string) (string, error) {
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "", fmt.Errorf("invalid agent server URL: %w", err)
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if (scheme != "http" && scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", errors.New("auth-agent-server-url must be a valid http(s) base URL")
+	}
+	return strings.TrimRight(parsed.String(), "/"), nil
+}
+
 // authEnvArgs は明示的なCLIフラグより低い優先順位で環境変数から認証設定を補う。
 func authEnvArgs(cli []string) []string {
 	var args []string
@@ -217,6 +254,9 @@ func authEnvArgs(cli []string) []string {
 		{"SINCRO_AUTH_RP_NAME", "auth-rp-name"},
 		{"SINCRO_AUTH_ORIGINS", "auth-origins"},
 		{"SINCRO_AUTH_DB_PATH", "auth-db-path"},
+		{"SINCRO_AUTH_AGENT_SERVER_URL", "auth-agent-server-url"},
+		{"SINCRO_AGENT_ADMIN_TOKEN", "auth-agent-admin-token"},
+		{"SINCRO_AGENT_ADMIN_TOKEN_FILE", "auth-agent-admin-token-file"},
 	}
 	for _, pair := range pairs {
 		explicit := false

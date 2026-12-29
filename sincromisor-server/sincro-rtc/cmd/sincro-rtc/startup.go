@@ -65,6 +65,7 @@ func runWithBoundaries(
 	}()
 	var authStore *auth.Store
 	var authVerifier auth.WebAuthnVerifier
+	var familyProxy *auth.FamilyMemoryProxy
 	if cfg.Auth.Mode == config.AuthModePasskey {
 		var authErr error
 		authStore, authErr = auth.OpenStore(cfg.Auth.DBPath, time.Now)
@@ -77,13 +78,15 @@ func runWithBoundaries(
 			return &config.FlagError{Name: "auth-rp-id", Err: authErr}
 		}
 		authChallenges = auth.NewChallengeStore(processCtx, auth.DefaultChallengeTTL, auth.DefaultChallengeCapacity, time.Now)
+		familyProxy = auth.NewFamilyMemoryProxy(cfg.Auth.AgentServerURL, cfg.Auth.AgentAdminToken, cfg.Auth.AgentAdminTokenFile, nil)
 	}
 	authHandler, err := auth.NewHandler(auth.HandlerConfig{
-		Auth:       cfg.Auth,
-		Store:      authStore,
-		Challenges: authChallenges,
-		Verifier:   authVerifier,
-		Logger:     logger,
+		Auth:        cfg.Auth,
+		Store:       authStore,
+		Challenges:  authChallenges,
+		Verifier:    authVerifier,
+		FamilyProxy: familyProxy,
+		Logger:      logger,
 	})
 	if err != nil {
 		return fmt.Errorf("create auth handler: %w", err)

@@ -78,6 +78,7 @@ export async function handleFamilyMemoryAdminRequest(
 	const authResult = await deps.authorize(request);
 	if (!authResult.authorized) {
 		emitFamilyMemoryAdminAudit(deps.logger, {
+			actorUserId: authResult.actorUserId,
 			action: hints.action,
 			targetKind: hints.targetKind,
 			outcome: "rejected",

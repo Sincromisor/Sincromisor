@@ -85,12 +85,15 @@
     - `--auth-rp-name` / `SINCRO_AUTH_RP_NAME`（既定 `Sincromisor`）
     - `--auth-origins` / `SINCRO_AUTH_ORIGINS`（`passkey` 時必須。カンマ区切りの許可 Origin、`localhost` 以外は `https://` 必須かつ RP ID とホスト一致）
     - `--auth-db-path` / `SINCRO_AUTH_DB_PATH`（既定 `/var/lib/sincromisor/auth/auth.db`。`disabled` 時は初期化しない）
+    - `--auth-agent-server-url` / `SINCRO_AUTH_AGENT_SERVER_URL`（既定 `http://agent-server:4111`。管理者家族記憶プロキシの内部中継先）
+    - `--auth-agent-admin-token` / `SINCRO_AGENT_ADMIN_TOKEN`、および `--auth-agent-admin-token-file` / `SINCRO_AGENT_ADMIN_TOKEN_FILE`（既定 `/run/sincromisor-auth/token`。`chat` プロファイル未起動でも起動を妨げず、要求時に未構成なら 503・到達不能なら 502 を返す）
 - ホスト運用用 CLI サブコマンド（生トークンは標準出力のみへ返し、構造化ログへ出力しない）
     - `sincro-rtc auth create-bootstrap [--db-path <path>] [--ttl <duration>]`: アクティブ `admin` が 0 件のときだけ初回管理者登録用ワンタイムトークン（既定 15 分）を発行する。
     - `sincro-rtc auth create-recovery --user-id <id> [--db-path <path>] [--ttl <duration>]`: 既存アクティブユーザー向けの端末復旧トークン（既定 15 分）を発行する。
 - 認証・ユーザー管理 HTTP API（`configs/Caddyfile` が `/api/v1/auth/*`・`/api/v1/admin/*` を `RTCSignalingServer.service.consul:8001` へ転送）
     - `GET /api/v1/auth/me`、`POST /api/v1/auth/register/{options,verify}`、`POST /api/v1/auth/login/{options,verify}`、`POST /api/v1/auth/logout`、`GET/POST/DELETE /api/v1/auth/passkeys`（および `.../options`・`.../verify`）
     - `GET/PATCH /api/v1/admin/users`、`DELETE /api/v1/admin/users/{user_id}/passkeys/{credential_id}`、`POST /api/v1/admin/users/{user_id}/recovery`、`GET/POST/DELETE /api/v1/admin/invites`
+    - 家族記憶管理プロキシ（`admin` 専用・許可パス限定）: `GET/POST /api/v1/admin/family-memory/items`、`PATCH/DELETE /api/v1/admin/family-memory/items/{id}`、`GET /api/v1/admin/family-memory/members`、`PUT/DELETE /api/v1/admin/family-memory/members/{userId}` を内部 `agent-server` の `/api/sincro/family-memory/*` へ中継する。ブラウザーの `Cookie` 等を転送せず、内部設定の `Authorization: Bearer <SINCRO_AGENT_ADMIN_TOKEN>`・`X-Sincro-Speaker-Role: admin`・`X-Sincro-Admin-User-Id: <actor_user_id>` のみを付与する。
     - `SINCRO_AUTH_MODE=disabled`（既定）では `GET /api/v1/auth/me` のみ `{ "mode": "disabled", "authenticated": false, ... }` を返し、その他の `/api/v1/auth/*`・`/api/v1/admin/*` は HTTP 404 でフェイルクローズする。
     - `passkey` モードの状態変更 API は `Origin` 完全一致・`Sec-Fetch-Site: same-origin`・`Content-Type: application/json` で CSRF を防御し、認証・管理操作を `event=auth_event`（Cookie・生トークン・チャレンジ・公開鍵生バイト列を含まない）として記録する。
     - RTC シグナリング連携: `config.json` は `authMode`（`"disabled"` / `"passkey"`）を返し、`passkey` 時は `/offer`・`/candidate` にセッション Cookie と CSRF 検証を必須とする。初回 Offer で確定した `(user_id, display_name, role)` を RTC セッションへ固定し、非 `admin` の `echo` / `playback` や他ユーザー所有 `session_id` への更新 Offer・Candidate は HTTP 403、未認証は HTTP 401 で拒否する（`POST .../diagnostics` は認証不要）。
