@@ -41,6 +41,26 @@ export function formatFamilyMemoryKindLabel(kind: FamilyMemoryKind): string {
     }
 }
 
+/** 家族記憶のカテゴリ値を日本語表示ラベルへ変換する。未知の自由文字列はそのまま返す。 */
+export function formatFamilyMemoryCategoryLabel(category: string): string {
+    switch (category) {
+        case "fact":
+            return "事実（fact）";
+        case "event":
+            return "出来事（event）";
+        case "rule":
+            return "約束・ルール（rule）";
+        case "topic":
+            return "話題（topic）";
+        case "preference":
+            return "好み（preference）";
+        case "profile":
+            return "プロフィール（profile）";
+        default:
+            return category;
+    }
+}
+
 /** 招待種別を表示用の日本語ラベルへ変換する。 */
 export function formatInviteKindLabel(kind: InviteKind): string {
     switch (kind) {

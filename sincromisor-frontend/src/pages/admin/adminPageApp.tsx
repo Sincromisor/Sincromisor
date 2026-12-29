@@ -225,6 +225,7 @@ export function AdminPageApp() {
                             hidden={activeTab !== "members"}
                         >
                             <MemberManagementTab
+                                isActive={activeTab === "members"}
                                 onUnauthorized={handleUnauthorized}
                                 onForbidden={handleForbidden}
                                 onUsersLoaded={setUsers}

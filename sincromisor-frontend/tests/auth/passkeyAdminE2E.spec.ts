@@ -209,7 +209,7 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         await expect(adminPage).toHaveURL(`${env.baseUrl}/admin/`);
         await expect(adminPage.getByRole("heading", { name: "管理者コンソール" })).toBeVisible();
 
-        // 3. /admin/ で家族招待リンク発行と呼び方・続柄保存
+        // 3. /admin/ で家族招待リンク発行・アカウント表示名編集・呼び方・続柄保存
         await adminPage.getByLabel("表示名の候補（任意）").fill("家族花子");
         await adminPage.getByRole("button", { name: "招待リンクを発行" }).click();
 
@@ -217,6 +217,10 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         await expect(inviteUrlInput).toBeVisible();
         const inviteUrl = await inviteUrlInput.inputValue();
         expect(inviteUrl).toContain("/auth/#invite=");
+
+        await adminPage.getByLabel("アカウント表示名").first().fill("管理者太郎（管理画面更新）");
+        await adminPage.getByRole("button", { name: "表示名を保存" }).first().click();
+        await expect(adminPage.getByText("アカウント表示名を更新しました。")).toBeVisible();
 
         await adminPage.getByLabel("呼び方").first().fill("パパ");
         await adminPage.getByLabel("続柄・関係").first().fill("父");
@@ -226,7 +230,7 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         ).toBeVisible();
         expect(env.stub.observedAdminUserIds.length).toBeGreaterThan(0);
 
-        // 4. 家族記憶メンテナンスタブで作成 → 検索 → 編集 → 確認ダイアログ付き削除
+        // 4. 家族記憶メンテナンスタブで作成 → 検索 → 編集 → 削除 → 51件超ページ送り
         await adminPage.getByRole("tab", { name: "家族記憶メンテナンス" }).click();
         await adminPage.getByLabel("記憶内容").fill("日曜日はカレーの日");
         await adminPage.getByRole("button", { name: "記憶を作成" }).click();
@@ -248,6 +252,14 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         await adminPage.getByRole("button", { name: "削除する" }).click();
         await expect(adminPage.getByText("記憶を削除しました。")).toBeVisible();
         await expect(adminPage.getByText("日曜日は特製カレーの日")).toHaveCount(0);
+
+        env.stub.seedSharedItems(55);
+        await adminPage.getByLabel("検索語（FTS5）").fill("");
+        await adminPage.getByRole("button", { name: "検索" }).click();
+        await expect(adminPage.getByText("全 55 件中 1〜50 件を表示")).toBeVisible();
+        await adminPage.getByRole("button", { name: "次へ" }).click();
+        await expect(adminPage.getByText("全 55 件中 51〜55 件を表示")).toBeVisible();
+        await expect(adminPage.getByText("シード記憶 #55")).toBeVisible();
 
         // 5. 別コンテキスト（独立 Cookie + 独立仮想認証器）で非 admin メンバー登録 → 候補表示名プリフィル・/admin/ 403 拒否・全端末ログアウト
         const memberContext = await browser.newContext();
@@ -277,6 +289,23 @@ test.describe("Passkey 認証と管理者コンソール E2E", () => {
         expect(forbiddenStatuses).toEqual({ users: 403, memory: 403 });
 
         await memberPage.goto(`${env.baseUrl}/auth/`);
+        // 5b. 管理者がメンバーの全セッションを強制失効するとメンバー側が未認証になることを確認
+        await adminPage.getByRole("tab", { name: "メンバー管理" }).click();
+        await adminPage.getByRole("button", { name: "全セッションを強制失効" }).nth(1).click();
+        await adminPage.getByRole("button", { name: "すべて失効する" }).click();
+        await expect(
+            adminPage.getByText(/ログイン中のセッション（1 件）をすべて失効/),
+        ).toBeVisible();
+
+        await memberPage.reload();
+        await expect(
+            memberPage.getByRole("button", { name: "Passkey でサインイン" }),
+        ).toBeVisible();
+        await memberPage.getByRole("button", { name: "Passkey でサインイン" }).click();
+        await expect(
+            memberPage.getByRole("heading", { name: "サインイン中のアカウント" }),
+        ).toBeVisible();
+
         await memberPage.getByRole("button", { name: "すべての端末からログアウト" }).click();
         await memberPage.getByRole("button", { name: "すべてログアウト" }).click();
         await expect(memberPage.getByText("すべての端末からログアウトしました。")).toBeVisible();

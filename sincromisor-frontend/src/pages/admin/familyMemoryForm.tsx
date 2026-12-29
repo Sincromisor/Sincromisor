@@ -3,7 +3,11 @@ import {
     type CreateFamilyMemoryPayload,
     createFamilyMemoryItem,
 } from "../../features/admin/adminApiClient";
-import { formatAdminErrorMessage, handleAdminAuthFailure } from "../../features/admin/adminGuard";
+import {
+    formatAdminErrorMessage,
+    formatFamilyMemoryCategoryLabel,
+    handleAdminAuthFailure,
+} from "../../features/admin/adminGuard";
 import {
     type AdminUserRecord,
     FAMILY_MEMORY_CATEGORIES,
@@ -142,7 +146,7 @@ export function FamilyMemoryForm({
                             >
                                 {FAMILY_MEMORY_CATEGORIES.map((cat) => (
                                     <option key={cat} value={cat}>
-                                        {cat}
+                                        {formatFamilyMemoryCategoryLabel(cat)}
                                     </option>
                                 ))}
                             </select>

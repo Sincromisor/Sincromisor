@@ -5,6 +5,7 @@ import {
 } from "../../features/admin/adminApiClient";
 import {
     formatAdminErrorMessage,
+    formatFamilyMemoryCategoryLabel,
     formatFamilyMemoryKindLabel,
     handleAdminAuthFailure,
 } from "../../features/admin/adminGuard";
@@ -99,7 +100,9 @@ export function FamilyMemoryItemCard({
                         {formatFamilyMemoryKindLabel(item.kind)}
                     </span>
                     {(item.kind === "shared" || item.kind === "member") && (
-                        <span className="sincroPortalBadge">{item.category}</span>
+                        <span className="sincroPortalBadge">
+                            {formatFamilyMemoryCategoryLabel(item.category)}
+                        </span>
                     )}
                     {item.kind !== "episode" && (
                         <span className="sincroPortalBadge">重要度 {item.importance}</span>
@@ -149,7 +152,7 @@ export function FamilyMemoryItemCard({
                                     )}
                                     {FAMILY_MEMORY_CATEGORIES.map((cat) => (
                                         <option key={cat} value={cat}>
-                                            {cat}
+                                            {formatFamilyMemoryCategoryLabel(cat)}
                                         </option>
                                     ))}
                                 </select>

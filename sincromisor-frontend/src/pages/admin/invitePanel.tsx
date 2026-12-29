@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { createAdminInvite, revokeAdminInvite } from "../../features/admin/adminApiClient";
 import {
     buildAbsoluteInviteUrl,
@@ -40,6 +40,15 @@ export function InvitePanel({
 
     const roleSelectId = useId();
     const hintInputId = useId();
+    const copyBoxRef = useRef<HTMLDivElement>(null);
+
+    // 招待リンクや別ユーザーの端末復旧リンクへ切り替わった際はコピー済み表示を必ず初期化し、発行枠へ視線を誘導する。
+    useEffect(() => {
+        setCopied(false);
+        if (issuedLink?.url) {
+            copyBoxRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+    }, [issuedLink?.url]);
 
     const handleCreateInvite = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -104,7 +113,12 @@ export function InvitePanel({
                 </div>
             )}
             {issuedLink && (
-                <div className="adminCopyBox" role="status" style={{ marginBottom: "16px" }}>
+                <div
+                    ref={copyBoxRef}
+                    className="adminCopyBox"
+                    role="status"
+                    style={{ marginBottom: "16px" }}
+                >
                     <strong>{issuedLink.label}を発行しました（一度だけ表示されます）</strong>
                     <input
                         type="text"

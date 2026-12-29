@@ -16,6 +16,9 @@ import type {
 import { ConfirmActionDialog } from "../../features/auth/react/confirmActionDialog";
 import { FamilyMemoryForm } from "./familyMemoryForm";
 import { FamilyMemoryItemCard } from "./familyMemoryItemCard";
+import { FamilyMemoryPagination } from "./familyMemoryPagination";
+
+const FAMILY_MEMORY_PAGE_SIZE = 50;
 
 type FamilyMemoryTabProps = {
     users: AdminUserRecord[];
@@ -32,6 +35,7 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
     const [userFilter, setUserFilter] = useState("");
     const [queryInput, setQueryInput] = useState("");
     const [appliedQuery, setAppliedQuery] = useState("");
+    const [offset, setOffset] = useState(0);
     const [items, setItems] = useState<FamilyMemoryItem[]>([]);
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -59,7 +63,8 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
                         kind: kindFilter === "" ? undefined : kindFilter,
                         userId: userFilter === "" ? undefined : userFilter,
                         query: appliedQuery === "" ? undefined : appliedQuery,
-                        limit: 50,
+                        limit: FAMILY_MEMORY_PAGE_SIZE,
+                        offset,
                     },
                     signal,
                 );
@@ -75,7 +80,7 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
                 }
             }
         },
-        [appliedQuery, kindFilter, onForbidden, onUnauthorized, userFilter],
+        [appliedQuery, kindFilter, offset, onForbidden, onUnauthorized, userFilter],
     );
 
     useEffect(() => {
@@ -86,12 +91,14 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
 
     const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        setOffset(0);
         setAppliedQuery(queryInput.trim());
     };
 
     const handleConfirmDelete = () => {
         if (!deletingTarget) return;
         const target = deletingTarget;
+        const wasLastOnPage = items.length === 1 && offset > 0;
         setDeletingBusy(true);
         setErrorMessage(undefined);
         setStatusMessage(undefined);
@@ -99,6 +106,9 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
             .then(() => {
                 setItems((current) => current.filter((item) => item.id !== target.id));
                 setTotal((current) => Math.max(0, current - 1));
+                if (wasLastOnPage) {
+                    setOffset((current) => Math.max(0, current - FAMILY_MEMORY_PAGE_SIZE));
+                }
                 setStatusMessage("記憶を削除しました。");
             })
             .catch((error: unknown) => {
@@ -156,6 +166,7 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
                                     value === "episode" ||
                                     value === "self_note"
                                 ) {
+                                    setOffset(0);
                                     setKindFilter(value);
                                 }
                             }}
@@ -173,7 +184,10 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
                             id={userFilterId}
                             className="sincroPortalSelect"
                             value={userFilter}
-                            onChange={(event) => setUserFilter(event.target.value)}
+                            onChange={(event) => {
+                                setOffset(0);
+                                setUserFilter(event.target.value);
+                            }}
                         >
                             <option value="">全員</option>
                             {users.map((user) => (
@@ -206,28 +220,38 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
                 ) : items.length === 0 ? (
                     <p className="sincroPortalHint">条件に一致する家族記憶はありません。</p>
                 ) : (
-                    <div className="sincroPortalStack">
-                        {items.map((item) => (
-                            <FamilyMemoryItemCard
-                                key={`${item.kind}:${item.id}`}
-                                item={item}
-                                memberNameById={memberNameById}
-                                onUpdated={(saved) => {
-                                    setItems((current) =>
-                                        current.map((entry) =>
-                                            entry.id === saved.id && entry.kind === saved.kind
-                                                ? saved
-                                                : entry,
-                                        ),
-                                    );
-                                    setStatusMessage("記憶を更新しました。");
-                                }}
-                                onRequestDelete={setDeletingTarget}
-                                onUnauthorized={onUnauthorized}
-                                onForbidden={onForbidden}
-                            />
-                        ))}
-                    </div>
+                    <>
+                        <div className="sincroPortalStack">
+                            {items.map((item) => (
+                                <FamilyMemoryItemCard
+                                    key={`${item.kind}:${item.id}`}
+                                    item={item}
+                                    memberNameById={memberNameById}
+                                    onUpdated={(saved) => {
+                                        setItems((current) =>
+                                            current.map((entry) =>
+                                                entry.id === saved.id && entry.kind === saved.kind
+                                                    ? saved
+                                                    : entry,
+                                            ),
+                                        );
+                                        setStatusMessage("記憶を更新しました。");
+                                    }}
+                                    onRequestDelete={setDeletingTarget}
+                                    onUnauthorized={onUnauthorized}
+                                    onForbidden={onForbidden}
+                                />
+                            ))}
+                        </div>
+                        <FamilyMemoryPagination
+                            offset={offset}
+                            limit={FAMILY_MEMORY_PAGE_SIZE}
+                            total={total}
+                            itemCount={items.length}
+                            loading={loading}
+                            onOffsetChange={setOffset}
+                        />
+                    </>
                 )}
             </section>
 

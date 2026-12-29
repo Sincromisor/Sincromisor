@@ -14,6 +14,7 @@ import { InvitePanel } from "./invitePanel";
 import { MemberUserCard } from "./memberUserCard";
 
 type MemberManagementTabProps = {
+    isActive: boolean;
     onUnauthorized: () => void;
     onForbidden: () => void;
     onUsersLoaded?: (users: AdminUserRecord[]) => void;
@@ -25,6 +26,7 @@ type MemberManagementTabProps = {
  * AgentServer 未接続時でもユーザー・招待管理自体は継続できるよう分離して扱う。
  */
 export function MemberManagementTab({
+    isActive,
     onUnauthorized,
     onForbidden,
     onUsersLoaded,
@@ -82,10 +84,11 @@ export function MemberManagementTab({
     );
 
     useEffect(() => {
+        if (!isActive) return;
         const controller = new AbortController();
         void loadAll(controller.signal);
         return () => controller.abort();
-    }, [loadAll]);
+    }, [isActive, loadAll]);
 
     return (
         <div className="adminTabPanelBody">
@@ -99,7 +102,19 @@ export function MemberManagementTab({
             />
 
             <section className="sincroPortalCard" aria-labelledby="admin-users-heading">
-                <h2 id="admin-users-heading">登録メンバー一覧</h2>
+                <div className="adminUserCard__header" style={{ marginBottom: "12px" }}>
+                    <h2 id="admin-users-heading" style={{ margin: 0 }}>
+                        登録メンバー一覧
+                    </h2>
+                    <button
+                        type="button"
+                        className="sincroPortalButton sincroPortalButton--secondary"
+                        onClick={() => void loadAll()}
+                        disabled={loading}
+                    >
+                        {loading ? "更新中..." : "一覧を更新"}
+                    </button>
+                </div>
                 {errorMessage && (
                     <div className="sincroPortalBanner sincroPortalBanner--error" role="alert">
                         {errorMessage}

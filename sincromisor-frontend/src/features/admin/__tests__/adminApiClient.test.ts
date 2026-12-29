@@ -7,12 +7,14 @@ import {
     fetchAdminUsers,
     fetchFamilyMemoryItems,
     patchAdminUser,
+    revokeAdminUserSessions,
     upsertFamilyMember,
 } from "../adminApiClient";
 import {
     buildAbsoluteInviteUrl,
     evaluateAdminAccess,
     formatAdminErrorMessage,
+    formatFamilyMemoryCategoryLabel,
     formatFamilyMemoryKindLabel,
 } from "../adminGuard";
 
@@ -225,5 +227,26 @@ describe("adminApiClient", () => {
                 headers: expect.objectContaining({ "Content-Type": "application/json" }),
             }),
         );
+    });
+
+    it("管理者向け全セッション失効 API とカテゴリ日本語ラベル変換が正しく動作する", async () => {
+        const fetchMock = vi
+            .spyOn(globalThis, "fetch")
+            .mockResolvedValueOnce(jsonResponse({ user_id: "usr-2", revoked_sessions: 3 }));
+
+        const result = await revokeAdminUserSessions("usr-2");
+        expect(result).toEqual({ user_id: "usr-2", revoked_sessions: 3 });
+        expect(fetchMock).toHaveBeenCalledWith(
+            "/api/v1/admin/users/usr-2/revoke-sessions",
+            expect.objectContaining({
+                method: "POST",
+                credentials: "same-origin",
+                headers: expect.objectContaining({ "Content-Type": "application/json" }),
+            }),
+        );
+
+        expect(formatFamilyMemoryCategoryLabel("fact")).toBe("事実（fact）");
+        expect(formatFamilyMemoryCategoryLabel("preference")).toBe("好み（preference）");
+        expect(formatFamilyMemoryCategoryLabel("custom-tag")).toBe("custom-tag");
     });
 });

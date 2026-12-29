@@ -54,6 +54,7 @@ type StubFamilyMember = {
 export type FamilyMemoryStubHandle = {
     url: string;
     observedAdminUserIds: string[];
+    seedSharedItems: (count: number) => void;
     close: () => Promise<void>;
 };
 
@@ -81,7 +82,16 @@ export async function startFamilyMemoryStubServer(
 
         if (pathname === "/api/sincro/family-memory/items" && req.method === "GET") {
             const list = filterItems([...items.values()], url.searchParams);
-            writeJson(res, 200, { items: list, total: list.length, limit: 50, offset: 0 });
+            const rawLimit = Number(url.searchParams.get("limit") ?? "50");
+            const rawOffset = Number(url.searchParams.get("offset") ?? "0");
+            const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.floor(rawLimit) : 50;
+            const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.floor(rawOffset) : 0;
+            writeJson(res, 200, {
+                items: list.slice(offset, offset + limit),
+                total: list.length,
+                limit,
+                offset,
+            });
             return;
         }
         if (pathname === "/api/sincro/family-memory/items" && req.method === "POST") {
@@ -156,6 +166,22 @@ export async function startFamilyMemoryStubServer(
     return {
         url: `http://127.0.0.1:${port}`,
         observedAdminUserIds,
+        seedSharedItems: (count: number) => {
+            const now = new Date().toISOString();
+            for (let i = 1; i <= count; i += 1) {
+                sequence += 1;
+                const id = `seed-${sequence}`;
+                items.set(id, {
+                    kind: "shared",
+                    id,
+                    category: "fact",
+                    content: `シード記憶 #${i}`,
+                    importance: 3,
+                    created_at: now,
+                    updated_at: now,
+                });
+            }
+        },
         close: () =>
             new Promise<void>((resolve, reject) => {
                 server.close((err) => (err ? reject(err) : resolve()));

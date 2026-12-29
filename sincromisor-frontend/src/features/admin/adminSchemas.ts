@@ -56,6 +56,12 @@ export const adminCreateInviteResponseSchema = z.object({
     invite: adminInviteRecordSchema,
 });
 
+/** `POST /api/v1/admin/users/:id/revoke-sessions` の応答スキーマ。 */
+export const adminRevokeSessionsResponseSchema = z.object({
+    user_id: z.string(),
+    revoked_sessions: z.number().int().nonnegative(),
+});
+
 /** 家族記憶の 4 種別。 */
 export const familyMemoryKindSchema = z.enum(["shared", "member", "episode", "self_note"]);
 
@@ -159,6 +165,7 @@ export const familyMemberSingleResponseSchema = z.object({
 export type AdminUserRecord = z.infer<typeof adminUserRecordSchema>;
 export type AdminInviteRecord = z.infer<typeof adminInviteRecordSchema>;
 export type AdminCreateInviteResponse = z.infer<typeof adminCreateInviteResponseSchema>;
+export type AdminRevokeSessionsResponse = z.infer<typeof adminRevokeSessionsResponseSchema>;
 export type FamilyMemoryKind = z.infer<typeof familyMemoryKindSchema>;
 export type FamilyMemoryItem = z.infer<typeof familyMemoryItemSchema>;
 export type FamilyMemoryItemsResponse = z.infer<typeof familyMemoryItemsResponseSchema>;

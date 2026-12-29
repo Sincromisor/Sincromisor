@@ -1,8 +1,9 @@
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { useState } from "react";
 import {
     createAdminUserRecovery,
     patchAdminUser,
     revokeAdminUserPasskey,
+    revokeAdminUserSessions,
 } from "../../features/admin/adminApiClient";
 import {
     buildAbsoluteInviteUrl,
@@ -10,9 +11,10 @@ import {
     handleAdminAuthFailure,
 } from "../../features/admin/adminGuard";
 import type { AdminUserRecord, FamilyMemberProfile } from "../../features/admin/adminSchemas";
-import type { AuthRole, PasskeyRecord } from "../../features/auth/authSchemas";
+import type { PasskeyRecord } from "../../features/auth/authSchemas";
 import { ConfirmActionDialog } from "../../features/auth/react/confirmActionDialog";
 import { formatAuthRoleLabel, formatJstDateTime } from "../../features/auth/talkAuthGuard";
+import { MemberAccountForm } from "./memberAccountForm";
 import { MemberProfileForm } from "./memberProfileForm";
 
 type MemberUserCardProps = {
@@ -26,8 +28,8 @@ type MemberUserCardProps = {
 };
 
 /**
- * 1 ユーザー分のロール変更・無効化/再有効化・端末復旧リンク発行・Passkey 失効・
- * 家族キャラクター向けプロフィール編集をまとめたカード。
+ * 1 ユーザー分のアカウント表示名・ロール・無効化・全セッション失効・端末復旧リンク発行・
+ * Passkey 失効・家族キャラクター向けプロフィール編集をまとめたカード。
  */
 export function MemberUserCard({
     user,
@@ -38,35 +40,16 @@ export function MemberUserCard({
     onUnauthorized,
     onForbidden,
 }: MemberUserCardProps) {
-    const [role, setRole] = useState<AuthRole>(user.role);
     const [busyAction, setBusyAction] = useState<string | undefined>(undefined);
     const [feedback, setFeedback] = useState<string | undefined>(undefined);
     const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
     const [confirmDisable, setConfirmDisable] = useState(false);
+    const [confirmRevokeSessions, setConfirmRevokeSessions] = useState(false);
     const [revokingKey, setRevokingKey] = useState<PasskeyRecord | undefined>(undefined);
-    const roleId = useId();
-
-    useEffect(() => {
-        setRole(user.role);
-    }, [user.role]);
 
     const handleApiError = (error: unknown) => {
         if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
         setErrorMessage(formatAdminErrorMessage(error));
-    };
-
-    const handleRoleSave = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setBusyAction("role");
-        setErrorMessage(undefined);
-        setFeedback(undefined);
-        void patchAdminUser(user.user_id, { role })
-            .then(() => {
-                setFeedback("ロールを更新しました。");
-                onUpdated();
-            })
-            .catch(handleApiError)
-            .finally(() => setBusyAction(undefined));
     };
 
     const handleToggleDisabled = (nextDisabled: boolean) => {
@@ -99,11 +82,29 @@ export function MemberUserCard({
                     label: `${user.display_name} の端末復旧リンク`,
                     url: buildAbsoluteInviteUrl(window.location.origin, result.path),
                 });
-                setFeedback("端末復旧リンクを発行しました。上の枠からコピーしてください。");
+                setFeedback("端末復旧リンクを発行しました。ページ上部の発行枠へ移動しました。");
                 onUpdated();
             })
             .catch(handleApiError)
             .finally(() => setBusyAction(undefined));
+    };
+
+    const handleConfirmRevokeSessions = () => {
+        setBusyAction("revoke-sessions");
+        setErrorMessage(undefined);
+        setFeedback(undefined);
+        void revokeAdminUserSessions(user.user_id)
+            .then((result) => {
+                setFeedback(
+                    `ログイン中のセッション（${result.revoked_sessions} 件）をすべて失効させました。`,
+                );
+                onUpdated();
+            })
+            .catch(handleApiError)
+            .finally(() => {
+                setBusyAction(undefined);
+                setConfirmRevokeSessions(false);
+            });
     };
 
     const handleConfirmRevokeKey = () => {
@@ -114,7 +115,7 @@ export function MemberUserCard({
         setFeedback(undefined);
         void revokeAdminUserPasskey(user.user_id, credentialId)
             .then(() => {
-                setFeedback("Passkey を失効させました。");
+                setFeedback("Passkey と対象ユーザーの全セッションを失効させました。");
                 onUpdated();
             })
             .catch(handleApiError)
@@ -151,6 +152,14 @@ export function MemberUserCard({
                     )}
                     <button
                         type="button"
+                        className="sincroPortalButton sincroPortalButton--secondary"
+                        onClick={() => setConfirmRevokeSessions(true)}
+                        disabled={busyAction !== undefined}
+                    >
+                        全セッションを強制失効
+                    </button>
+                    <button
+                        type="button"
                         className={
                             isDisabled
                                 ? "sincroPortalButton sincroPortalButton--secondary"
@@ -177,35 +186,22 @@ export function MemberUserCard({
                 </div>
             )}
 
-            <form className="adminFormGrid" onSubmit={handleRoleSave}>
-                <div className="sincroPortalField">
-                    <label htmlFor={roleId}>ロール</label>
-                    <select
-                        id={roleId}
-                        className="sincroPortalSelect"
-                        value={role}
-                        onChange={(event) => {
-                            const value = event.target.value;
-                            if (value === "admin" || value === "member" || value === "guest") {
-                                setRole(value);
-                            }
-                        }}
-                    >
-                        <option value="admin">管理者</option>
-                        <option value="member">メンバー</option>
-                        <option value="guest">ゲスト</option>
-                    </select>
-                </div>
-                <div className="sincroPortalActions">
-                    <button
-                        type="submit"
-                        className="sincroPortalButton sincroPortalButton--secondary"
-                        disabled={busyAction !== undefined || role === user.role}
-                    >
-                        ロールを保存
-                    </button>
-                </div>
-            </form>
+            <MemberAccountForm
+                user={user}
+                disabled={busyAction !== undefined}
+                onBusyChange={(busy) => {
+                    setBusyAction(busy ? "account" : undefined);
+                    if (busy) {
+                        setErrorMessage(undefined);
+                        setFeedback(undefined);
+                    }
+                }}
+                onSaved={(message) => {
+                    setFeedback(message);
+                    onUpdated();
+                }}
+                onError={handleApiError}
+            />
 
             {familyMemoryAvailable && (
                 <MemberProfileForm
@@ -254,6 +250,13 @@ export function MemberUserCard({
                         ))}
                     </ul>
                 )}
+                {user.passkeys.length === 1 && (
+                    <p className="sincroPortalHint">
+                        ロックアウト防止のため、最後の 1
+                        件は失効できません。端末を入れ替える場合は先に端末復旧リンクで新しい Passkey
+                        を登録してください。
+                    </p>
+                )}
             </div>
 
             <ConfirmActionDialog
@@ -267,9 +270,19 @@ export function MemberUserCard({
             />
 
             <ConfirmActionDialog
+                open={confirmRevokeSessions}
+                title="全セッションを強制失効しますか？"
+                description={`「${user.display_name}」のログイン済みセッションをすべての端末から直ちに失効させます。`}
+                confirmLabel="すべて失効する"
+                pending={busyAction === "revoke-sessions"}
+                onConfirm={handleConfirmRevokeSessions}
+                onCancel={() => setConfirmRevokeSessions(false)}
+            />
+
+            <ConfirmActionDialog
                 open={revokingKey !== undefined}
                 title="Passkey を失効させますか？"
-                description={`「${revokingKey?.label || "名前未設定の Passkey"}」を失効させると、この鍵ではサインインできなくなります。`}
+                description={`「${revokingKey?.label || "名前未設定の Passkey"}」を失効させると、この鍵ではサインインできなくなり、対象ユーザーのログイン済みセッションもすべて失効します。`}
                 confirmLabel="失効する"
                 pending={busyAction === "revoke-key"}
                 onConfirm={handleConfirmRevokeKey}

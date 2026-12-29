@@ -3,9 +3,11 @@ import type { AuthRole } from "../auth/authSchemas";
 import {
     type AdminCreateInviteResponse,
     type AdminInviteRecord,
+    type AdminRevokeSessionsResponse,
     type AdminUserRecord,
     adminCreateInviteResponseSchema,
     adminInvitesResponseSchema,
+    adminRevokeSessionsResponseSchema,
     adminUserPatchResponseSchema,
     adminUsersResponseSchema,
     type FamilyMemberProfile,
@@ -102,6 +104,15 @@ export function createAdminUserRecovery(userId: string): Promise<AdminCreateInvi
         `/api/v1/admin/users/${encodeURIComponent(userId)}/recovery`,
         { method: "POST", body: {} },
         adminCreateInviteResponseSchema,
+    );
+}
+
+/** 指定ユーザーの全アクティブセッションを管理者権限で一括失効する。 */
+export function revokeAdminUserSessions(userId: string): Promise<AdminRevokeSessionsResponse> {
+    return requestAuthJson(
+        `/api/v1/admin/users/${encodeURIComponent(userId)}/revoke-sessions`,
+        { method: "POST", body: {} },
+        adminRevokeSessionsResponseSchema,
     );
 }
 
