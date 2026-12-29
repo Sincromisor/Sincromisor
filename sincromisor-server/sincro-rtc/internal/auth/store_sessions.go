@@ -191,6 +191,34 @@ func (s *Store) RevokeUserSessions(ctx context.Context, userID string) error {
 	return nil
 }
 
+// RevokeUserSessionsWithCount は既存ユーザーの存在を確認したうえで有効セッションを一括失効し、失効件数を返す。
+func (s *Store) RevokeUserSessionsWithCount(ctx context.Context, userID string) (int64, error) {
+	if err := ValidateUserID(userID); err != nil {
+		return 0, err
+	}
+	var count int64
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		if _, err := getUserQuery(ctx, tx, userID); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(
+			ctx,
+			`UPDATE auth_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`,
+			formatTime(s.now().UTC()), userID,
+		)
+		if err != nil {
+			return fmt.Errorf("revoke user sessions: %w", err)
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("count revoked user sessions: %w", err)
+		}
+		count = affected
+		return nil
+	})
+	return count, err
+}
+
 // DeleteExpiredSessions は絶対期限切れまたはアイドル期限切れのセッションを削除する。
 func (s *Store) DeleteExpiredSessions(ctx context.Context) (int64, error) {
 	nowStr := formatTime(s.now().UTC())

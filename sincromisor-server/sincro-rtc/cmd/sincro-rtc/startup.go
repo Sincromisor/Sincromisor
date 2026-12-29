@@ -57,27 +57,38 @@ func runWithBoundaries(
 	logger := newJSONLogger(os.Stdout)
 	processCtx, cancelProcess := context.WithCancel(context.Background())
 	var authChallenges *auth.ChallengeStore
+	var authSessionSweeper *auth.SessionSweeper
+	var authStore *auth.Store
 	defer func() {
+		// ストアを閉じる前に必ずバックグラウンドのチャレンジ・セッション清掃goroutineを停止・回収する。
 		cancelProcess()
 		if authChallenges != nil {
 			authChallenges.Wait()
 		}
+		if authSessionSweeper != nil {
+			authSessionSweeper.Wait()
+		}
+		if authStore != nil {
+			returnErr = errors.Join(returnErr, authStore.Close())
+		}
 	}()
-	var authStore *auth.Store
 	var authVerifier auth.WebAuthnVerifier
 	var familyProxy *auth.FamilyMemoryProxy
 	if cfg.Auth.Mode == config.AuthModePasskey {
 		var authErr error
 		authStore, authErr = auth.OpenStore(cfg.Auth.DBPath, time.Now)
 		if authErr != nil {
-			return &config.FlagError{Name: "auth-db-path", Err: authErr}
+			return &config.FlagError{
+				Name: "auth-db-path",
+				Err:  &config.ValidationError{Code: "auth_db_open_failed", Err: authErr},
+			}
 		}
-		defer func() { returnErr = errors.Join(returnErr, authStore.Close()) }()
 		authVerifier, authErr = auth.NewGoWebAuthnVerifier(cfg.Auth)
 		if authErr != nil {
 			return &config.FlagError{Name: "auth-rp-id", Err: authErr}
 		}
 		authChallenges = auth.NewChallengeStore(processCtx, auth.DefaultChallengeTTL, auth.DefaultChallengeCapacity, time.Now)
+		authSessionSweeper = auth.StartSessionSweeper(processCtx, authStore, auth.DefaultSessionSweepInterval, logger)
 		familyProxy = auth.NewFamilyMemoryProxy(cfg.Auth.AgentServerURL, cfg.Auth.AgentAdminToken, cfg.Auth.AgentAdminTokenFile, nil)
 	}
 	authHandler, err := auth.NewHandler(auth.HandlerConfig{

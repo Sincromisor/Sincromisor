@@ -64,7 +64,7 @@ flowchart LR
 ### セッション Cookie と CSRF 防御
 
 - サインイン成功時に 32 バイト暗号学的乱数の不透明トークンを発行し、`Set-Cookie: sincro_session=<token>; HttpOnly; SameSite=Lax; Path=/`（`SINCRO_AUTH_ORIGINS` が `https://` の場合は `Secure` 必須）で返す。
-- セッション有効期限は絶対期限 30 日・アイドル期限 7 日（環境変数で調整可）とし、権限変更・アカウント無効化時は対象 `user_id` のセッションを一括失効する。
+- セッション有効期限は絶対期限 30 日・アイドル期限 7 日（定数固定。稼働中は 1 時間間隔で期限切れセッションを定期削除）とし、権限変更・アカウント無効化時は対象 `user_id` のセッションを一括失効する。
 - 状態変更 API（`/api/v1/auth/*`、`/api/v1/admin/*`、`/api/v1/RTCSignalingServer/offer`・`candidate`）では、既存 `/diagnostics` と同様に `Origin` と `SINCRO_AUTH_ORIGINS` の完全一致、`Sec-Fetch-Site: same-origin`（ヘッダー存在時）、および `Content-Type: application/json` を検証して CSRF を防ぐ。
 
 ## HTTPS / Origin・RP ID 要件とローカル／LAN 制約
@@ -79,7 +79,7 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 | IP アドレス直接指定  | `http://127.0.0.1:8086` / `https://192.168.x.x` | **使用不可**          | WebAuthn 仕様上 IP リテラルは RP ID に不可。起動時設定検証で明示拒否する                       |
 
 - `SINCRO_AUTH_MODE=passkey` 起動時は、`SINCRO_AUTH_RP_ID` と `SINCRO_AUTH_ORIGINS` を必須とする。IP リテラル、`localhost` 以外の `http://`、または RP ID と Origin ホストの不一致を検出した場合は起動を拒否する。
-- `Caddy` 背後に外部 HTTPS 終端を置く場合、既存どおり `X-Forwarded-Proto: https` を信頼済みリバースプロキシからのみ受理する。
+- `Caddy` 背後に外部 HTTPS 終端を置く場合、`SINCRO_AUTH_ORIGINS` に `https://` が含まれるか `X-Forwarded-Proto: https` が付与されているとセッション Cookie へ `Secure` 属性を付与する（`Secure` 側へ倒れる安全設計であり、`localhost` HTTP 単独構成のみ `Secure` を省略する）。
 
 ## ユーザー・ロールモデルとライフサイクル
 
@@ -108,7 +108,7 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
     - 招待 URL（`/auth/#invite=<token>`）またはワンタイムコードを家族へ共有し、家族が自分の端末で Passkey を登録すると `auth_users` と `auth_passkeys` が原子的に作成される。`family` バックエンド利用時は管理者が続柄や呼び方を `/admin/` のメンバー一覧から調整でき、`agent-server` の `PUT /api/sincro/family-memory/members/:userId` へ同期する。
 3. **端末紛失時の復旧**:
     - 一般メンバーの端末紛失時は、管理者が `/admin/` から既存 `user_id` に紐づく `recovery` 招待を発行し、新端末で Passkey を追加登録したうえで紛失端末の Passkey を失効させる。不変の `user_id` が維持されるため長期記憶との紐付けは切れない。
-    - 唯一の管理者が端末を紛失した場合は、ホスト側 CLI `docker compose exec sincro-rtc sincro-rtc auth create-recovery --user-id <user_id>` で復旧トークンを発行する。
+    - 唯一の管理者が端末を紛失した場合は、ホスト側 CLI `docker compose exec sincro-rtc sincro-rtc auth list-users` で自分の `user_id` を確認し、`sincro-rtc auth create-recovery --user-id <user_id>` で復旧トークンを発行する（紛失端末のセッション遮断には `sincro-rtc auth revoke-sessions --user-id <user_id>` を併用する）。
 
 ## 認証済み `user_id` / `role` の伝播と契約変更点
 

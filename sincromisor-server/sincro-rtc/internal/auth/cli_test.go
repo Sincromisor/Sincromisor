@@ -112,3 +112,86 @@ func TestRunCLIBootstrapAndRecovery(t *testing.T) {
 		t.Fatalf("peeked recovery invite = %+v", peeked)
 	}
 }
+
+func TestRunCLIListUsersRevokeSessionsAndOriginURL(t *testing.T) {
+	t.Setenv("SINCRO_AUTH_ORIGINS", "https://sincro.home.arpa,https://alt.home.arpa")
+	ctx := context.Background()
+	now := time.Date(2026, 12, 30, 1, 0, 0, 0, time.UTC)
+	dbPath := filepath.Join(t.TempDir(), "auth", "auth.db")
+
+	var stdout, logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+
+	// 1. ユーザー0件のlist-usersは空案内を返す。
+	if err := runCLIWithClock(ctx, []string{"list-users", "--db-path", dbPath}, &stdout, logger, func() time.Time { return now }); err != nil {
+		t.Fatalf("list-users(empty) error = %v", err)
+	}
+	if strings.TrimSpace(stdout.String()) != "no users found" {
+		t.Fatalf("list-users(empty) stdout = %q", stdout.String())
+	}
+
+	// 2. SINCRO_AUTH_ORIGINS設定時はcreate-bootstrapに完全url=が併記される。
+	stdout.Reset()
+	if err := runCLIWithClock(ctx, []string{"create-bootstrap", "--db-path", dbPath}, &stdout, logger, func() time.Time { return now }); err != nil {
+		t.Fatalf("create-bootstrap error = %v", err)
+	}
+	bootToken := extractLineValue(stdout.String(), "token=")
+	wantURL := "https://sincro.home.arpa/auth/#bootstrap=" + bootToken
+	if gotURL := extractLineValue(stdout.String(), "url="); gotURL != wantURL {
+		t.Fatalf("bootstrap url= %q, want %q", gotURL, wantURL)
+	}
+
+	// ユーザーとアクティブセッションを作成してlist-users・revoke-sessionsを検証する。
+	store, err := OpenStore(dbPath, func() time.Time { return now })
+	if err != nil {
+		t.Fatalf("OpenStore() error = %v", err)
+	}
+	adminUser, _, err := store.ConsumeInviteWithPasskey(ctx, ConsumeInviteParams{
+		RawToken:    bootToken,
+		DisplayName: "Admin One",
+		Passkey: Passkey{
+			CredentialID: []byte("admin-cred"),
+			PublicKey:    []byte("admin-pub"),
+		},
+	})
+	if err != nil {
+		t.Fatalf("ConsumeInviteWithPasskey() error = %v", err)
+	}
+	sessToken, _, err := store.CreateSession(ctx, adminUser.UserID, DefaultSessionAbsoluteTTL, DefaultSessionIdleTTL)
+	if err != nil {
+		t.Fatalf("CreateSession() error = %v", err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatalf("store.Close() error = %v", err)
+	}
+
+	stdout.Reset()
+	if err := runCLIWithClock(ctx, []string{"list-users", "--db-path", dbPath}, &stdout, logger, func() time.Time { return now }); err != nil {
+		t.Fatalf("list-users error = %v", err)
+	}
+	if !strings.Contains(stdout.String(), adminUser.UserID+"\tadmin\tactive\t1\tAdmin One") {
+		t.Fatalf("list-users output missing user row: %q", stdout.String())
+	}
+
+	stdout.Reset()
+	logBuf.Reset()
+	if err := runCLIWithClock(ctx, []string{"revoke-sessions", "--db-path", dbPath, "--user-id", adminUser.UserID}, &stdout, logger, func() time.Time { return now }); err != nil {
+		t.Fatalf("revoke-sessions error = %v", err)
+	}
+	if got := extractLineValue(stdout.String(), "revoked_sessions="); got != "1" {
+		t.Fatalf("revoked_sessions = %q, want 1", got)
+	}
+	if !strings.Contains(logBuf.String(), `"action":"session_revoke"`) {
+		t.Fatalf("revoke-sessions missing auth_event log: %s", logBuf.String())
+	}
+
+	// セッションが実際に失効したことを確認する。
+	store, err = OpenStore(dbPath, func() time.Time { return now })
+	if err != nil {
+		t.Fatalf("reopen store: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	if _, _, err := store.ValidateSession(ctx, sessToken, 0); !errors.Is(err, ErrSessionInvalid) {
+		t.Fatalf("ValidateSession after revoke-sessions = %v, want ErrSessionInvalid", err)
+	}
+}

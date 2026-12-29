@@ -51,6 +51,54 @@ type AuthConfig struct {
 	AgentAdminTokenFile string
 }
 
+// ValidationError は環境値・URL・パス等を含まない固定の診断理由コードと元エラーを結び付ける。
+// 起動ログではCodeのみを公開し、入力値や秘密情報の露出を避けつつ原因を特定できるようにする。
+type ValidationError struct {
+	Code string
+	Err  error
+}
+
+// Error は診断理由コードを含むエラー文字列を返す。
+func (e *ValidationError) Error() string { return e.Err.Error() }
+
+// Unwrap は元のエラーを返す。
+func (e *ValidationError) Unwrap() error { return e.Err }
+
+// ValidationCode はエラー連鎖に含まれる最初の固定診断理由コードを返す。
+func ValidationCode(err error) string {
+	var target *ValidationError
+	if errors.As(err, &target) {
+		return target.Code
+	}
+	return ""
+}
+
+// FirstValidAuthOrigin はカンマ区切りOrigin一覧から先頭の正規化済みhttp(s)オリジンを返す。
+// 値が存在しないかURL構文を満たさない場合は空文字を返す。
+func FirstValidAuthOrigin(raw string) string {
+	for _, part := range strings.Split(raw, ",") {
+		candidate := strings.TrimSpace(part)
+		if candidate == "" {
+			continue
+		}
+		parsed, err := url.Parse(candidate)
+		if err != nil {
+			continue
+		}
+		scheme := strings.ToLower(parsed.Scheme)
+		host := strings.ToLower(parsed.Hostname())
+		if (scheme != "http" && scheme != "https") || host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+			continue
+		}
+		normalized := scheme + "://" + host
+		if port := parsed.Port(); port != "" {
+			normalized += ":" + port
+		}
+		return normalized
+	}
+	return ""
+}
+
 // Validate は認証設定の整合性とWebAuthnのセキュリティ要件を検証し、Originsを正規化する。
 func (c *AuthConfig) Validate() error {
 	mode := strings.TrimSpace(c.Mode)
@@ -61,7 +109,7 @@ func (c *AuthConfig) Validate() error {
 	if mode != AuthModeDisabled && mode != AuthModePasskey {
 		return &FlagError{
 			Name: "auth-mode",
-			Err:  errors.New("auth-mode must be disabled or passkey"),
+			Err:  &ValidationError{Code: "invalid_auth_mode", Err: errors.New("auth-mode must be disabled or passkey")},
 		}
 	}
 	if strings.TrimSpace(c.DBPath) == "" {
@@ -121,27 +169,30 @@ func (c *AuthConfig) validatePasskey() error {
 	c.Origins = origins
 
 	if c.DBPath == "" {
-		return &FlagError{Name: "auth-db-path", Err: errors.New("auth-db-path is required in passkey mode")}
+		return &FlagError{Name: "auth-db-path", Err: &ValidationError{Code: "auth_db_path_required", Err: errors.New("auth-db-path is required in passkey mode")}}
 	}
 	return nil
 }
 
 func validateAuthRPID(rpID string) error {
 	if rpID == "" {
-		return errors.New("auth-rp-id is required in passkey mode")
+		return &ValidationError{Code: "auth_rp_id_required", Err: errors.New("auth-rp-id is required in passkey mode")}
 	}
 	if strings.ContainsAny(rpID, " \t\r\n/?#:@[]") {
-		return errors.New("auth-rp-id must be a hostname without scheme, port, or path")
+		return &ValidationError{Code: "auth_rp_id_invalid_format", Err: errors.New("auth-rp-id must be a hostname without scheme, port, or path")}
 	}
 	if net.ParseIP(rpID) != nil {
-		return errors.New("auth-rp-id must not be an IP literal")
+		return &ValidationError{Code: "auth_rp_id_ip_not_allowed", Err: errors.New("auth-rp-id must not be an IP literal")}
 	}
-	return validateDNSName(rpID)
+	if err := validateDNSName(rpID); err != nil {
+		return &ValidationError{Code: "auth_rp_id_invalid_dns", Err: err}
+	}
+	return nil
 }
 
 func parseAuthOrigins(raw string, rpID string) ([]string, error) {
 	if strings.TrimSpace(raw) == "" {
-		return nil, errors.New("auth-origins is required in passkey mode")
+		return nil, &ValidationError{Code: "auth_origins_required", Err: errors.New("auth-origins is required in passkey mode")}
 	}
 	parts := strings.Split(raw, ",")
 	seen := make(map[string]struct{}, len(parts))
@@ -149,7 +200,7 @@ func parseAuthOrigins(raw string, rpID string) ([]string, error) {
 	for _, part := range parts {
 		candidate := strings.TrimSpace(part)
 		if candidate == "" {
-			return nil, errors.New("auth-origins must not contain empty entries")
+			return nil, &ValidationError{Code: "auth_origins_empty_entry", Err: errors.New("auth-origins must not contain empty entries")}
 		}
 		normalized, err := validateAuthOrigin(candidate, rpID)
 		if err != nil {
@@ -162,7 +213,7 @@ func parseAuthOrigins(raw string, rpID string) ([]string, error) {
 		origins = append(origins, normalized)
 	}
 	if len(origins) == 0 {
-		return nil, errors.New("auth-origins must contain at least one origin")
+		return nil, &ValidationError{Code: "auth_origins_required", Err: errors.New("auth-origins must contain at least one origin")}
 	}
 	return origins, nil
 }
@@ -170,34 +221,34 @@ func parseAuthOrigins(raw string, rpID string) ([]string, error) {
 func validateAuthOrigin(raw string, rpID string) (string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("invalid origin URL: %w", err)
+		return "", &ValidationError{Code: "auth_origins_invalid_url", Err: fmt.Errorf("invalid origin URL: %w", err)}
 	}
 	if parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("origin must contain only scheme, host, and optional port")
+		return "", &ValidationError{Code: "auth_origins_extra_components", Err: errors.New("origin must contain only scheme, host, and optional port")}
 	}
 	scheme := strings.ToLower(parsed.Scheme)
 	host := strings.ToLower(parsed.Hostname())
 	if host == "" {
-		return "", errors.New("origin host is required")
+		return "", &ValidationError{Code: "auth_origins_host_required", Err: errors.New("origin host is required")}
 	}
 	if net.ParseIP(host) != nil {
-		return "", errors.New("origin host must not be an IP literal")
+		return "", &ValidationError{Code: "auth_origins_ip_not_allowed", Err: errors.New("origin host must not be an IP literal")}
 	}
 	if err := validateDNSName(host); err != nil {
-		return "", fmt.Errorf("origin host: %w", err)
+		return "", &ValidationError{Code: "auth_origins_invalid_dns", Err: fmt.Errorf("origin host: %w", err)}
 	}
 	switch scheme {
 	case "https":
 	case "http":
 		// WebAuthn仕様上、非HTTPSのSecure Contextはlocalhostのみ許容される。
 		if host != "localhost" {
-			return "", errors.New("http origin is only allowed for localhost")
+			return "", &ValidationError{Code: "auth_origins_http_only_localhost", Err: errors.New("http origin is only allowed for localhost")}
 		}
 	default:
-		return "", errors.New("origin scheme must be https (or http for localhost)")
+		return "", &ValidationError{Code: "auth_origins_invalid_scheme", Err: errors.New("origin scheme must be https (or http for localhost)")}
 	}
 	if !originHostMatchesRPID(host, rpID) {
-		return "", errors.New("origin host does not match auth-rp-id")
+		return "", &ValidationError{Code: "auth_origins_rpid_mismatch", Err: errors.New("origin host does not match auth-rp-id")}
 	}
 	normalized := scheme + "://" + host
 	if port := parsed.Port(); port != "" {
@@ -236,11 +287,11 @@ func validateDNSName(name string) error {
 func validateAgentServerURL(raw string) (string, error) {
 	parsed, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("invalid agent server URL: %w", err)
+		return "", &ValidationError{Code: "auth_agent_server_url_invalid", Err: fmt.Errorf("invalid agent server URL: %w", err)}
 	}
 	scheme := strings.ToLower(parsed.Scheme)
 	if (scheme != "http" && scheme != "https") || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", errors.New("auth-agent-server-url must be a valid http(s) base URL")
+		return "", &ValidationError{Code: "auth_agent_server_url_invalid", Err: errors.New("auth-agent-server-url must be a valid http(s) base URL")}
 	}
 	return strings.TrimRight(parsed.String(), "/"), nil
 }

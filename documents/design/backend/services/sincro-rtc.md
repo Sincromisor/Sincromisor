@@ -87,9 +87,14 @@
     - `--auth-db-path` / `SINCRO_AUTH_DB_PATH`（既定 `/var/lib/sincromisor/auth/auth.db`。`disabled` 時は初期化しない）
     - `--auth-agent-server-url` / `SINCRO_AUTH_AGENT_SERVER_URL`（既定 `http://agent-server:4111`。管理者家族記憶プロキシの内部中継先）
     - `--auth-agent-admin-token` / `SINCRO_AGENT_ADMIN_TOKEN`、および `--auth-agent-admin-token-file` / `SINCRO_AGENT_ADMIN_TOKEN_FILE`（既定 `/run/sincromisor-auth/token`。`chat` プロファイル未起動でも起動を妨げず、要求時に未構成なら 503・到達不能なら 502 を返す）
-- ホスト運用用 CLI サブコマンド（生トークンは標準出力のみへ返し、構造化ログへ出力しない）
+- ホスト運用用 CLI サブコマンド（生トークンは標準出力のみへ返し、構造化ログへ出力しない。`SINCRO_AUTH_ORIGINS` 設定時は `create-bootstrap` / `create-recovery` の出力へ完全 `url=` を併記する）
     - `sincro-rtc auth create-bootstrap [--db-path <path>] [--ttl <duration>]`: アクティブ `admin` が 0 件のときだけ初回管理者登録用ワンタイムトークン（既定 15 分）を発行する。
     - `sincro-rtc auth create-recovery --user-id <id> [--db-path <path>] [--ttl <duration>]`: 既存アクティブユーザー向けの端末復旧トークン（既定 15 分）を発行する。
+    - `sincro-rtc auth list-users [--db-path <path>]`: 登録ユーザーの `user_id`・ロール・有効状態・Passkey 件数・表示名を一覧出力する（単独管理者復旧時の `user_id` 確認用）。
+    - `sincro-rtc auth revoke-sessions --user-id <id> [--db-path <path>]`: 対象ユーザーの有効セッションを一括失効する。
+- セッション清掃・起動失敗診断
+    - `SINCRO_AUTH_MODE=passkey` 稼働中は 1 時間間隔で期限切れセッションを定期削除し、終了コンテキストで停止・待機する。
+    - 起動・CLI 失敗時は環境値・URL・生トークンを露出せず、`flag`・`error_type` に加えて固定の `detail_code`（および CLI 失敗時は安全な `hint`）を標準エラーの JSONL へ記録する。
 - 認証・ユーザー管理 HTTP API（`configs/Caddyfile` が `/api/v1/auth/*`・`/api/v1/admin/*` を `RTCSignalingServer.service.consul:8001` へ転送）
     - `GET /api/v1/auth/me`、`POST /api/v1/auth/register/{options,verify}`、`POST /api/v1/auth/login/{options,verify}`、`POST /api/v1/auth/logout`、`GET/POST/DELETE /api/v1/auth/passkeys`（および `.../options`・`.../verify`）
     - `GET/PATCH /api/v1/admin/users`、`DELETE /api/v1/admin/users/{user_id}/passkeys/{credential_id}`、`POST /api/v1/admin/users/{user_id}/recovery`、`GET/POST/DELETE /api/v1/admin/invites`

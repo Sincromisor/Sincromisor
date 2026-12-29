@@ -14,23 +14,43 @@ import (
 )
 
 func main() {
+	isAuthCLI := len(os.Args) > 1 && os.Args[1] == "auth"
 	if err := run(os.Args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			config.PrintHelp(os.Stdout)
 			return
 		}
-		// 設定値やURLを含む起動例外を文字列化せず、終了理由と例外の型を残す。
-		attrs := []any{"reason", "startup_failed"}
-		cause := err
-		var invalid *config.FlagError
-		if errors.As(err, &invalid) {
-			attrs = append(attrs, "flag", invalid.Name)
-			cause = invalid.Err
+		attrs := startupFailureLogAttrs(err, isAuthCLI)
+		msg := "sincro-rtc startup failed"
+		if isAuthCLI {
+			msg = "sincro-rtc auth cli failed"
 		}
-		attrs = append(attrs, "error_type", fmt.Sprintf("%T", cause))
-		newJSONLogger(os.Stderr).Error("sincro-rtc startup failed", append(attrs, synthdecode.DiagnosticAttrs(err)...)...)
+		newJSONLogger(os.Stderr).Error(msg, attrs...)
 		os.Exit(1)
 	}
+}
+
+// startupFailureLogAttrs は設定値やURL・生トークンを文字列化せず、
+// 終了理由・対象フラグ・固定の診断理由コードと安全な案内文だけをログ属性として組み立てる。
+func startupFailureLogAttrs(err error, isAuthCLI bool) []any {
+	reason := "startup_failed"
+	if isAuthCLI {
+		reason = "cli_failed"
+	}
+	attrs := []any{"reason", reason}
+	cause := err
+	var invalid *config.FlagError
+	if errors.As(err, &invalid) {
+		attrs = append(attrs, "flag", invalid.Name)
+		cause = invalid.Err
+	}
+	if code := config.ValidationCode(err); code != "" {
+		attrs = append(attrs, "detail_code", code)
+	} else if code, hint := auth.SafeCLIErrorDetail(err); code != "" {
+		attrs = append(attrs, "detail_code", code, "hint", hint)
+	}
+	attrs = append(attrs, "error_type", fmt.Sprintf("%T", cause))
+	return append(attrs, synthdecode.DiagnosticAttrs(err)...)
 }
 
 // run はauth運用CLIサブコマンドまたは本番用のRTCサーバー起動へ振り分ける。

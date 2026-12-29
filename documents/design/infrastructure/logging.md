@@ -258,7 +258,7 @@ llamaのJSONLの`time`は経過時間なので、中央の発生時刻にはDock
 
 音声入出力の失敗は`operation`で`read_rtp`、`decode_opus`、`submit_pcm`、`encode_opus`、`write_rtp`、`read_rtcp`を区別し、`session_id`、安全な`exception_type`と固定分類の`reason`を記録する。出力枠が発話を保持するときだけ`speech_id`を付け、無音・入力枠へ推測のIDを付けない。合成音声の復号失敗は受信済みの`generation`も記録する。エラー原文や音声・SDP・候補アドレスは記録しない。入力EOF・取消と既存のセッション終了理由は変更しない。
 
-`sincro-rtc`のPasskey認証・ユーザー管理およびホストCLI操作は`event=auth_event`として`action`（`register` / `login` / `logout` / `invite_create` / `invite_revoke` / `role_change` / `passkey_revoke` / `bootstrap_create` / `recovery_create`）、`outcome`（`success` / `failed`）、`actor_user_id`、`target_user_id`、`status_code`を記録する。セッションCookie、招待・ブートストラップ・復旧の生トークン、WebAuthnチャレンジ、公開鍵生バイト列はログへ一切出力しない。
+`sincro-rtc`のPasskey認証・ユーザー管理およびホストCLI操作は`event=auth_event`として`action`（`register` / `login` / `logout` / `invite_create` / `invite_revoke` / `role_change` / `passkey_revoke` / `bootstrap_create` / `recovery_create` / `list_users` / `session_revoke` / `session_cleanup`）、`outcome`（`success` / `failed`）、`actor_user_id`、`target_user_id`、`status_code`を記録する。セッションCookie、招待・ブートストラップ・復旧の生トークン、WebAuthnチャレンジ、公開鍵生バイト列はログへ一切出力しない。起動・CLI失敗時は生の引数・URL・トークンを出さず、`reason`・`flag`・`detail_code`・`error_type`（CLI失敗時は安全な固定`hint`を含む）だけを標準エラーのJSONLへ出力する。
 
 ## 音声生成
 
