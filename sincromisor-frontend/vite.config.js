@@ -33,6 +33,12 @@ const pageRouteAliases = [
         devRoutes: ["/auth", "/auth/", "/auth/index.html"],
     },
     {
+        inputName: "admin",
+        source: "pages/admin/index.html",
+        publicPath: "admin/index.html",
+        devRoutes: ["/admin", "/admin/", "/admin/index.html"],
+    },
+    {
         inputName: "simple_vrm",
         source: "pages/simpleVrm/index.html",
         publicPath: "simple-vrm/index.html",

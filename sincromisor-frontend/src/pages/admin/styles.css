@@ -1,0 +1,105 @@
+/* タブは単一行で横スクロール可能に保ち、選択状態は色だけでなく border-block-end 擬似要素で示す。 */
+.adminTabList {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    border-bottom: 1px solid var(--portal-rule);
+    margin-bottom: 20px;
+}
+
+.adminTabList [role="tab"] {
+    position: relative;
+    flex: none;
+    min-height: 44px;
+    padding: 10px 18px;
+    border: none;
+    background: transparent;
+    color: var(--portal-muted);
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.adminTabList [role="tab"]:hover {
+    color: var(--portal-ink);
+}
+
+.adminTabList [role="tab"][aria-selected="true"] {
+    color: var(--portal-accent);
+}
+
+.adminTabList [role="tab"][aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    border-block-end: 3px solid var(--portal-accent);
+}
+
+.adminTabPanelBody {
+    display: grid;
+    gap: 20px;
+}
+
+.adminFormGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    align-items: end;
+}
+
+.adminUserCard {
+    display: grid;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--portal-rule);
+    border-radius: 12px;
+    background: var(--portal-paper);
+}
+
+.adminUserCard__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.adminUserCard__subSection {
+    display: grid;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--portal-rule);
+}
+
+.adminCopyBox {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--portal-ok-bg);
+    border: 1px solid color-mix(in srgb, var(--portal-ok-ink) 28%, transparent);
+}
+
+.adminMemoryItem {
+    display: grid;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--portal-rule);
+    border-radius: 12px;
+    background: var(--portal-paper);
+}
+
+.adminMemoryItem__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.adminMemoryItem__content {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

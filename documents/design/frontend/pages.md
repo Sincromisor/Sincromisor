@@ -2,7 +2,7 @@
 
 ## 要約
 
-- 現行フロントエンドは `main`、`auth`、`simple-vrm`、`vrm360`、`looking-glass-vrm`、`motion-debug`、`pose-landmarker-spike`の7ページを通常ビルド対象にする。
+- 現行フロントエンドは `main`、`auth`、`admin`、`simple-vrm`、`vrm360`、`looking-glass-vrm`、`motion-debug`、`pose-landmarker-spike`の8ページを通常ビルド対象にする。
 - Babylon.jsの旧ページ（`simple`、`glass`、`character`、`character-glass`、`area360`、`single`、`double`）と関連実装・依存は削除済み。
 - 生成元の起動処理は `sincromisor-frontend/src/pages/*`に集約し、Viteの経路別名で既存公開URLを維持する。
 - ページ差分は起動項目、初期化処理、シーンの選択肢、ページ固有の設定に限定する。
@@ -21,15 +21,16 @@
 
 分類の「実験用」も通常ビルドに含まれる。ビルド入力と公開URLの正本は [Vite設定](../../../sincromisor-frontend/vite.config.js) である。
 
-| ページ                  | 生成元の起動処理                           | 公開URL                   | 分類   | 役割                                     | 主な確認文書                                                     |
-| ----------------------- | ------------------------------------------ | ------------------------- | ------ | ---------------------------------------- | ---------------------------------------------------------------- |
-| `main`                  | `src/pages/main/index.html`                | `/`                       | 現行   | 通常導線の入口                           | 本文「正式トップページ」                                         |
-| `auth`                  | `src/pages/auth/index.html`                | `/auth/`                  | 現行   | Passkey認証・初回登録・自分のPasskey管理 | `architecture/passkey-auth-and-roles.md`                         |
-| `simple-vrm`            | `src/pages/simpleVrm/index.html`           | `/simple-vrm/`            | 現行   | 通常会話の正規ルート                     | `frontend/app-shell.md`, `frontend/character/overview.md`        |
-| `vrm360`                | `src/pages/vrm360/index.html`              | `/vrm360/`                | 実験用 | 360表示実験                              | `frontend/character/overview.md`                                 |
-| `looking-glass-vrm`     | `src/pages/lookingGlassVrm/index.html`     | `/looking-glass-vrm/`     | 実験用 | Looking Glass + VRM 1.0                  | `frontend/character/overview.md`                                 |
-| `motion-debug`          | `src/pages/motionDebug/index.html`         | `/motion-debug/`          | 実験用 | Pose動作の変換 / IK調整                  | `frontend/character/motion.md`, `frontend/character/tracking.md` |
-| `pose-landmarker-spike` | `src/pages/poseLandmarkerSpike/index.html` | `/pose-landmarker-spike/` | 実験用 | MediaPipe Pose性能検証                   | `frontend/character/tracking.md`                                 |
+| ページ                  | 生成元の起動処理                           | 公開URL                   | 分類   | 役割                                       | 主な確認文書                                                     |
+| ----------------------- | ------------------------------------------ | ------------------------- | ------ | ------------------------------------------ | ---------------------------------------------------------------- |
+| `main`                  | `src/pages/main/index.html`                | `/`                       | 現行   | 通常導線の入口                             | 本文「正式トップページ」                                         |
+| `auth`                  | `src/pages/auth/index.html`                | `/auth/`                  | 現行   | Passkey認証・初回登録・自分のPasskey管理   | `architecture/passkey-auth-and-roles.md`                         |
+| `admin`                 | `src/pages/admin/index.html`               | `/admin/`                 | 現行   | 管理者コンソール（メンバー・家族記憶管理） | `architecture/passkey-auth-and-roles.md`                         |
+| `simple-vrm`            | `src/pages/simpleVrm/index.html`           | `/simple-vrm/`            | 現行   | 通常会話の正規ルート                       | `frontend/app-shell.md`, `frontend/character/overview.md`        |
+| `vrm360`                | `src/pages/vrm360/index.html`              | `/vrm360/`                | 実験用 | 360表示実験                                | `frontend/character/overview.md`                                 |
+| `looking-glass-vrm`     | `src/pages/lookingGlassVrm/index.html`     | `/looking-glass-vrm/`     | 実験用 | Looking Glass + VRM 1.0                    | `frontend/character/overview.md`                                 |
+| `motion-debug`          | `src/pages/motionDebug/index.html`         | `/motion-debug/`          | 実験用 | Pose動作の変換 / IK調整                    | `frontend/character/motion.md`, `frontend/character/tracking.md` |
+| `pose-landmarker-spike` | `src/pages/poseLandmarkerSpike/index.html` | `/pose-landmarker-spike/` | 実験用 | MediaPipe Pose性能検証                     | `frontend/character/tracking.md`                                 |
 
 ## ロゴとファビコン
 
