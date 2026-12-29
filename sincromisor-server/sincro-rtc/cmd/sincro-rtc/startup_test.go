@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/auth"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/signaling/offer"
@@ -45,6 +46,7 @@ func TestRunProbeFailureDoesNotReachHTTPListenerBoundary(t *testing.T) {
 		config.Config,
 		*rtc.Manager,
 		*offer.Registry,
+		*auth.Handler,
 		context.CancelFunc,
 		*slog.Logger,
 	) error {

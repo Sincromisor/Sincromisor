@@ -58,6 +58,7 @@ type Server struct {
 	state          *ProcessState
 	recorder       observability.Recorder
 	metrics        http.Handler
+	authHandler    http.Handler
 	diagnosticRate diagnosticRate
 	mutationHook   func()
 }
@@ -68,7 +69,7 @@ func (s *Server) afterMutation() {
 	}
 }
 
-// Options は起動時の配置、状態確認、観測先を渡す。配置のゼロ値は現行の両モードを提供する。
+// Options は起動時の配置、状態確認、観測先、認証ハンドラを渡す。配置のゼロ値は現行の両モードを提供する。
 type Options struct {
 	Translator       translate.Resolver
 	RecognizerLayout config.RecognizerLayout
@@ -76,6 +77,7 @@ type Options struct {
 	State            *ProcessState
 	Recorder         observability.Recorder
 	Metrics          http.Handler
+	AuthHandler      http.Handler
 }
 
 // New は signaling handler、initial Offer registry、session dependencyを固定する。
@@ -99,6 +101,7 @@ func New(
 	state.MarkReady()
 	var recorder observability.Recorder
 	var metrics http.Handler
+	var authHandler http.Handler
 	var translator translate.Resolver
 	var layout config.RecognizerLayout
 	var gpuNotifier GPUActivityNotifier
@@ -111,6 +114,7 @@ func New(
 		gpuNotifier = options[0].GPUNotifier
 		recorder = options[0].Recorder
 		metrics = options[0].Metrics
+		authHandler = options[0].AuthHandler
 	}
 	return &Server{
 		sessions:    sessions,
@@ -124,6 +128,7 @@ func New(
 		state:       state,
 		recorder:    recorder,
 		metrics:     metrics,
+		authHandler: authHandler,
 	}
 }
 
@@ -146,6 +151,10 @@ func (s *Server) Handler() http.Handler {
 	// 大きなモデル・音声素材は応答全体を保持せず、標準FileServerで逐次配信する。
 	routes := http.NewServeMux()
 	routes.Handle(apiPrefix, s.recoverHTTP(mux))
+	if s.authHandler != nil {
+		routes.Handle("/api/v1/auth/", s.recoverHTTP(s.authHandler))
+		routes.Handle("/api/v1/admin/", s.recoverHTTP(s.authHandler))
+	}
 	routes.Handle("/health/", s.recoverHTTP(mux))
 	routes.Handle(metricsPath, s.recoverHTTP(mux))
 	routes.Handle("/", http.FileServer(http.Dir(s.frontendDir)))

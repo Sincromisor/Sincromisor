@@ -4,21 +4,20 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 9 件 / blocked 3 件）
+## 進行中タスク（open 8 件 / blocked 3 件）
 
-### open（未完） — 9 件
+### open（未完） — 8 件
 
 | カテゴリ                              | タスク                                                                                                                                                      | タイトル                                                                     | 依存状況                                                                                                                                 |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | [backend](./backend/index.md)         | [task-261214021435-analyzer-real-dialogue-quality](./backend/task-261214021435-analyzer-real-dialogue-quality/task.md)                                      | 実会話分布と標準前処理対照を含む品質・聴取比較をやり直す                     | 解決済み（着手可）                                                                                                                       |
 | [backend](./backend/index.md)         | [task-261214021440-analyzer-adoption-reassessment](./backend/task-261214021440-analyzer-adoption-reassessment/task.md)                                      | システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する   | `task-261214021435-analyzer-real-dialogue-quality` (open)                                                                                |
-| [backend](./backend/index.md)         | [task-261228012008-family-memory-admin-proxy-and-role-auth](./backend/task-261228012008-family-memory-admin-proxy-and-role-auth/task.md)                    | sincro-rtcの家族記憶管理プロキシとagent-serverのロール認可連携を実装する     | `task-261228012007-sincro-rtc-passkey-auth-http-api` (open)                                                                              |
+| [backend](./backend/index.md)         | [task-261228012008-family-memory-admin-proxy-and-role-auth](./backend/task-261228012008-family-memory-admin-proxy-and-role-auth/task.md)                    | sincro-rtcの家族記憶管理プロキシとagent-serverのロール認可連携を実装する     | 解決済み（着手可）                                                                                                                       |
 | [backend](./backend/index.md)         | [task-261228012008-pipeline-authenticated-speaker-role-propagation](./backend/task-261228012008-pipeline-authenticated-speaker-role-propagation/task.md)    | 音声パイプラインに認証済み話者IDとロールの伝播契約を実装する                 | `task-261228012008-sincro-rtc-signaling-auth-and-session-ownership` (open)                                                               |
 | [frontend](./frontend/index.md)       | [task-261228012008-frontend-admin-console-users-and-family-memory](./frontend/task-261228012008-frontend-admin-console-users-and-family-memory/task.md)     | フロントエンドに管理者コンソールとメンバー・家族記憶メンテナンスUIを実装する | `task-261228012008-family-memory-admin-proxy-and-role-auth` (open), `task-261228012008-frontend-passkey-auth-page-and-talk-guard` (open) |
 | [frontend](./frontend/index.md)       | [task-261228012008-frontend-passkey-auth-page-and-talk-guard](./frontend/task-261228012008-frontend-passkey-auth-page-and-talk-guard/task.md)               | フロントエンドにPasskey認証ページと会話画面の認証連携を実装する              | `task-261228012008-sincro-rtc-signaling-auth-and-session-ownership` (open)                                                               |
 | [performance](./performance/index.md) | [task-261227193715-barge-in-preemptive-real-env-validation](./performance/task-261227193715-barge-in-preemptive-real-env-validation/task.md)                | 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する        | 解決済み（着手可）                                                                                                                       |
-| [sincro-rtc](./sincro-rtc/index.md)   | [task-261228012007-sincro-rtc-passkey-auth-http-api](./sincro-rtc/task-261228012007-sincro-rtc-passkey-auth-http-api/task.md)                               | sincro-rtcにWebAuthn認証・セッション・ユーザー管理HTTP APIを実装する         | 解決済み（着手可）                                                                                                                       |
-| [sincro-rtc](./sincro-rtc/index.md)   | [task-261228012008-sincro-rtc-signaling-auth-and-session-ownership](./sincro-rtc/task-261228012008-sincro-rtc-signaling-auth-and-session-ownership/task.md) | RTCシグナリング認可とセッション所有者検証を実装する                          | `task-261228012007-sincro-rtc-passkey-auth-http-api` (open)                                                                              |
+| [sincro-rtc](./sincro-rtc/index.md)   | [task-261228012008-sincro-rtc-signaling-auth-and-session-ownership](./sincro-rtc/task-261228012008-sincro-rtc-signaling-auth-and-session-ownership/task.md) | RTCシグナリング認可とセッション所有者検証を実装する                          | 解決済み（着手可）                                                                                                                       |
 
 ### blocked（停止中） — 3 件
 
@@ -56,7 +55,7 @@
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 10   | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
-| [sincro-rtc](./sincro-rtc/index.md)                                         | 2    | 0      | 79   | 87   |
+| [sincro-rtc](./sincro-rtc/index.md)                                         | 1    | 0      | 80   | 87   |
 | [task-management](./task-management/index.md)                               | 0    | 0      | 49   | 49   |
 
 <!-- AUTOGEN:tasks END -->

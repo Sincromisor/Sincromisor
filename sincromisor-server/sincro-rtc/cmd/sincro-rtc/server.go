@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/auth"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/observability"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/pipeline/discovery"
@@ -29,6 +30,7 @@ func serve(
 	cfg config.Config,
 	sessions *rtc.Manager,
 	offers *offer.Registry,
+	authHandler *auth.Handler,
 	cancelProcess context.CancelFunc,
 	logger *slog.Logger,
 ) error {
@@ -70,7 +72,9 @@ func serve(
 			RecognizerLayout: cfg.RecognizerLayout,
 			GPUNotifier:      gpuCoordinator,
 			State:            processState,
-			Recorder:         recorder, Metrics: metricsHandler,
+			Recorder:         recorder,
+			Metrics:          metricsHandler,
+			AuthHandler:      authHandler,
 		},
 	).Handler()
 	server := &http.Server{

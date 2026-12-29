@@ -9,8 +9,10 @@ import (
 )
 
 // ConsumeInviteParams は招待トークン消費と同時にユーザー/Passkey登録を完了する入力を表す。
+// UserIDが空でない場合、WebAuthn登録チャレンジで発行した不変ユーザーIDをそのまま確定する。
 type ConsumeInviteParams struct {
 	RawToken    string
+	UserID      string
 	DisplayName string
 	Passkey     Passkey
 }
@@ -42,7 +44,7 @@ func (s *Store) ConsumeInviteWithPasskey(ctx context.Context, params ConsumeInvi
 			return err
 		}
 
-		user, err := resolveUserForInviteTx(ctx, tx, now, invite, params.DisplayName)
+		user, err := resolveUserForInviteTx(ctx, tx, now, invite, params.UserID, params.DisplayName)
 		if err != nil {
 			return err
 		}
@@ -83,16 +85,19 @@ func resolveUserForInviteTx(
 	tx *sql.Tx,
 	now time.Time,
 	invite Invite,
+	userID string,
 	displayName string,
 ) (User, error) {
 	switch invite.Kind {
 	case InviteKindBootstrap:
 		return createUserTx(ctx, tx, now, CreateUserParams{
+			UserID:      userID,
 			DisplayName: displayName,
 			Role:        RoleAdmin,
 		})
 	case InviteKindInvite:
 		return createUserTx(ctx, tx, now, CreateUserParams{
+			UserID:      userID,
 			DisplayName: displayName,
 			Role:        invite.Role,
 		})

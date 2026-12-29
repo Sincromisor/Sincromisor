@@ -20,6 +20,19 @@
         lb_policy cookie sincro_rtc_affinity
     }
 
+    # Passkey認証・管理者API（sincro-rtcへ転送。agent-server:4111は非公開を維持）
+    @sincro_auth_admin path /api/v1/auth/* /api/v1/admin/*
+    reverse_proxy @sincro_auth_admin {
+        dynamic a {
+            name RTCSignalingServer.service.consul
+            port 8001
+            resolvers consul-agent:8600
+            versions ipv4
+            refresh 5s
+        }
+        lb_policy cookie sincro_rtc_affinity
+    }
+
     # SpeechExtractor(service discovery fallback server)
     reverse_proxy /api/v1/SpeechExtractor/* {
         dynamic a {

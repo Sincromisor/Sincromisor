@@ -33,6 +33,7 @@ type serveBoundary func(
 	config.Config,
 	*rtc.Manager,
 	*offer.Registry,
+	*auth.Handler,
 	context.CancelFunc,
 	*slog.Logger,
 ) error
@@ -54,15 +55,39 @@ func runWithBoundaries(
 		return errors.New("serve boundary must not be nil")
 	}
 	logger := newJSONLogger(os.Stdout)
+	processCtx, cancelProcess := context.WithCancel(context.Background())
+	var authChallenges *auth.ChallengeStore
+	defer func() {
+		cancelProcess()
+		if authChallenges != nil {
+			authChallenges.Wait()
+		}
+	}()
+	var authStore *auth.Store
+	var authVerifier auth.WebAuthnVerifier
 	if cfg.Auth.Mode == config.AuthModePasskey {
-		authStore, authErr := auth.OpenStore(cfg.Auth.DBPath, time.Now)
+		var authErr error
+		authStore, authErr = auth.OpenStore(cfg.Auth.DBPath, time.Now)
 		if authErr != nil {
 			return &config.FlagError{Name: "auth-db-path", Err: authErr}
 		}
 		defer func() { returnErr = errors.Join(returnErr, authStore.Close()) }()
+		authVerifier, authErr = auth.NewGoWebAuthnVerifier(cfg.Auth)
+		if authErr != nil {
+			return &config.FlagError{Name: "auth-rp-id", Err: authErr}
+		}
+		authChallenges = auth.NewChallengeStore(processCtx, auth.DefaultChallengeTTL, auth.DefaultChallengeCapacity, time.Now)
 	}
-	processCtx, cancelProcess := context.WithCancel(context.Background())
-	defer cancelProcess()
+	authHandler, err := auth.NewHandler(auth.HandlerConfig{
+		Auth:       cfg.Auth,
+		Store:      authStore,
+		Challenges: authChallenges,
+		Verifier:   authVerifier,
+		Logger:     logger,
+	})
+	if err != nil {
+		return fmt.Errorf("create auth handler: %w", err)
+	}
 	synthDecoder, err := newSynthDecoder(processCtx, cfg.FFmpegPath, runner)
 	if err != nil {
 		return &config.FlagError{Name: "ffmpeg", Err: err}
@@ -122,7 +147,7 @@ func runWithBoundaries(
 	if err != nil {
 		return fmt.Errorf("create offer registry: %w", err)
 	}
-	return serveProcess(cfg, sessions, offers, cancelProcess, logger)
+	return serveProcess(cfg, sessions, offers, authHandler, cancelProcess, logger)
 }
 
 // newSynthDecoderは解決済みpathからprocess-wide Decoderを作り、listener作成前にversionをprobeする。
