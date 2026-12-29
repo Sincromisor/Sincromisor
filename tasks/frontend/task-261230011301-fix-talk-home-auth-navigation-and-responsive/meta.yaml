@@ -1,0 +1,13 @@
+id: task-261230011301-fix-talk-home-auth-navigation-and-responsive
+title: トップページ・会話画面の認証導線、狭幅レイアウトおよびOBS・非管理者向け案内を改善する
+category: frontend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2026-12-30
+closed_at: 2026-12-30
+legacy_ids: []

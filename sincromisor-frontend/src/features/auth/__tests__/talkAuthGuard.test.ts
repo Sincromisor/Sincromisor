@@ -4,7 +4,9 @@ import { formatAuthErrorMessage } from "../passkeyCeremony";
 import {
     evaluateTalkAuthState,
     formatAuthRoleLabel,
+    OBS_UNAUTHENTICATED_NOTICE,
     shouldRedirectOnRtcFailure,
+    shouldRenderStartupDialog,
 } from "../talkAuthGuard";
 
 describe("talkAuthGuard", () => {
@@ -91,5 +93,13 @@ describe("talkAuthGuard", () => {
         expect(
             formatAuthErrorMessage(new AuthApiError(400, "Invite token is invalid or expired.")),
         ).toContain("無効または期限切れ");
+    });
+
+    it("認証確認中やリダイレクト中は起動前ダイアログを抑止し、OBS 未認証案内文言を提供する", () => {
+        expect(shouldRenderStartupDialog("checking")).toBe(false);
+        expect(shouldRenderStartupDialog("redirecting")).toBe(false);
+        expect(shouldRenderStartupDialog("ready")).toBe(true);
+        expect(OBS_UNAUTHENTICATED_NOTICE).toContain("Passkey");
+        expect(OBS_UNAUTHENTICATED_NOTICE).toContain("SINCRO_AUTH_MODE=disabled");
     });
 });

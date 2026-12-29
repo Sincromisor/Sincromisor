@@ -9,6 +9,18 @@ export type TalkAuthDecision =
     | { action: "redirect_to_auth" }
     | { action: "obs_unauthenticated" };
 
+/** 会話画面の起動前設定ダイアログ表示を制御する認証ゲート状態。 */
+export type TalkAuthGateState = "checking" | "ready" | "redirecting";
+
+/** OBS ブラウザーソースが Passkey 認証有効環境で未認証のときに表示する軽量案内。 */
+export const OBS_UNAUTHENTICATED_NOTICE =
+    "Passkey 認証が有効です。認証済みセッションまたは SINCRO_AUTH_MODE=disabled 構成で利用してください。";
+
+/** 認証確認中または `/auth/` へ遷移中は起動前設定ダイアログの一瞬表示を抑止する。 */
+export function shouldRenderStartupDialog(gateState: TalkAuthGateState): boolean {
+    return gateState === "ready";
+}
+
 /** OBS Studio のブラウザーソース環境かどうかを判定する。 */
 export function isObsBrowserEnvironment(targetWindow?: Window): boolean {
     const win = targetWindow ?? (typeof window !== "undefined" ? window : undefined);

@@ -26,6 +26,9 @@ export function buildRtcTerminalFailureMessage(talkMode: string, error: unknown)
         return "認証が必要です。サインインページ（/auth/）からPasskeyでサインインしてください。";
     }
     if (authKind === "forbidden") {
+        if (talkMode === "echo" || talkMode === "playback") {
+            return "音声診断（echo / playback）は管理者（admin）専用です。管理者アカウントでサインインしてください。";
+        }
         return "この操作を実行する権限がありません。権限またはセッション状態を確認してください。";
     }
     if (talkMode === "playback") {

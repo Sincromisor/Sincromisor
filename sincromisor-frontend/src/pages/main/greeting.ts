@@ -1,3 +1,5 @@
+import { initMainAuthNavigation } from "./authNav";
+
 /** 端末の現地時刻で、トップの吹き出しと次に挨拶が変わる時刻を決める。 */
 function greetingAt(hour: number) {
     if (hour >= 5 && hour < 11) return { text: "おはよう!", nextHour: 11 };
@@ -25,3 +27,4 @@ function refreshGreeting(): void {
 
 document.addEventListener("visibilitychange", refreshGreeting);
 refreshGreeting();
+void initMainAuthNavigation();

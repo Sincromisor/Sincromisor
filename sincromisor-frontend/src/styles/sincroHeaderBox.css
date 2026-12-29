@@ -125,8 +125,8 @@ div#sincroHeaderBox {
     & button.sincroAuthHeaderBar__button {
         display: inline-flex;
         align-items: center;
-        min-height: 30px;
-        padding: 2px 8px;
+        min-height: 36px;
+        padding: 4px 10px;
         border-radius: 8px;
         border: 1px solid rgba(255, 255, 255, 0.18);
         background: rgba(255, 255, 255, 0.08);
@@ -135,6 +135,20 @@ div#sincroHeaderBox {
         cursor: pointer;
         font-size: 12px;
         white-space: nowrap;
+    }
+
+    & div.sincroAuthHeaderBar--notice {
+        display: inline-flex;
+        align-items: center;
+        max-width: min(360px, calc(100vw - 32px));
+        margin-right: 8px;
+        padding: 6px 10px;
+        border: 1px solid rgba(255, 214, 153, 0.42);
+        border-radius: 12px;
+        background: rgba(48, 34, 16, 0.88);
+        color: #ffebc7;
+        font-size: 12px;
+        line-height: 1.4;
     }
 
     & a.sincroAuthHeaderBar__link:hover,
@@ -151,10 +165,14 @@ div#sincroHeaderBox {
 @media (max-width: 720px) {
     div#sincroHeaderBox {
         & {
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
             gap: 8px;
         }
 
         & div#sincroHeaderBox__brand {
+            flex: 1 1 180px;
             padding: 8px 10px;
             border-radius: 16px;
         }
@@ -170,7 +188,39 @@ div#sincroHeaderBox {
         }
 
         & div#sincroHeaderBox__toolChrome {
-            min-height: 52px;
+            flex: 1 1 auto;
+            max-width: 100%;
+            min-height: 44px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+
+        & nav.sincroAuthHeaderBar {
+            max-width: 100%;
+            margin-right: 0;
+            padding: 5px 8px;
+        }
+
+        & span.sincroAuthHeaderBar__user {
+            max-width: 132px;
+        }
+
+        & a.sincroAuthHeaderBar__link,
+        & button.sincroAuthHeaderBar__button {
+            min-height: 38px;
+        }
+
+        & div.sincroAuthHeaderBar--notice {
+            margin-right: 0;
+        }
+    }
+}
+
+@media (max-width: 480px) {
+    div#sincroHeaderBox {
+        & span.sincroAuthHeaderBar__role {
+            display: none;
         }
     }
 }

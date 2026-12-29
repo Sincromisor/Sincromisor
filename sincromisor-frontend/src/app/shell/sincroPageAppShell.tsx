@@ -15,6 +15,10 @@ import {
     subscribePackages,
 } from "../../character/scene/packages/sceneRegistry";
 import { AuthHeaderBar } from "../../features/auth/react/authHeaderBar";
+import {
+    shouldRenderStartupDialog,
+    type TalkAuthGateState,
+} from "../../features/auth/talkAuthGuard";
 import { ChatAnnouncer } from "../../features/conversation/chat/react/chatAnnouncer";
 import { ConversationHistoryView } from "../../features/conversation/chat/react/conversationHistoryView";
 import { SincroChatView } from "../../features/conversation/chat/react/sincroChatView";
@@ -67,16 +71,17 @@ export function SincroPageAppShell({
     }, [currentController, indoorScene, entries, settings.sceneId]);
     const scene = resolveConversationScene(settings.sceneId);
     const rightToolState = useRightToolPanelState();
+    const [authGateState, setAuthGateState] = useState<TalkAuthGateState>("checking");
 
     return (
         <IndoorSceneContext.Provider value={indoorScene}>
-            <ConfigurationDialog />
+            {shouldRenderStartupDialog(authGateState) ? <ConfigurationDialog /> : null}
             <div
                 id="sincroBody"
                 data-background={indoorScene ? scene.background : undefined}
                 className="sincroPageShell sincroPageShell--modern"
             >
-                <SincroShellHeader />
+                <SincroShellHeader onAuthGateChange={setAuthGateState} />
                 <SincroVideoPlaceholders />
                 <ChatAnnouncer />
                 <SincroChatRegion hidden={rightToolState.activePanel === "history"} />
@@ -98,7 +103,11 @@ export function SincroPageAppShell({
 }
 
 // チャットと同じ顔アイコン、題名、右上メニューを描画し、下端をパネル・重要通知の配置へ共有する。
-function SincroShellHeader() {
+function SincroShellHeader({
+    onAuthGateChange,
+}: {
+    onAuthGateChange: (state: TalkAuthGateState) => void;
+}) {
     const { settings } = useSincroAppControllerSettingsState();
     const iconUrl = useSystemIconUrl();
     const headerRef = useRef<HTMLDivElement>(null);
@@ -136,7 +145,7 @@ function SincroShellHeader() {
                     </div>
                 )}
                 <div id="sincroHeaderBox__toolChrome">
-                    <AuthHeaderBar />
+                    <AuthHeaderBar onAuthGateChange={onAuthGateChange} />
                     <TranslateStatus />
                     <div id="sincroDebugMenuRoot">
                         <RightToolMenu />

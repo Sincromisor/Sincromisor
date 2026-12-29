@@ -55,4 +55,15 @@ describe("RTC signaling 401/403 non-retry and auth failure classification", () =
             expect(received).toEqual([{ operation, status }]);
         },
     );
+
+    it("echo / playback の 403 失敗では管理者専用である旨の日本語案内を返す", () => {
+        const forbidden = new RtcSignalingHttpError("RTC signaling failed: 403 Forbidden", {
+            operation: "initial-offer",
+            status: 403,
+        });
+        expect(buildRtcTerminalFailureMessage("echo", forbidden)).toContain("管理者（admin）専用");
+        expect(buildRtcTerminalFailureMessage("playback", forbidden)).toContain(
+            "管理者（admin）専用",
+        );
+    });
 });

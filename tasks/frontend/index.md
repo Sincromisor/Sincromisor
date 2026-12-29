@@ -2,9 +2,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 146 件）
+## タスク一覧（自動生成 / 全 149 件）
 
-### done（完了） — 145 件
+### open（未完） — 2 件
+
+| タスク                                                                                                                           | タイトル                                                                                          | 判定 | 依存                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------- |
+| [task-261230011309-fix-admin-console-ux-and-pagination](./task-261230011309-fix-admin-console-ux-and-pagination/task.md)         | 管理者コンソール(/admin/)の表示名編集・リンクコピー状態・セッション失効・記憶ページ送りを改善する | —    | `task-261230011300-passkey-auth-profile-preview-and-session-revocation-api` |
+| [task-261230011309-fix-auth-page-ux-and-profile-management](./task-261230011309-fix-auth-page-ux-and-profile-management/task.md) | 認証ページ(/auth/)のサインイン後遷移・招待フロー・表示名変更と全端末ログアウトUXを改善する        | —    | `task-261230011300-passkey-auth-profile-preview-and-session-revocation-api` |
+
+### done（完了） — 146 件
 
 | タスク                                                                                                                                         | タイトル                                                                                 | 判定    | 依存                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -153,6 +160,7 @@
 | [task-261228012008-frontend-passkey-auth-page-and-talk-guard](./task-261228012008-frontend-passkey-auth-page-and-talk-guard/task.md)           | フロントエンドにPasskey認証ページと会話画面の認証連携を実装する                          | ✅ PASS | `task-261228012008-sincro-rtc-signaling-auth-and-session-ownership`                                                                                                     |
 | [task-261228012830-fix-frontend-translate-error-loop-and-copy](./task-261228012830-fix-frontend-translate-error-loop-and-copy/task.md)         | translateモードのerror受信時再接続ループ抑止とUI文言・プリセットURL解決を修正する        | ✅ PASS | —                                                                                                                                                                       |
 | [task-261229222412-passkey-auth-hardening-and-docs-sync](./task-261229222412-passkey-auth-hardening-and-docs-sync/task.md)                     | Passkey認証・管理者UIのエラー解析・401再認証・既存Playwrightモックと設計文書を整合させる | ✅ PASS | `task-261228012008-frontend-admin-console-users-and-family-memory`                                                                                                      |
+| [task-261230011301-fix-talk-home-auth-navigation-and-responsive](./task-261230011301-fix-talk-home-auth-navigation-and-responsive/task.md)     | トップページ・会話画面の認証導線、狭幅レイアウトおよびOBS・非管理者向け案内を改善する    | ✅ PASS | —                                                                                                                                                                       |
 
 ### superseded（廃止） — 1 件
 

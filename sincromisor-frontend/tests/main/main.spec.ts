@@ -29,6 +29,11 @@ test.describe("トップの挨拶", () => {
 
 // 起動済みサーバーに対して、トップの配信素材と画面幅ごとの選択操作を確認する。
 test("画面幅を変えても画像と二つの入口を表示し、案内を開ける", async ({ page }) => {
+    await page.route("**/api/v1/auth/me", (route) =>
+        route.fulfill({
+            json: { mode: "disabled", initialized: false, authenticated: false, user: null },
+        }),
+    );
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("response", (response) => {
@@ -77,7 +82,52 @@ test("画面幅を変えても画像と二つの入口を表示し、案内を�
     expect(
         await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior),
     ).toBe("auto");
+    await expect(page.locator("header .auth-nav")).toHaveCount(0);
+    await expect(page.locator("#sound .admin-only-note")).toHaveCount(0);
     expect(errors).toEqual([]);
+});
+
+test("passkey モード時はトップページに認証導線と非管理者向け音声診断注記を表示する", async ({
+    page,
+}) => {
+    await page.route("**/api/v1/auth/me", (route) =>
+        route.fulfill({
+            json: { mode: "passkey", initialized: true, authenticated: false, user: null },
+        }),
+    );
+    await page.goto("/");
+    const authNav = page.locator("header nav.auth-nav");
+    await expect(authNav.getByRole("link", { name: "サインイン" })).toHaveAttribute(
+        "href",
+        "/auth/",
+    );
+    await expect(page.locator("#sound .admin-only-note")).toContainText("管理者専用");
+    for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+
+    await page.unroute("**/api/v1/auth/me");
+    await page.route("**/api/v1/auth/me", (route) =>
+        route.fulfill({
+            json: {
+                mode: "passkey",
+                initialized: true,
+                authenticated: true,
+                user: { user_id: "usr-admin", display_name: "管理者", role: "admin" },
+            },
+        }),
+    );
+    await page.goto("/");
+    await expect(authNav.getByRole("link", { name: "Passkey 管理" })).toHaveAttribute(
+        "href",
+        "/auth/",
+    );
+    await expect(authNav.getByRole("link", { name: "管理者コンソール" })).toHaveAttribute(
+        "href",
+        "/admin/",
+    );
+    await expect(page.locator("#sound .admin-only-note")).toHaveCount(0);
 });
 
 test("体験と音声診断のリンクから選んだ設定へ直接進む", async ({ page }) => {
