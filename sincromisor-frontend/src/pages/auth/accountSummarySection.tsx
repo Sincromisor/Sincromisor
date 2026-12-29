@@ -1,11 +1,13 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import {
+    AuthApiError,
     logoutAllSessions,
     logoutSession,
     updateMyDisplayName,
 } from "../../features/auth/authApiClient";
 import { formatNextPathLabel } from "../../features/auth/authFragment";
 import type { AuthUser } from "../../features/auth/authSchemas";
+import { formatAuthErrorMessage } from "../../features/auth/passkeyCeremony";
 import { ConfirmActionDialog } from "../../features/auth/react/confirmActionDialog";
 import { formatAuthRoleLabel } from "../../features/auth/talkAuthGuard";
 
@@ -14,7 +16,6 @@ type AccountSummarySectionProps = {
     nextPath: string;
     onUserUpdated: (user: AuthUser) => void;
     onLoggedOut: (reason?: string) => void;
-    onError: (error: unknown) => void;
 };
 
 /**
@@ -26,15 +27,23 @@ export function AccountSummarySection({
     nextPath,
     onUserUpdated,
     onLoggedOut,
-    onError,
 }: AccountSummarySectionProps) {
     const [displayName, setDisplayName] = useState(user.display_name);
     const [savingName, setSavingName] = useState(false);
     const [nameFeedback, setNameFeedback] = useState<string | undefined>(undefined);
+    const [actionError, setActionError] = useState<string | undefined>(undefined);
     const [loggingOut, setLoggingOut] = useState(false);
     const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
     const [loggingOutAll, setLoggingOutAll] = useState(false);
     const displayNameInputId = useId();
+
+    const handleActionError = (error: unknown) => {
+        if (error instanceof AuthApiError && error.status === 401) {
+            onLoggedOut("セッションの有効期限が切れました。再度サインインしてください。");
+            return;
+        }
+        setActionError(formatAuthErrorMessage(error));
+    };
 
     useEffect(() => {
         setDisplayName(user.display_name);
@@ -46,12 +55,13 @@ export function AccountSummarySection({
         if (trimmed === "" || trimmed === user.display_name) return;
         setSavingName(true);
         setNameFeedback(undefined);
+        setActionError(undefined);
         void updateMyDisplayName(trimmed)
             .then((updated) => {
                 onUserUpdated(updated);
                 setNameFeedback("表示名を更新しました。");
             })
-            .catch(onError)
+            .catch(handleActionError)
             .finally(() => {
                 setSavingName(false);
             });
@@ -59,11 +69,12 @@ export function AccountSummarySection({
 
     const handleLogout = () => {
         setLoggingOut(true);
+        setActionError(undefined);
         void logoutSession()
             .then(() => {
                 onLoggedOut();
             })
-            .catch(onError)
+            .catch(handleActionError)
             .finally(() => {
                 setLoggingOut(false);
             });
@@ -71,11 +82,12 @@ export function AccountSummarySection({
 
     const handleConfirmLogoutAll = () => {
         setLoggingOutAll(true);
+        setActionError(undefined);
         void logoutAllSessions()
             .then(() => {
                 onLoggedOut("すべての端末からログアウトしました。");
             })
-            .catch(onError)
+            .catch(handleActionError)
             .finally(() => {
                 setLoggingOutAll(false);
                 setConfirmLogoutAll(false);
@@ -94,6 +106,11 @@ export function AccountSummarySection({
             {nameFeedback && (
                 <div className="sincroPortalBanner sincroPortalBanner--ok" role="status">
                     {nameFeedback}
+                </div>
+            )}
+            {actionError && (
+                <div className="sincroPortalBanner sincroPortalBanner--error" role="alert">
+                    {actionError}
                 </div>
             )}
             <form

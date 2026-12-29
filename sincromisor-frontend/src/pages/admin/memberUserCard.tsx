@@ -272,7 +272,7 @@ export function MemberUserCard({
             <ConfirmActionDialog
                 open={confirmRevokeSessions}
                 title="全セッションを強制失効しますか？"
-                description={`「${user.display_name}」のログイン済みセッションをすべての端末から直ちに失効させます。`}
+                description={`「${user.display_name}」のログイン済みセッションをすべての端末から直ちに失効させます。自分自身のアカウントに実行すると、操作中のこのブラウザーからもログアウトされます。`}
                 confirmLabel="すべて失効する"
                 pending={busyAction === "revoke-sessions"}
                 onConfirm={handleConfirmRevokeSessions}

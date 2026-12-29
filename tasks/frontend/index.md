@@ -2,9 +2,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 149 件）
+## タスク一覧（自動生成 / 全 150 件）
 
-### done（完了） — 148 件
+### done（完了） — 149 件
 
 | タスク                                                                                                                                         | タイトル                                                                                          | 判定    | 依存                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -156,6 +156,7 @@
 | [task-261230011301-fix-talk-home-auth-navigation-and-responsive](./task-261230011301-fix-talk-home-auth-navigation-and-responsive/task.md)     | トップページ・会話画面の認証導線、狭幅レイアウトおよびOBS・非管理者向け案内を改善する             | ✅ PASS | —                                                                                                                                                                       |
 | [task-261230011309-fix-admin-console-ux-and-pagination](./task-261230011309-fix-admin-console-ux-and-pagination/task.md)                       | 管理者コンソール(/admin/)の表示名編集・リンクコピー状態・セッション失効・記憶ページ送りを改善する | ✅ PASS | `task-261230011300-passkey-auth-profile-preview-and-session-revocation-api`                                                                                             |
 | [task-261230011309-fix-auth-page-ux-and-profile-management](./task-261230011309-fix-auth-page-ux-and-profile-management/task.md)               | 認証ページ(/auth/)のサインイン後遷移・招待フロー・表示名変更と全端末ログアウトUXを改善する        | ✅ PASS | `task-261230011300-passkey-auth-profile-preview-and-session-revocation-api`                                                                                             |
+| [task-261230013831-fix-passkey-auth-and-admin-review-edge-cases](./task-261230013831-fix-passkey-auth-and-admin-review-edge-cases/task.md)     | Passkey認証・管理者UIのレース条件・ページング削除ずれ・無効リンク再入力とエラー表示を修正する     | ✅ PASS | —                                                                                                                                                                       |
 
 ### superseded（廃止） — 1 件
 

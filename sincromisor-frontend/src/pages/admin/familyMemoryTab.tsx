@@ -104,12 +104,17 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
         setStatusMessage(undefined);
         void deleteFamilyMemoryItem(target.id, target.kind)
             .then(() => {
-                setItems((current) => current.filter((item) => item.id !== target.id));
+                setItems((current) =>
+                    current.filter((item) => !(item.id === target.id && item.kind === target.kind)),
+                );
                 setTotal((current) => Math.max(0, current - 1));
+                setStatusMessage("記憶を削除しました。");
                 if (wasLastOnPage) {
                     setOffset((current) => Math.max(0, current - FAMILY_MEMORY_PAGE_SIZE));
+                } else {
+                    // 途中ページ削除時に次ページ先頭を繰り上げてページ境界のスキップを防ぐ。
+                    void loadItems();
                 }
-                setStatusMessage("記憶を削除しました。");
             })
             .catch((error: unknown) => {
                 if (handleAdminAuthFailure(error, { onUnauthorized, onForbidden })) return;
@@ -127,7 +132,11 @@ export function FamilyMemoryTab({ users, onUnauthorized, onForbidden }: FamilyMe
                 users={users}
                 onCreated={() => {
                     setStatusMessage("記憶を作成しました。");
-                    void loadItems();
+                    if (offset !== 0) {
+                        setOffset(0);
+                    } else {
+                        void loadItems();
+                    }
                 }}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}

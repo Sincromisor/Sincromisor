@@ -1,5 +1,4 @@
-import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
-import { previewInviteToken } from "../../features/auth/authApiClient";
+import { type FormEvent, useCallback, useId, useState } from "react";
 import type { AuthFragmentToken } from "../../features/auth/authFragment";
 import type {
     AuthUser,
@@ -11,6 +10,7 @@ import {
     runInvitePasskeyRegistration,
 } from "../../features/auth/passkeyCeremony";
 import { formatAuthRoleLabel } from "../../features/auth/talkAuthGuard";
+import { useInvitePreview } from "./useInvitePreview";
 
 type InviteRegisterSectionProps = {
     initialFragment?: AuthFragmentToken;
@@ -42,9 +42,8 @@ function describeTokenKind(kind?: InviteKind): { title: string; submitLabel: str
 /**
  * `#bootstrap=` / `#invite=` / `#recovery=` トークンを消費して Passkey 登録を行うセクション。
  *
- * `POST /api/v1/auth/register/preview` でトークンを消費せずに種別・ロール・候補表示名を確認し、
- * 手動貼り付け時でも復旧トークンの表示名入力不要化と招待時の候補名プリフィルを行う。
- * 初期化済みかつフラグメント未指定時は既存利用者の誤入力を防ぐため既定で折りたたむ。
+ * `useInvitePreview` でトークンを消費せずに種別・ロール・候補表示名を確認し、
+ * フラグメント由来のトークンが無効・期限切れの場合は手動入力へ切り替えられる導線を出す。
  */
 export function InviteRegisterSection({
     initialFragment,
@@ -53,100 +52,78 @@ export function InviteRegisterSection({
     onRegistered,
 }: InviteRegisterSectionProps) {
     const [token, setToken] = useState(initialFragment?.token ?? "");
-    const [preview, setPreview] = useState<RegisterPreviewResponse | undefined>(undefined);
-    const [previewToken, setPreviewToken] = useState<string | undefined>(undefined);
-    const [previewing, setPreviewing] = useState(false);
+    const [manualOverride, setManualOverride] = useState(false);
     const [displayName, setDisplayName] = useState("");
     const [label, setLabel] = useState("");
     const [submitting, setSubmitting] = useState(false);
-    const [errorMessage, setErrorMessage] = useState<string | undefined>(undefined);
+    const [submitError, setSubmitError] = useState<string | undefined>(undefined);
 
     const tokenInputId = useId();
     const displayNameInputId = useId();
     const labelInputId = useId();
 
-    const applyPreviewResult = useCallback(
-        (trimmedToken: string, info: RegisterPreviewResponse) => {
-            setPreview(info);
-            setPreviewToken(trimmedToken);
-            if (info.kind !== "recovery" && info.display_name_hint !== "") {
-                setDisplayName((current) =>
-                    current.trim() === "" ? info.display_name_hint : current,
-                );
-            }
-        },
-        [],
-    );
+    const handlePreviewResolved = useCallback((info: RegisterPreviewResponse) => {
+        if (info.kind !== "recovery" && info.display_name_hint !== "") {
+            setDisplayName((current) => (current.trim() === "" ? info.display_name_hint : current));
+        }
+    }, []);
 
-    useEffect(() => {
-        const fragToken = initialFragment?.token.trim();
-        if (!fragToken) return;
-        const controller = new AbortController();
-        setPreviewing(true);
-        setErrorMessage(undefined);
-        void previewInviteToken(fragToken, controller.signal)
-            .then((info) => {
-                applyPreviewResult(fragToken, info);
-            })
-            .catch((error: unknown) => {
-                if (controller.signal.aborted) return;
-                setErrorMessage(formatAuthErrorMessage(error));
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) {
-                    setPreviewing(false);
-                }
-            });
-        return () => controller.abort();
-    }, [applyPreviewResult, initialFragment?.token]);
+    const {
+        preview,
+        previewToken,
+        previewing,
+        previewError,
+        requestPreview,
+        ensurePreview,
+        resetPreview,
+        clearPreviewError,
+    } = useInvitePreview(initialFragment?.token, handlePreviewResolved);
 
+    const useFragmentMode = Boolean(initialFragment) && !manualOverride;
+    const errorMessage = submitError ?? previewError;
     const effectiveKind =
-        preview?.kind ?? initialFragment?.kind ?? (initialized ? "invite" : "bootstrap");
+        preview?.kind ??
+        (useFragmentMode ? initialFragment?.kind : undefined) ??
+        (initialized ? "invite" : "bootstrap");
     const isRecovery = effectiveKind === "recovery";
+    const fragmentPreviewFailed =
+        useFragmentMode && !previewing && preview === undefined && previewError !== undefined;
     const { title, submitLabel } = describeTokenKind(effectiveKind);
 
     const handleCheckToken = () => {
         const trimmedToken = token.trim();
         if (trimmedToken === "") {
-            setErrorMessage("招待・セットアップ・復旧トークンを入力してください。");
+            setSubmitError("招待・セットアップ・復旧トークンを入力してください。");
             return;
         }
-        setPreviewing(true);
-        setErrorMessage(undefined);
-        void previewInviteToken(trimmedToken)
-            .then((info) => {
-                applyPreviewResult(trimmedToken, info);
-            })
-            .catch((error: unknown) => {
-                setPreview(undefined);
-                setPreviewToken(undefined);
-                setErrorMessage(formatAuthErrorMessage(error));
-            })
-            .finally(() => {
-                setPreviewing(false);
-            });
+        setSubmitError(undefined);
+        requestPreview(trimmedToken);
+    };
+
+    const handleSwitchToManualInput = () => {
+        setManualOverride(true);
+        setToken("");
+        setSubmitError(undefined);
+        resetPreview();
     };
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const trimmedToken = token.trim();
         if (trimmedToken === "") {
-            setErrorMessage("招待・セットアップトークンを入力してください。");
+            setSubmitError("招待・セットアップトークンを入力してください。");
             return;
         }
         setSubmitting(true);
-        setErrorMessage(undefined);
+        setSubmitError(undefined);
+        clearPreviewError();
         try {
-            let activePreview = previewToken === trimmedToken ? preview : undefined;
-            if (!activePreview) {
-                activePreview = await previewInviteToken(trimmedToken);
-                applyPreviewResult(trimmedToken, activePreview);
-            }
+            const activePreview = await ensurePreview(trimmedToken);
             const resolvedRecovery = activePreview.kind === "recovery";
             const resolvedName =
                 displayName.trim() || (!resolvedRecovery ? activePreview.display_name_hint : "");
             if (!resolvedRecovery && resolvedName === "") {
-                setErrorMessage("表示名を入力してください。");
+                setSubmitError("表示名を入力してください。");
                 return;
             }
             const result = await runInvitePasskeyRegistration({
@@ -155,11 +132,10 @@ export function InviteRegisterSection({
                 label: label.trim() || undefined,
             });
             setToken("");
-            setPreview(undefined);
-            setPreviewToken(undefined);
+            resetPreview();
             onRegistered(result.user);
         } catch (error: unknown) {
-            setErrorMessage(formatAuthErrorMessage(error));
+            setSubmitError(formatAuthErrorMessage(error));
         } finally {
             setSubmitting(false);
         }
@@ -167,39 +143,30 @@ export function InviteRegisterSection({
 
     const formBody = (
         <>
-            {initialFragment && (
+            {useFragmentMode && !fragmentPreviewFailed && (
                 <div className="sincroPortalBanner sincroPortalBanner--info" role="status">
                     リンクからトークンを読み込み、URL 履歴から自動的に消去しました。
                 </div>
             )}
-            {preview && (
-                <div className="sincroPortalBanner sincroPortalBanner--info" role="status">
-                    {preview.kind === "recovery" ? (
-                        <>
-                            対象アカウント: <strong>{preview.display_name_hint}</strong>（
-                            {formatAuthRoleLabel(preview.role)}
-                            ）の端末復旧トークンです。表示名の入力は不要です。
-                        </>
-                    ) : (
-                        <>
-                            付与ロール:{" "}
-                            <span className="sincroPortalBadge">
-                                {formatAuthRoleLabel(preview.role)}
-                            </span>
-                            {preview.display_name_hint && (
-                                <>（表示名候補: {preview.display_name_hint}）</>
-                            )}
-                        </>
+            {preview && <InvitePreviewBanner preview={preview} />}
+            {errorMessage && (
+                <div className="sincroPortalBanner sincroPortalBanner--error" role="alert">
+                    <div>{errorMessage}</div>
+                    {fragmentPreviewFailed && (
+                        <div className="sincroPortalActions" style={{ marginTop: "10px" }}>
+                            <button
+                                type="button"
+                                className="sincroPortalButton sincroPortalButton--secondary"
+                                onClick={handleSwitchToManualInput}
+                            >
+                                別のトークンを手動で入力する
+                            </button>
+                        </div>
                     )}
                 </div>
             )}
-            {errorMessage && (
-                <div className="sincroPortalBanner sincroPortalBanner--error" role="alert">
-                    {errorMessage}
-                </div>
-            )}
             <form className="sincroPortalForm" onSubmit={(event) => void handleSubmit(event)}>
-                {!initialFragment && (
+                {!useFragmentMode && (
                     <div className="sincroPortalField">
                         <label htmlFor={tokenInputId}>招待・セットアップ・復旧トークン</label>
                         <input
@@ -208,10 +175,11 @@ export function InviteRegisterSection({
                             className="sincroPortalInput sincroPortalCode"
                             value={token}
                             onChange={(event) => {
-                                setToken(event.target.value);
-                                if (previewToken !== event.target.value.trim()) {
-                                    setPreview(undefined);
-                                    setPreviewToken(undefined);
+                                const next = event.target.value;
+                                setToken(next);
+                                setSubmitError(undefined);
+                                if (previewToken !== next.trim()) {
+                                    resetPreview();
                                 }
                             }}
                             autoComplete="off"
@@ -241,7 +209,7 @@ export function InviteRegisterSection({
                             onChange={(event) => setDisplayName(event.target.value)}
                             maxLength={64}
                             autoComplete="name"
-                            required={Boolean(initialFragment) || preview !== undefined}
+                            required={useFragmentMode || preview !== undefined}
                         />
                     </div>
                 )}
@@ -261,7 +229,9 @@ export function InviteRegisterSection({
                     <button
                         type="submit"
                         className="sincroPortalButton"
-                        disabled={!passkeySupported || submitting || previewing}
+                        disabled={
+                            !passkeySupported || submitting || previewing || fragmentPreviewFailed
+                        }
                     >
                         {submitting ? "Passkey を登録しています..." : submitLabel}
                     </button>
@@ -287,5 +257,25 @@ export function InviteRegisterSection({
             <h2 id="register-section-heading">{title}</h2>
             {formBody}
         </section>
+    );
+}
+
+function InvitePreviewBanner({ preview }: { preview: RegisterPreviewResponse }) {
+    return (
+        <div className="sincroPortalBanner sincroPortalBanner--info" role="status">
+            {preview.kind === "recovery" ? (
+                <>
+                    対象アカウント: <strong>{preview.display_name_hint}</strong>（
+                    {formatAuthRoleLabel(preview.role)}
+                    ）の端末復旧トークンです。表示名の入力は不要です。
+                </>
+            ) : (
+                <>
+                    付与ロール:{" "}
+                    <span className="sincroPortalBadge">{formatAuthRoleLabel(preview.role)}</span>
+                    {preview.display_name_hint && <>（表示名候補: {preview.display_name_hint}）</>}
+                </>
+            )}
+        </div>
     );
 }

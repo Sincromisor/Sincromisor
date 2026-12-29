@@ -112,7 +112,6 @@ export function PasskeyListSection({
                 nextPath={nextPath}
                 onUserUpdated={onUserUpdated}
                 onLoggedOut={onLoggedOut}
-                onError={handleSessionOrError}
             />
 
             <section className="sincroPortalCard" aria-labelledby="passkey-list-heading">
