@@ -33,6 +33,7 @@ type Config struct {
 	ExtractorSilence   ExtractorSilenceConfig
 	BargeIn            BargeInConfig
 	PreemptiveLLM      PreemptiveLLMConfig
+	Auth               AuthConfig
 	HTTPAddress        string
 	FrontendDir        string
 	STUNURL            string
@@ -68,6 +69,7 @@ func Load(args []string) (Config, error) {
 	envArgs := append(translateEnvArgs(args), extractorSilenceEnvArgs(args)...)
 	envArgs = append(envArgs, bargeInEnvArgs(args)...)
 	envArgs = append(envArgs, preemptiveLLMEnvArgs(args)...)
+	envArgs = append(envArgs, authEnvArgs(args)...)
 	if err := parseFlags(&cfg, append(envArgs, args...)); err != nil {
 		return Config{}, err
 	}
@@ -81,6 +83,9 @@ func Load(args []string) (Config, error) {
 		return Config{}, err
 	}
 	if err := cfg.PreemptiveLLM.Validate(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.Auth.Validate(); err != nil {
 		return Config{}, err
 	}
 	httpAddress, err := net.ResolveTCPAddr("tcp", cfg.HTTPAddress)

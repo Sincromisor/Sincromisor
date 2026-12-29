@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/auth"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/media/playback"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/media/synthdecode"
@@ -53,6 +54,13 @@ func runWithBoundaries(
 		return errors.New("serve boundary must not be nil")
 	}
 	logger := newJSONLogger(os.Stdout)
+	if cfg.Auth.Mode == config.AuthModePasskey {
+		authStore, authErr := auth.OpenStore(cfg.Auth.DBPath, time.Now)
+		if authErr != nil {
+			return &config.FlagError{Name: "auth-db-path", Err: authErr}
+		}
+		defer func() { returnErr = errors.Join(returnErr, authStore.Close()) }()
+	}
 	processCtx, cancelProcess := context.WithCancel(context.Background())
 	defer cancelProcess()
 	synthDecoder, err := newSynthDecoder(processCtx, cfg.FFmpegPath, runner)

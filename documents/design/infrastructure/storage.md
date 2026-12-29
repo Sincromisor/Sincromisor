@@ -128,6 +128,10 @@ AgentServerとTextProcessorだけに `/run/sincromisor-auth`として読み取�
 管理者が明示した環境変数を優先し、未指定時だけこのファイルを使う。
 トークンをログやGitへ出力しない。
 
+## 認証データベース（`sincro-auth-data`）
+
+`sincro-auth-data` 名前付きボリュームを `sincro-rtc` の `/var/lib/sincromisor/auth`（UID 1001、権限 `700`）へマウントし、SQLite（WAL モード、権限 `600`）の `auth.db` を保存する。`SINCRO_AUTH_MODE=disabled`（既定）では初期化を行わず、`passkey` モードまたは `sincro-rtc auth` CLI 実行時に `auth_users`・`auth_passkeys`・`auth_sessions`・`auth_invites` を冪等に初期化する。セッション ID および招待・ブートストラップ・復旧トークンは SHA-256 ハッシュのみを保存し、生トークンは DB やログへ残さない。
+
 ## Mastraの設定と会話
 
 `agent-data`名前付きボリュームをagent-serverの `/data`へ割り当てる。

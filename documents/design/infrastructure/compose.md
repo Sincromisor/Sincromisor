@@ -296,6 +296,7 @@ TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロント�
 `SINCRO_PREEMPTIVE_LLM_MAX_CONCURRENT`（既定 `1`）、
 `SINCRO_PREEMPTIVE_LLM_PAUSE_MS`（既定 `250`）はPionコマンドへ直接渡す。
 `SINCRO_RECOGNIZER_LAYOUT` は同じコマンドの `--recognizer-layout` で会話モードの提供可否を指定する。既定値と試作配置の適用範囲は[配置とモード選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。
+Passkey 認証設定（`SINCRO_AUTH_MODE`・`SINCRO_AUTH_RP_ID`・`SINCRO_AUTH_RP_NAME`・`SINCRO_AUTH_ORIGINS`・`SINCRO_AUTH_DB_PATH`）は `compose/sincro-rtc.yml` の `environment` で受け渡し、名前付きボリューム `sincro-auth-data` を `/var/lib/sincromisor/auth` へマウントする（既定は `SINCRO_AUTH_MODE=disabled`）。これにより `docker compose exec sincro-rtc sincro-rtc auth create-bootstrap` 等のホスト CLI も同じ `SINCRO_AUTH_DB_PATH` とボリュームを参照できる。
 
 通常運用は `.env`の `COMPOSE_PROFILES`に `full`または `rtc`を設定してPionを起動する。Pionは同じComposeの
 `consul-agent`のHTTP 8500を使い、`SINCRO_PION_SERVICE_BIND_HOST`をConsulサービスアドレスとして登録する。

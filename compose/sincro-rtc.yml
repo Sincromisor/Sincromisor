@@ -61,6 +61,14 @@ services:
                 "--service-bind-host",
                 "${SINCRO_PION_SERVICE_BIND_HOST}",
             ]
+        environment:
+            SINCRO_AUTH_MODE: ${SINCRO_AUTH_MODE:-disabled}
+            SINCRO_AUTH_RP_ID: ${SINCRO_AUTH_RP_ID:-}
+            SINCRO_AUTH_RP_NAME: ${SINCRO_AUTH_RP_NAME:-Sincromisor}
+            SINCRO_AUTH_ORIGINS: ${SINCRO_AUTH_ORIGINS:-}
+            SINCRO_AUTH_DB_PATH: ${SINCRO_AUTH_DB_PATH:-/var/lib/sincromisor/auth/auth.db}
+        volumes:
+            - sincro-auth-data:/var/lib/sincromisor/auth
         ports:
             - ${SINCRO_PION_MEDIA_UDP_PORT}:${SINCRO_PION_MEDIA_UDP_PORT}/udp
         networks:
@@ -85,6 +93,9 @@ services:
             interval: 10s
             timeout: 5s
             retries: 15
+
+volumes:
+    sincro-auth-data:
 
 networks:
     sincromisor-net:

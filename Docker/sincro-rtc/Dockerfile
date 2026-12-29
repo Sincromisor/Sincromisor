@@ -72,8 +72,10 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     apt-get update && \
     apt-get install --no-install-recommends -y ca-certificates curl ffmpeg libopus0 && \
     useradd -u 1001 -s /bin/bash -d ${SINCRO_USER_DIR} ${SINCRO_USER_ID} && \
-    mkdir ${SINCRO_USER_DIR} && \
-    chown ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR}
+    mkdir -p ${SINCRO_USER_DIR} /var/lib/sincromisor/auth && \
+    chown ${SINCRO_USER_ID}:${SINCRO_USER_ID} ${SINCRO_USER_DIR} /var/lib/sincromisor/auth && \
+    chmod 700 /var/lib/sincromisor/auth && \
+    ln -s ${SINCRO_USER_DIR}/sincro-rtc /usr/local/bin/sincro-rtc
 
 COPY --from=pion-builder --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     /out/sincro-rtc \

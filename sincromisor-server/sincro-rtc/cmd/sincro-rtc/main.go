@@ -2,11 +2,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/auth"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/config"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/media/synthdecode"
 )
@@ -31,8 +33,11 @@ func main() {
 	}
 }
 
-// run は本番用のFFmpeg実行処理とHTTP提供を起動処理へ渡す。
+// run はauth運用CLIサブコマンドまたは本番用のRTCサーバー起動へ振り分ける。
 // 設定と依存の検証はrunWithBoundaries、通信の提供と終了はserveが担当し、失敗はmainへ返す。
 func run(args []string) error {
+	if len(args) > 0 && args[0] == "auth" {
+		return auth.RunCLI(context.Background(), args[1:], os.Stdout, newJSONLogger(os.Stderr))
+	}
 	return runWithBoundaries(args, synthdecode.ExecRunner{}, serve)
 }
