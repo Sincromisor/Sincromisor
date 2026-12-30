@@ -33,10 +33,10 @@
     - `pytest sincromisor-server/japanese-analyzer/tests sincromisor-server/voice-synthesizer/tests`: 291 passed, 4 skipped。未変更の `test_blocking_work.py::test_real_worker_websocket_delayed_http_and_close[False-False]` 1 件のみ既存の非同期クローズ競合で失敗（本タスクの変更対象外）。
     - `docker compose --env-file examples/compose.env -f compose.yml config --quiet`、`npm run infra:test`（22/22）、`npm run infra:test:compose`（18/18）、`npm run tasks:check:structure`、`npm run check:md`、`npm run tasks:fixlinks -- --check` すべて通過。
 - **ビルド・オフライン実解析スモーク・容量記録**:
-    - 接続先コンテキスト `default`、ビルダー `default`（BuildKit v0.35.2、`linux/amd64`）。ローカル保存認証（`ghcr.io`）の期限切れにより一時空 `--config`（`DOCKER_CONFIG`）経由で `docker compose --env-file examples/compose.env -f compose.yml build japanese-analyzer` を実行し、`ghcr.io/sincromisor/japanese-analyzer:latest`（ID `e440f3cff03e`、673 MB）を 192.1 秒でビルドした。
+    - 接続先コンテキスト `default`、ビルダー `default`（BuildKit v0.35.2、`linux/amd64`）。初回ビルド時はローカル保存認証（`ghcr.io`）期限切れのため一時空 `DOCKER_CONFIG` 経由で `docker compose --env-file examples/compose.env -f compose.yml build japanese-analyzer` を実行し（192.1 秒、ID `e440f3cff03e`）、`docker login` し直し後に通常の環境で同コマンドを再実行して 3.0 秒でビルド成功（最終イメージ `ghcr.io/sincromisor/japanese-analyzer:latest`、ID `5006bc08ea10`、673 MB、同一レイヤー・設定ダイジェスト、旧 ID 残存なし）を確認した。
     - `docker run --rm --network none ghcr.io/sincromisor/japanese-analyzer:latest` にて UID 1001（`sincromisor`）、`/usr/bin/clang-22`・`/usr/local/bin/bazel` 非同梱、帰属資料 3 ファイル同梱、`japanese_analyzer.mecari.assets --verify-only` の成功、および「東京へ行きますか？」「14:30に集合です。」の実解析成功を確認した。
-    - 前後容量: ビルド前 Images 47（85.68 GB）・Containers 0・Build Cache 596（81.62 GB）・空き 81 GiB → ビルド後 Images 48（86.23 GB）・Containers 0・Build Cache 628（85.51 GB、+3.89 GB）・空き 77 GiB。
-    - 作成物の扱い: 一時イメージは作成せず、スモークコンテナは `--rm` で即時回収済み。正規タグ `ghcr.io/sincromisor/japanese-analyzer:latest`（`e440f3cff03e`）は通常開発・稼働用として保持し、次回再ビルドまたは `npm run images:audit -- clean --target=stale --apply` で整理する。BuildKit キャッシュマウントは再ビルド高速化のため保持し、必要時は `npm run images:audit -- prune-cache --type=cachemount` で回収する。
+    - 前後容量: ビルド前 Images 47（85.68 GB）・Containers 0・Build Cache 596（81.62 GB）・空き 81 GiB → ビルド後 Images 48（86.23 GB）・Containers 0・Build Cache 630（85.51 GB、+3.89 GB）・空き 77 GiB。
+    - 作成物の扱い: 一時イメージは作成せず、スモークコンテナは `--rm` で即時回収済み。正規タグ `ghcr.io/sincromisor/japanese-analyzer:latest`（`5006bc08ea10`）は通常開発・稼働用として保持し、次回再ビルドまたは `npm run images:audit -- clean --target=stale --apply` で整理する。BuildKit キャッシュマウントは再ビルド高速化のため保持し、必要時は `npm run images:audit -- prune-cache --type=cachemount` で回収する。
 
 ## 確認方法
 
