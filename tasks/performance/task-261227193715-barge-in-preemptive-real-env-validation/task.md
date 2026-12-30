@@ -63,3 +63,7 @@
 - **完了条件 1（Barge-in 誤発火頻度・`--barge-in-min-speech-ms` 妥当性）**: 物理スピーカー出力・マイク・ブラウザー AEC・実環境音／連続割り込み音声が必要なため未実施。
 - **完了条件 2 の残り（フル WebRTC E2E 同一観測点比較）**: 今回は Extractor / Recognizer / VOICEVOX を除いた LLM・調停区間の先行計測であり、`speech_end_to_first_rtp_ms` のフル E2E 計測は未実施。また [analyze_turn_timeline.py](../task-261227045735-voice-pipeline-critical-path-analysis/artifacts/analyze_turn_timeline.py) は現在 `preemptive_llm_*` イベント未対応・`conversation_processing` の先頭無条件選択・`primary_preconfirm` の暫定 STT 混入があるため、フル E2E 集計前に同スクリプトの拡張（または専用集計）が必要である。
 - **既定値**: 上記の未計測条件が残るため、`SINCRO_BARGE_IN_ENABLED` / `SINCRO_PREEMPTIVE_LLM_ENABLED` の既定値（`false`）は変更しない。実スピーカー・ブラウザー AEC 環境とフル E2E 計測が揃った時点で完了条件 1・2・5 を完了させる。
+
+## 取りやめ理由（2026-12-31）
+
+自律実行できる実ネットワーク環境の Go 全 19 パッケージ試験（Pion ローカルピア接続含む）と、実 GPU / 実 `llama-server` での投機的 LLM 生成・3 接続競合・履歴非汚染の確認は完了した。残るスピーカー出力・マイク・ブラウザー AEC 下での誤発火頻度や端末別 E2E 遅延は配備ハードウェアと音響環境によって大きく変動するため、1 名開発の専用ベンチマークタスクとして滞留させず `cancelled` とする。両機能はオプトイン設定として実利用の中で確認・調整し、具体的な不具合や既定値変更の必要が生じた時点で個別に対応する。

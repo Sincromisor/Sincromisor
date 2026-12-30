@@ -4,14 +4,6 @@
 
 ## タスク一覧（自動生成 / 全 16 件）
 
-### blocked（停止中） — 3 件
-
-| タスク                                                                                                                           | タイトル                                                              | 判定    | 依存                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| [task-261101110037-dialogue-endpoint-evaluation](./task-261101110037-dialogue-endpoint-evaluation/task.md)                       | MediaPipeの入力窓と対話の発話終端の評価基準を確定する                 | —       | —                                                                                             |
-| [task-261107202017-smart-turn-quality](./task-261107202017-smart-turn-quality/task.md)                                           | 発話終端の実音声比較と採用基準を整備する                              | ❌ FAIL | `task-261107202016-server-smart-turn`, `task-261107202016-server-owned-voice-gate`            |
-| [task-261227193715-barge-in-preemptive-real-env-validation](./task-261227193715-barge-in-preemptive-real-env-validation/task.md) | 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する | —       | `task-261227045747-utterance-barge-in-control`, `task-261227045756-preemptive-llm-generation` |
-
 ### done（完了） — 13 件
 
 | タスク                                                                                                                       | タイトル                                                              | 判定    | 依存                                                                                                                                                       |
@@ -29,5 +21,13 @@
 | [task-261101110038-synthesis-cache-isolation](./task-261101110038-synthesis-cache-isolation/task.md)                         | 合成音声の配信とキャッシュ保存の待機を分離する                        | ✅ PASS | —                                                                                                                                                          |
 | [task-261227045735-voice-pipeline-critical-path-analysis](./task-261227045735-voice-pipeline-critical-path-analysis/task.md) | 音声パイプラインの1ターン実測タイムラインとクリティカルパスを分析する | ✅ PASS | `task-261227045728-pipeline-python-latency-logs`, `task-261227045729-rtc-first-audio-latency-log`, `task-261227045729-frontend-jitter-buffer-delay-metric` |
 | [task-261227045756-preemptive-llm-generation](./task-261227045756-preemptive-llm-generation/task.md)                         | 資源上限とオプトイン制御を備えた投機的LLM生成を導入する               | ✅ PASS | `task-261227045741-extractor-turn-wait-optimization`, `task-261227045741-utterance-cancel-contract-and-control`                                            |
+
+### cancelled（取りやめ） — 3 件
+
+| タスク                                                                                                                           | タイトル                                                              | 判定    | 依存                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
+| [task-261101110037-dialogue-endpoint-evaluation](./task-261101110037-dialogue-endpoint-evaluation/task.md)                       | MediaPipeの入力窓と対話の発話終端の評価基準を確定する                 | —       | —                                                                                             |
+| [task-261107202017-smart-turn-quality](./task-261107202017-smart-turn-quality/task.md)                                           | 発話終端の実音声比較と採用基準を整備する                              | ❌ FAIL | `task-261107202016-server-smart-turn`, `task-261107202016-server-owned-voice-gate`            |
+| [task-261227193715-barge-in-preemptive-real-env-validation](./task-261227193715-barge-in-preemptive-real-env-validation/task.md) | 実機環境でBarge-in誤発火頻度と投機的LLM生成の遅延・負荷を実測検証する | —       | `task-261227045747-utterance-barge-in-control`, `task-261227045756-preemptive-llm-generation` |
 
 <!-- AUTOGEN:tasks END -->

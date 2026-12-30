@@ -79,12 +79,6 @@ Pose Landmarker は face-only の本流と分けて進める。
 
 ## タスク一覧（自動生成 / 全 142 件）
 
-### blocked（停止中） — 1 件
-
-| タスク                                                                                                                                         | タイトル                                   | 判定 | 依存                                                                     |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- | ------------------------------------------------------------------------ |
-| [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得 | —    | `task-260712074348-record-per-frame-gesture-and-total-tracker-durations` |
-
 ### done（完了） — 140 件
 
 | タスク                                                                                                                                                                     | タイトル                                                                 | 判定    | 依存                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -229,6 +223,12 @@ Pose Landmarker は face-only の本流と分けて進める。
 | [task-3114-sincro-lightweight-two-bone-arm-ik](./task-3114-sincro-lightweight-two-bone-arm-ik/task.md)                                                                     | sincro lightweight two bone arm ik                                       | ✅ PASS | `task-3113-sincro-pose-camera-space-arm-targets`                                                                                                                                                                                                                                                                                                                                                            |
 | [task-3115-sincro-pose-upper-body-anchor-and-ik-fallback](./task-3115-sincro-pose-upper-body-anchor-and-ik-fallback/task.md)                                               | sincro pose upper body anchor and ik fallback                            | ✅ PASS | `task-3114-sincro-lightweight-two-bone-arm-ik`                                                                                                                                                                                                                                                                                                                                                              |
 | [task-3116-sincro-pose-ik-observability-verification-and-design-sync](./task-3116-sincro-pose-ik-observability-verification-and-design-sync/task.md)                       | sincro pose ik observability verification and design sync                | ✅ PASS | `task-3115-sincro-pose-upper-body-anchor-and-ik-fallback`, `task-260517014025-sincro-pose-ik-wrist-confidence-gate`, `task-260517042345-sincro-motion-debug-page-for-ik-playwright`, `task-260517053106-sincro-arm-ik-joint-constraints-and-collision`                                                                                                                                                      |
+
+### cancelled（取りやめ） — 1 件
+
+| タスク                                                                                                                                         | タイトル                                   | 判定 | 依存                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- | ------------------------------------------------------------------------ |
+| [task-260712171317-capture-m1-macbook-air-motion-validation-suite](./task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md) | M1 MacBook Airでジェスチャーの基準値を取得 | —    | `task-260712074348-record-per-frame-gesture-and-total-tracker-durations` |
 
 ### superseded（廃止） — 1 件
 

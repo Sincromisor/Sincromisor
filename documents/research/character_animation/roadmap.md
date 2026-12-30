@@ -111,7 +111,7 @@ MediaPipe の特徴点は骨格姿勢の正解値ではなく、不確実な観�
 - [task-260712044933-remove-semantic-finger-rollback-hook](../../../tasks/character-sincro-motion/task-260712044933-remove-semantic-finger-rollback-hook/task.md)
   で開発者向け切り戻しフックを削除した。保存済みの旧値は読み捨て、既定の本番経路と入力検証は維持する。
 - [task-260712171317-capture-m1-macbook-air-motion-validation-suite](../../../tasks/character-sincro-motion/task-260712171317-capture-m1-macbook-air-motion-validation-suite/task.md)
-  は Gesture 追加の推論処理の独立した運用基準値とし、有効 / 無効合計120秒だけを収録する。将来用途の映像や IK / ROI / 較正素材は先取りしない。
+  は特定端末依存の基準値取得であり、運用実益に見合わないため取りやめた。具体的な回帰や性能問題が生じた時点で再現条件に合わせて確認する。
 - ソルバー、時系列推定、座標変換、保存スキーマを変える場合は対象を絞ったテストと再生を使う。開発者制御の削除や文書同期では、影響箇所のテストと静的確認を使う。
 - 複数端末、複数 VRM、長時間収録は、具体的な回帰または調整の再現条件になった時点で個別タスク化する。
 

@@ -54,4 +54,8 @@ MediaPipeとYAMNetを前提とし、外部APIや新しいモデル、先行LLM�
 
 ### 確認
 
-`SINCRO_TEST_YAMNET=<同梱モデルの絶対パス> python -m pytest sincromisor-server/speech-extractor/tests/test_model_input_window.py -q`: 7件成功。日本語固定音声による品質比較と採否の確定は、注釈可能な実音声の準備待ちのため未実行。タスクは未完として保持する。
+`SINCRO_TEST_YAMNET=<同梱モデルの絶対パス> python -m pytest sincromisor-server/speech-extractor/tests/test_model_input_window.py -q`: 7件成功。
+
+## 取りやめ理由（2026-12-31）
+
+本番の `SpeechExtractor` は Silero VAD + Smart Turn へ移行済みであり、旧 YAMNet 方式の入力窓（200ms / 220ms / 975ms）を事前注釈済み実音声コーパスで再比較する実益がないため `cancelled` とする。実施済みの MediaPipe 1.1.1 短入力受理・末尾ゼロ埋め確認の記録と試験は履歴として残す。

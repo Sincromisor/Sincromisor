@@ -38,6 +38,6 @@ SpeechExtractorは16kHzモノラル音声から発話区間を抽出し、Silero
 
 Python 3.14、ONNX Runtime、NumPyを用い、`uv.lock`で実際の採用版を固定する。MediaPipeは旧方式比較用の`endpoint-evaluation`グループだけに残す。モデルとライセンスは[資材一覧](../../../../sincromisor-server/assets/3rd_party/turn/README.md)、準備・評価は[サービスREADME](../../../../sincromisor-server/speech-extractor/README.md)を参照する。Dockerビルド時に固定モデルを取得・検証し、起動時には依存更新もモデル取得も行わない。
 
-実音声による新旧比較は[品質評価タスク](../../../../tasks/performance/task-261107202017-smart-turn-quality/task.md)で扱う。録音と事前注釈がない段階で、日本語の途中確定や小声の品質改善を確認済みとはしない。以前の[入力窓評価](../../../../tasks/performance/task-261101110037-dialogue-endpoint-evaluation/task.md)は旧YAMNet方式の記録として保持する。
+新旧比較 CLI の整備経緯は[品質評価タスク](../../../../tasks/performance/task-261107202017-smart-turn-quality/task.md)、旧 YAMNet 方式の短入力確認は[入力窓評価](../../../../tasks/performance/task-261101110037-dialogue-endpoint-evaluation/task.md)に記録している（いずれも注釈済み実音声コーパスによる固定評価は取りやめ、必要時に比較 CLI と `max_silence_ms` 設定で都度確認する運用とする）。
 
 フロント側は通常会話で学習VADを停止し、利用者が有効にした場合だけ軽量ゲートで無音化する。詳細は[フロントVAD](../../frontend/audio/vad.md)を参照する。通信形式を変える場合はGoとRecognizerを同時に確認する。
