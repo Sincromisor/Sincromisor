@@ -2,13 +2,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 84 件）
+## タスク一覧（自動生成 / 全 85 件）
 
 ### open（未完） — 1 件
 
-| タスク                                                                                                                     | タイトル                                                      | 判定 | 依存 |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---- | ---- |
-| [task-261231053121-colocate-mecari-in-voice-synthesizer](./task-261231053121-colocate-mecari-in-voice-synthesizer/task.md) | voice-synthesizer同居のMecari解析と自動準備ビルドを既定化する | —    | —    |
+| タスク                                                                                                             | タイトル                                                            | 判定 | 依存 |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ---- | ---- |
+| [task-261231054641-improve-analyzer-client-recovery](./task-261231054641-improve-analyzer-client-recovery/task.md) | voice-synthesizerの日本語解析障害時の復帰とキャッシュ運用を改善する | —    | —    |
 
 ### done（完了） — 83 件
 
@@ -97,5 +97,11 @@
 | [task-261228012830-fix-speech-translator-offload-rollback-and-timer](./task-261228012830-fix-speech-translator-offload-rollback-and-timer/task.md)           | speech-translatorのGPU復帰ロールバックと待機キャンセル時退避タイマー・VRAM設定を修正する   | ✅ PASS | —                                                                                                                                                     |
 | [task-261228012830-fix-text-processor-worker-speculative-and-url](./task-261228012830-fix-text-processor-worker-speculative-and-url/task.md)                 | text-processorの投機未対応バックエンド応答とworker URL正規化・Dockerfile既定値を修正する   | ✅ PASS | —                                                                                                                                                     |
 | [task-261228012837-fix-agent-server-consolidation-budget-retry-and-api](./task-261228012837-fix-agent-server-consolidation-budget-retry-and-api/task.md)     | agent-server家族記憶の非同期統合プロンプト予算・再試行・専用LLM待機と明示起動APIを修正する | ✅ PASS | `task-261228012830-fix-agent-server-family-memory-sqlite-and-admin-guard`                                                                             |
+
+### superseded（廃止） — 1 件
+
+| タスク                                                                                                                     | タイトル                                                      | 判定 | 依存 |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---- | ---- |
+| [task-261231053121-colocate-mecari-in-voice-synthesizer](./task-261231053121-colocate-mecari-in-voice-synthesizer/task.md) | voice-synthesizer同居のMecari解析と自動準備ビルドを既定化する | —    | —    |
 
 <!-- AUTOGEN:tasks END -->

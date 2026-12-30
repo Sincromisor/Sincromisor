@@ -8,16 +8,16 @@
 
 ### open（未完） — 2 件
 
-| カテゴリ                                    | タスク                                                                                                                                  | タイトル                                                      | 依存状況                                                        |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------- |
-| [backend](./backend/index.md)               | [task-261231053121-colocate-mecari-in-voice-synthesizer](./backend/task-261231053121-colocate-mecari-in-voice-synthesizer/task.md)      | voice-synthesizer同居のMecari解析と自動準備ビルドを既定化する | なし（着手可）                                                  |
-| [infrastructure](./infrastructure/index.md) | [task-261231053126-remove-standalone-japanese-analyzer](./infrastructure/task-261231053126-remove-standalone-japanese-analyzer/task.md) | 独立japanese-analyzerサービスと任意プロファイルを撤去する     | `task-261231053121-colocate-mecari-in-voice-synthesizer` (open) |
+| カテゴリ                                    | タスク                                                                                                                                          | タイトル                                                            | 依存状況       |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------- |
+| [backend](./backend/index.md)               | [task-261231054641-improve-analyzer-client-recovery](./backend/task-261231054641-improve-analyzer-client-recovery/task.md)                      | voice-synthesizerの日本語解析障害時の復帰とキャッシュ運用を改善する | なし（着手可） |
+| [infrastructure](./infrastructure/index.md) | [task-261231054641-enable-japanese-analyzer-default-mecari](./infrastructure/task-261231054641-enable-japanese-analyzer-default-mecari/task.md) | japanese-analyzerにMecari自動準備ビルドを組み込み既定起動へ統合する | なし（着手可） |
 
-## カテゴリ別集計（全 26 カテゴリ / 全 993 件）
+## カテゴリ別集計（全 26 カテゴリ / 全 995 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 1    | 0      | 83   | 84   |
+| [backend](./backend/index.md)                                               | 1    | 0      | 83   | 85   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 0      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
@@ -31,7 +31,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 7    | 7    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 1    | 0      | 74   | 75   |
+| [infrastructure](./infrastructure/index.md)                                 | 1    | 0      | 74   | 76   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 0      | 13   | 16   |

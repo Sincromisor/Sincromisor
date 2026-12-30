@@ -1,0 +1,13 @@
+id: task-261231054641-improve-analyzer-client-recovery
+title: voice-synthesizerの日本語解析障害時の復帰とキャッシュ運用を改善する
+category: backend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-31
+closed_at: null
+legacy_ids: []

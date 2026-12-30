@@ -36,4 +36,8 @@
 
 - 根拠 ADR: [ADR-261214](../../../documents/design/decisions/ADR-261214-japanese-analyzer.md)
 - 先行タスク: [採用方針の再判断](../task-261214021440-analyzer-adoption-reassessment/task.md)、[配置形態とコスト比較](../task-261214021436-analyzer-deployment-and-cost-eval/task.md)
-- 後続タスク: [独立japanese-analyzerサービスと任意プロファイルを撤去する](../../infrastructure/task-261231053126-remove-standalone-japanese-analyzer/task.md)
+- 後継タスク: [japanese-analyzerにMecari自動準備ビルドを組み込み既定起動へ統合する](../../infrastructure/task-261231054641-enable-japanese-analyzer-default-mecari/task.md)
+
+## 置き換え理由（2026-12-31）
+
+`voice-synthesizer`（VOICEVOX 用）との責務・ビルド分離、別 TTS フレームワークへの差し替え容易性、および音声合成以外の他サービス連携を維持するため、独立 `japanese-analyzer` サービスを自動準備ビルド付きで既定化する方針へ [ADR-261214](../../../documents/design/decisions/ADR-261214-japanese-analyzer.md) を確定した。本タスクは後継タスクへ置き換え（`superseded`）とする。

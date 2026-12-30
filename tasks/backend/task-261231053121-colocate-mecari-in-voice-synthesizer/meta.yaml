@@ -1,13 +1,13 @@
 id: task-261231053121-colocate-mecari-in-voice-synthesizer
 title: voice-synthesizer同居のMecari解析と自動準備ビルドを既定化する
 category: backend
-status: open
+status: superseded
 depends_on: []
-superseded_by: null
+superseded_by: task-261231054641-enable-japanese-analyzer-default-mecari
 review: null
 reviewed_sha: null
 verdict: null
 attempts: 0
 created_at: 2026-12-31
-closed_at: null
+closed_at: 2026-12-31
 legacy_ids: []

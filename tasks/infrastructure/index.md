@@ -2,13 +2,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 75 件）
+## タスク一覧（自動生成 / 全 76 件）
 
 ### open（未完） — 1 件
 
-| タスク                                                                                                                   | タイトル                                                  | 判定 | 依存                                                     |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | ---- | -------------------------------------------------------- |
-| [task-261231053126-remove-standalone-japanese-analyzer](./task-261231053126-remove-standalone-japanese-analyzer/task.md) | 独立japanese-analyzerサービスと任意プロファイルを撤去する | —    | `task-261231053121-colocate-mecari-in-voice-synthesizer` |
+| タスク                                                                                                                           | タイトル                                                            | 判定 | 依存 |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---- | ---- |
+| [task-261231054641-enable-japanese-analyzer-default-mecari](./task-261231054641-enable-japanese-analyzer-default-mecari/task.md) | japanese-analyzerにMecari自動準備ビルドを組み込み既定起動へ統合する | —    | —    |
 
 ### done（完了） — 74 件
 
@@ -88,5 +88,11 @@
 | [task-261227033744-fix-gitignore-missing-and-stale-entries](./task-261227033744-fix-gitignore-missing-and-stale-entries/task.md)                         | モデル保存先とWSL2付随ファイルのgitignore漏れおよび廃止行を整理する         | ✅ PASS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [task-261227043814-infra-test-registry-and-python-dockerfile-guards](./task-261227043814-infra-test-registry-and-python-dockerfile-guards/task.md)       | scripts/testsの登録漏れ検出とPython全7サービスDockerfile検査を拡充する      | ✅ PASS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [task-261228012831-fix-compose-profiles-bandog-worker-and-node-version](./task-261228012831-fix-compose-profiles-bandog-worker-and-node-version/task.md) | Composeプロファイル整合とworker向けbandog監視・Node版・Vector秘匿を修正する | ✅ PASS | —                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+### superseded（廃止） — 1 件
+
+| タスク                                                                                                                   | タイトル                                                  | 判定 | 依存                                                     |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | ---- | -------------------------------------------------------- |
+| [task-261231053126-remove-standalone-japanese-analyzer](./task-261231053126-remove-standalone-japanese-analyzer/task.md) | 独立japanese-analyzerサービスと任意プロファイルを撤去する | —    | `task-261231053121-colocate-mecari-in-voice-synthesizer` |
 
 <!-- AUTOGEN:tasks END -->

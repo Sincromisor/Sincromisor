@@ -93,8 +93,8 @@
 - [ADR-261228 3種のチャットバックエンド切替と家族キャラクター長期記憶](decisions/ADR-261228-chat-agent-backends-and-family-memory.md)
     - 既定のスペシャリスト構成を維持しつつ、家族キャラクターの長期記憶層と作業エージェントの任意切替を導入する判断
 
-- [ADR-261214 日本語解析の配置形態とMecariの既定採用](decisions/ADR-261214-japanese-analyzer.md)
-    - `voice-synthesizer` 同居の Mecari（自動準備付き）を既定化し、独立 HTTP サービスと任意プロファイルを撤去する判断
+- [ADR-261214 日本語解析サービスの既定化とMecariの自動準備採用](decisions/ADR-261214-japanese-analyzer.md)
+    - 独立 `japanese-analyzer` サービスを自動準備ビルド付き Mecari で標準構成へ既定化し、責務分離と他サービス連携を維持する判断
 
 - [ADR-261107 MediaPipe追跡構成の選択](decisions/ADR-261107-mediapipe-tracking-composition.md)
     - 現行Holistic APIとの比較、個別Landmarkerを維持する理由と見直し条件

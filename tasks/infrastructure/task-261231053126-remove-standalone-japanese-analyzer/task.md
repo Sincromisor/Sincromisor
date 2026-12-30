@@ -34,3 +34,8 @@
 
 - 根拠 ADR: [ADR-261214](../../../documents/design/decisions/ADR-261214-japanese-analyzer.md)
 - 依存タスク: [voice-synthesizer同居のMecari解析と自動準備ビルドを既定化する](../../backend/task-261231053121-colocate-mecari-in-voice-synthesizer/task.md)
+- 後継タスク: [japanese-analyzerにMecari自動準備ビルドを組み込み既定起動へ統合する](../task-261231054641-enable-japanese-analyzer-default-mecari/task.md)
+
+## 置き換え理由（2026-12-31）
+
+独立 `japanese-analyzer` サービスを自動準備ビルド付きで既定化する方針へ [ADR-261214](../../../documents/design/decisions/ADR-261214-japanese-analyzer.md) を確定したため、独立サービスの撤去は不要となり後継タスクへ置き換え（`superseded`）とする。
