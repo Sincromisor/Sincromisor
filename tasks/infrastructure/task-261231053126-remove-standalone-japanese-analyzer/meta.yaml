@@ -1,0 +1,14 @@
+id: task-261231053126-remove-standalone-japanese-analyzer
+title: 独立japanese-analyzerサービスと任意プロファイルを撤去する
+category: infrastructure
+status: open
+depends_on:
+  - task-261231053121-colocate-mecari-in-voice-synthesizer
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2026-12-31
+closed_at: null
+legacy_ids: []

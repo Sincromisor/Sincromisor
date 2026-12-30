@@ -1,15 +1,15 @@
 id: task-261214021440-analyzer-adoption-reassessment
 title: システム全体の品質とコストに基づき日本語解析とMecariの採用方針を再判断する
 category: backend
-status: open
+status: done
 depends_on:
   - task-261214021435-analyzer-real-dialogue-quality
   - task-261214021436-analyzer-deployment-and-cost-eval
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2026-12-14
-closed_at: null
+closed_at: 2026-12-31
 legacy_ids: []
