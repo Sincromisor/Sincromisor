@@ -368,17 +368,19 @@ function collectComposeReferences(projectRoot, execFn = run) {
 	};
 
 	const sampleEnv = join(projectRoot, "examples/compose.env");
+	const sampleExtraEnv = { SINCRO_ENV_DIR: "examples/env" };
 	const rootCompose = join(projectRoot, "compose.yml");
 	const mediamtxCompose = join(projectRoot, "compose/mediamtx.yml");
 
 	// 全認識器レイアウトの組合せを保護対象に含める。
 	for (const layout of RECOGNIZER_LAYOUTS) {
 		loadCompose(sampleEnv, [rootCompose], {
+			...sampleExtraEnv,
 			SINCRO_RECOGNIZER_LAYOUT: layout,
 		});
 	}
 	if (existsSync(mediamtxCompose)) {
-		loadCompose(sampleEnv, [rootCompose, mediamtxCompose]);
+		loadCompose(sampleEnv, [rootCompose, mediamtxCompose], sampleExtraEnv);
 	}
 
 	// 運用中の .env があれば、その展開結果も保護対象へ加える（設定値は出力しない）。
@@ -712,6 +714,7 @@ function main() {
 	const registries = new Set([
 		DEFAULT_REGISTRY,
 		...readEnvRegistryHint(join(root, ".env")),
+		...readEnvRegistryHint(join(root, "env/advanced.env")),
 	]);
 	const localImages = collectLocalImages();
 	const entries = classifyImages(localImages, {

@@ -18,7 +18,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, symlinkSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdtempSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -106,7 +106,12 @@ function add(sha, branch) {
         const src = join(root, rel);
         const dst = join(wt, rel);
         if (existsSync(src) && existsSync(dirname(dst))) {
-            copyFileSync(src, dst);
+            // env/ のような分割設定ディレクトリもそのまま隔離 worktree へ複製する。
+            if (statSync(src).isDirectory()) {
+                cpSync(src, dst, { recursive: true });
+            } else {
+                copyFileSync(src, dst);
+            }
             console.log(`copy: ${rel}`);
         }
     }

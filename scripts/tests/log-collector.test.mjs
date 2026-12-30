@@ -48,6 +48,7 @@ test("収集対象の分離、本文解析、Consul経由の送信と障害復�
 				timeout: 120000,
 				env: {
 					...process.env,
+					SINCRO_ENV_DIR: "examples/env",
 					SINCRO_LOG_COLLECTOR_PORT: String(collectorPort),
 				},
 			},

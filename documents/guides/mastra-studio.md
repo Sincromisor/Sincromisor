@@ -24,7 +24,7 @@ READMEに従い `chat` を含む構成を起動済みであることを前提と
 Emailは形式上必要な欄であり、この構成ではメール認証やメール送信を行わない。管理者かどうかはトークンで判定する。
 Passwordにはメールアカウントのパスワードを入力しない。
 
-ルート `.env` の `SINCRO_AGENT_ADMIN_TOKEN` を空欄にしている場合は、管理者が次のコマンドで自動生成値を確認し、Passwordへ貼り付ける。
+`env/secrets.env`（[シークレット設定例](../../examples/env/secrets.env)）の `SINCRO_AGENT_ADMIN_TOKEN` を空欄（またはコメントアウト）にしている場合は、管理者が次のコマンドで自動生成値を確認し、Passwordへ貼り付ける。
 
 ```sh
 docker compose exec agent-server cat /run/sincromisor-auth/token
@@ -33,8 +33,8 @@ docker compose exec agent-server cat /run/sincromisor-auth/token
 このコマンドは秘密を端末に表示するため、画面共有や端末記録をしていない管理者用の環境で実行する。表示値をGit、画像、ログ、共有資料へ残さない。
 自動生成値は保存され、通常の再作成では変わらない。
 
-`.env` に `SINCRO_AGENT_ADMIN_TOKEN` を手動指定して起動した場合は、その値を使う。手動指定値が自動生成値より優先され、上のファイルの値とは一致しないことがある。
-`.env` を編集しただけでは稼働中の値は変わらない。変更が必要な場合は [管理者トークンの変更](../design/backend/services/agent-server.md#管理者トークンの変更) を参照する。
+`env/secrets.env` に `SINCRO_AGENT_ADMIN_TOKEN` を手動指定して起動した場合は、その値を使う。手動指定値が自動生成値より優先され、上のファイルの値とは一致しないことがある。
+`env/secrets.env` を編集しただけでは稼働中の値は変わらない。変更が必要な場合は [管理者トークンの変更](../design/backend/services/agent-server.md#管理者トークンの変更) を参照する。
 
 ## 指示を編集して試す
 

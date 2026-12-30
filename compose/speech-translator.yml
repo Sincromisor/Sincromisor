@@ -18,7 +18,7 @@ services:
             dockerfile: ./Docker/speech-translator/Dockerfile
             args:
                 SINCRO_TRANSLATOR_UV_GROUP: ${SINCRO_TRANSLATOR_UV_GROUP:-speech-translator-cuda}
-        image: ${SINCRO_REGISTRY_NAME}/speech-translator:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/speech-translator:latest
         pull_policy: build
         restart: unless-stopped
         # Uvicornの終了処理でConsul登録を解除する。

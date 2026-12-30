@@ -8,7 +8,7 @@
 
 GPU認識サービス `speech-recognizer` を起動済みであることを前提とする。
 以下のコマンドは、音声認識サービスを動かすホストのリポジトリルートで実行する。分散配置ではフロントやRTCのホストではなく、認識サービスのホストで作業する。
-設定の受渡しは [Compose定義](../../compose/speech-recognizer.yml)、既定値は [設定例](../../examples/compose.env) を参照する。
+設定の受渡しは [Compose定義](../../compose/speech-recognizer.yml)、既定値は [音声設定例](../../examples/env/speech.env) を参照する。
 
 ## CSVを作って配置する
 
@@ -49,7 +49,7 @@ CSVの内容は認識サービスが読み込み時に列名で検証する。
 
 ## 辞書を有効にする
 
-対象ホストのルート `.env` に次を設定する。既定では固有名詞補正は無効である。
+対象ホストの `env/speech.env` に次を設定する（該当行の `#` を外して値を書き換える）。既定では固有名詞補正は無効である。
 
 ```dotenv
 SINCRO_RECOGNIZER_PROPER_NOUN_ENABLE=true
@@ -58,12 +58,12 @@ SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH=/opt/sincromisor/proper-noun-dictionarie
 
 配置先と設定値は次のように対応する。
 
-| 場所                                 | パス                                                         |
-| ------------------------------------ | ------------------------------------------------------------ |
-| ホスト上のCSV                        | `volumes/proper-noun-dictionaries/proper_nouns.csv`          |
-| コンテナから読むCSV（`.env` に指定） | `/opt/sincromisor/proper-noun-dictionaries/proper_nouns.csv` |
+| 場所                                           | パス                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| ホスト上のCSV                                  | `volumes/proper-noun-dictionaries/proper_nouns.csv`          |
+| コンテナから読むCSV（`env/speech.env` に指定） | `/opt/sincromisor/proper-noun-dictionaries/proper_nouns.csv` |
 
-コンテナはホストの辞書ディレクトリを読み取り専用で参照する。`.env` にホスト側の相対パスを書かない。
+コンテナはホストの辞書ディレクトリを読み取り専用で参照する。`env/speech.env` にホスト側の相対パスを書かない。
 GPU認識器（Parakeet）では、辞書で表記を決められなかった確定発話には次の2機能を個別に追加できる。
 
 ```dotenv

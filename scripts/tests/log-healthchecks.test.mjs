@@ -18,7 +18,10 @@ test("S3とAgentServerのチェック診断はHTTP状態か接続失敗だけ", 
 				"--format",
 				"json",
 			],
-			{ encoding: "utf8" },
+			{
+				encoding: "utf8",
+				env: { ...process.env, SINCRO_ENV_DIR: "examples/env" },
+			},
 		),
 	);
 	const script = cfg.services["agent-server"].healthcheck.test.at(-1);

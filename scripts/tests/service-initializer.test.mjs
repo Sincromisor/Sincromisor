@@ -7,11 +7,14 @@ import test from "node:test";
 import { parse } from "yaml";
 
 test("配布設定だけでchatを含む全体を起動し、初期化と同じ保存先を使う", () => {
-	const env = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([key]) => !/^(COMPOSE_|SINCRO_)/.test(key),
+	const env = {
+		...Object.fromEntries(
+			Object.entries(process.env).filter(
+				([key]) => !/^(COMPOSE_|SINCRO_)/.test(key),
+			),
 		),
-	);
+		SINCRO_ENV_DIR: "examples/env",
+	};
 	const { services } = JSON.parse(
 		execFileSync(
 			"docker",

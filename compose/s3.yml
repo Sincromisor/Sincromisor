@@ -159,7 +159,7 @@ services:
             seaweed-filer:
                 condition: service_healthy
         healthcheck:
-            test: [CMD, sh, /healthcheck.sh, "http://127.0.0.1:${SINCRO_S3_PUBLIC_BIND_PORT}/status"]
+            test: [CMD, sh, /healthcheck.sh, "http://127.0.0.1:${SINCRO_S3_PUBLIC_BIND_PORT:-8333}/status"]
             interval: 5s
             timeout: 3s
             retries: 30
@@ -195,7 +195,7 @@ services:
             - SERVICE_NAME=SincroS3
             - SERVICE_ID=seaweed-s3_${SINCRO_LOG_HOST:-local}
             - SERVICE_ADDRESS=sincro-s3
-            - SERVICE_PORT=${SINCRO_S3_PUBLIC_BIND_PORT}
+            - SERVICE_PORT=${SINCRO_S3_PUBLIC_BIND_PORT:-8333}
             - SERVICE_TAGS=s3,seaweedfs,tts-cache
             - PERIOD_SECONDS=15
         volumes:
@@ -232,8 +232,8 @@ services:
         environment:
             - S3_BUCKETS=speech-recognizer,voice-synthesizer
             - S3_USER=sincromisor
-            - S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY}
-            - S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY}
+            - S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY:-sincromisor}
+            - S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY:-}
             - S3_ACTIONS=Read,Write,List
         volumes:
             - ../Docker/seaweedfs/s3-bootstrap.sh:/s3-bootstrap.sh:ro

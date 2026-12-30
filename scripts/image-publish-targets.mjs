@@ -59,14 +59,17 @@ function target(source, name, service) {
  */
 export function targets(source, run) {
   // 開発端末の環境変数で公開構成が変わらないよう、サンプル設定だけを採用する。
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) =>
-        !key.startsWith("SINCRO_") &&
-        !key.startsWith("COMPOSE_") &&
-        key !== "DOCKER_DEFAULT_PLATFORM",
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) =>
+          !key.startsWith("SINCRO_") &&
+          !key.startsWith("COMPOSE_") &&
+          key !== "DOCKER_DEFAULT_PLATFORM",
+      ),
     ),
-  );
+    SINCRO_ENV_DIR: "examples/env",
+  };
   const config = JSON.parse(
     run(
       "docker",

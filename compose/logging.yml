@@ -15,7 +15,7 @@ services:
         profiles: [full, logs]
         build:
             context: ../Docker/logging
-        image: ${SINCRO_REGISTRY_NAME}/victoria-logs:v1.56.0
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/victoria-logs:v1.56.0
         pull_policy: build
         restart: unless-stopped
         command:

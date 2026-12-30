@@ -25,7 +25,7 @@ test("frontendはログ収集を同梱し、full・backendはモデル初期化�
 				],
 				{
 					encoding: "utf8",
-					env: { ...env, COMPOSE_PROFILES: profile },
+					env: { ...env, SINCRO_ENV_DIR: "examples/env", COMPOSE_PROFILES: profile },
 				},
 			),
 		);

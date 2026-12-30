@@ -5,8 +5,8 @@
 サーバーを管理する人が、会話の不調を調べ、必要な記録を保存するためのガイドである。
 通常の `full,chat` 構成では、同じComposeプロジェクトのコンテナが標準出力・標準エラーに書いたログを自動で収集する。ホストOSやDockerデーモンの監視は対象外である。
 以下のComposeコマンドは、対象サーバーのリポジトリルートで実行する。
-分散配置では、そのホストで使っている `.env`・Composeファイル・プロファイルを維持する。
-設定の定義は [設定例](../../examples/compose.env) と [ログ配置](../../compose/logging.yml)、収集の仕組みは [ログ基盤設計](../design/infrastructure/logging.md) を参照する。
+分散配置では、そのホストで使っている `.env`・`env/`・Composeファイル・プロファイルを維持する。
+設定の定義は [認証・ログ設定例](../../examples/env/auth-logging.env)、[詳細設定例](../../examples/env/advanced.env)、[ログ配置](../../compose/logging.yml)、収集の仕組みは [ログ基盤設計](../design/infrastructure/logging.md) を参照する。
 
 ## 検索画面を開く
 
@@ -31,7 +31,7 @@
 
 ## 内容の記録を切り替える
 
-対話本文と音声生成の詳細は、どちらも既定で有効である。対象サーバーのルート `.env` を編集する。
+対話本文と音声生成の詳細は、どちらも既定で有効である。対象サーバーの `env/auth-logging.env` を編集する（該当行の `#` を外して値を書き換える）。
 
 | 設定                              | 記録する内容                                           | 再作成するサービス                                                                                             |
 | --------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -119,7 +119,7 @@ docker compose logs --tail 100 <対象サービス名>
 
 Dockerのデュアルロギングキャッシュ（Vector自身は`local`ドライバー）により、収集先や中央が停止している間も通常の範囲で各コンテナのローカルログを`docker compose logs`で確認できる（ドライバー書込失敗時などの欠落を除く）。コンテナのログが出ていれば、Vectorの稼働状態とループバック待受ポート（既定`127.0.0.1:24224`）、バッファの空き容量、転送先のConsul登録を調べる。中央ホストでは `docker compose ps victoria-logs` と検索画面のURL・保持期間を確認する。
 
-ループバックの24224番ポートがホスト上の他サービスと競合する場合は、ルート `.env` の `SINCRO_LOG_COLLECTOR_PORT` を空きポートへ変更し、全サービスを再作成して反映する。Vectorが停止していても会話サービスや初期化コンテナの起動・処理は継続する。
+ループバックの24224番ポートがホスト上の他サービスと競合する場合は、`env/advanced.env` の `SINCRO_LOG_COLLECTOR_PORT` を空きポートへ変更し、全サービスを再作成して反映する。Vectorが停止していても会話サービスや初期化コンテナの起動・処理は継続する。
 
 中央を参照できる場合は、まず次の検索で異常を探す。以前の `level=info` の異常も同じ条件で見つかる。
 
@@ -145,7 +145,7 @@ _time:1h | stats by (service, event, level) count() as rows
 
 個別のConsulチェックやホストの状態は中央の収集対象外である。原本の保持と収集範囲は[ログ基盤設計](../design/infrastructure/logging.md#コンテナ状態とチェック診断)を参照する。
 
-中央の保持期間は `.env` の `SINCRO_LOG_RETENTION` で指定し、既定は `7d` である。変更後は中央の `docker compose up -d --no-deps victoria-logs` で反映する。
+中央の保持期間は `env/auth-logging.env` の `SINCRO_LOG_RETENTION` で指定し、既定は `7d` である。変更後は中央の `docker compose up -d --no-deps victoria-logs` で反映する。
 期限外のログは投入時にも破棄される。保持期間は容量上限ではないため、中央と各ホストのディスク空き容量を別に監視する。
 必要な記録は期限前に退避する。
 
@@ -170,7 +170,7 @@ Vector自身が一時停止・再作成された場合、稼働中コンテナ�
 既存の `victoria-logs-data`、`vector-data`、`observer-data` ボリュームを保持したまま移行できる（`docker compose down -v` は実行しない）。
 
 1. 旧方式でホストjournalに残っている未配送ログが必要な場合は、コンテナ再作成前にホスト側で退避する。移行後のVectorはホストjournalを読み取らないため、未配送分は自動回収されない。
-2. ルート `.env` から廃止された `SINCRO_LOG_JOURNAL_DIR` と `SINCRO_LOG_RUNTIME_JOURNAL_DIR` を削除する。`127.0.0.1:24224` が他サービスと競合する場合だけ `SINCRO_LOG_COLLECTOR_PORT` を指定する。
+2. ルート `.env`（または `env/` 配下）から廃止された `SINCRO_LOG_JOURNAL_DIR` と `SINCRO_LOG_RUNTIME_JOURNAL_DIR` を削除する。`127.0.0.1:24224` が他サービスと競合する場合だけ `env/advanced.env` で `SINCRO_LOG_COLLECTOR_PORT` を指定する。
 3. 先に収集基盤（`vector`・`log-observer`）を更新・起動し、その後に対象プロファイルの他コンテナを再作成する。
     ```sh
     docker compose up -d --build --no-deps vector log-observer

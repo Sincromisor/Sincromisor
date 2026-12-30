@@ -320,7 +320,7 @@ Pythonの共通分類は常に`exception_type`を残す。requestsの接続・�
 
 ## Fluentd受信と収集確認
 
-Vectorはホストのjournal（`/var/log/journal`、`/run/log/journal`）、Dockerソケット、ホストのルートディレクトリ、特権モードを使用しない。ホストのループバック`127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}`だけでFluent Forward（TCP 24224）を待ち受け、同一ホストのDockerデーモンから各Composeサービスのログを受信する。既定ポート24224が他サービスと競合する場合だけ`.env`の`SINCRO_LOG_COLLECTOR_PORT`を変更し、全サービスを再作成する。
+Vectorはホストのjournal（`/var/log/journal`、`/run/log/journal`）、Dockerソケット、ホストのルートディレクトリ、特権モードを使用しない。ホストのループバック`127.0.0.1:${SINCRO_LOG_COLLECTOR_PORT:-24224}`だけでFluent Forward（TCP 24224）を待ち受け、同一ホストのDockerデーモンから各Composeサービスのログを受信する。既定ポート24224が他サービスと競合する場合だけ`env/advanced.env`の`SINCRO_LOG_COLLECTOR_PORT`を変更し、全サービスを再作成する。
 
 収集イメージは公式の`timberio/vector:0.63.0-debian`をそのまま基底にする。ホストOSの`systemd`や`journalctl`の版、journalの保存方式・保持期間・読取権限に依存しない。
 

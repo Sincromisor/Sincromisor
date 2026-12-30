@@ -166,9 +166,9 @@ PoCでは下記2軸を最優先する。
 - 環境変数は設定専用モジュール / Pydanticモデル / プロセス引数モデルに集約する
 - サービス本体で `os.environ["X"]` / `os.getenv("X")`を直参照することは**禁止**
 - `.env`の読み込みは起動処理近傍に限定し、読み込んだ値は型付き設定として下流へ渡す
-- 新規環境変数を追加したら同コミットで [examples/compose.env](../../examples/compose.env) とDocker Composeの環境変数設定を同期(値はダミーまたはプレースホルダ)
+- 新規環境変数を追加したら同コミットで [examples/compose.env](../../examples/compose.env) または該当する `examples/env/*.env` とDocker Composeの環境変数設定を同期(値はコメントアウト既定値またはダミー)
 - 設定追加時はPython側の引数・設定クラス、Docker Compose、設計文書の3点が整合しているか確認する
-- 機密情報系(APIキー等)はログに出さない。`.env`本体は絶対にコミットしない(AGENTS.mdと整合)
+- 機密情報系(APIキー等)はログに出さない。`.env`本体や `env/` は絶対にコミットしない(AGENTS.mdと整合)
 
 **理由**: 環境変数直書きは「どこで何を読んでいるか」がgrepでしか分からず、配備時の差し替え漏れの温床になる。SincromisorはDocker Compose + サービス発見前提のため、設定の正本が散ると起動時の失敗が読みにくくなる。
 

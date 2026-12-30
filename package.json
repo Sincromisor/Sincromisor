@@ -13,7 +13,7 @@
 		"tasks:check": "node scripts/tasks/checkTasks.mjs",
 		"tasks:test": "node --test scripts/*/__tests__/*.test.mjs",
 		"infra:test": "node --test scripts/tests/docker-images-audit.test.mjs scripts/tests/frontend-consul-registration.test.mjs scripts/tests/publish-images.test.mjs scripts/tests/runtime-shell-diagnostics.test.mjs scripts/tests/s3-registration.test.mjs",
-		"infra:test:compose": "node --test scripts/tests/consul-compose.test.mjs scripts/tests/llama-compose.test.mjs scripts/tests/log-healthchecks.test.mjs scripts/tests/nemo-compose.test.mjs scripts/tests/publish-images-compose.test.mjs scripts/tests/recognizer-layout-compose.test.mjs",
+		"infra:test:compose": "node --test scripts/tests/consul-compose.test.mjs scripts/tests/env-split-compose.test.mjs scripts/tests/llama-compose.test.mjs scripts/tests/log-healthchecks.test.mjs scripts/tests/nemo-compose.test.mjs scripts/tests/publish-images-compose.test.mjs scripts/tests/recognizer-layout-compose.test.mjs",
 		"infra:test:integration": "node --test --test-concurrency=1 scripts/tests/bandog-consul.test.mjs scripts/tests/log-collector.test.mjs scripts/tests/log-diagnostics.test.mjs scripts/tests/log-multihost.test.mjs scripts/tests/log-restore.test.mjs scripts/tests/logging-foundation.test.mjs scripts/tests/s3-bootstrap.test.mjs scripts/tests/service-initializer.test.mjs scripts/tests/vector-healthcheck.test.mjs",
 		"tasks:check:structure": "node scripts/tasks/checkStructure.mjs",
 		"tasks:check:frontend-structure": "node scripts/tasks/checkFrontendStructure.mjs",
@@ -81,6 +81,7 @@
 		],
 		"copies": [
 			".env",
+			"env",
 			"sincromisor-frontend/.env"
 		]
 	},

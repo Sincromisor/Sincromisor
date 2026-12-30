@@ -24,7 +24,7 @@ services:
             [
                 "agent",
                 "-server",
-                "-node=${SINCRO_CONSUL_SERVER_NODE_NAME}",
+                "-node=${SINCRO_CONSUL_SERVER_NODE_NAME:-server01}",
                 "-bootstrap-expect=1",
                 '-hcl=server_rejoin_age_max = "${SINCRO_CONSUL_SERVER_REJOIN_AGE_MAX:-87600h}"',
                 "-advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}",
@@ -71,7 +71,7 @@ services:
         environment:
             - SINCRO_RECOGNIZER_LAYOUT=${SINCRO_RECOGNIZER_LAYOUT:-current}
             - SINCRO_CHAT_BACKEND=${SINCRO_CHAT_BACKEND:-specialist}
-            - CONSUL_DNS_ADDR=${SINCRO_CONSUL_SERVER_HOST}:8600
+            - CONSUL_DNS_ADDR=${SINCRO_CONSUL_SERVER_HOST:-sincro-consul-server}:8600
         deploy:
             restart_policy:
                 condition: any

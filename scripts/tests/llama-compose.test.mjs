@@ -21,7 +21,7 @@ test("llama-serverはchat専用でCUDA 13チャネルイメージと読み取り
 				],
 				{
 					encoding: "utf8",
-					env: { ...process.env, COMPOSE_PROFILES: profile },
+					env: { ...process.env, SINCRO_ENV_DIR: "examples/env", COMPOSE_PROFILES: profile },
 				},
 			),
 		);
@@ -105,6 +105,7 @@ for (const [file, model] of [
 					encoding: "utf8",
 					env: {
 						...process.env,
+						SINCRO_ENV_DIR: "examples/env",
 						COMPOSE_PROFILES: "chat",
 						SINCRO_LLAMA_MODEL_FILE: file,
 						SINCRO_AGENT_LLM_MODEL: model,
@@ -143,6 +144,7 @@ test("SINCRO_LLAMA_IMAGEの上書きがllama-serverへ反映される", () => {
 				encoding: "utf8",
 				env: {
 					...process.env,
+					SINCRO_ENV_DIR: "examples/env",
 					COMPOSE_PROFILES: "full,chat",
 					SINCRO_LLAMA_IMAGE: customImage,
 				},
@@ -173,6 +175,7 @@ test("省VRAM推論の既定値とCPUオフロード上書きがllama-serverへ�
 				encoding: "utf8",
 				env: {
 					...cleanEnv,
+					SINCRO_ENV_DIR: "examples/env",
 					COMPOSE_PROFILES: "full,chat",
 				},
 			},
@@ -203,6 +206,7 @@ test("省VRAM推論の既定値とCPUオフロード上書きがllama-serverへ�
 				encoding: "utf8",
 				env: {
 					...process.env,
+					SINCRO_ENV_DIR: "examples/env",
 					COMPOSE_PROFILES: "full,chat",
 					SINCRO_LLAMA_GPU_LAYERS: "16",
 					SINCRO_LLAMA_NO_KV_OFFLOAD: "true",

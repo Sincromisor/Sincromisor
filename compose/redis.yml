@@ -16,7 +16,7 @@ services:
             - full
             - backend
             - external
-        image: ${SINCRO_REGISTRY_NAME}/redis:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/redis:latest
         pull_policy: build
         build:
             context: ..

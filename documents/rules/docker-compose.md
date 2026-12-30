@@ -3,7 +3,7 @@
 ## 目的と適用範囲
 
 Docker Composeの構成変更、起動・停止、障害調査、保存領域の整理、開発・検証用Dockerイメージのビルド・取得・後片付けを行うエージェントは本書に従う。
-対象は `compose.yml`、`compose/*.yml`、`examples/compose.env`と、それらを利用する操作手順である。
+対象は `compose.yml`、`compose/*.yml`、`examples/compose.env`、`examples/env/*.env`と、それらを利用する操作手順である。
 具体的な設定値・サービス配置は[Compose設計](../design/infrastructure/compose.md)、
 データの保存・引継ぎは[保存領域設計](../design/infrastructure/storage.md)を参照する。
 
@@ -27,8 +27,8 @@ Docker Composeの構成変更、起動・停止、障害調査、保存領域の
 - 操作前にDockerの接続先、Composeプロジェクト名、選択ファイル、プロファイル、対象サービスを確認する。プロジェクト名の変更は別のボリューム・ネットワークを作り得るため、単なる表示名の変更として扱わない。
 - `-f`の指定は `COMPOSE_FILE`の選択を置き換える。追加ファイルだけを指定せず、必要な構成一式と順序を維持する。
 - `include`先の相対パスはそのファイルのプロジェクトディレクトリを基準に解決される。複数の `-f`による上書きと混同せず、ファイル移動時はビルド・マウントの参照先を確認する。
-- 変更前にサービスの利用側、Consul登録、死活確認、プロファイル、保存先、関連する検査を追跡する。変数の追加・変更は `examples/compose.env`、Compose、設定クラス、利用実装、設計を同期する。
-- 配布設定を置いた後は `docker compose up`で起動できる仕様を保つ。既存 `.env`をサンプルで上書きせず、設定名・公開ポート・保存方式の変更は移行方法と影響を記録する。
+- 変更前にサービスの利用側、Consul登録、死活確認、プロファイル、保存先、関連する検査を追跡する。変数の追加・変更は `examples/compose.env` / `examples/env/*.env`、Compose、設定クラス、利用実装、設計を同期する。
+- 配布設定を置いた後は `docker compose up`で起動できる仕様を保つ。既存 `.env`・`env/*.env`をサンプルで上書きせず、設定名・公開ポート・保存方式の変更は移行方法と影響を記録する。
 
 ## サービスと起動依存
 
@@ -88,10 +88,10 @@ Compose経由だけでなく、直接の `docker build`、Buildx、公式スキ�
 
 ## 設定・秘密情報・公開範囲
 
-- ルート `.env`によるComposeの変数展開と、コンテナへ渡す `environment` / `env_file`を区別する。`.env`に書くだけではコンテナへ渡らない。
+- ルート `.env`・`include[].env_file`（`env/*.env`）によるComposeの変数展開と、コンテナへ渡す `environment` / `env_file`を区別する。`.env` や `env/*.env` に書くだけではコンテナへ渡らない。
 - 必須値は利用する構成で未設定・空欄を拒否し、任意値だけに妥当な既定値を置く。未選択プロファイルの任意設定を理由に標準構成を使えなくしない。
-- サンプルには秘密の実値を書かない。既存の認証初期化・専用ボリュームを使い、固定パスワードや追加の秘密配布経路を設けない。`env_file`も平文ファイルとして扱う。
-- `.env`、生成トークン、会話・認識結果をGitや公開成果物へ含めない。秘密を含むファイルの読取り権限を制限する。
+- サンプルには秘密の実値を書かない。既存の認証初期化・専用ボリュームを使い、固定パスワードや追加の秘密配布経路を設けない。`env/secrets.env` を含む `env/*.env` も平文ファイルとして扱う。
+- `.env`、`env/`（特に `env/secrets.env`）、生成トークン、会話・認識結果をGitや公開成果物へ含めない。秘密を含むファイルの読取り権限（`0600`）を制限する。
 - `docker compose config`の全体出力や `config --environment`をログへ流さない。構文は `config --quiet`で確認する。一覧を確認する場合は必要な項目だけを出力する。警告・エラーやサービスログにも秘密が含まれ得るため、共有前に確認する。
 - ホストへの `ports`は利用者・管理者・別ホストが必要とするものだけにする。管理用はループバック、分散用は設計で定めた管理IPへ限定する。内部通信のためだけに公開ポートを追加しない。
 - 共有の `sincromisor-net`とS3の内部ネットワークを維持する。スキルの「通常は既定ネットワークで十分」という一般則で既存の分離を解消しない。新しいネットワークは分離要件がある場合だけ設ける。
@@ -120,12 +120,12 @@ docker compose config --quiet
 docker compose config --services
 ```
 
-配布サンプル自体を確認するときは、既存 `.env`へコピーせず次のように指定する。
+配布サンプル自体を確認するときは、既存 `.env`・`env/`へコピーせず `SINCRO_ENV_DIR=examples/env` を付けて次のように指定する。
 シェルの環境変数も展開値に影響するため、検査時の選択条件を記録する。
 
 ```sh
-docker compose --env-file examples/compose.env -f compose.yml config --quiet
-docker compose --env-file examples/compose.env -f compose.yml config --services
+SINCRO_ENV_DIR=examples/env docker compose --env-file examples/compose.env -f compose.yml config --quiet
+SINCRO_ENV_DIR=examples/env docker compose --env-file examples/compose.env -f compose.yml config --services
 ```
 
 - 変更したプロファイルや追加ファイルの組合せに絞り、依存先、公開先、マウント、イメージ選択が意図どおりか確認する。全組合せの検査を一律に要求しない。

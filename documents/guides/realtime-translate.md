@@ -14,7 +14,7 @@
 - GPUメモリーは量子化設定により約8〜15 GiB（目安は後述）
 
 以下のコマンドは、音声翻訳サービスを動かすホストのリポジトリルートで実行する。
-詳細な仕様や環境変数の一覧は [設定例](../../examples/compose.env)、[Docker Compose設計](../design/infrastructure/compose.md#任意の音声翻訳)、[保存領域設計](../design/infrastructure/storage.md#音声翻訳モデル) を参照する。
+詳細な仕様や環境変数の一覧は [基本設定例](../../examples/compose.env)、[音声設定例](../../examples/env/speech.env)、[Docker Compose設計](../design/infrastructure/compose.md#任意の音声翻訳)、[保存領域設計](../design/infrastructure/storage.md#音声翻訳モデル) を参照する。
 
 ## 1. モデルをダウンロードして配置する
 
@@ -28,9 +28,9 @@ uvx --from huggingface-hub hf download tencent/LIVoice-Simul-4B --revision a132e
 
 3. `volumes/translator-models/config.json` とモデル資材一式が配置されていることを確認する。コンテナは非rootユーザー（UID 1001）で読み取り専用マウントするため、ディレクトリの通過とファイルの読み取り権限を許可する。
 
-認証トークンやモデル重みはGitに含めない。保存先を変更する場合は `.env` の `SINCRO_TRANSLATOR_MODEL_DIR` を指定する。
+認証トークンやモデル重みはGitに含めない。保存先を変更する場合は `env/speech.env` の `SINCRO_TRANSLATOR_MODEL_DIR` を指定する。
 
-## 2. .env を設定する
+## 2. .env と env/speech.env を設定する
 
 ### プロファイルを追加する
 
@@ -46,7 +46,7 @@ COMPOSE_PROFILES=full,chat,translate
 
 ### GPUに応じた量子化方式を選ぶ
 
-既定の `bf16` では `speech-translator` 単体で約14.8 GiBのVRAMを使用する。利用するGPUの容量に合わせて `.env` の `SINCRO_TRANSLATOR_QUANTIZATION` を指定する。
+既定の `bf16` では `speech-translator` 単体で約14.8 GiBのVRAMを使用する。利用するGPUの容量に合わせて `env/speech.env` の `SINCRO_TRANSLATOR_QUANTIZATION` を指定する（該当行の `#` を外して値を書き換える）。
 
 | GPU容量の目安 | 設定値         | VRAM使用目安（単体） | 用途                                     |
 | ------------- | -------------- | -------------------- | ---------------------------------------- |
@@ -60,7 +60,7 @@ COMPOSE_PROFILES=full,chat,translate
 ### 待機中のVRAM解放（任意）
 
 既定では、無通信が300秒続くとモデル重みをホストメモリー（CPU RAM）へ自動退避して待機中のVRAMを解放し、次の翻訳セッション開始時に数秒でGPUへ自動復帰する。
-ホストメモリーに余裕がない場合や、セッション開始時の復帰待ちをなくしたい場合は `.env` で `0` を指定して常駐維持できる。
+ホストメモリーに余裕がない場合や、セッション開始時の復帰待ちをなくしたい場合は `env/speech.env` で `0` を指定して常駐維持できる。
 
 ```dotenv
 SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=0
@@ -68,7 +68,7 @@ SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=0
 
 ## 3. 起動して確認する
 
-`.env` を変更したらコンテナを作成・起動する（既存の環境へ追加する場合も `restart` ではなく `up -d` を使う）。初回の起動とモデル読み込みには最大3分ほどかかる。
+`.env` や `env/speech.env` を変更したらコンテナを作成・起動する（既存の環境へ追加する場合も `restart` ではなく `up -d` を使う）。初回の起動とモデル読み込みには最大3分ほどかかる。
 
 ```sh
 docker compose up -d

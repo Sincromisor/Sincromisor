@@ -103,6 +103,14 @@ install_project() {
     if [[ ! -e .env && ! -L .env ]]; then
         install -m 0600 examples/compose.env .env
     fi
+    install -d -m 0700 env
+    local env_sample env_dest
+    for env_sample in examples/env/*.env; do
+        env_dest="env/$(basename "$env_sample")"
+        if [[ ! -e "$env_dest" && ! -L "$env_dest" ]]; then
+            install -m 0600 "$env_sample" "$env_dest"
+        fi
+    done
     if [[ ! -e volumes/sincro-cache && ! -L volumes/sincro-cache ]]; then
         sudo install -d -o 1001 -g 1001 volumes/sincro-cache
     fi
@@ -145,7 +153,7 @@ main() {
   export PATH="$HOME/.local/bin:$PATH"
 必要なら上の PATH 設定を ~/.bashrc などに追加してください。
 Docker は sudo docker で利用します（docker グループへの追加は行いません）。
-.env の広告 IPv4 を編集し、README.md の手順で起動・検証してください。
+.env の広告 IPv4（必要に応じて env/*.env の各機能設定）を編集し、README.md の手順で起動・検証してください。
 EOF
 }
 

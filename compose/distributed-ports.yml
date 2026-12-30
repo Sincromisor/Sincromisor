@@ -1,0 +1,41 @@
+# compose/distributed.yml から include され、別ホストのRTC・Consulから必要な接続だけを管理IPv4へ公開する。
+services:
+    sincro-consul-server:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8300:8300/tcp
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8301:8301/tcp
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8301:8301/udp
+    sincro-rtc:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8001:8001/tcp
+    speech-extractor:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8002:8002/tcp
+    speech-recognizer:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8003:8003/tcp
+    speech-recognizer-cpu:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8006:${SINCRO_CPU_RECOGNIZER_PORT:-8003}/tcp
+    speech-translator:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8009:${SINCRO_TRANSLATOR_PORT:-8009}/tcp
+    text-processor:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8004:8004/tcp
+    voice-synthesizer:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8005:8005/tcp
+    japanese-analyzer:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8008:${SINCRO_ANALYZER_PORT:-8008}/tcp
+    consul-agent:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/tcp
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/udp
+    victoria-logs:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:9428:9428/tcp
+    consul-logs-registrar:
+        environment:
+            SINCRO_LOG_PUBLIC_HOST: ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}

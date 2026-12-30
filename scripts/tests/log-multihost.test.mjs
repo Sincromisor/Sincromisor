@@ -59,6 +59,7 @@ function collector(dir, suffix, collectorPort) {
 				encoding: "utf8",
 				env: {
 					...process.env,
+					SINCRO_ENV_DIR: "examples/env",
 					SINCRO_LOG_HOST: host,
 					SINCRO_LOG_COLLECTOR_PORT: String(collectorPort),
 				},

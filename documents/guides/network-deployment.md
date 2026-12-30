@@ -13,7 +13,7 @@ HTTPS終端・証明書・必要なネットワークは管理者が用意する
 
 `localhost` と `127.0.0.1` は、それを開いた端末自身を指す。別端末へ渡すURLやメディアの接続先には使わない。
 ブラウザー用の到達先と、Consul・下流APIの管理用到達先は別の役割であり、インターネット越しの配置では異なるIPになることがある。
-設定名と公開ポートの定義は [設定例](../../examples/compose.env) と [Compose設計](../design/infrastructure/compose.md#公開ポートの選択) を参照する。
+設定名と公開ポートの定義は [基本設定例](../../examples/compose.env)、[分散配置の設定例](../../examples/env/distributed.env)、[Compose設計](../design/infrastructure/compose.md#公開ポートの選択) を参照する。
 
 ## サーバー1台を別端末から使う
 
@@ -34,7 +34,7 @@ LAN内でも `http://サーバーのIP:8086/` を開くだけでは、マイク�
 
 ### 2. メディアのIPv4とUDPを設定する
 
-サーバーのリポジトリルートにある `.env` の `SINCRO_PION_PUBLIC_IPV4` を、利用端末から届くサーバーのIPv4へ変更する。
+サーバーのリポジトリルートにある `.env` の `SINCRO_PION_PUBLIC_IPV4` の `#` を外し、利用端末から届くサーバーのIPv4へ変更する。
 次の山括弧は説明用であり、実際の値へ置き換える。
 
 ```dotenv
@@ -44,7 +44,7 @@ SINCRO_PION_MEDIA_UDP_PORT=3479
 
 LANだけで使うならサーバーのLAN IPv4でよく、インターネット上の公開IPは不要である。
 既定の `127.0.0.1` のままでは別端末のメディアは届かない。HTTPS終端が別ホストでも、この値はRTCのメディアへ到達するIPにする。
-単一ホストの `SINCRO_PION_SERVICE_BIND_HOST=sincro-rtc` やConsul設定はそのままでよく、別端末利用だけのために分散用Composeを追加する必要はない。
+単一ホストでは `env/distributed.env`（既定の `SINCRO_PION_SERVICE_BIND_HOST=sincro-rtc` やConsul設定）を変更する必要はなく、別端末利用だけのために分散用Composeを追加する必要はない。
 
 ブラウザーからRTCホストのメディアUDPへ到達できるよう、ホスト・ルーター・ネットワークの制限を確認する。
 標準は3479番で、変更する場合は `.env` の値と許可するUDPポートを揃える。NATを経由する場合は広告先IPv4と同じUDPポートをRTCホストへ転送する。
@@ -93,19 +93,20 @@ TextProcessor・AgentServer・LLM、音声合成・Redis・S3・VOICEVOXは、�
 
 ### 2. ホストごとの設定を揃える
 
-既存 `.env` を上書きせず、役割に必要な差分を反映する。`COMPOSE_FILE` は表のファイル一式をLinuxの `:` 区切りで指定する。
+既存の `.env` と `env/` を上書きせず、役割に必要な差分を反映する。`COMPOSE_FILE` は表のファイル一式をLinuxの `:` 区切りで指定する。
 イメージ固定などの既存追加ファイルがあれば、その選択も維持する。
+以下の各項目は、対応するファイルで該当行の `#` を外して指定する。全ホスト共通のシークレット（`SINCRO_AGENT_ADMIN_TOKEN` や S3 鍵）が必要な場合は [シークレット設定例](../../examples/env/secrets.env) を参照して `env/secrets.env` で値を揃える。
 
-| 設定                            | RTCホスト                   | 下流ホスト                                        |
-| ------------------------------- | --------------------------- | ------------------------------------------------- |
-| `SINCRO_CONSUL_PUBLISH_HOST`    | RTCホストの管理IPv4         | 下流ホストの管理IPv4                              |
-| `SINCRO_CONSUL_ADVERTISE_ADDR`  | RTCホストの管理IPv4         | 下流ホストの管理IPv4                              |
-| `SINCRO_CONSUL_SERVER_HOST`     | 下流ホストの管理IPv4        | 同居する `sincro-consul-server`                   |
-| `SINCRO_PION_SERVICE_BIND_HOST` | RTCホストの管理IPv4         | ローカルRTCも使う場合は下流ホストの管理IPv4       |
-| `SINCRO_PION_PUBLIC_IPV4`       | ブラウザーから届くRTCのIPv4 | ローカルRTCも使う場合は、その利用端末から届くIPv4 |
-| `SINCRO_LOG_HOST`               | 例: `rtc-example`           | 例: `backend-example`                             |
+| 設定                            | 設定ファイル          | RTCホスト                   | 下流ホスト                                        |
+| ------------------------------- | --------------------- | --------------------------- | ------------------------------------------------- |
+| `SINCRO_CONSUL_PUBLISH_HOST`    | `env/distributed.env` | RTCホストの管理IPv4         | 下流ホストの管理IPv4                              |
+| `SINCRO_CONSUL_ADVERTISE_ADDR`  | `env/distributed.env` | RTCホストの管理IPv4         | 下流ホストの管理IPv4                              |
+| `SINCRO_CONSUL_SERVER_HOST`     | `env/distributed.env` | 下流ホストの管理IPv4        | 同居する `sincro-consul-server`                   |
+| `SINCRO_PION_SERVICE_BIND_HOST` | `env/distributed.env` | RTCホストの管理IPv4         | ローカルRTCも使う場合は下流ホストの管理IPv4       |
+| `SINCRO_PION_PUBLIC_IPV4`       | `.env`                | ブラウザーから届くRTCのIPv4 | ローカルRTCも使う場合は、その利用端末から届くIPv4 |
+| `SINCRO_LOG_HOST`               | `env/distributed.env` | 例: `rtc-example`           | 例: `backend-example`                             |
 
-下流側では `SINCRO_EXTRACTOR_PUBLIC_BIND_HOST`、`SINCRO_RECOGNIZER_PUBLIC_BIND_HOST`、`SINCRO_PROCESSOR_PUBLIC_BIND_HOST`、`SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST` も下流ホストの管理IPv4へ揃える。
+下流側では `env/distributed.env` の `SINCRO_EXTRACTOR_PUBLIC_BIND_HOST`、`SINCRO_RECOGNIZER_PUBLIC_BIND_HOST`、`SINCRO_PROCESSOR_PUBLIC_BIND_HOST`、`SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST` も下流ホストの管理IPv4へ揃える。
 これらは別ホストへ知らせる接続先であり、コンテナ内の待受アドレス `0.0.0.0` を置き換える設定ではない。
 ホスト識別子は全ホストで一意にし、各ホストの時刻を同期する。
 
@@ -117,7 +118,7 @@ ConsulサーバーのTCP 8300・TCP/UDP 8301と、各ホストの共有 `consul-
 ### 3. 下流から順に反映する
 
 両ホストで同じ公開版のソースと、それに対応する設定・イメージを用意する。
-各ホストのリポジトリルートで、前節の `.env` を使って構成を確認し、まず下流ホストを起動する。
+各ホストのリポジトリルートで、前節の `.env` と `env/` を使って構成を確認し、まず下流ホストを起動する。
 
 ```sh
 docker compose config --quiet

@@ -18,7 +18,7 @@ services:
         build:
             context: ..
             dockerfile: ./Docker/text-processor/Dockerfile
-        image: ${SINCRO_REGISTRY_NAME}/text-processor:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/text-processor:latest
         pull_policy: build
         entrypoint: [sh, /with-token.sh]
         command: [uv, run, --no-sync, text-processor/TextProcessorProcess.py]
@@ -29,16 +29,16 @@ services:
             - sincromisor-net
         environment:
             - SINCRO_LOG_CONVERSATION_ENABLED=${SINCRO_LOG_CONVERSATION_ENABLED-true}
-            - SINCRO_PROCESSOR_HOST=${SINCRO_PROCESSOR_HOST}
-            - SINCRO_PROCESSOR_PORT=${SINCRO_PROCESSOR_PORT}
-            - SINCRO_PROCESSOR_PUBLIC_BIND_HOST=${SINCRO_PROCESSOR_PUBLIC_BIND_HOST}
-            - SINCRO_PROCESSOR_PUBLIC_BIND_PORT=${SINCRO_PROCESSOR_PUBLIC_BIND_PORT}
+            - SINCRO_PROCESSOR_HOST=${SINCRO_PROCESSOR_HOST-0.0.0.0}
+            - SINCRO_PROCESSOR_PORT=${SINCRO_PROCESSOR_PORT-8004}
+            - SINCRO_PROCESSOR_PUBLIC_BIND_HOST=${SINCRO_PROCESSOR_PUBLIC_BIND_HOST-text-processor}
+            - SINCRO_PROCESSOR_PUBLIC_BIND_PORT=${SINCRO_PROCESSOR_PUBLIC_BIND_PORT-8004}
             - SINCRO_CONSUL_AGENT_HOST=consul-agent
             - SINCRO_CONSUL_AGENT_PORT=8500
             - SINCRO_CHAT_BACKEND=${SINCRO_CHAT_BACKEND:-specialist}
-            - SINCRO_PROCESSOR_MASTRA_URL=${SINCRO_PROCESSOR_MASTRA_URL}
-            - SINCRO_PROCESSOR_MASTRA_TOKEN=${SINCRO_PROCESSOR_MASTRA_TOKEN:-${SINCRO_AGENT_ADMIN_TOKEN}}
-            - SINCRO_PROCESSOR_MASTRA_AGENT_ID=${SINCRO_PROCESSOR_MASTRA_AGENT_ID}
+            - SINCRO_PROCESSOR_MASTRA_URL=${SINCRO_PROCESSOR_MASTRA_URL-http://agent-server:4111}
+            - SINCRO_PROCESSOR_MASTRA_TOKEN=${SINCRO_PROCESSOR_MASTRA_TOKEN:-${SINCRO_AGENT_ADMIN_TOKEN:-}}
+            - SINCRO_PROCESSOR_MASTRA_AGENT_ID=${SINCRO_PROCESSOR_MASTRA_AGENT_ID-sincromisor-character}
             - SINCRO_PROCESSOR_FAMILY_AGENT_ID=${SINCRO_PROCESSOR_FAMILY_AGENT_ID:-sincromisor-family}
             - SINCRO_PROCESSOR_WORKER_URL=${SINCRO_PROCESSOR_WORKER_URL:-}
             - SINCRO_PROCESSOR_WORKER_MODEL=${SINCRO_PROCESSOR_WORKER_MODEL:-hermes-agent}

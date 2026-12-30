@@ -18,7 +18,7 @@ StudioのAPI接続先は `MASTRA_AUTO_DETECT_URL=true`によりページと同�
 AgentServer・llama-server・ホスト共有の `consul-agent` は `restart: unless-stopped`でホスト再起動後も復帰する。
 手動停止したコンテナは自動復帰しない。Docker再起動時はComposeの依存待機を実行しないため、LLMのロード完了までは生成が失敗し得る。
 内部は `0.0.0.0:4111`、ホスト公開は `127.0.0.1:4111`のみ。
-公開フロントから管理画面へ転送しない。設定サンプルの正本は `examples/compose.env`。
+公開フロントから管理画面へ転送しない。設定サンプルの正本は `examples/env/chat.env`（`SINCRO_AGENT_ADMIN_TOKEN`・`SINCRO_AGENT_MEMORY_LLM_API_KEY` は `examples/env/secrets.env`、`llama-server` 詳細は `examples/env/advanced.env`）。
 
 - `SINCRO_AGENT_ADMIN_TOKEN`: 管理者トークン。未指定なら初期化コンテナが生成・保存した値を使う。明示する場合は32文字以上を必須とする。
 - `SINCRO_AGENT_LLM_URL`: `http://llama-server:8080/v1`。
@@ -66,7 +66,7 @@ Gemmaで必須の本文形式がツール選択を妨げることを確認した
 
 ## 管理者トークンの変更
 
-ルート `.env`の `SINCRO_AGENT_ADMIN_TOKEN`を32文字以上のランダム値へ変更し、
+`env/secrets.env`の `SINCRO_AGENT_ADMIN_TOKEN`を32文字以上のランダム値へ変更し、
 `docker compose down` → `docker compose up -d`で再作成する。
 `SINCRO_PROCESSOR_MASTRA_TOKEN`が空欄なら同じ値を利用する。
 別途設定している場合は、その値も新しい管理者トークンへ合わせる。

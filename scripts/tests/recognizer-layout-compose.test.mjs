@@ -37,6 +37,7 @@ for (const layout of ["current", "cpu-chat"]) {
 							encoding: "utf8",
 							env: {
 								...cleanEnv,
+								SINCRO_ENV_DIR: "examples/env",
 								COMPOSE_PROFILES: profile,
 								SINCRO_RECOGNIZER_LAYOUT: layout,
 								SINCRO_CONSUL_PUBLISH_HOST: "192.0.2.10",
@@ -128,6 +129,7 @@ test("CPUの独自待受ポートを接続と監視へ反映する", () => {
 				encoding: "utf8",
 				env: {
 					...cleanEnv,
+					SINCRO_ENV_DIR: "examples/env",
 					COMPOSE_PROFILES: "full,chat",
 					SINCRO_RECOGNIZER_LAYOUT: "cpu-chat",
 					SINCRO_CPU_RECOGNIZER_PORT: "9003",

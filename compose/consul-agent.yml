@@ -28,7 +28,7 @@ services:
         restart: unless-stopped
         entrypoint: [sh, /start-consul-agent.sh]
         command:
-            - -retry-join=${SINCRO_CONSUL_SERVER_HOST}:8301
+            - -retry-join=${SINCRO_CONSUL_SERVER_HOST:-sincro-consul-server}:8301
             - -advertise=${SINCRO_CONSUL_ADVERTISE_ADDR:-}
             - -serf-lan-port=8311
             - -client=0.0.0.0

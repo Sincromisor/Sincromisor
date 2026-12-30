@@ -18,16 +18,16 @@ services:
         build:
             context: ..
             dockerfile: ./Docker/speech-extractor/Dockerfile
-        image: ${SINCRO_REGISTRY_NAME}/speech-extractor:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/speech-extractor:latest
         pull_policy: build
         networks:
             - sincromisor-net
         environment:
             - SINCRO_LOG_CONVERSATION_ENABLED=${SINCRO_LOG_CONVERSATION_ENABLED-true}
-            - SINCRO_EXTRACTOR_HOST=${SINCRO_EXTRACTOR_HOST}
-            - SINCRO_EXTRACTOR_PORT=${SINCRO_EXTRACTOR_PORT}
-            - SINCRO_EXTRACTOR_PUBLIC_BIND_HOST=${SINCRO_EXTRACTOR_PUBLIC_BIND_HOST}
-            - SINCRO_EXTRACTOR_PUBLIC_BIND_PORT=${SINCRO_EXTRACTOR_PUBLIC_BIND_PORT}
+            - SINCRO_EXTRACTOR_HOST=${SINCRO_EXTRACTOR_HOST-0.0.0.0}
+            - SINCRO_EXTRACTOR_PORT=${SINCRO_EXTRACTOR_PORT-8002}
+            - SINCRO_EXTRACTOR_PUBLIC_BIND_HOST=${SINCRO_EXTRACTOR_PUBLIC_BIND_HOST-speech-extractor}
+            - SINCRO_EXTRACTOR_PUBLIC_BIND_PORT=${SINCRO_EXTRACTOR_PUBLIC_BIND_PORT-8002}
             - SINCRO_CONSUL_AGENT_HOST=consul-agent
             - SINCRO_CONSUL_AGENT_PORT=8500
         deploy:

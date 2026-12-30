@@ -27,7 +27,7 @@
 
 ### 設定と正本対応
 
-すべての新規環境変数は、[examples/compose.env](../../../../examples/compose.env) を設定サンプルの正本とし、該当 Compose ファイル経由で各サービスへ渡す。既定の `specialist` 運用では新規変数を変更せず起動できる。
+すべての新規環境変数は、[examples/env/chat.env](../../../../examples/env/chat.env)（API キーは [examples/env/secrets.env](../../../../examples/env/secrets.env)、エージェント ID 等の固定既定値は該当 Compose）を設定サンプル・既定値の正本とし、該当 Compose ファイル経由で各サービスへ渡す。既定の `specialist` 運用では新規変数を変更せず起動できる。
 
 | 環境変数                                       | 既定値                     | 消費先           | 役割                                                                         |
 | ---------------------------------------------- | -------------------------- | ---------------- | ---------------------------------------------------------------------------- |
@@ -144,7 +144,7 @@ flowchart LR
 
 ## 変更時チェックリスト
 
-- バックエンド切替設定を変更する場合: [examples/compose.env](../../../../examples/compose.env)、[compose/text-processor.yml](../../../../compose/text-processor.yml)、[TextProcessorProcessArgument.py](../../../../sincromisor-server/text-processor/src/text_processor/models/TextProcessorProcessArgument.py)、[TextProcessor](text-processor.md)、[Docker Compose](../../infrastructure/compose.md) を同時確認する。
+- バックエンド切替設定を変更する場合: [examples/env/chat.env](../../../../examples/env/chat.env)・[examples/env/secrets.env](../../../../examples/env/secrets.env)、[compose/text-processor.yml](../../../../compose/text-processor.yml)、[TextProcessorProcessArgument.py](../../../../sincromisor-server/text-processor/src/text_processor/models/TextProcessorProcessArgument.py)、[TextProcessor](text-processor.md)、[Docker Compose](../../infrastructure/compose.md) を同時確認する。
 - 家族記憶スキーマ・API・記憶用 LLM 設定を変更する場合: [compose/agent-server.yml](../../../../compose/agent-server.yml)、[config.ts](../../../../sincromisor-server/agent-server/src/mastra/config.ts)、[application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts)、[AgentServer](agent-server.md) を同時確認する。
 - 既存契約（`specialist` 動作、MessagePack、フロントエンド RTC）への非破壊維持を各サービスの単体テストと `npm run infra:test:compose` で確認する。
 

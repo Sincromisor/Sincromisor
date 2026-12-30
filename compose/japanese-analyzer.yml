@@ -19,7 +19,7 @@ services:
         build:
             context: ..
             dockerfile: ./Docker/japanese-analyzer/Dockerfile
-        image: ${SINCRO_REGISTRY_NAME}/japanese-analyzer:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/japanese-analyzer:latest
         pull_policy: build
         restart: unless-stopped
         # Uvicornが停止後に再送するシグナルでもPythonの終了処理を通す。

@@ -87,7 +87,7 @@ S3のバケット・認証準備は `s3-bootstrap`が担い、認識と音声合
 
 ### S3キーの変更
 
-ルート `.env`の `SINCRO_S3_SECRET_KEY`を変更し、`docker compose down` →
+`env/secrets.env`の `SINCRO_S3_SECRET_KEY`を変更し、`docker compose down` →
 `docker compose up -d`でS3と利用サービスを再作成する。変更を許可する別フラグは不要である。
 手動キーは英数字と `_ . , / + = -`を使える。空白・改行などコマンドの解釈を変える文字は起動前に拒否する。
 キーを空欄へ戻した場合は、`s3-auth`に保存済みの自動生成値へ戻る。
@@ -142,7 +142,7 @@ UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を�
 
 ## 変更時の確認
 
-- 保存領域エンドポイントや認証情報を変える場合は `examples/compose.env`とDocker Composeを同時更新する。
+- 保存領域エンドポイントや認証情報を変える場合は `examples/env/secrets.env`など該当する `examples/env/*.env` とDocker Composeを同時更新する。
 - 保存オブジェクトのスキーマやパスを変える場合は利用サービスの受信処理 / 書き込み処理を同時更新する。
 - 検証用構成もSeaweedFSを使い、廃止済みMinIOへの依存を再導入しない。
 

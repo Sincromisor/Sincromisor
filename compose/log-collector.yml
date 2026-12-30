@@ -9,7 +9,7 @@ services:
                 max-file: "3"
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         build: ../Docker/logging/vector
-        image: ${SINCRO_REGISTRY_NAME}/vector:0.63.0
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/vector:0.63.0
         pull_policy: build
         restart: unless-stopped
         # 時間切れで孤児化したヘルスチェックの子プロセスを回収する。
@@ -55,7 +55,7 @@ services:
                 labels: "com.docker.compose.project,com.docker.compose.service"
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         build: ../Docker/logging/observer
-        image: ${SINCRO_REGISTRY_NAME}/log-observer:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/log-observer:latest
         pull_policy: build
         restart: unless-stopped
         volumes:

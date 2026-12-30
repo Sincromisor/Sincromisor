@@ -25,6 +25,7 @@ sincromisor-frontend/public/.mediapipe-wasm-*
 # 実設定・保存データ・検証原本をビルダーへ送らない。
 **/.env
 **/.env.*
+/env
 **/.aws
 **/.ssh
 **/.netrc

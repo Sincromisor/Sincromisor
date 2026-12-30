@@ -81,7 +81,7 @@ Pionは待受処理待受後、readyを公開する前に `RTCSignalingServer` �
 - 再接続再試行間隔
 - コーデック実装とコーデック固有設定
 
-Docker Compose配線時はこの3引数を環境変数へ対応付け、`examples/compose.env`、`compose/`、`compose.yml`、設定実装、[Compose設計](../../design/infrastructure/compose.md)を同時に更新する。
+Docker Compose配線時はこの3引数を環境変数へ対応付け、`examples/compose.env`（および `examples/env/` 配下の該当ファイル）、`compose/`、`compose.yml`、設定実装、[Compose設計](../../design/infrastructure/compose.md)を同時に更新する。
 
 通常サービスの `sincro-rtc` は共有 `sincromisor-net` 上でコンテナ IPv4をDockerへ動的割当させる。後続サービスの起動時は
 `--media-udp-port ${SINCRO_PION_MEDIA_UDP_PORT}`、`--interface ${SINCRO_PION_INTERFACE}`、

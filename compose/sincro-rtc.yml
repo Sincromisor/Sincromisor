@@ -18,7 +18,7 @@ services:
         build:
             context: ..
             dockerfile: ./Docker/sincro-rtc/Dockerfile
-        image: ${SINCRO_REGISTRY_NAME}/sincro-rtc:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/sincro-rtc:latest
         pull_policy: build
         command:
             [
@@ -27,15 +27,15 @@ services:
                 "--frontend-dir",
                 "/opt/sincromisor/frontend",
                 "--ffmpeg",
-                "${SINCRO_PION_FFMPEG_PATH}",
+                "${SINCRO_PION_FFMPEG_PATH:-/usr/bin/ffmpeg}",
                 "--stun",
-                "${SINCRO_PION_STUN}",
+                "${SINCRO_PION_STUN:-}",
                 "--media-udp-port",
-                "${SINCRO_PION_MEDIA_UDP_PORT}",
+                "${SINCRO_PION_MEDIA_UDP_PORT:-3479}",
                 "--public-ipv4",
-                "${SINCRO_PION_PUBLIC_IPV4}",
+                "${SINCRO_PION_PUBLIC_IPV4:-127.0.0.1}",
                 "--interface",
-                "${SINCRO_PION_INTERFACE}",
+                "${SINCRO_PION_INTERFACE:-eth0}",
                 "--recognizer-layout",
                 "${SINCRO_RECOGNIZER_LAYOUT:-current}",
                 "--translate-mode",
@@ -53,13 +53,13 @@ services:
                 "--preemptive-llm-pause-ms",
                 "${SINCRO_PREEMPTIVE_LLM_PAUSE_MS:-250}",
                 "--max-sessions",
-                "${SINCRO_RTC_MAX_SESSIONS}",
+                "${SINCRO_RTC_MAX_SESSIONS:-10}",
                 "--consul-agent-host",
                 "consul-agent",
                 "--consul-agent-port",
                 "8500",
                 "--service-bind-host",
-                "${SINCRO_PION_SERVICE_BIND_HOST}",
+                "${SINCRO_PION_SERVICE_BIND_HOST:-sincro-rtc}",
             ]
         environment:
             SINCRO_AUTH_MODE: ${SINCRO_AUTH_MODE:-disabled}
@@ -73,7 +73,7 @@ services:
             - sincro-auth-data:/var/lib/sincromisor/auth
             - service-auth:/run/sincromisor-auth:ro
         ports:
-            - ${SINCRO_PION_MEDIA_UDP_PORT}:${SINCRO_PION_MEDIA_UDP_PORT}/udp
+            - ${SINCRO_PION_MEDIA_UDP_PORT:-3479}:${SINCRO_PION_MEDIA_UDP_PORT:-3479}/udp
         networks:
             - sincromisor-net
         depends_on:

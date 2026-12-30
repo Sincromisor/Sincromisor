@@ -142,7 +142,7 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 
 ## 認証無効時（既定ローカル構成）との両立方針
 
-- `SINCRO_AUTH_MODE` の既定値は `disabled` とし、[examples/compose.env](../../../examples/compose.env) でも変更しない。
+- `SINCRO_AUTH_MODE` の既定値は `disabled` とし、[examples/env/auth-logging.env](../../../examples/env/auth-logging.env) でも変更しない。
 - `disabled` 時の振る舞い:
     - 既存の `docker compose up`（`http://localhost:8086/`）はログイン画面を挟まず即座に会話開始できる。
     - `sincro-rtc` は全会話セッションへ固定値 `speaker_id="local-default"`、`speaker_name=""`、`speaker_role="member"` を設定する。
@@ -163,7 +163,9 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 
 ## 設定と可観測性
 
-### 環境変数（正本: `examples/compose.env`）
+### 環境変数（正本: `examples/env/auth-logging.env`・`distributed.env`・`secrets.env`）
+
+`SINCRO_AUTH_DB_PATH` と `SINCRO_AGENT_ADMIN_TOKEN_FILE` は Compose 固定既定値であり、`examples/env/` テンプレートには含めない。
 
 | 環境変数                        | 既定値                              | 消費先       | 役割                                                                  |
 | ------------------------------- | ----------------------------------- | ------------ | --------------------------------------------------------------------- |
@@ -187,7 +189,7 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 
 | 段階    | 推奨カテゴリ | 仮タイトル案                                                                           | 主な対象範囲と依存                                                                                                                                                                                                                  |
 | ------- | ------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 1 | `sincro-rtc` | `sincro-rtc`にPasskey認証基盤・ユーザー/ロールSQLiteストア・管理APIを実装する          | `sincro-rtc`（`go-webauthn`・`auth.db`・セッション・CLI ブートストラップ・`/api/v1/auth/*`・`/api/v1/admin/users/*`）、`Caddyfile`、Compose、`examples/compose.env`                                                                 |
+| Phase 1 | `sincro-rtc` | `sincro-rtc`にPasskey認証基盤・ユーザー/ロールSQLiteストア・管理APIを実装する          | `sincro-rtc`（`go-webauthn`・`auth.db`・セッション・CLI ブートストラップ・`/api/v1/auth/*`・`/api/v1/admin/users/*`）、`Caddyfile`、Compose、`examples/env/`（`auth-logging.env`・`distributed.env`・`secrets.env`）                |
 | Phase 2 | `sincro-rtc` | RTCシグナリング認可とパイプライン認証済み`user_id`/`role`伝播を実装する                | `sincro-rtc`（Offer/Candidate 認可・セッション所有者検証・`config.json` 拡張）、`sincro-models`（`TextProcessorRequest.speaker_role`）・`text-processor`（`X-Sincro-Speaker-Role` 転送）・固定データ・契約文書更新（依存: Phase 1） |
 | Phase 3 | `backend`    | `sincro-rtc`管理者プロキシと`agent-server`ロール連動記憶メンテナンスを接続する         | `sincro-rtc`（`/api/v1/admin/family-memory/*` 内部中継・メンバー同期）、`agent-server`（`adminAuth.ts` の `admin` ロール検証＋監査相関）（依存: Phase 1）                                                                           |
 | Phase 4 | `frontend`   | フロントエンドにPasskey認証ページ（`/auth/`）と管理者コンソール（`/admin/`）を実装する | `sincromisor-frontend`（`@simplewebauthn/browser`、`/auth/`、`/admin/` メンバー管理＆記憶メンテナンス UI、`simple-vrm` の 401/403 導線）、Playwright E2E（仮想認証器）（依存: Phase 2, Phase 3）                                    |
@@ -196,7 +198,7 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 
 - 認証 API・Cookie・Offer 認可を変更する場合: [フロントエンドのRTC契約](../contracts/frontend-rtc.md)、[Caddy設定](../../../configs/Caddyfile)、`sincro-rtc`、フロントエンドを同時確認する。
 - `speaker_role` 伝播を変更する場合: [音声パイプラインのWebSocket契約](../contracts/audio-pipeline-websocket.md)、`sincro-models`、`sincro-rtc`、`text-processor`、`agent-server`、および互換性固定データを同時確認する。
-- 環境変数・ボリュームを追加する場合: [examples/compose.env](../../../examples/compose.env)、`compose/sincro-rtc.yml`、[Docker Compose](../infrastructure/compose.md)、[保存領域](../infrastructure/storage.md) を同時確認する。
+- 環境変数・ボリュームを追加する場合: [examples/env/auth-logging.env](../../../examples/env/auth-logging.env)・[examples/env/distributed.env](../../../examples/env/distributed.env)・[examples/env/secrets.env](../../../examples/env/secrets.env)、`compose/sincro-rtc.yml`、[Docker Compose](../infrastructure/compose.md)、[保存領域](../infrastructure/storage.md) を同時確認する。
 
 ## 参照
 

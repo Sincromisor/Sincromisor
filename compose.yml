@@ -1,35 +1,64 @@
 # 標準構成はHTTP・メディアUDPとローカル管理画面を公開する。
 # 分散配置では.envのCOMPOSE_FILEでcompose/distributed.ymlを重ねる。
 # ホスト側のHTTPS終端・保守接続にはcompose/management.ymlも重ねる。
-# 選択例: examples/compose.env / 手順: documents/design/infrastructure/compose.md
+# 選択例: examples/compose.env・examples/env/*.env / 手順: documents/design/infrastructure/compose.md
 # 追加ファイルは環境ごとの選択とするため、以下のincludeには含めない。
+#
+# ルート.env（または--env-file）はCompose仕様により各includeへ自動継承され、
+# 以下の分割設定ファイル群より高い優先度で評価される。
+x-env-files: &env-files
+    - ${SINCRO_ENV_DIR:-env}/chat.env
+    - ${SINCRO_ENV_DIR:-env}/speech.env
+    - ${SINCRO_ENV_DIR:-env}/auth-logging.env
+    - ${SINCRO_ENV_DIR:-env}/secrets.env
+    - ${SINCRO_ENV_DIR:-env}/distributed.env
+    - ${SINCRO_ENV_DIR:-env}/advanced.env
+
 include:
-    - compose/initializer.yml
-    - compose/frontend.yml
-    - compose/sincro-rtc.yml
-    - compose/speech-extractor.yml
+    - path: compose/initializer.yml
+      env_file: *env-files
+    - path: compose/frontend.yml
+      env_file: *env-files
+    - path: compose/sincro-rtc.yml
+      env_file: *env-files
+    - path: compose/speech-extractor.yml
+      env_file: *env-files
     # 配置別ファイルはプロファイルを置換し、非選択の認識器をfull/backendから外す。
     - path:
           - compose/speech-recognizer.yml
           - compose/speech-recognizer-cpu.yml
           - compose/recognizer-layouts/${SINCRO_RECOGNIZER_LAYOUT:-current}.yml
-    - compose/text-processor.yml
-    - compose/llama-server.yml
-    - compose/agent-server.yml
-    - compose/voice-synthesizer.yml
-    - compose/japanese-analyzer.yml
-    - compose/speech-translator.yml
-    - compose/consul-server.yml
-    - compose/consul-agent.yml
-    - compose/logging.yml
-    - compose/log-collector.yml
-    - compose/s3.yml
-    - compose/redis.yml
+      env_file: *env-files
+    - path: compose/text-processor.yml
+      env_file: *env-files
+    - path: compose/llama-server.yml
+      env_file: *env-files
+    - path: compose/agent-server.yml
+      env_file: *env-files
+    - path: compose/voice-synthesizer.yml
+      env_file: *env-files
+    - path: compose/japanese-analyzer.yml
+      env_file: *env-files
+    - path: compose/speech-translator.yml
+      env_file: *env-files
+    - path: compose/consul-server.yml
+      env_file: *env-files
+    - path: compose/consul-agent.yml
+      env_file: *env-files
+    - path: compose/logging.yml
+      env_file: *env-files
+    - path: compose/log-collector.yml
+      env_file: *env-files
+    - path: compose/s3.yml
+      env_file: *env-files
+    - path: compose/redis.yml
+      env_file: *env-files
     # vrm360でLive配信を行いたい場合は、以下のコメントアウトを外す
-    # - compose/mediamtx.yml
+    # - path: compose/mediamtx.yml
+    #   env_file: *env-files
 
 networks:
     sincromisor-net:
         ipam:
             config:
-                - subnet: ${SINCRO_COMPOSE_NETWORK_SUBNET}
+                - subnet: ${SINCRO_COMPOSE_NETWORK_SUBNET:-172.28.0.0/16}

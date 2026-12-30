@@ -11,15 +11,22 @@ const docker = (...args) =>
 	execFileSync("docker", args, { encoding: "utf8" }).trim();
 const config = (...args) =>
 	JSON.parse(
-		docker(
-			"compose",
-			"--env-file",
-			"examples/compose.env",
-			...args,
-			"config",
-			"--format",
-			"json",
-		),
+		execFileSync(
+			"docker",
+			[
+				"compose",
+				"--env-file",
+				"examples/compose.env",
+				...args,
+				"config",
+				"--format",
+				"json",
+			],
+			{
+				encoding: "utf8",
+				env: { ...process.env, SINCRO_ENV_DIR: "examples/env" },
+			},
+		).trim(),
 	);
 
 test("中央の設定・検索・永続化とConsulの停止・復旧・DNS更新", {
@@ -43,7 +50,11 @@ test("中央の設定・検索・永続化とConsulの停止・復旧・DNS更�
 			],
 			{
 				encoding: "utf8",
-				env: { ...process.env, SINCRO_CONSUL_PUBLISH_HOST: "192.0.2.10" },
+				env: {
+					...process.env,
+					SINCRO_ENV_DIR: "examples/env",
+					SINCRO_CONSUL_PUBLISH_HOST: "192.0.2.10",
+				},
 			},
 		),
 	);

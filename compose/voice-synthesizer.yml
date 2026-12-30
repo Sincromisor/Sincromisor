@@ -18,7 +18,7 @@ services:
         build:
             context: ..
             dockerfile: ./Docker/voice-synthesizer/Dockerfile
-        image: ${SINCRO_REGISTRY_NAME}/voice-synthesizer:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/voice-synthesizer:latest
         pull_policy: build
         entrypoint: [sh, /with-s3-secret.sh]
         command: [uv, run, --no-sync, voice-synthesizer/VoiceSynthesizerProcess.py]
@@ -34,15 +34,15 @@ services:
             - SINCRO_SYNTHESIZER_ANALYZER_CONNECT_TIMEOUT=${SINCRO_SYNTHESIZER_ANALYZER_CONNECT_TIMEOUT:-1.5}
             - SINCRO_SYNTHESIZER_ANALYZER_READ_TIMEOUT=${SINCRO_SYNTHESIZER_ANALYZER_READ_TIMEOUT:-3.0}
             - SINCRO_SYNTHESIZER_ANALYZER_RECOVERY_COOLDOWN=${SINCRO_SYNTHESIZER_ANALYZER_RECOVERY_COOLDOWN:-15.0}
-            - SINCRO_SYNTHESIZER_HOST=${SINCRO_SYNTHESIZER_HOST}
-            - SINCRO_SYNTHESIZER_PORT=${SINCRO_SYNTHESIZER_PORT}
-            - SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST=${SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST}
-            - SINCRO_SYNTHESIZER_PUBLIC_BIND_PORT=${SINCRO_SYNTHESIZER_PUBLIC_BIND_PORT}
+            - SINCRO_SYNTHESIZER_HOST=${SINCRO_SYNTHESIZER_HOST-0.0.0.0}
+            - SINCRO_SYNTHESIZER_PORT=${SINCRO_SYNTHESIZER_PORT-8005}
+            - SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST=${SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST-voice-synthesizer}
+            - SINCRO_SYNTHESIZER_PUBLIC_BIND_PORT=${SINCRO_SYNTHESIZER_PUBLIC_BIND_PORT-8005}
             - SINCRO_CONSUL_AGENT_HOST=consul-agent
             - SINCRO_CONSUL_AGENT_PORT=8500
-            - SINCRO_S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY}
-            - SINCRO_S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY}
-            - SINCRO_SYNTHESIZER_VOICEVOX_DEFAULT_STYLE_ID=${SINCRO_SYNTHESIZER_VOICEVOX_DEFAULT_STYLE_ID}
+            - SINCRO_S3_ACCESS_KEY=${SINCRO_S3_ACCESS_KEY:-sincromisor}
+            - SINCRO_S3_SECRET_KEY=${SINCRO_S3_SECRET_KEY:-}
+            - SINCRO_SYNTHESIZER_VOICEVOX_DEFAULT_STYLE_ID=${SINCRO_SYNTHESIZER_VOICEVOX_DEFAULT_STYLE_ID-0}
         deploy:
             restart_policy:
                 condition: any
@@ -85,7 +85,7 @@ services:
             - full
             - analyzer
             - backend
-        image: ${SINCRO_REGISTRY_NAME}/voicevox:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/voicevox:latest
         pull_policy: build
         build:
             context: ..
@@ -93,8 +93,8 @@ services:
         networks:
             - sincromisor-net
         environment:
-            - SINCRO_VOICEVOX_HOST=${SINCRO_VOICEVOX_HOST}
-            - SINCRO_VOICEVOX_PORT=${SINCRO_VOICEVOX_PORT}
+            - SINCRO_VOICEVOX_HOST=${SINCRO_VOICEVOX_HOST:-0.0.0.0}
+            - SINCRO_VOICEVOX_PORT=${SINCRO_VOICEVOX_PORT:-50021}
             - SINCRO_CONSUL_AGENT_HOST=consul-agent
             - SINCRO_CONSUL_AGENT_PORT=8500
         deploy:

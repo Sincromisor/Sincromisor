@@ -106,7 +106,7 @@
     - [音声翻訳のWebSocket契約](../../contracts/speech-translator-websocket.md)
     - `sincromisor-server/sincro-models/`（翻訳用モデルと固定データ）
     - `sincromisor-server/sincro-rtc/internal/translate/`
-    - `compose/speech-translator.yml`、`examples/compose.env`、`pyproject.toml`
+    - `compose/speech-translator.yml`、`examples/env/speech.env`（詳細調整は `advanced.env`、分散公開先は `distributed.env`）、`pyproject.toml`
 
 ## 参照
 

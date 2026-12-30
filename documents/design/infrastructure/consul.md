@@ -157,7 +157,7 @@ Consulは保存データの最終稼働時刻が `server_rejoin_age_max`を超�
 
 このComposeは `-bootstrap-expect=1`の単一サーバー構成であるため、開発休止後も保存データを使って再開できるよう、
 `compose/consul-server.yml`で停止許容期間の既定値を `87600h`（365日換算で10年）へ延長する。
-`.env`の `SINCRO_CONSUL_SERVER_REJOIN_AGE_MAX`をConsulの `-hcl`引数へ渡す。未設定・空欄でも同じ既定値を使う。
+`env/distributed.env`の `SINCRO_CONSUL_SERVER_REJOIN_AGE_MAX`をConsulの `-hcl`引数へ渡す。未設定・空欄でも同じ既定値を使う。
 Pythonの設定クラスは経由しない。データボリューム、サービス登録、KVは削除しない。
 複数サーバー構成へ変更する場合は、この値を標準の `168h`へ戻してクラスタの復旧手順を設計する。
 

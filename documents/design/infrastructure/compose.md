@@ -3,7 +3,7 @@
 ## 要約
 
 - Docker Composeは各ホストのサービス配置を定義する。複数ホスト運用ではホストごとのプロファイルとConsulエージェントを維持する。
-- `.env`、Docker Composeサービス、Pion / フロントエンド設定の3点を常に整合させる。
+- `.env`・`env/*.env`、Docker Composeサービス、Pion / フロントエンド設定の3点を常に整合させる。
 - `full` / `rtc`プロファイルはPion版 `sincro-rtc`を起動する。
 
 利用者向けの接続・配置は[別端末からの利用と分散配置](../../guides/network-deployment.md)を参照する。
@@ -15,7 +15,10 @@
 `http://localhost:8086/`から会話できる構成にする。
 READMEは起動と利用できる機能を案内し、内部のモデル形式や追加ファイルの選別を利用者に要求しない。
 
-- 手順の入口は[README](../../../README.md#ローカル環境でサーバーを動かす)。`examples/compose.env`をルートの `.env`へコピーする。同じホストでは設定編集を要しない。
+- 手順の入口は[README](../../../README.md#ローカル環境でサーバーを動かす)。`examples/compose.env`をルートの `.env`へ、`examples/env/*.env`を `env/`へコピーする。同じホストでは設定編集を要しない。
+- 分割設定は1変数1ファイルで管理し、既定値の正本は `compose.yml` / `compose/*.yml` に置く。テンプレート（`examples/compose.env`・`examples/env/*.env`）では最小限の有効行（`COMPOSE_PROFILES`・`COMPOSE_FILE`）以外を `# KEY=default` でコメントアウトし、変更したい項目だけ `#` を外して上書きする。
+- ルート `compose.yml` は `include[].env_file` で `${SINCRO_ENV_DIR:-env}/` 配下の6ファイル（`chat.env`、`speech.env`、`auth-logging.env`、`secrets.env`、`distributed.env`、`advanced.env`）を読み込む。ルート `.env` は Compose 仕様により自動継承され `env/*.env` より優先されるため、既存の単一 `.env` を持つ環境でも `cp -rn examples/env ./env` 後に段階移行できる。
+- 上流更新時は `git pull` 後に `diff -u examples/compose.env .env` および `diff -ru examples/env env` で追加・削除とローカル差分を確認する。配布 Compose が参照しない項目やコンテナ内待受・固定パス等の内部固定項目はテンプレートへ載せず、`compose/*.yml` の既定値（必要時は環境変数で上書き可能）として維持する。
 - 既定プロファイルは `full,chat`。ブラウザーの初期モードである `chat`に必要なAgentServerとLLMも起動する。
 - Pionの広告IPv4は `127.0.0.1`、外部STUNは空欄とする。別端末の利用時だけ到達可能な広告先を指定する。
 - 保存先と認証情報は初期化コンテナが準備する。モデルの保存と再利用は[保存領域](storage.md)を参照する。
@@ -39,7 +42,7 @@ READMEは起動と利用できる機能を案内し、内部のモデル形式�
 `Docker/japanese-analyzer/Dockerfile` はマルチステージビルドで [固定版のMecariワーカーと検証済みモデル](../backend/services/japanese-analyzer-mecari.md) およびライセンス帰属資料を自動準備し、実行イメージ（UID 1001）の `/opt/sincromisor/mecari/` へ同梱する。ビルダーの Clang 22 / Bazel 9 は最終イメージへ残さないため、利用者は手動ビルドやホスト側 `volumes/mecari` の事前配置なしに `docker compose up` だけで `SINCRO_ANALYZER_MODE=mecari` を利用できる。
 
 - **既定の解析設定**: `SINCRO_ANALYZER_MODE=mecari`、`SINCRO_ANALYZER_MECARI_WORKER=/opt/sincromisor/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL=/opt/sincromisor/mecari/mecari_prons_pitch.bin`、`SINCRO_ANALYZER_NORMALIZATION_RULES=true`。固有名詞辞書は任意で、`volumes/proper-noun-dictionaries/` へ配置したCSVを `SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY` で指定する（[保存先と権限](storage.md#日本語解析のモデルと辞書)）。
-- **切替と退路**: VOICEVOX標準＋前処理へ切り替える場合は `.env` で `SINCRO_ANALYZER_MODE=voicevox` を指定する。外部ビルドや別モデルへ差し替える場合は、対象ファイルをマウントしたうえで `SINCRO_ANALYZER_MECARI_WORKER` / `SINCRO_ANALYZER_MECARI_MODEL` を上書きする。`voice-synthesizer` をVOICEVOX直接接続へ戻す場合は `SINCRO_SYNTHESIZER_QUERY_SOURCE=direct` を指定してコンテナを再作成する。直接接続への切替や解析一時停止を妨げないため、`voice-synthesizer` の `depends_on` には含めず、Consul探索と障害時代替で連携する。
+- **切替と退路**: VOICEVOX標準＋前処理へ切り替える場合は `env/advanced.env` で `SINCRO_ANALYZER_MODE=voicevox` を指定する。外部ビルドや別モデルへ差し替える場合は、対象ファイルをマウントしたうえで `SINCRO_ANALYZER_MECARI_WORKER` / `SINCRO_ANALYZER_MECARI_MODEL` を上書きする。`voice-synthesizer` をVOICEVOX直接接続へ戻す場合は `env/advanced.env` で `SINCRO_SYNTHESIZER_QUERY_SOURCE=direct` を指定してコンテナを再作成する。直接接続への切替や解析一時停止を妨げないため、`voice-synthesizer` の `depends_on` には含めず、Consul探索と障害時代替で連携する。
 - **起動猶予と死活確認**: モデル未準備時の503は失敗扱いで、起動猶予は読込み上限30秒を含む40秒。設定・辞書の変更後は `docker compose up -d --no-deps --force-recreate --wait japanese-analyzer` で再作成する。
 
 単独検証の例（リポジトリルート）。
@@ -58,7 +61,7 @@ docker compose --profile analyzer exec japanese-analyzer curl -fsi -H 'Content-T
 単一ホストで単独選択する場合の起動対象は翻訳サービス、共有 `consul-agent`、Consulサーバー、ログ収集4サービスである。bandogの必須監視対象にも含めない。
 
 実推論では [モデルを事前配置](storage.md#音声翻訳モデル)し、Linux、CUDA 13対応のNVIDIAドライバーとContainer Toolkit、bfloat16対応GPUを用意する。GPUメモリーの目安は保存領域の説明を参照し、既存の認識器・LLMとの同時稼働分を確保する。
-コンテナは `speech-translator-cuda` 依存グループでビルドし、既定の `SINCRO_TRANSLATOR_ENGINE=livoice`、`SINCRO_TRANSLATOR_QUANTIZATION=bf16`、およびアイドル時CPU退避 `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=300`（`0` で常駐維持。無通信時にモデル本体と声码器をホストRAMへ退避してVRAMを解放し、次セッション開始時に数秒で自動復帰する。ホストRAMにモデル分が必要で、PyTorchのCUDAコンテキスト数百MiBは残存する）で起動する。16 GB級GPUでブラウザー描画と併用する場合は `thinker-int4`（品質優先で省VRAM化する場合は `thinker-int8`）、12 GB級GPUで単独運用する場合は `int4` を `.env` の `SINCRO_TRANSLATOR_QUANTIZATION` に指定してコンテナを再作成する。モデルは読み取り専用でマウントする。
+コンテナは `speech-translator-cuda` 依存グループでビルドし、既定の `SINCRO_TRANSLATOR_ENGINE=livoice`、`SINCRO_TRANSLATOR_QUANTIZATION=bf16`、およびアイドル時CPU退避 `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=300`（`0` で常駐維持。無通信時にモデル本体と声码器をホストRAMへ退避してVRAMを解放し、次セッション開始時に数秒で自動復帰する。ホストRAMにモデル分が必要で、PyTorchのCUDAコンテキスト数百MiBは残存する）で起動する。16 GB級GPUでブラウザー描画と併用する場合は `thinker-int4`（品質優先で省VRAM化する場合は `thinker-int8`）、12 GB級GPUで単独運用する場合は `int4` を `env/speech.env` の `SINCRO_TRANSLATOR_QUANTIZATION` に指定してコンテナを再作成する。モデルは読み取り専用でマウントする。
 
 リポジトリのルートで起動対象と準備完了を確認する。
 
@@ -112,9 +115,9 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 内部待受は `0.0.0.0:8080`、OpenAI互換URLは `http://llama-server:8080/v1`、
 既定のモデル識別子は `gemma-4-E2B-it`。ホストへポートを公開しない。
 
-公式CUDA 13チャネルイメージ（`ghcr.io/ggml-org/llama.cpp:server-cuda13`）と推論設定の正本は `compose/llama-server.yml` である。`examples/compose.env` の `SINCRO_LLAMA_IMAGE` は空欄の任意上書き項目とし、既存 `.env` に旧ダイジェスト値が残っている場合は空欄へ戻して既定チャネルへ追随させる。更新時は `docker compose pull` の前に現用イメージIDを控え、更新後の `/health` と最小推論を確認する。
+公式CUDA 13チャネルイメージ（`ghcr.io/ggml-org/llama.cpp:server-cuda13`）と推論設定の正本は `compose/llama-server.yml` である。`examples/env/advanced.env` の `SINCRO_LLAMA_IMAGE` はコメントアウトされた任意上書き項目とし、既存 `.env` に旧ダイジェスト値が残っている場合は削除または空欄へ戻して既定チャネルへ追随させる。更新時は `docker compose pull` の前に現用イメージIDを控え、更新後の `/health` と最小推論を確認する。
 NVIDIA GPUを1台予約し、`SINCRO_LLAMA_GPU_LAYERS`（既定 `99` で全層GPU配置、`0` でCPU実行、中間値で部分オフロード）で層配置を制御する（ComposeのGPU予約自体は維持する）。既定ではFlash Attention（`SINCRO_LLAMA_FLASH_ATTN=on`）、KVキャッシュ量子化（`SINCRO_LLAMA_CACHE_TYPE_K=q8_0` / `SINCRO_LLAMA_CACHE_TYPE_V=q8_0`）、音声対話向けのバッチ設定（`SINCRO_LLAMA_BATCH_SIZE=512` / `SINCRO_LLAMA_UBATCH_SIZE=256`）、アイドル時のVRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS=300`、0で常駐維持・上限86400秒）を有効にし、極小VRAM環境向けには `SINCRO_LLAMA_NO_KV_OFFLOAD=true`（既定 `false`）でKVキャッシュをCPUへ逃がせる。アイドルスリープ中はモデル重みとKVキャッシュのVRAMを解放しつつ `/health` はHTTP 200を返し続け（ヘルスチェックの定期実行では起床しない）、次の推論要求で自動復帰する（復帰時はモデル再読込みのためE2Bで約1〜2秒程度の初回遅延が生じる）。Flash Attentionを `off` にする場合は `SINCRO_LLAMA_CACHE_TYPE_V` を `f16` 等の非量子化型へ合わせる必要がある。不正値および非互換な組み合わせは `Docker/logging/start-llama.sh` が起動前に明示エラーで拒否する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
-`--reasoning off`で思考生成を無効にする。`SINCRO_LLAMA_*`はルート `.env`からコマンドとマウントへ渡す。
+`--reasoning off`で思考生成を無効にする。`SINCRO_LLAMA_*`は `env/chat.env`（モデル・スリープ）および `env/advanced.env`（詳細推論設定）からコマンドとマウントへ渡す。
 イメージ内の `curl --fail`が `/health`を確認し、ロード中の503とロード済みの200を区別する。
 同じHTTP確認を `consul-chat-registrar` 経由の共有 `consul-agent` からも行い、bandogは `specialist` / `family` 利用時にAgentServerとLLMの両方を必須監視する。
 登録と配置プロファイルに依存しない監視の詳細は[Consul設計](consul.md#bandogによる全体監視)を参照する。
@@ -139,27 +142,27 @@ llama-serverはその正常終了を待つ。固定リビジョンと保存条�
 AgentServer・llama-server・`consul-agent`・`consul-chat-registrar`は `restart: unless-stopped`で再起動する。
 登録と死活確認は[Consul設計](consul.md#複数ホストのエージェント)を参照する。
 Mastra APIとStudio Editorを同じ本番コンテナに置き、内部4111をホストの `127.0.0.1:4111`だけへ公開する。
-LLM設定と管理者が指定したトークンは `.env`から渡す。トークン未指定時は
+LLM設定は `env/chat.env`、管理者が指定したトークン・APIキーは `env/secrets.env` から渡す。トークン未指定時は
 `service-initializer`が生成・保存したものをAgentServerとTextProcessorで共有する。
-`compose/agent-server.yml` は家族キャラクター（`sincromisor-family`）向けの記憶統合用 LLM 設定（`SINCRO_AGENT_MEMORY_LLM_URL`・`SINCRO_AGENT_MEMORY_LLM_MODEL`・`SINCRO_AGENT_MEMORY_LLM_API_KEY`、未指定時は会話用 LLM を共用）、無発話待機秒数（`SINCRO_AGENT_MEMORY_IDLE_SECONDS`、既定 `45` 秒。`SINCRO_LLAMA_SLEEP_IDLE_SECONDS` より短く保ち VRAM 解放前に統合を完了させる）、および注入トークン予算（`SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET`、既定 `512`）も `.env` から受け渡す。
+`compose/agent-server.yml` は家族キャラクター（`sincromisor-family`）向けの記憶統合用 LLM 設定（`SINCRO_AGENT_MEMORY_LLM_URL`・`SINCRO_AGENT_MEMORY_LLM_MODEL` は `env/chat.env`、`SINCRO_AGENT_MEMORY_LLM_API_KEY` は `env/secrets.env`、未指定時は会話用 LLM を共用）、無発話待機秒数（`SINCRO_AGENT_MEMORY_IDLE_SECONDS`、既定 `45` 秒。`SINCRO_LLAMA_SLEEP_IDLE_SECONDS` より短く保ち VRAM 解放前に統合を完了させる）、および注入トークン予算（`SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET`、既定 `512`）も受け渡す。
 `with-token.sh`が読込み後に既存のサービスコマンドを `exec`し、死活確認も同じ読込みを使う。
 未選択のchat設定が空でも `full` / `backend` / `rtc`の構成確認は妨げない。
 死活確認は認証付きAPIを使う。認証・Editor・HTTP契約は[AgentServer](../backend/services/agent-server.md)を参照する。
-`text-processor` は `compose/text-processor.yml` を介して `SINCRO_CHAT_BACKEND`（既定 `specialist`）、`SINCRO_PROCESSOR_MASTRA_AGENT_ID`（既定 `sincromisor-character`）、`SINCRO_PROCESSOR_FAMILY_AGENT_ID`（既定 `sincromisor-family`）、および `worker` 向けの `SINCRO_PROCESSOR_WORKER_*` を受け取り、デプロイ時の `.env` 設定で `specialist` / `family` / `worker` を切り替える。3 種バックエンドと家族長期記憶の全体設計は [家族長期記憶と3種のチャットバックエンド](../backend/services/family-memory-and-chat-backends.md) および [ADR-261228](../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
+`text-processor` は `compose/text-processor.yml` を介して `SINCRO_CHAT_BACKEND`（既定 `specialist`）、`SINCRO_PROCESSOR_MASTRA_AGENT_ID`（既定 `sincromisor-character`）、`SINCRO_PROCESSOR_FAMILY_AGENT_ID`（既定 `sincromisor-family`）、および `worker` 向けの `SINCRO_PROCESSOR_WORKER_*` を受け取り、`env/chat.env`（認証キーは `env/secrets.env`）の設定で `specialist` / `family` / `worker` を切り替える。3 種バックエンドと家族長期記憶の全体設計は [家族長期記憶と3種のチャットバックエンド](../backend/services/family-memory-and-chat-backends.md) および [ADR-261228](../decisions/ADR-261228-chat-agent-backends-and-family-memory.md) を参照する。
 
 ## 任意の作業エージェント接続（worker / hermes-agent）
 
 `hermes-agent` などの自律作業エージェントは、コンテキスト長要件（64,000 トークン以上）や自律実行権限の分離が必要なため、既定の `full,chat` プロファイルには同梱しない。外部ホストまたは別管理のコンテナで稼働する OpenAI 互換 API サーバー（`/v1/chat/completions`）へ `text-processor` から接続する構成とする。
 
 1. 外部または別管理の `hermes-agent` サーバーを、`text-processor` コンテナから到達できるアドレス（例: 同一 `sincromisor-net` 上のサービス名 `http://hermes-agent:8642`、または LAN 内の別ホスト URL）で待ち受けさせる。
-2. ルートの `.env` に次を設定する（設定サンプルの正本は [examples/compose.env](../../../examples/compose.env)、受け渡しは [compose/text-processor.yml](../../../compose/text-processor.yml)）。既定の `specialist` / `family` 運用では `SINCRO_PROCESSOR_WORKER_URL` / `SINCRO_PROCESSOR_WORKER_API_KEY` を空欄のまま起動できる。
+2. `env/chat.env`（認証キーは `env/secrets.env`）に次を設定する（設定サンプルは [examples/env/chat.env](../../../examples/env/chat.env)・[examples/env/secrets.env](../../../examples/env/secrets.env)、受け渡しは [compose/text-processor.yml](../../../compose/text-processor.yml)）。既定の `specialist` / `family` 運用では `SINCRO_PROCESSOR_WORKER_URL` / `SINCRO_PROCESSOR_WORKER_API_KEY` を未設定のまま起動できる。
     - `SINCRO_CHAT_BACKEND=worker`
     - `SINCRO_PROCESSOR_WORKER_URL=<OpenAI 互換 API のベース URL>`（必須、末尾スラッシュ有無はいずれも可）
     - `SINCRO_PROCESSOR_WORKER_MODEL=hermes-agent`（接続先サーバーのモデル名に合わせて変更）
-    - `SINCRO_PROCESSOR_WORKER_API_KEY=<認証キー>`（認証不要のローカル構成では空欄可）
+    - `SINCRO_PROCESSOR_WORKER_API_KEY=<認証キー>`（`env/secrets.env` へ記載。認証不要のローカル構成では未設定可）
     - `SINCRO_PROCESSOR_WORKER_STREAM_TOOL_PROGRESS=false`（音声読み上げへツール進捗が混入しないよう既定 `false` を維持）
 3. `agent-server` と `llama-server` を同時に使わない場合は `.env` の `COMPOSE_PROFILES` から `chat` を外して `COMPOSE_PROFILES=full`（分散構成のバックエンド側では `backend`）だけで起動できる。既存の `full,chat` 構成のまま利用することも可能。bandogは `worker` では AgentServer と LlamaServer を必須監視から外す。
-4. リポジトリルートで構文確認のうえ、`text-processor` と配置対象ホストの `bandog` を再作成して設定を反映する（`restart` では `.env` の変更が反映されない）。
+4. リポジトリルートで構文確認のうえ、`text-processor` と配置対象ホストの `bandog` を再作成して設定を反映する（`restart` では `.env` / `env/*.env` の変更が反映されない）。
 
 ```sh
 docker compose config --quiet
@@ -177,7 +180,7 @@ docker compose up -d --no-deps --force-recreate bandog
 `sincro-voicevox`はリポジトリ内の `Docker/voicevox/Dockerfile`から固定した公式Engineソースと段階拡大パッチを取得してビルドする。
 サービス名、内部ポート50021、`full` / `backend`、`pull_policy: build`を維持し、ホストへは公開しない。
 死活確認は同梱PythonのHTTPクライアントで `/version`の成功を判定する。
-起動環境変数とConsul接続先は従来どおり `.env`から供給する。
+起動環境変数とConsul接続先は従来どおり `.env` / `env/*.env` と Compose 既定値から供給する。
 取得版と提供APIは [VoiceSynthesizer設計](../backend/services/voice-synthesizer.md#合成エンジン) を参照する。
 
 配布イメージを使う管理構成では `docker compose up -d --no-build --pull missing`を指定する。
@@ -243,6 +246,7 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 | `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                           | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API                     |
 
 追加ファイルは選択されたサービスの公開先を変更し、起動範囲自体は増やさない。
+`compose/distributed.yml` は `include:` 経由で `compose/distributed-ports.yml` と `${SINCRO_ENV_DIR:-env}/{distributed,advanced}.env` を読み込むため、`SINCRO_CONSUL_PUBLISH_HOST` を `env/distributed.env` へ集約したまま `-f compose.yml -f compose/distributed.yml` または `COMPOSE_FILE=compose.yml:compose/distributed.yml` で適用できる。
 `SINCRO_CONSUL_PUBLISH_HOST`は管理IPv4として必須で、未設定・空欄を拒否する。
 Consul広告先とサービス登録先も管理ネットワークで到達できるアドレスとし、ブラウザー用の `SINCRO_PION_PUBLIC_IPV4`と区別する。
 音声合成と同居するRedis・S3・VOICEVOX、ConsulのWAN federation、HTTPS/gRPC、ホスト向けDNSとS3メトリクスは公開しない。
@@ -260,8 +264,7 @@ Consul広告先とサービス登録先も管理ネットワークで到達で�
 ## 共有橋渡しネットワーク
 
 ルート `compose.yml`の `sincromisor-net`は
-`${SINCRO_COMPOSE_NETWORK_SUBNET}`をIPAMサブネットとして使う。既定値は
-`examples/compose.env`の `172.28.0.0/16`である。
+`${SINCRO_COMPOSE_NETWORK_SUBNET:-172.28.0.0/16}`をIPAMサブネットとして使う（設定変更時はルート `.env` に指定する）。
 
 通常のPionサービスは `sincro-rtc`とし、コンテナIPv4はDockerが動的に割り当てる。
 `--media-udp-port ${SINCRO_PION_MEDIA_UDP_PORT}`と `--interface ${SINCRO_PION_INTERFACE}`はコンテナ内の
@@ -297,7 +300,7 @@ Passkey 認証設定（`SINCRO_AUTH_MODE`・`SINCRO_AUTH_RP_ID`・`SINCRO_AUTH_R
 - 対象
     - `compose.yml`
     - `compose/*.yml`
-    - `examples/compose.env`
+    - `examples/compose.env`、`examples/env/*.env`
     - サービスプロファイル / 環境変数受け渡し
 - 非対象
     - 個別サービス内部実装
@@ -312,7 +315,7 @@ Passkey 認証設定（`SINCRO_AUTH_MODE`・`SINCRO_AUTH_RP_ID`・`SINCRO_AUTH_R
 
 ## 変更時の確認
 
-- 新しい環境変数を追加したら `examples/compose.env`、Docker Composeの環境変数設定、設定クラスを同時更新する。
+- 新しい環境変数を追加したら `examples/compose.env` または該当する `examples/env/*.env`、Docker Composeの環境変数設定（既定値含む）、設定クラスを同時更新する。コンテナ内待受・固定パスなど配布 Compose で変更しない内部項目は `compose/*.yml` の既定値に留め、テンプレートへは載せない。
 - PionサービスはコンテナIPv4を固定せず、Dockerの動的割当とインターフェース選択を使う。
 - サービス名やポートを変える場合はConsul、代替処理設定、契約を確認する。
 - 下流サービスを追加/削除する場合はWebSocket契約を確認する。

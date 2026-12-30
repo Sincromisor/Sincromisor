@@ -39,6 +39,7 @@ function config(profile, overlays = [], overrides = {}) {
 				encoding: "utf8",
 				env: {
 					...env,
+					SINCRO_ENV_DIR: "examples/env",
 					COMPOSE_PROFILES: profile,
 					SINCRO_CONSUL_PUBLISH_HOST: managementHost,
 					...overrides,

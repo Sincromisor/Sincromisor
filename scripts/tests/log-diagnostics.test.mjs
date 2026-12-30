@@ -60,6 +60,7 @@ test("切断・再接続・合成配送・部分受信の本番ログを中央�
 	try {
 		const env = {
 			...process.env,
+			SINCRO_ENV_DIR: "examples/env",
 			SINCRO_DIAGNOSTIC_FIXTURE_DIR: dir,
 			SINCRO_LOG_COLLECTOR_PORT: String(collectorPort),
 			SINCRO_LOG_CONVERSATION_ENABLED: "false",

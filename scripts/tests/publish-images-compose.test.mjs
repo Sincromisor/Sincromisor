@@ -20,14 +20,17 @@ test("コミット済み実Composeの全プロファイルから得た対象とp
     "HEAD",
   ]);
   execFileSync("tar", ["-xf", join(dir, "source.tar"), "-C", source]);
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) =>
-        !key.startsWith("SINCRO_") &&
-        !key.startsWith("COMPOSE_") &&
-        key !== "DOCKER_DEFAULT_PLATFORM",
+  const env = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) =>
+          !key.startsWith("SINCRO_") &&
+          !key.startsWith("COMPOSE_") &&
+          key !== "DOCKER_DEFAULT_PLATFORM",
+      ),
     ),
-  );
+    SINCRO_ENV_DIR: "examples/env",
+  };
   // 実設定を表示せず、コミット済みサンプルからbuildとimageだけを比較する。
   const config = JSON.parse(
     execFileSync(

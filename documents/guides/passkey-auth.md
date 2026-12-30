@@ -26,11 +26,11 @@ WebAuthn の Relying Party ID（`SINCRO_AUTH_RP_ID`）は 1 つしか指定で�
 | 自分の表示名変更・Passkey 管理（`/auth/`）          | 可                 | 可                   | 可                 |
 | メンバー招待・ロール変更・家族記憶管理（`/admin/`） | 可                 | 不可                 | 不可               |
 
-設定キーの一覧は [設定例](../../examples/compose.env)、内部契約は [Passkey認証とユーザー・ロール管理の統合設計](../design/architecture/passkey-auth-and-roles.md) を参照する。以下のコマンドはすべてサーバーのリポジトリルートで実行する。
+設定キーの一覧は [認証・ログ設定例](../../examples/env/auth-logging.env)、内部契約は [Passkey認証とユーザー・ロール管理の統合設計](../design/architecture/passkey-auth-and-roles.md) を参照する。以下のコマンドはすべてサーバーのリポジトリルートで実行する。
 
-## 1. .env を設定して再作成する
+## 1. env/auth-logging.env を設定して再作成する
 
-ルート `.env` の Passkey 認証項目を設定する。ローカル PC で試用する最小例は次のとおりである。
+`env/auth-logging.env` の Passkey 認証項目を設定する（該当行の `#` を外して値を書き換える）。ローカル PC で試用する最小例は次のとおりである。
 
 ```dotenv
 SINCRO_AUTH_MODE=passkey
@@ -48,7 +48,7 @@ SINCRO_AUTH_RP_NAME=Sincromisor
 SINCRO_AUTH_ORIGINS=https://sincro.home.arpa
 ```
 
-家族長期記憶と併用する場合は、同じ `.env` で `SINCRO_CHAT_BACKEND=family` も指定する。設定を反映するため、`restart` ではなく対象サービスを再作成する。
+家族長期記憶と併用する場合は、`env/chat.env` で `SINCRO_CHAT_BACKEND=family` も指定する。設定を反映するため、`restart` ではなく対象サービスを再作成する。
 
 ```sh
 docker compose config --quiet
@@ -109,15 +109,15 @@ docker compose exec sincro-rtc sincro-rtc auth create-recovery --user-id <user_i
 
 - **分散配置（`COMPOSE_PROFILES=rtc` と `backend,chat,logs` の分離）**:
     - RTC 専用ホスト単体でも、Passkey サインイン・会話認可・`/admin/` のメンバー管理および招待はそのまま動作する。
-    - 一方、下流ホストの `agent-server`（4111 番）は管理用ループバック限定（`127.0.0.1:4111`）で公開しない設計のため、既定の `SINCRO_AUTH_AGENT_SERVER_URL=http://agent-server:4111` では RTC 専用ホストから接続できない。分散構成で `/admin/` の家族記憶メンテナンスや呼び方・続柄編集も使う場合は、管理経路の閉域トンネル等で `agent-server` への到達経路を用意したうえで、下流ホストと RTC ホストの両方に同じ `SINCRO_AGENT_ADMIN_TOKEN` を設定し、RTC ホストの `SINCRO_AUTH_AGENT_SERVER_URL` を接続先へ合わせる。
+    - 一方、下流ホストの `agent-server`（4111 番）は管理用ループバック限定（`127.0.0.1:4111`）で公開しない設計のため、既定の `SINCRO_AUTH_AGENT_SERVER_URL=http://agent-server:4111` では RTC 専用ホストから接続できない。分散構成で `/admin/` の家族記憶メンテナンスや呼び方・続柄編集も使う場合は、管理経路の閉域トンネル等で `agent-server` への到達経路を用意したうえで、下流ホストと RTC ホストの両方の `env/secrets.env` に同じ `SINCRO_AGENT_ADMIN_TOKEN` を設定し、RTC ホストの `env/distributed.env` で `SINCRO_AUTH_AGENT_SERVER_URL` を接続先へ合わせる。
 - **OBS Studio のブラウザーソース**:
     - Passkey 認証有効時は未認証の OBS ブラウザーソースから会話へ接続できず、画面右上へ認証が必要である旨の軽量案内を表示する。OBS での配信利用では、認証済みセッションを用意するか、配信専用環境を `SINCRO_AUTH_MODE=disabled` で運用する。
 
 ## うまくいかないとき
 
-| 症状                                     | 確認すること                                                                                                                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sincro-rtc` が起動に失敗する            | `docker compose logs sincro-rtc` の `flag` と `detail_code` を確認する。IP リテラル、`localhost` 以外の `http://`、Origin 末尾の `/`、RP ID とホスト名の不一致は起動拒否される |
-| Passkey 登録・ログイン時にエラーになる   | ブラウザーで開いている URL のオリジンが `SINCRO_AUTH_ORIGINS` と完全一致しているか、LAN 利用時にプライベート CA の証明書が端末へ信頼導入されているかを確認する                 |
-| ブートストラップや招待トークンが使えない | 有効期限切れ（ブートストラップ・復旧は 15 分、招待は 24 時間）または使用済みの可能性がある。CLI や `/admin/` から新しいリンクを再発行する                                      |
-| `/admin/` で家族記憶だけ接続エラーになる | `chat` プロファイルと `agent-server` の起動状態、分散配置時の `SINCRO_AUTH_AGENT_SERVER_URL`・`SINCRO_AGENT_ADMIN_TOKEN` を確認する（メンバー管理自体は継続利用できる）        |
+| 症状                                     | 確認すること                                                                                                                                                                                                         |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sincro-rtc` が起動に失敗する            | `docker compose logs sincro-rtc` の `flag` と `detail_code` を確認する。IP リテラル、`localhost` 以外の `http://`、Origin 末尾の `/`、RP ID とホスト名の不一致は起動拒否される                                       |
+| Passkey 登録・ログイン時にエラーになる   | ブラウザーで開いている URL のオリジンが `SINCRO_AUTH_ORIGINS` と完全一致しているか、LAN 利用時にプライベート CA の証明書が端末へ信頼導入されているかを確認する                                                       |
+| ブートストラップや招待トークンが使えない | 有効期限切れ（ブートストラップ・復旧は 15 分、招待は 24 時間）または使用済みの可能性がある。CLI や `/admin/` から新しいリンクを再発行する                                                                            |
+| `/admin/` で家族記憶だけ接続エラーになる | `chat` プロファイルと `agent-server` の起動状態、分散配置時の `SINCRO_AUTH_AGENT_SERVER_URL`（`env/distributed.env`）・`SINCRO_AGENT_ADMIN_TOKEN`（`env/secrets.env`）を確認する（メンバー管理自体は継続利用できる） |

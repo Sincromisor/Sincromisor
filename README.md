@@ -44,12 +44,14 @@ Windows 11搭載PC（Ryzen 2500U）、Pixel 6、iPad Air（第3世代）で検�
 git clone https://github.com/Sincromisor/Sincromisor.git
 cd Sincromisor
 cp examples/compose.env .env
+cp -rn examples/env ./env
 docker compose up
 ```
 
 同梱の設定で会話に必要なサービスが起動します。
 初回はコンテナイメージのビルドと会話・音声認識用モデルのダウンロードを自動で行います。
 保存先とサービス間の接続設定も自動で準備され、次回からは保存済みのモデルを再利用します。
+各テンプレート（`examples/compose.env` と `examples/env/*.env`）では既定値が `#` でコメントアウトされており、変更したい項目だけ `#` を外して書き換えます。上流更新時は `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で追加・削除を確認できます。
 
 ## ログを検索する
 
@@ -57,7 +59,7 @@ docker compose up
 ログは[ローカルのログ検索画面](http://127.0.0.1:9428/select/vmui/)で検索できます。
 
 対話本文と音声生成の詳細は、既定で記録されます。
-記録の有無は、`.env`の`SINCRO_LOG_CONVERSATION_ENABLED`と`SINCRO_LOG_SYNTHESIS_ENABLED`でそれぞれ切り替えられます。
+記録の有無は、`env/auth-logging.env`の`SINCRO_LOG_CONVERSATION_ENABLED`と`SINCRO_LOG_SYNTHESIS_ENABLED`でそれぞれ切り替えられます。
 設定を反映するには、対象サービスを再作成してください。
 
 詳しくは[ログの保存・検索と記録の切り替え](documents/guides/logging.md)を参照してください。
@@ -96,14 +98,14 @@ docker compose up
 
 日本語と英語のリアルタイム音声翻訳を利用できます。翻訳された音声に同期したテロップ表示やキャラクターの口形同期、声色の選択に対応しています。
 
-この機能は既定では無効になっています。利用するには、モデルの利用規約に同意したうえで手動でモデルをダウンロードし、`.env` の設定を変更して起動してください。
+この機能は既定では無効になっています。利用するには、モデルの利用規約に同意したうえで手動でモデルをダウンロードし、`.env`（`COMPOSE_PROFILES`）と `env/speech.env` の設定を変更して起動してください。
 モデルの入手手順やGPUごとの設定目安など、詳しくは[リアルタイム音声翻訳の利用ガイド](documents/guides/realtime-translate.md)を参照してください。
 
 ## ユーザー管理とPasskey認証を使う（任意機能）
 
 家族や複数の利用者で使う環境向けに、Passkey（WebAuthn）によるサインインとロール管理（管理者・メンバー・ゲスト）、管理画面からのメンバー招待・家族記憶メンテナンスに対応しています。
 
-この機能は既定では無効（認証なしのローカル起動）です。有効にするには `.env` の設定を変更し、初回管理者を登録してください。
+この機能は既定では無効（認証なしのローカル起動）です。有効にするには `env/auth-logging.env` の設定を変更し、初回管理者を登録してください。
 導入手順や端末紛失時の復旧、LAN での HTTPS 前提など、詳しくは[ユーザー管理とPasskey認証の利用ガイド](documents/guides/passkey-auth.md)を参照してください。
 
 ## 別の端末から使う・処理を分散させる

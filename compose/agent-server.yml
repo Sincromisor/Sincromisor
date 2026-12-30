@@ -16,7 +16,7 @@ services:
         build:
             context: ../sincromisor-server/agent-server
             dockerfile: ../../Docker/agent-server/Dockerfile
-        image: ${SINCRO_REGISTRY_NAME}/agent-server:latest
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/agent-server:latest
         pull_policy: build
         restart: unless-stopped
         entrypoint: [sh, /with-token.sh]

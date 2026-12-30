@@ -4,7 +4,7 @@
 
 月1回および起動障害修正の公開時に、リポジトリのルートから `node scripts/publish-images.mjs publish`を実行する。
 スクリプトはGitの現在のコミットを一時展開し、Composeの自作イメージを `ghcr.io/sincromisor`へ公開する。
-対象は `linux/amd64`。公開元は `compose.yml`と `examples/compose.env`で決まり、運用中の `.env`、未追跡ファイル、辞書、キャッシュは含めない。
+対象は `linux/amd64`。公開元は `compose.yml`、`examples/compose.env`、および `examples/env/` で決まり、運用中の `.env`、`env/`、未追跡ファイル、辞書、キャッシュは含めない。
 VOICEVOXもローカルコンテキスト内のDockerfileを入力とし、固定した公式Engineの取得とローカルパッチ適用はDockerビルド内で行う。
 Engineの採用版タグは `dev.sincromisor.voicevox.engine.version`ラベル（実コミットSHAはイメージ内の `/opt/voicevox_engine/ENGINE_REVISION`）に保持し、公開処理が付与する
 Sincromisorソースの `org.opencontainers.image.revision`と区別する。
@@ -64,7 +64,7 @@ node scripts/publish-images.mjs publish --prune-local
 ## 各ホストへの反映と復旧
 
 ホストごとのリポジトリ配置先で実行する。先に担当プロファイル、利用中の会話、停止可能な時間帯を確認する。
-`.env`をサンプルで上書きせず、そのホストの設定と公開元コミットに対応するComposeを使う。
+`.env`と`env/`をサンプルで上書きせず、そのホストの設定と公開元コミットに対応するComposeを使う。
 ロック更新、ビルド、公開、稼働反映の結果は別々に記録する。
 会話確認に必要なAgentServerと接続先LLMも、管理下のCompose構成で起動していることを確認する。
 これらの起動確認と、今回公開する自作イメージの更新は区別して記録する。
