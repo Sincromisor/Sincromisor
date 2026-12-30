@@ -12,7 +12,10 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles: [analyzer]
+        profiles:
+            - full
+            - backend
+            - analyzer
         build:
             context: ..
             dockerfile: ./Docker/japanese-analyzer/Dockerfile
@@ -23,7 +26,6 @@ services:
         stop_signal: SIGINT
         networks: [sincromisor-net]
         volumes:
-            - ../volumes/mecari:/opt/mecari:ro
             - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro
         environment:
             SINCRO_ANALYZER_HOST: ${SINCRO_ANALYZER_HOST:-0.0.0.0}
@@ -32,9 +34,9 @@ services:
             SINCRO_ANALYZER_PUBLIC_BIND_PORT: ${SINCRO_ANALYZER_PUBLIC_BIND_PORT:-${SINCRO_ANALYZER_PORT:-8008}}
             SINCRO_CONSUL_AGENT_HOST: ${SINCRO_ANALYZER_CONSUL_AGENT_HOST:-consul-agent}
             SINCRO_CONSUL_AGENT_PORT: ${SINCRO_ANALYZER_CONSUL_AGENT_PORT:-8500}
-            SINCRO_ANALYZER_MODE: ${SINCRO_ANALYZER_MODE:-voicevox}
-            SINCRO_ANALYZER_MECARI_WORKER: ${SINCRO_ANALYZER_MECARI_WORKER:-/opt/mecari/mecari_worker}
-            SINCRO_ANALYZER_MECARI_MODEL: ${SINCRO_ANALYZER_MECARI_MODEL:-/opt/mecari/mecari_prons_pitch.bin}
+            SINCRO_ANALYZER_MODE: ${SINCRO_ANALYZER_MODE:-mecari}
+            SINCRO_ANALYZER_MECARI_WORKER: ${SINCRO_ANALYZER_MECARI_WORKER:-/opt/sincromisor/mecari/mecari_worker}
+            SINCRO_ANALYZER_MECARI_MODEL: ${SINCRO_ANALYZER_MECARI_MODEL:-/opt/sincromisor/mecari/mecari_prons_pitch.bin}
             SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY: ${SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY:-}
             SINCRO_ANALYZER_NORMALIZATION_RULES: ${SINCRO_ANALYZER_NORMALIZATION_RULES:-true}
         depends_on:

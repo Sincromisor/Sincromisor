@@ -82,15 +82,23 @@ for (const layout of ["current", "cpu-chat"]) {
 				assert.equal(Boolean(s["consul-agent"]), true);
 				assert.equal(s["consul-agent-recognizer"], undefined);
 				assert.equal(s["consul-agent-recognizer-cpu"], undefined);
-				if (backend)
+				if (backend) {
 					for (const name of [
 						"speech-extractor",
 						"voice-synthesizer",
+						"japanese-analyzer",
 						"text-processor",
 						"s3-bootstrap",
 						"service-initializer",
 					])
 						assert(s[name], name);
+					assert(
+						!(s["japanese-analyzer"].volumes ?? []).some(
+							(v) => v.target === "/opt/mecari",
+						),
+						"japanese-analyzerに空の/opt/mecariバインドを重ねない",
+					);
+				}
 				if (s.bandog)
 					assert.equal(s.bandog.environment.SINCRO_RECOGNIZER_LAYOUT, layout);
 				if (s["sincro-rtc"]) assert(s["sincro-rtc"].command.includes(layout));

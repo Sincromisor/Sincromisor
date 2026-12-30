@@ -26,6 +26,9 @@ services:
     voice-synthesizer:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8005:8005/tcp
+    japanese-analyzer:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8008:${SINCRO_ANALYZER_PORT:-8008}/tcp
     consul-agent:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/tcp

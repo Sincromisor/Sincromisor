@@ -49,7 +49,7 @@ Engineを停止・回収してから登録を解除する。Engine異常終了�
 
 ## 日本語解析の登録と探索
 
-[任意の日本語解析](compose.md#任意の日本語解析)は `SINCRO_ANALYZER_HOST` / `SINCRO_ANALYZER_PORT`（既定 `0.0.0.0:8008`）で待ち受け、
+[日本語解析サービス](compose.md#日本語解析サービス)は `SINCRO_ANALYZER_HOST` / `SINCRO_ANALYZER_PORT`（既定 `0.0.0.0:8008`）で待ち受け、
 `SINCRO_ANALYZER_PUBLIC_BIND_HOST` / `SINCRO_ANALYZER_PUBLIC_BIND_PORT`（既定 `japanese-analyzer:8008`）を解決して `JapaneseAnalyzer` を登録する。ポートを変えるときは両方を揃える。
 Composeの `SINCRO_ANALYZER_CONSUL_AGENT_HOST` / `SINCRO_ANALYZER_CONSUL_AGENT_PORT` を共通設定の `SINCRO_CONSUL_AGENT_HOST` / `SINCRO_CONSUL_AGENT_PORT` に渡す（既定 `consul-agent:8500`）。
 
@@ -58,7 +58,7 @@ Compose停止時にはSIGINTでPythonの終了処理を通し登録を解除す�
 `bandog` の必須監視には含めない。次の一覧で登録先を確認し、停止後は `?passing=true` を外して登録自体が消えたことを確かめる。
 
 ```sh
-docker compose --profile analyzer exec consul-agent wget -qO- 'http://127.0.0.1:8500/v1/health/service/JapaneseAnalyzer?passing=true'
+docker compose exec consul-agent wget -qO- 'http://127.0.0.1:8500/v1/health/service/JapaneseAnalyzer?passing=true'
 ```
 
 解析要求ごとに `SincroVoiceVox` の正常な登録を引き直す。VOICEVOX再作成後の新IPが正常になれば次の要求から利用できる。候補がない間はエラーを返し、固定先への再試行は行わない。

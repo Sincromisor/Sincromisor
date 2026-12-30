@@ -24,10 +24,10 @@
 
 ## 日本語解析のモデルと辞書
 
-[解析サービス](compose.md#任意の日本語解析)は `volumes/mecari/` を `/opt/mecari` へ、認識器と共有する `volumes/proper-noun-dictionaries/` を `/opt/sincromisor/proper-noun-dictionaries` へ読み取り専用でマウントする。
-UID 1001にディレクトリの通過、モデルと辞書の読取り、ワーカーの実行を許可する。
-既定の `SINCRO_ANALYZER_MECARI_WORKER` は `/opt/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL` は `/opt/mecari/mecari_prons_pitch.bin`。
-資材はGitとイメージに含めず再作成時も再利用する。辞書を読めない場合は空辞書で続行するため、状態応答の版に辞書の指紋があることも確認する。
+[日本語解析サービス](compose.md#日本語解析サービス)は、ビルド時にSHA-256検証済みモデルと静的リンク済みワーカーをイメージ内の `/opt/sincromisor/mecari/` へ同梱する（既定の `SINCRO_ANALYZER_MECARI_WORKER` は `/opt/sincromisor/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL` は `/opt/sincromisor/mecari/mecari_prons_pitch.bin`）。
+通常起動ではホスト側 `volumes/mecari/` の事前作成やバインドマウントは不要であり、空ディレクトリで同梱資材を上書きしない。外部ビルドや別モデルへ差し替える場合だけ、任意パスへマウントして環境変数を上書きする。
+認識器と共有する `volumes/proper-noun-dictionaries/` は `/opt/sincromisor/proper-noun-dictionaries` へ読み取り専用でマウントする。
+UID 1001にディレクトリの通過と辞書の読取りを許可する。辞書を読めない場合は空辞書で続行するため、状態応答の版に辞書の指紋があることも確認する。
 
 ## 音声翻訳モデル
 

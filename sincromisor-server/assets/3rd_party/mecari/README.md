@@ -20,4 +20,4 @@
 
 - 学習データは非公開であるが、公開モデル（`mecari_prons_pitch.bin`）は公式リリース説明に従い Apache License 2.0 で配布されている。
 - `mecari_worker` バイナリへ静的リンクされる主要C++依存ライブラリの帰属情報は [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) にまとめる。
-- ソースコミットやモデルリリースを更新する場合は、`sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/assets.py`、`sincromisor-server/japanese-analyzer/native/mecari_worker/Dockerfile.builder`、本書、および [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) を同時に更新する。
+- ソースコミットやモデルリリースを更新する場合は、`sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/assets.py`、`sincromisor-server/japanese-analyzer/native/mecari_worker/Dockerfile.builder`、`Docker/japanese-analyzer/Dockerfile`、本書、および [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) を同時に更新する。

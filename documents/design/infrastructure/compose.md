@@ -32,42 +32,25 @@ READMEは起動と利用できる機能を案内し、内部のモデル形式�
 対象を確認してから起動する。`COMPOSE_PROFILES`が空でプロファイルも指定しなければ、起動対象は0件となる。
 `--profile`と環境変数の併用時の選択範囲は、起動前に `config --services`で確認する。
 
-## 任意の日本語解析
+## 日本語解析サービス
 
-[日本語解析サービス](../backend/services/japanese-analyzer.md)は `analyzer` でのみ起動する。
-既定の `full,chat` や `backend` には含めない。併用する場合は `.env` の `COMPOSE_PROFILES` に `,analyzer` を追記する。
-単独の検証では以下のようにConsulサーバー、共有 `consul-agent`、VOICEVOXと解析サービスだけを選べる。
-ホストに解析ポートは公開しない。プロファイルの追加だけではVoiceSynthesizerの取得先は変わらない。
+[日本語解析サービス](../backend/services/japanese-analyzer.md)は標準プロファイル（`full`、`backend`）へ組み込まれており、単一ホスト既定の `COMPOSE_PROFILES=full,chat` でも自動でビルド・起動される。単独検証用に `analyzer` プロファイルも維持している。ホストに解析ポートは公開せず（分散配置の `compose/distributed.yml` では管理IPv4のTCP 8008を公開）、`voice-synthesizer` は既定の `SINCRO_SYNTHESIZER_QUERY_SOURCE=japanese_analyzer` でConsul上の正常な `JapaneseAnalyzer` を利用する。
 
-標準解析は `SINCRO_ANALYZER_MODE=voicevox`（既定）でモデル不要。
-先に空の保存先を用意すると、後から同じユーザーでモデルを配置できる。
+`Docker/japanese-analyzer/Dockerfile` はマルチステージビルドで [固定版のMecariワーカーと検証済みモデル](../backend/services/japanese-analyzer-mecari.md) およびライセンス帰属資料を自動準備し、実行イメージ（UID 1001）の `/opt/sincromisor/mecari/` へ同梱する。ビルダーの Clang 22 / Bazel 9 は最終イメージへ残さないため、利用者は手動ビルドやホスト側 `volumes/mecari` の事前配置なしに `docker compose up` だけで `SINCRO_ANALYZER_MODE=mecari` を利用できる。
+
+- **既定の解析設定**: `SINCRO_ANALYZER_MODE=mecari`、`SINCRO_ANALYZER_MECARI_WORKER=/opt/sincromisor/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL=/opt/sincromisor/mecari/mecari_prons_pitch.bin`、`SINCRO_ANALYZER_NORMALIZATION_RULES=true`。固有名詞辞書は任意で、`volumes/proper-noun-dictionaries/` へ配置したCSVを `SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY` で指定する（[保存先と権限](storage.md#日本語解析のモデルと辞書)）。
+- **切替と退路**: VOICEVOX標準＋前処理へ切り替える場合は `.env` で `SINCRO_ANALYZER_MODE=voicevox` を指定する。外部ビルドや別モデルへ差し替える場合は、対象ファイルをマウントしたうえで `SINCRO_ANALYZER_MECARI_WORKER` / `SINCRO_ANALYZER_MECARI_MODEL` を上書きする。`voice-synthesizer` をVOICEVOX直接接続へ戻す場合は `SINCRO_SYNTHESIZER_QUERY_SOURCE=direct` を指定してコンテナを再作成する。直接接続への切替や解析一時停止を妨げないため、`voice-synthesizer` の `depends_on` には含めず、Consul探索と障害時代替で連携する。
+- **起動猶予と死活確認**: モデル未準備時の503は失敗扱いで、起動猶予は読込み上限30秒を含む40秒。設定・辞書の変更後は `docker compose up -d --no-deps --force-recreate --wait japanese-analyzer` で再作成する。
+
+単独検証の例（リポジトリルート）。
 
 ```sh
-mkdir -p volumes/mecari volumes/proper-noun-dictionaries
 docker compose --profile analyzer config --quiet
 docker compose --profile analyzer config --services
 docker compose --profile analyzer up -d --wait
 docker compose --profile analyzer exec japanese-analyzer curl -fsS http://127.0.0.1:8008/api/v1/JapaneseAnalyzer/statuses
 docker compose --profile analyzer exec japanese-analyzer curl -fsi -H 'Content-Type: application/json' -d '{"text":"東京へ行きますか？","style_id":0}' http://127.0.0.1:8008/api/v1/JapaneseAnalyzer/voicevox/audio_query
 ```
-
-Mecariへ切り替える場合はLinux amd64で[固定版の取得とビルド](../backend/services/japanese-analyzer-mecari.md)を行う。
-[保存先と権限](storage.md#日本語解析のモデルと辞書)を確認し、`.env` に `SINCRO_ANALYZER_MODE=mecari` を指定する。
-辞書は任意で、`SINCRO_ANALYZER_PROPER_NOUN_DICTIONARY` にコンテナ内のCSVパスを指定する。数値・記号の調整は `SINCRO_ANALYZER_NORMALIZATION_RULES=false` で無効にできる。
-
-```sh
-uv run --no-config --group japanese-analyzer python -m japanese_analyzer.mecari.assets volumes/mecari
-bash sincromisor-server/japanese-analyzer/native/mecari_worker/build_worker.sh volumes/mecari
-docker compose --profile analyzer up -d --no-deps --build --force-recreate --wait japanese-analyzer
-```
-
-上の再作成コマンドは依存先が稼働済みの場合に使う。モデルやワーカーの更新前には解析サービスを停止し、版とハッシュを確認した資材を配置する。
-設定・辞書の変更後も再作成し、上記の疎通例で版と代替ヘッダーを確認する。
-モデル未準備時の503は失敗扱いで、起動猶予は読込み上限30秒を含む40秒。
-ワーカー停止後に正常な候補から外れたままなら、資材を確認して `docker compose --profile analyzer restart japanese-analyzer` で復旧する。
-会話に使う場合は `backend` または `full` と併用し、解析の疎通後に `.env` で [クエリ取得先](../backend/services/voice-synthesizer.md#クエリ取得先の選択)を `SINCRO_SYNTHESIZER_QUERY_SOURCE=japanese_analyzer` にする。
-会話の終了を待ち、`docker compose up -d --no-deps --build --wait voice-synthesizer` で反映する。解析は任意なので起動依存に含めない。
-解析だけを外すときは取得先を `direct` に戻し同様に反映する。続いて `docker compose --profile analyzer stop japanese-analyzer` で[登録解除](consul.md#日本語解析の登録と探索)を確認し、プロファイルから `analyzer` を外す。
 
 ## 任意の音声翻訳
 
@@ -209,6 +192,7 @@ Pythonサービスは公式イメージ `ghcr.io/astral-sh/uv:0.13.15`のバイ�
 Pythonは全メンバーの依存宣言を保持し、ソースは対象サービスと `sincro-config` / `sincro-models`を配置する。認識サービスはモデルに依存しない `sincro-recognizer` も配置する。
 音声区間抽出はビルド時にSileroとSmart Turnの固定モデルを取得・検証し、ライセンスとともに配置する。
 モデルの版と準備方法は[音声区間抽出](../backend/services/speech-extractor.md#準備と検証)を参照する。
+日本語解析はマルチステージビルドで `mecari_worker` とSHA-256検証済みのMecariモデル・帰属資料を自動準備して配置し、ビルダー依存を実行イメージへ残さない。
 AgentServerは独立したコンテキストの `.dockerignore`を使う。
 依存を変更するときは開発環境で `npm install`または `uv lock`を実行し、
 依存宣言とロックの差分を一緒に確認・コミットしてから再ビルドする。
@@ -253,10 +237,10 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 
 追加ファイルはルートの `compose.yml`に重ねる。各サービスの既存プロファイルと依存関係を引き継ぐ。
 
-| 追加ファイル              | ホストへの公開                                                 | 用途                                                         |
-| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
-| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8009・8300・9428、TCP/UDP 8301・8311 | 別ホストのRTCから下流APIへ接続し、Consulメンバー間で通信する |
-| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                     | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API           |
+| 追加ファイル              | ホストへの公開                                                       | 用途                                                                   |
+| ------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8008・8009・8300・9428、TCP/UDP 8301・8311 | 別ホストのRTC・音声合成から下流APIへ接続し、Consulメンバー間で通信する |
+| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                           | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API                     |
 
 追加ファイルは選択されたサービスの公開先を変更し、起動範囲自体は増やさない。
 `SINCRO_CONSUL_PUBLISH_HOST`は管理IPv4として必須で、未設定・空欄を拒否する。

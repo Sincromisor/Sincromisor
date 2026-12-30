@@ -14,7 +14,7 @@
     - `sincromisor-server/assets/3rd_party/mecari/` のライセンス・帰属表記
 - 非対象
     - Mecari出力からVOICEVOXクエリへの変換・辞書適用・標準解析への代替統合（[JapaneseAnalyzer設計](japanese-analyzer.md) を参照）
-    - [Docker Compose配備](../../infrastructure/compose.md#任意の日本語解析)と[Consul登録](../../infrastructure/consul.md#日本語解析の登録と探索)
+    - [Docker Compose配備](../../infrastructure/compose.md#日本語解析サービス)と[Consul登録](../../infrastructure/consul.md#日本語解析の登録と探索)
 
 ## 採用した版・検証・帰属
 
@@ -49,7 +49,7 @@
 
 ## 取得・ビルド・単体実行手順
 
-リポジトリルートで次を実行する。モデルとバイナリはGit管理外の一時先（例: `work.agents/`）へ配置する。
+通常のDocker Compose利用では `Docker/japanese-analyzer/Dockerfile` のマルチステージビルドがワーカーのビルド、モデルのSHA-256検証付き取得、帰属資料の同梱を自動で行うため、以下の手動手順は不要である。ローカル単体開発・回帰試験で個別に資材を用意する場合のみ、リポジトリルートで一時先（例: `work.agents/`）へ配置する。
 
 ```sh
 # 1. モデル取得とSHA-256検証・XZ展開
@@ -74,7 +74,7 @@ uv run --no-config --offline --group japanese-analyzer python -m japanese_analyz
 - **休止・無音・未知の区別**: `kind` が `"speech"` / `"silence"` / `"empty"` / `"unknown"` を区別する。休止は `silence_level`（`sil-s`→`short`、`sil-m`→`medium`、`sil-l`→`long`、`sil`→`generic`）、発音なし記号は `empty`（`∅`）、未知発音は `unknown`（`*`）となる。
 - **関連タスクとの接続点**
     - クエリ変換（[JapaneseAnalyzer設計](japanese-analyzer.md)）: 実モデルで「ケーキを3/4食べた」の `3/4` が「さんがつよっか」と誤読され、「気温は-3℃です。」で負号が `∅` に落ちる事象を前処理規則と辞書優先で扱い、調整規則の有効/無効でMecari単独予測と切り分けられる。キャッシュ版識別子（`X-Analyzer-Version`）には方式・変換版・モデル版/SHA-256・調整規則・辞書フィンガープリントを含める。
-    - Compose配備（`task-261213154712-analyzer-compose`）: 現行ビルダーは `linux-amd64` 向けBazeliskを使う。実行イメージはglibc 2.39以上・UID 1001アクセス・モデル読取り専用配置を満たし、常駐ワーカー異常終了後に外部からの解析要求が止まっても復旧できるよう再起動責務を設計する。バイナリ再配布時は `THIRD_PARTY_NOTICES` の依存ライブラリ個別ライセンス本文の要否も確認する。
+    - Compose配備（[Compose設計](../../infrastructure/compose.md#日本語解析サービス)）: 現行ビルダーは `linux-amd64` 向けBazeliskを使い、マルチステージビルドで実行イメージ（glibc 2.39以上・UID 1001・`/opt/sincromisor/mecari/`）へワーカー・検証済みモデル・帰属資料を同梱する。バイナリ再配布時は `THIRD_PARTY_NOTICES` の依存ライブラリ個別ライセンス本文の要否も確認する。
 
 ### 実モデル出力例（`mecari_prons_pitch.bin` / `models-20261212`）
 
@@ -115,7 +115,7 @@ uv run --no-config --offline --group japanese-analyzer python -m japanese_analyz
 1. 上流 [google/mecari](https://github.com/google/mecari) の新コミットとリリース（`SHA256SUMS.txt`）を確認し、`.bin.xz` および展開後 `.bin` のSHA-256を算出する。
 2. 次の箇所を同時に更新する。
     - `sincromisor-server/japanese-analyzer/src/japanese_analyzer/mecari/assets.py`（コミット・リリース・SHA-256）
-    - `sincromisor-server/japanese-analyzer/native/mecari_worker/Dockerfile.builder`（`MECARI_COMMIT`、必要ならBazelisk/LLVM版）
+    - `sincromisor-server/japanese-analyzer/native/mecari_worker/Dockerfile.builder` と `Docker/japanese-analyzer/Dockerfile`（`MECARI_COMMIT`、必要ならBazelisk/LLVM版）
     - `sincromisor-server/assets/3rd_party/mecari/README.md`・`THIRD_PARTY_NOTICES`（依存変更時はライセンスも再確認）
     - 本書（固定値と実モデル出力例）
 3. `build_worker.sh` でワーカーを再ビルドし、`SINCRO_MECARI_WORKER_BIN` と `SINCRO_MECARI_MODEL_PATH` を指定して `pytest sincromisor-server/japanese-analyzer/tests` を実行して実モデル回帰を確認する。

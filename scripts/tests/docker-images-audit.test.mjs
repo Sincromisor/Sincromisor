@@ -359,6 +359,17 @@ test("Python 7サービスのDockerfileがuv専用キャッシュマウントと
 		);
 	}
 
+	const analyzer = readFileSync(
+		resolve("Docker/japanese-analyzer/Dockerfile"),
+		"utf8",
+	);
+	assert.match(analyzer, /FROM ubuntu:24\.04 AS mecari-builder/);
+	assert.match(analyzer, /FROM ubuntu:24\.04 AS runtime/);
+	assert.match(
+		analyzer,
+		/COPY --link --from=mecari-builder --chown=1001:1001/,
+	);
+
 	const translator = readFileSync(
 		resolve("Docker/speech-translator/Dockerfile"),
 		"utf8",

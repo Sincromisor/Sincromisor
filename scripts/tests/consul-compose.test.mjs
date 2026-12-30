@@ -72,12 +72,26 @@ test("標準fullはWeb・RTCを公開し、ログ収集と検索をループバ�
 		["speech-recognizer", "RECOGNIZER"],
 		["text-processor", "PROCESSOR"],
 		["voice-synthesizer", "SYNTHESIZER"],
+		["japanese-analyzer", "ANALYZER"],
 	]) {
 		assert.equal(
 			full[name].environment[`SINCRO_${prefix}_PUBLIC_BIND_HOST`],
 			name,
 		);
 	}
+	assert.equal(full["japanese-analyzer"].environment.SINCRO_ANALYZER_MODE, "mecari");
+	assert.equal(
+		full["japanese-analyzer"].environment.SINCRO_ANALYZER_MECARI_WORKER,
+		"/opt/sincromisor/mecari/mecari_worker",
+	);
+	assert.equal(
+		full["japanese-analyzer"].environment.SINCRO_ANALYZER_MECARI_MODEL,
+		"/opt/sincromisor/mecari/mecari_prons_pitch.bin",
+	);
+	assert.equal(
+		full["voice-synthesizer"].environment.SINCRO_SYNTHESIZER_QUERY_SOURCE,
+		"japanese_analyzer",
+	);
 	assert(full["consul-agent"].command.includes("-advertise="));
 	assert.equal(full["consul-agent"].environment.SINCRO_LOG_HOST, "local");
 });
@@ -91,6 +105,7 @@ test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管�
 		["speech-recognizer", 8003],
 		["text-processor", 8004],
 		["voice-synthesizer", 8005],
+		["japanese-analyzer", 8008],
 		["sincro-consul-server", 8300],
 		["victoria-logs", 9428],
 	])

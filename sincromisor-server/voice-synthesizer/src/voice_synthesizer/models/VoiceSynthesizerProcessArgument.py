@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 """音声合成プロセスの環境変数とCLI引数を検証する。"""
 
 from argparse import ArgumentParser
@@ -9,7 +10,7 @@ from sincro_config import SincromisorArgumentParser
 class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
     """解析先だけを選択し、モデルや辞書の設定は解析サービスに任せる。"""
 
-    query_source: Literal["direct", "japanese_analyzer"] = "direct"
+    query_source: Literal["direct", "japanese_analyzer"] = "japanese_analyzer"
     host: str
     port: int
     public_bind_host: str
@@ -20,14 +21,14 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
 
     @classmethod
     def set_args(cls, parser: ArgumentParser) -> None:
-        """既存環境では解析サービスを探索せず、直接接続を保つ。"""
+        """既定では独立した日本語解析サービスを参照し、必要に応じて直接接続へ戻せるようにする。"""
         super().set_args(parser=parser)
         cls.add_argument(
             parser=parser,
             cmd_name="--query-source",
             env_name="SINCRO_SYNTHESIZER_QUERY_SOURCE",
-            default="direct",
-            help="Query source (direct or japanese_analyzer)",
+            default="japanese_analyzer",
+            help="Query source: japanese_analyzer or direct (default: japanese_analyzer)",
         )
 
         default_bind_port: int = 8005

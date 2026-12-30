@@ -113,8 +113,7 @@ VOICEVOXの中央ログの除去とDocker原本の扱いは[ログ設計](../../
 
 ## クエリ取得先の選択
 
-`SINCRO_SYNTHESIZER_QUERY_SOURCE`（`--query-source`）の既定値は `direct`。VOICEVOXの `/audio_query` を使い、日本語解析サービスを探索しない。
-[任意の日本語解析](../../infrastructure/compose.md#任意の日本語解析)を起動して `japanese_analyzer` を指定すると、最初の同期読取りでConsulの正常な `JapaneseAnalyzer` 1件と [状態APIの方式・版](japanese-analyzer.md#版識別子と代替の識別)を解決する。
+`SINCRO_SYNTHESIZER_QUERY_SOURCE`（`--query-source`）の既定値は `japanese_analyzer`。標準構成で起動する[日本語解析サービス](../../infrastructure/compose.md#日本語解析サービス)を使い、最初の同期読取りでConsulの正常な `JapaneseAnalyzer` 1件と [状態APIの方式・版](japanese-analyzer.md#版識別子と代替の識別)を解決する。VOICEVOXの `/audio_query` へ直接接続する構成へ戻す場合は `direct` を指定する（日本語解析サービスを探索しない）。
 同じ接続では参照版を再利用し、キャッシュ未命中時だけ原文と話者を送る。通常応答で版違いを検出したら次の要求で再探索する。命中だけが続く場合は変更を検出できないため、更新後すぐに新しい版を使うには再接続する。
 逐次・完全音声とも無音・休止長をここで揃え、合成は常にVOICEVOXへ直接送る。
 

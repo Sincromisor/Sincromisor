@@ -48,7 +48,7 @@
 
 - [接続試験](../task-261213154712-analyzer-voice-client/task.md#確認結果と再現)で実PCMと口形が一致し、解析停止後も直接合成できた。サービス内代替、入力不正、上流障害での重複要求は防げるが、通信の時間切れでは先方が処理中の可能性がある。VOICEVOX自体の障害には耐えられない。復帰には再接続が要る。
 - [版別キャッシュ](../task-261213154712-analyzer-voice-cache/task.md)で代替や版違いを保存せず、発音の混在を抑えられる。更新後は新しい版での再生成が増え、旧版も残る。直接への障害代替中はキャッシュも使えない。障害箇所は合成側の取得元・代替・通信相手と、解析側の準備状態・実際の版・上流状態を突き合わせる。
-- [モデル管理](../../../documents/design/backend/services/japanese-analyzer-mecari.md#モデル実装更新時の手順)では固定版資材の取得、展開前後のハッシュ照合、Linux amd64向けC++ワーカーのビルド、帰属・依存の確認が増える。[Compose](../../../documents/design/infrastructure/compose.md#任意の日本語解析)では読取権限、常駐プロセス、Consul登録と準備完了、辞書・モデル交換後の再作成と疎通も管理する。
+- [モデル管理](../../../documents/design/backend/services/japanese-analyzer-mecari.md#モデル実装更新時の手順)では固定版資材の取得、展開前後のハッシュ照合、Linux amd64向けC++ワーカーのビルド、帰属・依存の確認が増える。[Compose](../../../documents/design/infrastructure/compose.md#日本語解析サービス)では読取権限、常駐プロセス、Consul登録と準備完了、辞書・モデル交換後の再作成と疎通も管理する。
 - 一方、[クエリ契約](../../../documents/design/backend/services/japanese-analyzer.md)により、辞書や正規化、発音変換、標準への代替は一か所で変更できる。合成側は取得先選択と版・障害管理を負うが、モデルのビルド依存を取り込まず、交換時もGoや口形処理を変更しない。直接へ戻して合成側へ反映すれば解析を停止でき、既存キャッシュを消す必要はない。
 
 ### 選択肢と後続対応

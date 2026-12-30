@@ -152,7 +152,7 @@
 
 ## 設定と単体起動
 
-設定の正本は [process_argument.py](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/models/process_argument.py) である。環境変数または同名のCLI引数で指定する。単体起動ではConsulホストを省略し固定のVOICEVOX接続先を使う。[Compose起動](../../infrastructure/compose.md#任意の日本語解析)では[Consulによる探索と登録](../../infrastructure/consul.md#日本語解析の登録と探索)を行う。
+設定の正本は [process_argument.py](../../../../sincromisor-server/japanese-analyzer/src/japanese_analyzer/models/process_argument.py) である。環境変数または同名のCLI引数で指定する。単体起動ではConsulホストを省略し固定のVOICEVOX接続先と既定方式 `voicevox` を使う。[Compose起動](../../infrastructure/compose.md#日本語解析サービス)と配布イメージでは同梱Mecari資材を用いた `SINCRO_ANALYZER_MODE=mecari` を既定とし、[Consulによる探索と登録](../../infrastructure/consul.md#日本語解析の登録と探索)を行う。
 
 | CLI引数                      | 環境変数                                   | 既定値      | 用途                                                |
 | ---------------------------- | ------------------------------------------ | ----------- | --------------------------------------------------- |
