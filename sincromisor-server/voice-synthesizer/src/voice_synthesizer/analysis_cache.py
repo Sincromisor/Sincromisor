@@ -1,7 +1,9 @@
 """解析サービスの参照条件と取得結果を照合し、音声保存用の要求だけにキーを付ける。
 
-直接接続では解析条件を渡さない。サービスを選択したが版が分からない場合は
-空の解析条件を渡し、直接接続のキーにも読み書きしない。
+直接接続（`query_source=direct`）では解析条件を渡さず直接用キーを使う。
+解析サービス利用中に障害代替・未復帰などで版が確定できない場合は、解析版キャッシュへの
+誤保存を防ぐだけでなく直接用キー空間との混在も避けるため、空の解析条件を渡して
+Redis・S3双方の参照と保存を明示的に抑止する（自律復帰後に解析版キャッシュを再開する）。
 """
 
 import hashlib
@@ -74,6 +76,7 @@ def cache_request(
     digest = None
     if analysis is not None:
         digest = analysis.expected.digest() if analysis.expected else None
+        # 障害代替中や未復帰中は版が確定できないため、直接用キーへ落とさずキャッシュを明示抑止する。
         if digest is None:
             return None
         if not streaming:

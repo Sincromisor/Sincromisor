@@ -4,13 +4,39 @@
 from argparse import ArgumentParser
 from typing import Literal
 
+from pydantic import Field
 from sincro_config import SincromisorArgumentParser
+from voice_synthesizer.analyzer_client import (
+    DEFAULT_ANALYZER_CONNECT_TIMEOUT_SECONDS,
+    DEFAULT_ANALYZER_READ_TIMEOUT_SECONDS,
+    DEFAULT_ANALYZER_RECOVERY_COOLDOWN_SECONDS,
+    AnalyzerClientConfig,
+)
 
 
 class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
-    """解析先だけを選択し、モデルや辞書の設定は解析サービスに任せる。"""
+    """解析先の選択と日本語解析クライアントの待機・復帰条件を保持する。
+
+    モデルや辞書の設定は日本語解析サービス側に委ね、ここでは接続先切替と
+    障害時フォールバックの時間制御だけを管理する。
+    """
 
     query_source: Literal["direct", "japanese_analyzer"] = "japanese_analyzer"
+    analyzer_connect_timeout: float = Field(
+        default=DEFAULT_ANALYZER_CONNECT_TIMEOUT_SECONDS,
+        gt=0,
+        allow_inf_nan=False,
+    )
+    analyzer_read_timeout: float = Field(
+        default=DEFAULT_ANALYZER_READ_TIMEOUT_SECONDS,
+        gt=0,
+        allow_inf_nan=False,
+    )
+    analyzer_recovery_cooldown: float = Field(
+        default=DEFAULT_ANALYZER_RECOVERY_COOLDOWN_SECONDS,
+        gt=0,
+        allow_inf_nan=False,
+    )
     host: str
     port: int
     public_bind_host: str
@@ -18,6 +44,14 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
     voicevox_default_style_id: int
     s3_access_key: str
     s3_secret_key: str
+
+    def analyzer_client_config(self) -> AnalyzerClientConfig:
+        """検証済みの解析待機上限と再探索間隔をクライアント設定へまとめる。"""
+        return AnalyzerClientConfig(
+            connect_timeout=self.analyzer_connect_timeout,
+            read_timeout=self.analyzer_read_timeout,
+            recovery_cooldown=self.analyzer_recovery_cooldown,
+        )
 
     @classmethod
     def set_args(cls, parser: ArgumentParser) -> None:
@@ -29,6 +63,36 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
             env_name="SINCRO_SYNTHESIZER_QUERY_SOURCE",
             default="japanese_analyzer",
             help="Query source: japanese_analyzer or direct (default: japanese_analyzer)",
+        )
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--analyzer-connect-timeout",
+            env_name="SINCRO_SYNTHESIZER_ANALYZER_CONNECT_TIMEOUT",
+            default=DEFAULT_ANALYZER_CONNECT_TIMEOUT_SECONDS,
+            help=(
+                "JapaneseAnalyzer HTTP connect timeout in seconds "
+                f"(default: {DEFAULT_ANALYZER_CONNECT_TIMEOUT_SECONDS})"
+            ),
+        )
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--analyzer-read-timeout",
+            env_name="SINCRO_SYNTHESIZER_ANALYZER_READ_TIMEOUT",
+            default=DEFAULT_ANALYZER_READ_TIMEOUT_SECONDS,
+            help=(
+                "JapaneseAnalyzer HTTP read timeout in seconds "
+                f"(default: {DEFAULT_ANALYZER_READ_TIMEOUT_SECONDS})"
+            ),
+        )
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--analyzer-recovery-cooldown",
+            env_name="SINCRO_SYNTHESIZER_ANALYZER_RECOVERY_COOLDOWN",
+            default=DEFAULT_ANALYZER_RECOVERY_COOLDOWN_SECONDS,
+            help=(
+                "Cooldown seconds before retrying JapaneseAnalyzer on a new utterance "
+                f"(default: {DEFAULT_ANALYZER_RECOVERY_COOLDOWN_SECONDS})"
+            ),
         )
 
         default_bind_port: int = 8005

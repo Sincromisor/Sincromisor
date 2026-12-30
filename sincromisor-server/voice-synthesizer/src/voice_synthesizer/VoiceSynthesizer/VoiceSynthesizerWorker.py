@@ -18,6 +18,7 @@ from sincro_models import (
     VoiceSynthesizerChunk,
     VoiceSynthesizerRequest,
 )
+from voice_synthesizer.analyzer_client import AnalyzerClientConfig
 from voice_synthesizer.cache_writer import VoiceCacheWriter
 from voice_synthesizer.stream_delivery import SEND_TIMEOUT_SECONDS, deliver_stream
 from voice_synthesizer.voice_stream import StreamContext
@@ -50,6 +51,7 @@ class VoiceSynthesizerWorker:
         *,
         cache_writer: VoiceCacheWriter,
         analyzer_referrer: ServiceDiscoveryReferrer | None = None,
+        analyzer_config: AnalyzerClientConfig | None = None,
     ) -> None:
         """接続ごとの音声キャッシュと話者スタイルを準備する。"""
         self.__vvox: VoiceCacheManager = VoiceCacheManager(
@@ -63,6 +65,7 @@ class VoiceSynthesizerWorker:
             s3_secret_key=s3_secret_key,
             cache_writer=cache_writer,
             analyzer_referrer=analyzer_referrer,
+            analyzer_config=analyzer_config,
         )
         self.__voicevox_style_id: int = voicevox_style_id
 

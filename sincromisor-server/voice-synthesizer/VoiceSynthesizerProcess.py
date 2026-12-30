@@ -150,6 +150,9 @@ class VoiceSynthesizerProcess:
                     analyzer_referrer=referrer
                     if self.__args.query_source == "japanese_analyzer"
                     else None,
+                    analyzer_config=self.__args.analyzer_client_config()
+                    if self.__args.query_source == "japanese_analyzer"
+                    else None,
                 )
                 await voice_synthesizer.communicate(ws=ws, diagnostic=diagnostic)
             except asyncio.CancelledError as error:

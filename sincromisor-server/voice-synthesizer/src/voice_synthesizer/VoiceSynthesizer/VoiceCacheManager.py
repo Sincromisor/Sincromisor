@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 """完成音声の読取りを接続内で所有し、保存はサービス所有の処理へ受け渡す。"""
 
 import logging
@@ -24,7 +25,11 @@ from sincro_models import (
     VoiceVoxQuery,
 )
 from voice_synthesizer.analysis_cache import AnalysisCache, cache_request
-from voice_synthesizer.analyzer_client import AnalyzerClient, AnalyzerError
+from voice_synthesizer.analyzer_client import (
+    AnalyzerClient,
+    AnalyzerClientConfig,
+    AnalyzerError,
+)
 from voice_synthesizer.cache_writer import S3_CONFIG, VoiceCacheWriter
 from voice_synthesizer.stream_logging import stream_log
 from voice_synthesizer.voice_stream import StreamContext, stream_voice
@@ -53,6 +58,7 @@ class VoiceCacheManager:
         *,
         cache_writer: VoiceCacheWriter,
         analyzer_referrer: ServiceDiscoveryReferrer | None = None,
+        analyzer_config: AnalyzerClientConfig | None = None,
     ) -> None:
         """接続ごとのキャッシュクライアントと独立した生成ログ設定を準備する。"""
         self.cache_writer = cache_writer
@@ -82,8 +88,9 @@ class VoiceCacheManager:
             if analyzer_referrer is not None:
                 session = requests.Session()
                 resources.callback(session.close)
+                # 解析サービスへの問合せは合成本体の5秒/30秒上限と分離し、障害時の会話停止を抑える。
                 self.analyzer = AnalyzerClient(
-                    analyzer_referrer, session, VoiceSynthesizer.HTTP_TIMEOUT
+                    analyzer_referrer, session, analyzer_config
                 )
             self.vsynth: VoiceSynthesizer = VoiceSynthesizer(
                 host=voicevox_host,
@@ -191,6 +198,8 @@ class VoiceCacheManager:
         if key_request is not None:
             cached = self.load_cached_voice(key_request, context)
             if cached is not None:
+                if self.analyzer is not None:
+                    self.analyzer.confirm_cache_hit(context.ids)
                 if context.cache_source == "s3":
                     self.save_cached_voice(key_request, cached, context)
                 return cached

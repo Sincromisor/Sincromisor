@@ -117,15 +117,16 @@ VOICEVOXの中央ログの除去とDocker原本の扱いは[ログ設計](../../
 同じ接続では参照版を再利用し、キャッシュ未命中時だけ原文と話者を送る。通常応答で版違いを検出したら次の要求で再探索する。命中だけが続く場合は変更を検出できないため、更新後すぐに新しい版を使うには再接続する。
 逐次・完全音声とも無音・休止長をここで揃え、合成は常にVOICEVOXへ直接送る。
 
-- 未登録、探索・状態取得失敗、クエリ取得時の接続不能・時間切れ・503では、その接続の残りを直接合成に切り替える。保存は省略し、次の接続で再探索する。
+- 未登録、探索・状態取得失敗、クエリ取得時の接続不能・時間切れ・503では、当該要求を即座にVOICEVOX直接合成へ代替し、接続先と版を破棄してクールダウン（`SINCRO_SYNTHESIZER_ANALYZER_RECOVERY_COOLDOWN`、既定15秒）へ入る。
+- クールダウン中、または直近で直接代替した発話（同一 `speech_id`）の途中チャンクでは再探索を行わず直接合成を継続し、同一発話の途中で読みが変わることを防ぐ。クールダウン経過後の新しい発話境界（`speech_id` 変化時）で `JapaneseAnalyzer` の再探索と `/statuses` 版照合を行い、実解析の成功または解析版キャッシュ命中をもって同一WebSocket接続のまま自律復帰を確定する（`/statuses` や直後の `audio_query` で再失敗した場合は `recovery_attempt=true` として再びクールダウンへ入る）。
 - サービス内の代替結果はそのまま使う。4xx、502・504、その他の非200（503を除く）、不正なクエリは再送せず生成失敗とする。時間切れ時に先方で進行中の処理は取り消せない。
-- `synthesis_operation` の `stage=audio_query` に取得元 `query_source`（`direct` / `japanese_analyzer`）、代替有無 `fallback`（不明ならnull）、通信相手 `peer`（`voicevox` / `japanese_analyzer`）を記録する。直接接続への切替原因は `synthesis_query_fallback` の段階・原因・HTTP状態で追う。いずれも本文・カナ・URLを含めない。
+- `synthesis_operation` の `stage=audio_query` に取得元 `query_source`（`direct` / `japanese_analyzer`）、代替有無 `fallback`（不明ならnull）、通信相手 `peer`（`voicevox` / `japanese_analyzer`）を記録する。代替発生（`action=fallback`、段階・原因・HTTP状態・`cooldown_seconds`・`recovery_attempt`）とクールダウン／同一発話スキップ（`action=skip`、`reason=cooldown|same_speech`、`remaining_cooldown_ms`）は `synthesis_query_fallback`、自律復帰は `synthesis_query_recovery`（`outcome=recovered`、`stage=audio_query|cache`、`analyzer_mode`、`analyzer_version`）で記録する。いずれも本文・カナ・URLを含めない。
 
 ## HTTP接続の所有と待機上限
 
-接続ごとのVoiceVoxがRequestsのSessionを所有し、連続要求で接続プールを再利用する。APIごとの応答はその場で解放し、WebSocket終了時にWorker、VoiceCacheManager、VoiceSynthesizerの順で終了を伝えてSessionを閉じる。解析を選択した場合は別のSessionを接続の `ExitStack` に登録する。初期化途中の失敗でも取得済みの資源を逆順に解放する。
+接続ごとのVoiceVoxがRequestsのSessionを所有し、連続要求で接続プールを再利用する。APIごとの応答はその場で解放し、WebSocket終了時にWorker、VoiceCacheManager、VoiceSynthesizerの順で終了を伝えてSessionを閉じる。解析を選択した場合は別のSessionを接続の `ExitStack` に登録し、自律復帰時も同じSessionを再利用する。初期化途中の失敗でも取得済みの資源を逆順に解放する。
 
-両方とも接続5秒・読取り30秒で自動再試行しない。解析先のリダイレクトも追わない。クエリ取得後、直接接続への代替前、合成前に取消を確認する。VOICEVOX直接通信の非成功は本文・URLを含めないProtocolErrorで伝え、タイムアウトは既存の生成失敗経路へ伝播する。
+VOICEVOX直接通信は接続5秒・読取り30秒、日本語解析サービス通信は会話応答性を優先して分離した待機上限（`SINCRO_SYNTHESIZER_ANALYZER_CONNECT_TIMEOUT` 既定1.5秒、`SINCRO_SYNTHESIZER_ANALYZER_READ_TIMEOUT` 既定3.0秒）とし、いずれも自動再試行しない。解析先のリダイレクトも追わない。クエリ取得後、直接接続への代替前、合成前に取消を確認する。VOICEVOX直接通信の非成功は本文・URLを含めないProtocolErrorで伝え、タイムアウトは既存の生成失敗経路へ伝播する。
 
 ## 逐次生成・キャッシュ・接続終了
 
@@ -149,7 +150,7 @@ HTTP接続5秒・読取30秒の既存上限を維持し、WebSocket送信にも3
 直接接続だけが条件なしで動く。逐次では `StreamContext.analysis`、完全音声では `get_voice` の `analysis` に同じ形式の条件を渡し、GoとのMessagePackには追加しない。
 `expected` は状態応答の方式と版（モデル・辞書・調整規則を含む）で、2要素のJSON配列をSHA-256でハッシュ化する。
 Redis・S3とも `analyzer-v1/<ハッシュ>/` の下に逐次用キーまたは `complete/<前無音秒数>/<後無音秒数>/<既存キー>` を置く。
-参照版を特定できないときは両方の読取りと保存を省略する。S3命中時の昇格にも参照時のキーを使い、クエリを再生成しない。
+参照版を特定できないとき（障害代替中・クールダウン中・未復帰中を含む）は、解析版キャッシュへの混入防止に加えて、一時障害時の代替音声が `query_source=direct` 用の通常キャッシュ空間へ混在しないよう、直接用キーを含めRedis・S3双方の読取りと保存を明示的に抑止する。発話境界で自律復帰して参照版が確定した要求から、解析版キャッシュの読取りと保存を再開する。S3命中時の昇格にも参照時のキーを使い、クエリを再生成しない。
 
 未命中ならクエリの取得側が同じ条件に実際の方式・版を `actual` として記録し、代替有無を `fallback` に設定する。
 参照版と一致し代替なしと確認できた音声だけを保存する。サービス内の標準代替、障害時の直接接続、版違い、応答情報不足は音声だけを返す。

@@ -66,6 +66,8 @@ def stream_voice(
         if key_request is not None
         else None
     )
+    if cached is not None and analysis is not None and manager.analyzer is not None:
+        manager.analyzer.confirm_cache_hit(context.ids)
     context.result = cached
     source = (
         _cached_pcm(cached)
