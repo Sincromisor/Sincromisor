@@ -183,3 +183,7 @@ UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を�
 [chibi-tts](https://huggingface.co/simulacra-inc/chibi-tts) と [chibi-yomi](https://huggingface.co/simulacra-inc/chibi-yomi) のINT4・INT8、英単語辞書をビルド時に取得する。ランタイムと両モデルの配布元はApache License 2.0を指定している。利用・再配布時には各配布元のライセンスと表示条件を確認する。
 
 [取得処理](../../../Docker/voice-synthesizer/chibi/prepare.mjs)はランタイムのカタログが指定するリビジョンを使う。取得時と[読込み時](../../../Docker/voice-synthesizer/chibi/load.mjs)にサイズとSHA-256を照合する。ファイルが欠けている場合や照合に失敗した場合は起動を中止する。実行時の外部通信や追加のダウンロードは不要である。
+
+## 合成方式別のキャッシュ
+
+ローカル合成はRedisとS3の既存の本文キーに `local-pcm-v1/<方式>/<合成条件のSHA-256>/` を付ける。条件にはランタイムとモデルの版、話者、精度、速度、デコーダーなどを含め、版が特定できない音声は保存しない。VOICEVOXの保存形式は維持する。ローカル合成の内部保存では `query` を明示的にnull、モーラ列を空にし、WAVとともに復元する。配信用MessagePackの形式は変えない。

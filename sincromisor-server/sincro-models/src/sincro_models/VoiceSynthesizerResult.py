@@ -1,3 +1,4 @@
+# ruff: noqa: N999  # reason: 既存の公開import名を維持する。
 import msgpack
 from pydantic import BaseModel
 
@@ -26,7 +27,7 @@ class VoiceSynthesizerResult(BaseModel):
     # 元となったメッセージテキスト
     message: str
     # メッセージテキストから生成された音声クエリ
-    query: VoiceVoxQuery
+    query: VoiceVoxQuery | None
     # クエリをモーラごとに時系列で並べたもの
     mora_queue: list[VoiceSynthesizerMora]
     # 音声データの再生時間(s)

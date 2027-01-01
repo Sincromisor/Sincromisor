@@ -54,6 +54,8 @@ def _cached_pcm(
         result.voice[index : index + PCM_CHUNK_BYTES]
         for index in range(0, len(result.voice), PCM_CHUNK_BYTES)
     )
+    if result.query is None:
+        raise ValueError("Missing VOICEVOX query")
     for pcm in iter_pcm(parts):
         yield result.query, pcm
 

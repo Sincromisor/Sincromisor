@@ -65,7 +65,7 @@ def _retained_bytes(value: object) -> int:
 
 
 def _complete_result(
-    request: VoiceSynthesizerRequest, query: VoiceVoxQuery, pcm: bytearray
+    request: VoiceSynthesizerRequest, query: VoiceVoxQuery | None, pcm: bytearray
 ) -> VoiceSynthesizerResult:
     """予約済み枠内で、全区間の検証を終えたPCMを完成WAVと保存DTOへ包む。"""
     output = io.BytesIO()
@@ -77,7 +77,7 @@ def _complete_result(
     return VoiceSynthesizerResult(
         message=request.message,
         query=query,
-        mora_queue=build_streaming_mora_queue(query),
+        mora_queue=build_streaming_mora_queue(query) if query is not None else [],
         speaking_time=len(pcm) / 96_000,
         voice=output.getvalue(),
         audio_format="audio/wav",
@@ -152,7 +152,7 @@ class VoiceCacheWriter:
     def submit_generated(
         self,
         request: VoiceSynthesizerRequest,
-        query: VoiceVoxQuery,
+        query: VoiceVoxQuery | None,
         pcm: bytearray,
         context: StreamContext,
     ) -> bool:

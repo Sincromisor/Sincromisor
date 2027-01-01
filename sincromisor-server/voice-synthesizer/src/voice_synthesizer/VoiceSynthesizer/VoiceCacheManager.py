@@ -164,6 +164,8 @@ class VoiceCacheManager:
             self.logger.error(failure)
             raise
         source = context.cache_source
+        if result.query is None:
+            raise ValueError("Missing VOICEVOX query")
         if self.log_synthesis:
             self.logger.info(
                 {
@@ -251,7 +253,7 @@ class VoiceCacheManager:
     def save_generated_voice(
         self,
         request: VoiceSynthesizerRequest,
-        query: VoiceVoxQuery,
+        query: VoiceVoxQuery | None,
         pcm: bytearray,
         context: StreamContext,
     ) -> None:
