@@ -22,6 +22,7 @@ from sincro_models import (
     TextProcessorResult,
 )
 
+from ..recognized_input import decode_recognized_input
 from ..speculative_control import (
     ActiveSpeculative,
     PendingRequest,
@@ -100,7 +101,7 @@ class TextProcessorWorker:
                 if "control" in root:
                     self._handle_control_frame(root)
                     continue
-                request = TextProcessorRequest.from_msgpack(pack)
+                request = decode_recognized_input(pack, self.logger)
                 self._validate_session_id(request.session_id, "Request session differs")
             pending = PendingRequest(request, self._is_cancelled(request))
             requests.put_nowait(pending)

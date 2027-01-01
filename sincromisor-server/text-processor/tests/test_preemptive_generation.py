@@ -144,6 +144,43 @@ class _SpeculativeTestWorker(TextProcessorWorker):
         yield result
 
 
+@pytest.mark.parametrize("confirmed", [True, False])
+@pytest.mark.parametrize("text", ["", "　\t", "！？。", "\u200b", "🎵"])
+def test_empty_recognition_is_rejected_before_generation(confirmed, text, caplog):
+    async def run():
+        worker = _SpeculativeTestWorker()
+        ws = _FakeWebSocket([_request(confirmed=confirmed, text=text).to_msgpack()])
+        with pytest.raises(ValueError, match="no meaningful text"):
+            await worker.communicate(ws)
+        assert worker.events == []
+        assert ws.sent == []
+        record = next(
+            r.msg
+            for r in caplog.records
+            if isinstance(r.msg, dict)
+            and r.msg.get("event") == "conversation_input_rejected"
+        )
+        assert record["reason"] == "empty_transcript"
+        assert record["speech_id"] == 1
+        assert "text" not in record
+
+    asyncio.run(run())
+
+
+def test_short_recognition_is_accepted():
+    async def run():
+        worker = _SpeculativeTestWorker()
+        ws = _FakeWebSocket([_request(confirmed=True, text="うん").to_msgpack()])
+        task = asyncio.create_task(worker.communicate(ws))
+        await _wait_sent(ws, task, 2)
+        ws.push(None)
+        with pytest.raises(WebSocketDisconnect):
+            await task
+        assert worker.events == ["confirmed:1"]
+
+    asyncio.run(run())
+
+
 def test_speculative_failure_keeps_connection_and_falls_back() -> None:
     async def run() -> None:
         worker = _SpeculativeTestWorker()

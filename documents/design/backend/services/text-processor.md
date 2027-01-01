@@ -19,6 +19,7 @@
 ## 責務
 
 - SpeechRecognizerの結果を受け取る。
+- [音声パイプライン契約](../../contracts/audio-pipeline-websocket.md) に従い、認識文の有効性をWebSocket入力時に検証する。
 - `talk_mode`に応じて応答テキストを生成する。
 - `ChatMessage`とテロップ / 音声合成への入力を組み立てる。
 - 必要に応じて `expression_code`を抽出し、本文から制御記号を除去する。

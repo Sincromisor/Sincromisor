@@ -194,6 +194,7 @@ Uvicornのアクセス記録は各プロセスで一度だけ分類する。Spee
 本文が無効でも`recognition_processing`、`conversation_processing`の処理時間・結果は残る。
 
 `recognition_discarded` はRTCが無効な確定認識を会話処理から除外したことを示す。`session_id`、`speech_id`、`sequence_id`、`generation`、`reason="empty_transcript"` を記録し、認識本文を含めない。
+`conversation_input_rejected` は文章処理が同じ有効性条件に違反する要求を拒否したことを示す。`session_id`、`speech_id`、`sequence_id`、`attempt_id`、`confirmed`、`reason="empty_transcript"` を記録する。
 
 `speech_endpoint` の `silence_samples` は最終発話位置から確定までの無音サンプル数、`silence_ms` は16kHzで換算したミリ秒である。`turn_inference_ms` は待ち行列を含む推論所要時間、`alignment_wait_ms` は推論完了から端数検証を経て確定するまでの経過時間（いずれもミリ秒）を表す。`model_complete` と `inference_failed` で推論を採用した場合に記録し、`silence_limit` では両項目を `null` とする。
 

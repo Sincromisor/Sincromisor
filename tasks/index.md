@@ -4,20 +4,19 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 2 件 / blocked 0 件）
+## 進行中タスク（open 1 件 / blocked 0 件）
 
-### open（未完） — 2 件
+### open（未完） — 1 件
 
-| カテゴリ                      | タスク                                                                                                               | タイトル                                         | 依存状況           |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------ |
-| [backend](./backend/index.md) | [task-270102013320-reject-empty-processor-input](./backend/task-270102013320-reject-empty-processor-input/task.md)   | 文章処理の入力境界で無効な発話を拒否する         | 解決済み（着手可） |
-| [backend](./backend/index.md) | [task-270102013323-extractor-speech-onset-filter](./backend/task-270102013323-extractor-speech-onset-filter/task.md) | 音声区間の短時間誤検出を抑制し診断情報を追加する | なし（着手可）     |
+| カテゴリ                      | タスク                                                                                                               | タイトル                                         | 依存状況       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------- |
+| [backend](./backend/index.md) | [task-270102013323-extractor-speech-onset-filter](./backend/task-270102013323-extractor-speech-onset-filter/task.md) | 音声区間の短時間誤検出を抑制し診断情報を追加する | なし（着手可） |
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 1013 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 2    | 0      | 87   | 91   |
+| [backend](./backend/index.md)                                               | 1    | 0      | 88   | 91   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 0      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
