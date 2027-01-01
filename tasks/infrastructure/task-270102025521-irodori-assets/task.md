@@ -6,8 +6,8 @@ GPUのない環境で[公式irodori-cpu](https://github.com/nyosegawa/irodori-cp
 
 ## 完了条件
 
-- [ ] [VoiceSynthesizer用イメージ](../../../Docker/voice-synthesizer/)のIrodori向けビルドとモデル準備方法を用意する。実行物と資材の版・取得元・整合性検証・利用条件を明記し、再配布できない資材は利用者が事前配置できるようにする。
-- [ ] 準備済み資材で `irodori-cpu worker` がオフラインで `ready` を返す。資材不足を自動ダウンロードで隠さない。標準イメージやGitにモデルを追加しない。
+- [x] [VoiceSynthesizer用イメージ](../../../Docker/voice-synthesizer/)のIrodori向けビルドとモデル準備方法を用意する。実行物と資材の版・取得元・整合性検証・利用条件を明記し、再配布できない資材は利用者が事前配置できるようにする。
+- [x] 準備済み資材で `irodori-cpu worker` がオフラインで `ready` を返す。資材不足を自動ダウンロードで隠さない。標準イメージやGitにモデルを追加しない。
 
 ## 変更範囲
 
@@ -16,3 +16,7 @@ GPUのない環境で[公式irodori-cpu](https://github.com/nyosegawa/irodori-cp
 ## 確認方法
 
 準備した実行環境で外部通信なしに `--low-memory --codec-decoder fast-24k` を指定して起動し、短文を `voice=none` で合成する。欠損の検出を確認する。
+
+## 確認結果
+
+専用イメージをビルドし、通信を無効にして欠損時の起動拒否を確認した。読み取り専用の準備済み資材で省メモリ・2スレッド・Fast Decoderを使い、起動完了から短文の53,760標本と正常終端まで確認した。

@@ -185,3 +185,7 @@ Processは `uvicorn.run` の `ws` に [BackpressureWebSocketProtocol](../../../.
 受信と合成を分離する。未処理要求は16件まで、取消対象は64件まで保持する。取消対象の待機要求はHTTPを発行せず終端を返し、合成中はチャンク境界で中断する。取消された音声はキャッシュへ保存しない。
 
 通信の破壊的変更は[音声パイプライン契約](../../contracts/audio-pipeline-websocket.md)を参照する。
+
+## Irodoriの実行環境
+
+Linux x64向けのビルドターゲット `irodori` は[公式リリース v0.2.1](https://github.com/nyosegawa/irodori-cpu/releases/tag/v0.2.1) のアーカイブをSHA-256で照合して展開する。実行ファイルはApache License 2.0で、配布元のライセンスと説明を同梱する。モデルの準備は[保存領域](../../infrastructure/storage.md#irodoriのモデル)を参照する。

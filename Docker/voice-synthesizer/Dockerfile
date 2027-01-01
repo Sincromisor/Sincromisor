@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ubuntu:24.04
+FROM ubuntu:24.04 AS synthesis-base
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 
@@ -74,3 +74,18 @@ ENV SINCRO_SYNTHESIZER_QUERY_SOURCE=japanese_analyzer
 
 # 起動時は対象グループを含む導入済み環境をそのまま使う。
 CMD ["uv", "run", "--no-sync", "voice-synthesizer/VoiceSynthesizerProcess.py"]
+
+# Linux x64向け。重みは配備時に別途用意し、通常の合成サービスには同梱しない。
+FROM synthesis-base AS irodori
+USER root
+RUN mkdir /opt/irodori && cd /opt/irodori && \
+    curl --fail --location --retry 3 -o package.tar.gz \
+    https://github.com/nyosegawa/irodori-cpu/releases/download/v0.2.1/irodori-cpu-0.2.1-linux-x64.tar.gz && \
+    echo "536ce2c9130ad984146b5cc87dc073e5e08a3a456c22694e6a162f185af539fd  package.tar.gz" | sha256sum -c - && \
+    tar -xzf package.tar.gz --strip-components=1 && rm package.tar.gz
+ENV XDG_CACHE_HOME=/opt/irodori-cache
+COPY --chmod=755 Docker/voice-synthesizer/irodori-worker.sh /opt/irodori/worker
+USER 1001:1001
+
+# ターゲットを指定しない従来のビルドは追加のエンジンを含めない。
+FROM synthesis-base AS voicevox
