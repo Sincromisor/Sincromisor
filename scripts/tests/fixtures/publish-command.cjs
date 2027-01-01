@@ -5,7 +5,7 @@ const path = require("node:path");
 const tool = path.basename(process.argv[1]);
 const args = process.argv.slice(2);
 const mode = process.env.MODE;
-const sha = "a".repeat(40);
+const sha = (mode === "other-head" ? "b" : "a").repeat(40);
 fs.appendFileSync(process.env.CALLS, JSON.stringify([tool, ...args]) + "\n");
 if (tool === "git" && args[0] === "rev-parse") console.log(sha);
 // git archiveの展開結果を再現し、パス検査が実際のファイルに対して動くようにする。

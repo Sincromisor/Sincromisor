@@ -68,6 +68,8 @@ test("コミット済み実Composeの全プロファイルから得た対象とp
     env: {
       ...env,
       SINCRO_REGISTRY_NAME: "invalid.example/private",
+      SINCRO_RECOGNIZER_LAYOUT: "cpu-chat",
+      SINCRO_SYNTHESIZER_ENGINE: "chibi",
       COMPOSE_PROFILES: "rtc",
       NODE_TEST_CONTEXT: undefined,
     },
@@ -76,6 +78,21 @@ test("コミット済み実Composeの全プロファイルから得た対象とp
   assert.equal(result.status, 0, result.stderr);
   const actual = result.stdout.trim().split("\n").slice(2).sort();
   assert.deepEqual(actual, expected);
+  for (const image of [
+    "speech-recognizer-parakeet",
+    "speech-recognizer-cpu",
+    "voicevox",
+    "voice-synthesizer",
+    "voice-synthesizer-irodori",
+    "voice-synthesizer-chibi",
+  ])
+    assert.equal(
+      actual.filter((line) =>
+        line.endsWith(` ghcr.io/sincromisor/${image}:latest`),
+      ).length,
+      1,
+      image,
+    );
   for (const name of [
     "agent-server",
     "log-observer",

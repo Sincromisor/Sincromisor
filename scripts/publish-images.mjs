@@ -2,16 +2,25 @@
 /**
  * 現行Composeの自作イメージをGHCRへ公開する。Node.js、Git、Docker、ghを使う。
  * コミット済みソースだけを一時展開し、運用中の.env、辞書、キャッシュを混入させない。
- * 使い方: node scripts/publish-images.mjs plan|build|publish|push|inventory|delete-retired [--prune-local] [タグまたは名前...]
+ * buildで全件成功した履歴タグを作業ツリー内に保存し、releaseで同じイメージを送信する。
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { registry, targets } from "./image-publish-targets.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const tagFile = join(root, "work", "container-release-tag");
+const historyTag = /^\d{8}t\d{6}-[a-f0-9]{12}$/;
 
 const repository = "Sincromisor/Sincromisor";
 const rawArgs = process.argv.slice(2);
@@ -19,6 +28,9 @@ const pruneLocal = rawArgs.includes("--prune-local");
 const [command = "plan", ...names] = rawArgs.filter(
   (arg) => arg !== "--prune-local",
 );
+const builds = command === "build" || command === "publish";
+const sendsBuilt = command === "release" || command === "push";
+const publishes = sendsBuilt || command === "publish";
 
 /** シェルを介さず実行し、失敗した段階で停止する。認証情報は出力しない。 */
 function run(program, args, options = {}) {
@@ -186,32 +198,57 @@ function deleteRetired(images, remote) {
   }
 }
 
-/** 指定操作を実行し、一時展開したソースを成功・失敗の双方で片付ける。 */
-function main() {
+/** 公開対象との照合結果を一覧にし、削除は専用の検証を通してから行う。 */
+function managePackages(images) {
+  const remote = packages();
+  if (command === "delete-retired") return deleteRetired(images, remote);
+  const inventory = remote.map(({ name, visibility, repository: repo }) => ({
+    name,
+    visibility,
+    repository: repo?.full_name ?? null,
+    current: images.some(({ image }) => image === registry + name),
+  }));
+  console.log(JSON.stringify(inventory, null, 2));
+}
+
+/** pushは履歴タグを必須とし、releaseだけが直前のビルド結果を自動選択する。 */
+function validateArgs() {
   if (
-    ![
-      "plan",
-      "build",
-      "publish",
-      "push",
-      "inventory",
-      "delete-retired",
-    ].includes(command) ||
-    (pruneLocal && !["publish", "push"].includes(command)) ||
-    (!["delete-retired", "push"].includes(command) && names.length) ||
-    (command === "push" &&
-      (names.length !== 1 || !/^\d{8}t\d{6}-[a-f0-9]{12}$/.test(names[0])))
+    (!builds &&
+      !sendsBuilt &&
+      !["plan", "inventory", "delete-retired"].includes(command)) ||
+    (pruneLocal && !publishes) ||
+    (!sendsBuilt && command !== "delete-retired" && names.length) ||
+    (command === "push" && !names.length) ||
+    (sendsBuilt &&
+      (names.length > 1 || (names.length && !historyTag.test(names[0]))))
   ) {
     throw new Error(
-      "使い方: node scripts/publish-images.mjs plan|build|publish|push|inventory|delete-retired [--prune-local] [タグまたは旧パッケージ名...]",
+      "使い方: node scripts/publish-images.mjs plan|build|release|publish|push|inventory|delete-retired [--prune-local] [タグまたは旧パッケージ名...]",
     );
   }
+}
+
+/** タグを推測せず、現在のコミットと対応する記録だけを公開候補にする。 */
+function builtTag(sha) {
+  const tag = existsSync(tagFile) ? readFileSync(tagFile, "utf8").trim() : "";
+  if (!historyTag.test(tag) || !tag.endsWith(`-${sha.slice(0, 12)}`))
+    throw new Error(
+      "現在のコミットのビルド記録がありません。先に npm run re:build-container を実行してください。",
+    );
+  return tag;
+}
+
+/** 指定操作を実行し、一時展開したソースを成功・失敗の双方で片付ける。 */
+function main() {
+  validateArgs();
+  // 再ビルドが途中で失敗したとき、前の成果物を誤って公開しないようにする。
+  if (builds) rmSync(tagFile, { force: true });
   const sha = run("git", ["rev-parse", "HEAD"]).trim();
   const created = new Date().toISOString();
-  const tag =
-    command === "push"
-      ? names[0]
-      : `${created.replace(/[-:]/g, "").slice(0, 15).toLowerCase()}-${sha.slice(0, 12)}`;
+  const tag = sendsBuilt
+    ? (names[0] ?? builtTag(sha))
+    : `${created.replace(/[-:]/g, "").slice(0, 15).toLowerCase()}-${sha.slice(0, 12)}`;
   const temp = mkdtempSync(join(tmpdir(), "sincromisor-publish-"));
   const source = join(temp, "source");
   try {
@@ -227,28 +264,17 @@ function main() {
     console.log(
       `ソース: ${sha}\n履歴タグ: ${tag}\n${images.map(({ name, image, tag }) => `${name}: ${image}:${tag}`).join("\n")}`,
     );
-    if (command === "inventory" || command === "delete-retired") {
-      const remote = packages();
-      if (command === "delete-retired") deleteRetired(images, remote);
-      else
-        console.log(
-          JSON.stringify(
-            remote.map(({ name, visibility, repository: repo }) => ({
-              name,
-              visibility,
-              repository: repo?.full_name ?? null,
-              current: images.some(({ image }) => image === registry + name),
-            })),
-            null,
-            2,
-          ),
-        );
+    if (command === "inventory" || command === "delete-retired")
+      managePackages(images);
+    if (builds) buildImages(images, { sha, tag, created });
+    if (command === "build") {
+      mkdirSync(join(root, "work"), { recursive: true });
+      writeFileSync(tagFile, `${tag}\n`, { flag: "wx" });
+      console.log(
+        `ビルド完了: ${tag}\n公開するには npm run re:release-container を実行してください。`,
+      );
     }
-    if (command === "build" || command === "publish") {
-      buildImages(images, { sha, tag, created });
-      if (command === "publish") publishImages(images, tag);
-    }
-    if (command === "push") publishImages(images, tag);
+    if (publishes) publishImages(images, tag);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

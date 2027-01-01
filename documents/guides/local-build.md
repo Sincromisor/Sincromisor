@@ -4,6 +4,8 @@
 
 既定では `ghcr.io/sincromisor` の配布イメージを使うため、通常デプロイにローカルビルドは不要である。ソースコードや Dockerfile を改変して手元でビルド・反映したい場合だけ、この手順を使う。
 
+GHCR への配布用には、リポジトリルートで `npm run re:build-container`、`npm run re:release-container` の順に実行する。起動設定にかかわらず、コミット済みのソースから音声認識・音声合成の全方式を含む自作イメージを作る。認証と再開方法は[コンテナイメージの公開](../design/infrastructure/image-publishing.md)を参照する。
+
 ## ビルドと反映
 
 リポジトリルートで `docker compose build` を実行してから `docker compose up -d` で反映する。全自作サービスは `pull_policy: missing` のため、ローカルでビルドしたタグは次回の `up -d` で上書き pull されない。

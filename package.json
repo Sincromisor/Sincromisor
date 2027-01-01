@@ -42,6 +42,8 @@
 		"preinstall": "node scripts/check-node-version.mjs",
 		"check:runtime": "node scripts/check-node-version.mjs",
 		"images:audit": "node scripts/docker-images-audit.mjs",
+		"re:build-container": "node scripts/publish-images.mjs build",
+		"re:release-container": "node scripts/publish-images.mjs release",
 		"browser": "playwright-cli",
 		"browser:install": "playwright install chrome",
 		"browser:test": "playwright test",

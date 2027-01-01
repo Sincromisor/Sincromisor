@@ -2,11 +2,13 @@
 
 ## 要約
 
-音声合成サービスは既定の `voice-synthesizer` に加え、`voice-synthesizer-irodori` と `voice-synthesizer-chibi` を個別に公開する。配布設定で方式を切り替えて対象を列挙し、同じ Dockerfile の `irodori` と `chibi` をそれぞれ指定してビルドする。棚卸しでも全方式のタグを保護する。
+リポジトリのルートで `npm run re:build-container` を実行すると、Git の現在のコミットから全自作イメージをローカルにビルドする。
+続けて `npm run re:release-container` を実行すると、そのイメージを再ビルドせずに `ghcr.io/sincromisor` へ公開する。事前の `docker compose build` や起動用設定の変更は不要である。
 
-月1回および起動障害修正の公開時に、リポジトリのルートから `node scripts/publish-images.mjs publish`を実行する。
-スクリプトはGitの現在のコミットを一時展開し、Composeの自作イメージを `ghcr.io/sincromisor`へ公開する。
-対象は `linux/amd64`。公開元は `compose.yml`、`examples/compose.env`、および `examples/env/` で決まり、運用中の `.env`、`env/`、未追跡ファイル、辞書、キャッシュは含めない。
+- 音声認識は全プロファイルを読み込み、GPU 用の `speech-recognizer-parakeet` と CPU 用の `speech-recognizer-cpu` を両方含める。
+- 音声合成は VOICEVOX 用の `voice-synthesizer` と `voicevox` に加え、`voice-synthesizer-irodori` と `voice-synthesizer-chibi` を個別に公開する。配布設定で方式を切り替え、同じ Dockerfile の `irodori` と `chibi` をそれぞれ指定してビルドする。棚卸しでも全方式のタグを保護する。
+
+対象は `linux/amd64`。コミットを一時展開し、`compose.yml`、`examples/compose.env`、`examples/env/` から公開対象を決める。運用中の `.env`、`env/`、未追跡ファイル、辞書、キャッシュは含めない。
 VOICEVOXもローカルコンテキスト内のDockerfileを入力とし、固定した公式Engineの取得とローカルパッチ適用はDockerビルド内で行う。
 Engineの採用版タグは `dev.sincromisor.voicevox.engine.version`ラベル（実コミットSHAはイメージ内の `/opt/voicevox_engine/ENGINE_REVISION`）に保持し、公開処理が付与する
 Sincromisorソースの `org.opencontainers.image.revision`と区別する。
@@ -21,7 +23,7 @@ AgentServerのようにDockerfileがコンテキスト外でも、同じ展開�
 
 ## 初回の認証
 
-Node.js、Git、tar、Docker Engine、Compose、Buildx、GitHub CLIを用意する。
+Node.js、npm、Git、tar、Docker Engine、Compose、Buildx、GitHub CLIを用意する。
 GitHub Packagesの操作権限があるアカウントで認証する。月次公開はDockerの認証だけを使う。
 一覧取得・旧パッケージ削除には別途 `gh`の認証が必要である。
 
@@ -39,18 +41,19 @@ node scripts/publish-images.mjs inventory
 ```
 
 パッケージ削除には対象の管理権限も必要である。新規パッケージはGitHubのパッケージ設定で公開範囲を `public`にする。
-スクリプトは送信後に空のDocker認証設定でマニフェストを取得する。非公開ならこの確認が失敗するため、公開設定を変更して `push`を再実行する。
+スクリプトは送信後に空のDocker認証設定でマニフェストを取得する。非公開ならこの確認が失敗するため、公開設定を変更して `npm run re:release-container` を再実行する。
 [GitHubの認証と権限](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)と
 [削除の制約](https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package)を参照する（2026-09-07確認）。
 
 ## 月次更新
 
 1. 公開するソースとロックファイルの変更を確認してコミットする。未コミットの変更は公開されない。
-2. 対象を確認して公開する。
+2. 必要に応じて `node scripts/publish-images.mjs plan` で対象を確認する。
+3. 同じ作業ツリーと Docker の接続先で、次の順に実行する。
 
 ```sh
-node scripts/publish-images.mjs plan
-node scripts/publish-images.mjs publish --prune-local
+npm run re:build-container
+npm run re:release-container
 ```
 
 `--pull`で基底イメージを確認し、ビルドキャッシュを再利用する。
@@ -60,7 +63,7 @@ node scripts/publish-images.mjs publish --prune-local
 
 全イメージのビルドが成功した後、UTC日時とソースコミットを含む履歴タグを全件送信し、その後Composeの `image`が指定するタグを順次更新する。
 タグ省略時だけ `latest`とし、Vectorの `0.63.0`やVictoriaLogsの `v1.56.0`もその指定タグへ公開する。固定タグの対象へ追加の `latest`は作らない。
-各イメージの履歴タグとCompose指定タグのダイジェスト一致、および指定タグの匿名取得を確認する。GHCR上の履歴タグは自動削除しない。ローカルの履歴タグは `--prune-local` を指定した場合だけ全件の公開・匿名取得確認後に削除し、不要イメージの累積を防ぐ。ローカル全体の棚卸しは `npm run images:audit` で確認する。
+各イメージの履歴タグとCompose指定タグのダイジェスト一致、および指定タグの匿名取得を確認する。GHCR上の履歴タグは自動削除しない。ローカルの履歴タグを全件の公開・匿名取得確認後に削除する場合は、公開時に `npm run re:release-container -- --prune-local` を使う。ローカル全体の棚卸しは `npm run images:audit` で確認する。
 公開処理は稼働中のComposeを停止・再作成しない。配布物の公開と導入先への反映は別の操作であり、導入先の管理者が更新を行う場合は次の手順を使う。
 
 ## 各ホストへの反映と復旧
@@ -92,16 +95,20 @@ node scripts/publish-images.mjs publish --prune-local
 記録の保存先は[成果物の公開範囲](../../../tasks/README.md#公開成果物と非公開検証原本)に従う。
 公開成功を導入先の更新成功と読み替えず、未実施の確認を成功と記録しない。
 
-## ビルドと送信を分ける・途中失敗から再開する
+## ビルド結果の引き継ぎと公開の再開
+
+ビルド開始時に前回の記録を無効にし、全件成功したときだけ履歴タグを Git 管理外の `work/container-release-tag` に保存する。
+引数なしの公開は記録がない場合や現在のコミットに対応しない場合に停止する。
+送信前にはローカルに全対象の履歴タグがあること、各イメージのソースコミットとアーキテクチャが一致することを検証する。
+送信途中で失敗した場合は、同じコミットで `npm run re:release-container` を再実行する。
+
+記録を失った場合も、ビルド完了時に表示された履歴タグと全イメージが手元にあれば、次の例のようにタグを指定できる。
 
 ```sh
-node scripts/publish-images.mjs build
-# 表示された履歴タグを指定する。以下は形式の例。
-node scripts/publish-images.mjs push 20260907t010203-0123456789ab
+npm run re:release-container -- 20260907t010203-0123456789ab
 ```
 
-`push`はローカルに全対象の履歴タグがあること、ソースコミットとアーキテクチャの一致を検証してから送信する。
-送信途中で失敗した場合も、同じコミットをチェックアウトした状態で同じ `push`を再実行する。
+ビルドから公開までを一括で行う `node scripts/publish-images.mjs publish` も利用できる。一括実行の再開時は履歴タグを明示する。
 GHCRに複数パッケージの一括切替はないため、Compose指定タグの更新途中は新旧が混在し得る。
 再開時も同じコミットのCompose指定タグを使う。全件成功するまで導入先の更新を開始しない。
 

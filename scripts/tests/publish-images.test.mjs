@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -12,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-const script = resolve("scripts/publish-images.mjs");
 const historyTag = "20261018t010203-aaaaaaaaaaaa";
 const expectedRefs = [
   "sincro-rtc:latest",
@@ -49,6 +49,15 @@ test("全Dockerfileの最終ステージがSincromisorのソースラベルを�
 function mockCli(t) {
   const dir = mkdtempSync(join(tmpdir(), "sincromisor-publish-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // ビルド記録は実際の作業ツリーから隔離し、同一テストの複数回の実行で共有する。
+  const project = join(dir, "project");
+  mkdirSync(join(project, "scripts"), { recursive: true });
+  for (const file of [
+    "package.json",
+    "scripts/publish-images.mjs",
+    "scripts/image-publish-targets.mjs",
+  ])
+    copyFileSync(resolve(file), join(project, file));
   for (const tool of ["git", "docker", "gh", "tar"])
     copyFileSync(
       resolve("scripts/tests/fixtures/publish-command.cjs"),
@@ -57,7 +66,11 @@ function mockCli(t) {
   const callsFile = join(dir, "calls");
   return (args, mode = "") => {
     writeFileSync(callsFile, "");
-    const result = spawnSync(process.execPath, [script, ...args], {
+    const [program, ...argv] = args[0].startsWith("re:")
+      ? ["npm", "run", args[0], "--", ...args.slice(1)]
+      : [process.execPath, "scripts/publish-images.mjs", ...args];
+    const result = spawnSync(program, argv, {
+      cwd: project,
       env: {
         ...process.env,
         PATH: `${dir}:${process.env.PATH}`,
@@ -80,6 +93,58 @@ const writes = (calls) =>
   calls.filter(
     (c) => c.includes("push") || c.includes("create") || c.includes("DELETE"),
   );
+
+test("npmのビルドと公開で同じ履歴タグを使い、再送時にもビルドしない", (t) => {
+  const invoke = mockCli(t);
+  const build = invoke(["re:build-container"]);
+  assert.equal(build.result.status, 0, build.result.stderr);
+  assert.deepEqual(writes(build.calls), []);
+  const refs = build.calls
+    .filter((c) => c[1] === "buildx" && c[2] === "build")
+    .map((c) => c[c.indexOf("-t") + 1]);
+  const tag = refs[0].split(":").at(-1);
+  assert.match(tag, /^\d{8}t\d{6}-a{12}$/);
+  assert.deepEqual(
+    refs,
+    expectedRefs.map((ref) => ref.replace(/:[^:]+$/, `:${tag}`)),
+  );
+
+  const release = ["re:release-container"];
+  for (const mode of ["other-head", "bad-revision", "bad-arch"]) {
+    const failed = invoke(release, mode);
+    assert.equal(failed.result.status, 1, mode);
+    assert.deepEqual(writes(failed.calls), [], mode);
+  }
+  assert.equal(invoke(release, "fail-push").result.status, 1);
+  const sent = invoke(release);
+  assert.equal(sent.result.status, 0, sent.result.stderr);
+  assert(!sent.calls.some((c) => c[2] === "build"));
+  assert.deepEqual(
+    sent.calls.filter((c) => c[1] === "push").map((c) => c[2]),
+    refs,
+  );
+  assert.deepEqual(
+    sent.calls.filter((c) => c[1] === "--config").map((c) => c.at(-1)),
+    expectedRefs,
+  );
+});
+
+test("再ビルド失敗後に前の履歴タグを自動公開しない", (t) => {
+  const invoke = mockCli(t);
+  assert.equal(invoke(["build"]).result.status, 0);
+  assert.equal(invoke(["build"], "fail-build").result.status, 1);
+  const failed = invoke(["release"]);
+  assert.equal(failed.result.status, 1);
+  assert.match(failed.result.stderr, /re:build-container/);
+  assert.deepEqual(writes(failed.calls), []);
+  const explicit = invoke(["re:release-container", historyTag]);
+  assert.equal(explicit.result.status, 0, explicit.result.stderr);
+  assert(
+    explicit.calls.some(
+      (c) => c[1] === "push" && c[2].endsWith(`:${historyTag}`),
+    ),
+  );
+});
 
 test("サブディレクトリとDockerfile省略・相対指定を解決して全件ビルド後に指定タグを更新する", (t) => {
   const { result, calls } = mockCli(t)(["publish"]);

@@ -8,7 +8,7 @@
 
 _(進行中タスクなし)_
 
-## カテゴリ別集計（全 26 カテゴリ / 全 1034 件）
+## カテゴリ別集計（全 26 カテゴリ / 全 1035 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -26,7 +26,7 @@ _(進行中タスクなし)_
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 7    | 7    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 85   | 86   |
+| [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 86   | 87   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 0      | 14   | 17   |
