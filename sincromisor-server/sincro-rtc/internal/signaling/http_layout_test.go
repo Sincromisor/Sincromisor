@@ -65,3 +65,14 @@ func TestRecognizerLayoutHTTPContract(t *testing.T) {
 		})
 	}
 }
+
+func TestLipSyncConfig(t *testing.T) {
+	for audio, want := range map[bool]string{false: "mora", true: "audio"} {
+		handler := newTestServerWithTimeout(t, &fakeSessions{}, "", time.Second, Options{AudioLipSync: audio}).Handler()
+		var got configResponse
+		decodeResponse(t, performRequest(handler, http.MethodGet, configPath, ""), &got)
+		if got.LipSyncSource != want {
+			t.Fatalf("got %q, want %q", got.LipSyncSource, want)
+		}
+	}
+}

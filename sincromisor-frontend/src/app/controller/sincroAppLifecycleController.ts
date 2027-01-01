@@ -1,3 +1,5 @@
+import { usesAudioLipSync } from "../../features/rtc/rtcBoundarySchema";
+import { rtcConfigManager } from "../../features/rtc/sincroRtcConfigManager";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { emitSincroAppLifecycle } from "../events/sincroAppEmitHelpers";
 import {
@@ -60,16 +62,16 @@ export class SincroAppLifecycleController {
         if (
             this.state === "running" &&
             this.rtcStartState.status === "failed" &&
-            this.deps.getSettings().talkMode === "translate"
+            usesAudioLipSync(this.deps.getSettings().talkMode, rtcConfigManager.getLipSyncSource())
         )
-            this.deps.core.prepareTranslation();
+            this.deps.core.prepareAudioLipSync();
         if (this.state === "running" && this.tryRetryRunningFailure()) return;
         if (this.state === "starting" || this.state === "running") return;
         const generation = ++this.startGeneration;
         const preparationAbort = new AbortController();
         this.preparationAbort = preparationAbort;
-        if (this.deps.getSettings().talkMode === "translate")
-            this.deps.core.prepareTranslation(preparationAbort.signal);
+        if (usesAudioLipSync(this.deps.getSettings().talkMode, rtcConfigManager.getLipSyncSource()))
+            this.deps.core.prepareAudioLipSync(preparationAbort.signal);
         this.preparing = true;
         this.notify("starting");
         if (generation !== this.startGeneration || this.deps.isReleased()) return;

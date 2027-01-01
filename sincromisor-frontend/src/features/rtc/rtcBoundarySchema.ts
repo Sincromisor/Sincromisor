@@ -9,6 +9,7 @@ const iceServerConfigSchema = z.object({
 });
 
 const sincroRtcConfigSchema = z.object({
+    lipSyncSource: z.enum(["audio", "mora"]).optional(),
     authMode: z.enum(["disabled", "passkey"]),
     offerURL: z.string(),
     candidateURL: z.string(),
@@ -142,4 +143,9 @@ export function unavailableTalkModeReason(
         return "この構成では「キャラクターと話す」は利用できません。「キャラクターになる」を選んでください。";
     }
     return modes.includes(mode) ? undefined : unavailableConversationModeReasons[mode];
+}
+
+/** 旧サーバーの通常会話はモーラ同期。翻訳は配備によらず受信音声を使う。 */
+export function usesAudioLipSync(mode: string, source: SincroRTCConfig["lipSyncSource"]): boolean {
+    return mode === "translate" || ((mode === "chat" || mode === "sincro") && source === "audio");
 }

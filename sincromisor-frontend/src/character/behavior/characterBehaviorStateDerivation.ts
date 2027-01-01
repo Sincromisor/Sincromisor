@@ -37,7 +37,7 @@ export function deriveCharacterInteractionState(
         return "error_or_disconnected";
     }
     const speaking =
-        options.talkMode === "translate"
+        options.audioLipSyncFrame || options.talkMode === "translate"
             ? options.audioLipSyncFrame?.speaking
             : options.talkMode === "chat" && options.aiSpeech.isSpeaking;
     if (speaking) {

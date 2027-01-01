@@ -83,9 +83,9 @@ export class SincroController {
         });
     }
 
-    /** 明示開始時に翻訳音声の再生を準備する。 */
-    prepareTranslation(signal?: AbortSignal): void {
-        this.rtcSessionController.prepareTranslation(signal);
+    /** 明示開始時に受信音声の再生を準備する。 */
+    prepareAudioLipSync(signal?: AbortSignal): void {
+        this.rtcSessionController.prepareAudioLipSync(signal);
     }
 
     /** 翻訳音声の排出を待つ終了要求を送る。 */

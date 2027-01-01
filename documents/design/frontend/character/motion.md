@@ -108,7 +108,7 @@
 - `src/character/vrmCharacter`
     - 腕 / 脚 / 体幹 / 動作調停処理と `VRMCharacterManager`を置く。
 - `FaceMorphController`
-    - `telop_ch`由来のモーラ / 母音で口形を駆動する。
+    - `lipSyncSource` が `mora` の場合、`telop_ch`由来のモーラ / 母音で口形を駆動する。
     - `sincro`ではAI発話中だけモーラ / 母音の口形を優先し、それ以外はユーザー口形動作の変換を適用する。
     - AI発話中にモーラ / 母音が未着の場合は口形をニュートラルにし、ユーザー口形へ戻さない。
 - `FaceEmotionController`
@@ -631,7 +631,9 @@ IKの極履歴は新しいPose観測でだけ確定し、描画予測では読�
 - `documents/design/frontend/character/tracking.md`
 - `documents/design/archive/legacy-flat/frontend_character.md`
 
-## 翻訳音声の口形同期
+## 受信音声の口形同期
+
+通常会話の `lipSyncSource` が `audio` の場合は、接続開始時から翻訳と同じ解析・遅延再生を使う。モーラは参照しない。発話中は解析した口形を優先し、シンクロの無音時はカメラによる口形追従に戻す。チャットの発話動作も解析結果に従う。設定の変更は再開始時に反映する。
 
 `translate` では受信音声を wLipSync で解析し、ヒステリシス付きノイズゲート（発話開始音量 `0.06`、終了音量 `0.03`）で無音境界のちらつきを抑えつつ、A / I / U / E / O の目標重みを非対称の臨界減衰スプリング（開き時定数24ミリ秒、閉じ時定数56ミリ秒）で VRM の標準母音表情へ反映する。無音および閉口音素 S が優勢なときは滑らかに口を閉じる。カメラによる顔・姿勢追従は継続し、口形には翻訳音声を優先する。
 

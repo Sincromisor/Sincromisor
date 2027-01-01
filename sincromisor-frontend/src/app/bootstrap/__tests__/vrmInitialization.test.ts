@@ -30,7 +30,7 @@ vi.mock("../../../features/dialog/model/dialogNotificationService", () => ({
 vi.mock("../../controller/sincroController", () => ({
     SincroController: class {
         restoreAudioTuning() {}
-        prepareTranslation() {}
+        prepareAudioLipSync() {}
         releaseTrackingSubscriptions() {}
         start() {
             coreStart();

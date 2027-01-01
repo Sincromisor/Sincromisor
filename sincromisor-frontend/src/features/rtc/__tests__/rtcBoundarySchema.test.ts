@@ -9,8 +9,32 @@ import {
     parseSincroRTCConfig,
     parseTelopChannelPayload,
     parseTextChannelPayload,
+    usesAudioLipSync,
 } from "../rtcBoundarySchema";
 
+import { checkReplacement } from "../rtcReplacementConfig";
+
+it("旧設定はモーラを使い、通常会話で再生経路が変わる置換だけを拒否する", async () => {
+    const previous = parseSincroRTCConfig({
+        authMode: "disabled",
+        offerURL: "/",
+        candidateURL: "/",
+        conversationModes: ["chat", "sincro", "translate"],
+        iceServers: [],
+    });
+    const audio = parseSincroRTCConfig({ ...previous, lipSyncSource: "audio" });
+    const manager = { getConfig: async () => audio };
+    for (const mode of ["chat", "sincro"]) {
+        expect(usesAudioLipSync(mode, previous.lipSyncSource)).toBe(false);
+        expect(await checkReplacement(manager, mode, previous)).toHaveProperty("reason");
+        expect(await checkReplacement(manager, mode, audio)).toEqual({ config: audio });
+    }
+    expect(await checkReplacement(manager, "translate", previous)).toEqual({
+        config: audio,
+    });
+    expect(usesAudioLipSync("echo", "audio")).toBe(false);
+    expect(() => parseSincroRTCConfig({ ...previous, lipSyncSource: "invalid" })).toThrow();
+});
 describe("parseSincroRTCConfig", () => {
     it("accepts single and multiple ICE server URLs", () => {
         const config = parseSincroRTCConfig({

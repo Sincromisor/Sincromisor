@@ -69,6 +69,7 @@ func serve(
 		logger,
 		signaling.Options{
 			Translator:          translatorResolver,
+			AudioLipSync:        cfg.AudioLipSync,
 			RecognizerLayout:    cfg.RecognizerLayout,
 			GPUNotifier:         gpuCoordinator,
 			State:               processState,

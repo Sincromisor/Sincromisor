@@ -9,6 +9,9 @@ export class SincroRTCConfigManager {
     private readonly listeners = new Set<() => void>();
     // 未取得・取得失敗・取得済みを区別し、利用者の選択やその保存値とは独立して保持する。
     private modes: SincroRTCConfig["conversationModes"] | "failed" | undefined;
+    // 利用者操作中の事前準備に限って直近の成功値を使う。
+    private lipSyncSource: SincroRTCConfig["lipSyncSource"];
+    readonly getLipSyncSource = () => this.lipSyncSource;
     private authMode: SincroRTCConfig["authMode"] | undefined;
 
     /** 同じページの設定画面へ、最後に取得した会話モードを通知する。 */
@@ -29,6 +32,7 @@ export class SincroRTCConfigManager {
             .then(
                 (config) => {
                     this.modes = config.conversationModes;
+                    this.lipSyncSource = config.lipSyncSource;
                     this.authMode = config.authMode;
                     return config;
                 },

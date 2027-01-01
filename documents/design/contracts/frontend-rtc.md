@@ -127,9 +127,12 @@
     "offerURL": "/api/v1/RTCSignalingServer/offer",
     "candidateURL": "/api/v1/RTCSignalingServer/candidate",
     "iceServers": [],
+    "lipSyncSource": "mora",
     "conversationModes": ["chat", "sincro"]
 }
 ```
+
+**破壊的変更**として通常会話の口形同期方式 `lipSyncSource` を追加する。VOICEVOX は `mora`（旧応答で省略した場合も同じ）、Irodori と chibi-tts は `audio` を返す。翻訳は常に受信音声を使い、診断には適用しない。利用者の開始操作で音声解析を準備し、新規接続時に設定を確定する。置換接続で方式が変わる場合は再開始を案内する。解析できない場合は音声要素で再生する。取消は表示を解除し、受信済み音声の再生は止めない。
 
 `authMode` は認証動作モード（`"disabled"` または `"passkey"`）を返す必須フィールドである。`conversationModes`はこの配置で受理する通常の会話モードを返す。`current` は上例の両方、`cpu-chat` は `["chat"]`、`cpu-sincro` は `["sincro"]` を返す。**破壊的変更**として、`chat` が含まれない配置も受け付ける。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。リアルタイム音声翻訳が有効かつ提供可能な配置では、ここに `"translate"` を追加して返す（例: `["chat", "sincro", "translate"]` または `["chat", "translate"]`）。診断用の `echo` と `playback` はこの一覧に含めない。
 

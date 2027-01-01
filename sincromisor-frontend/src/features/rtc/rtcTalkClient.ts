@@ -17,7 +17,7 @@ import {
     type RtcPeerConnectionBundle,
 } from "./rtcPeerConnectionFactory";
 import { closeRtcPeerConnection } from "./rtcPeerConnectionShutdown";
-import { resolveRtcReplacementConfig } from "./rtcReplacementConfig";
+import { checkReplacement } from "./rtcReplacementConfig";
 import { RtcSignalingHttpError } from "./rtcSignalingHttp";
 import { buildRtcStartSystemMessage, buildRtcTerminalFailureMessage } from "./rtcTalkModeMessages";
 import {
@@ -379,7 +379,7 @@ export class RTCTalkClient {
         this.teardownGeneration("replace");
         // 旧方式の再接続も新規セッションになる。設定画面と取得を共有し、停止後の結果は両経路で捨てる。
         const generation = this.bundleGeneration;
-        const result = await resolveRtcReplacementConfig(this.configManager, this.talkMode);
+        const result = await checkReplacement(this.configManager, this.talkMode, this.sincroConfig);
         if (!this.isCurrentGeneration(generation)) return;
         if ("reason" in result) {
             this.failReplacement(result.reason);

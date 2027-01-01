@@ -54,6 +54,7 @@ type Server struct {
 	frontendDir         string
 	customCharactersDir string
 	translator          translate.Resolver
+	lipSyncSource       string
 	layout              config.RecognizerLayout
 	gpuNotifier         GPUActivityNotifier
 	iceServers          []iceServerResponse
@@ -76,6 +77,7 @@ func (s *Server) afterMutation() {
 // Options は起動時の配置、状態確認、観測先、認証ハンドラを渡す。配置のゼロ値は現行の両モードを提供する。
 type Options struct {
 	Translator          translate.Resolver
+	AudioLipSync        bool
 	RecognizerLayout    config.RecognizerLayout
 	GPUNotifier         GPUActivityNotifier
 	State               *ProcessState
@@ -110,6 +112,7 @@ func New(
 	var authHandler http.Handler
 	var authenticator SessionAuthenticator
 	var translator translate.Resolver
+	lipSyncSource := "mora"
 	var layout config.RecognizerLayout
 	var gpuNotifier GPUActivityNotifier
 	var customCharactersDir string
@@ -118,6 +121,9 @@ func New(
 			state = options[0].State
 		}
 		translator = options[0].Translator
+		if options[0].AudioLipSync {
+			lipSyncSource = "audio"
+		}
 		layout = options[0].RecognizerLayout
 		gpuNotifier = options[0].GPUNotifier
 		recorder = options[0].Recorder
@@ -132,6 +138,7 @@ func New(
 		frontendDir:         frontendDir,
 		customCharactersDir: customCharactersDir,
 		iceServers:          iceServers,
+		lipSyncSource:       lipSyncSource,
 		layout:              layout,
 		translator:          translator,
 		gpuNotifier:         gpuNotifier,

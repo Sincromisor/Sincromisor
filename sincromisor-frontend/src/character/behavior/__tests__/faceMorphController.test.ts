@@ -449,7 +449,7 @@ it("chatのspeechVolumeRmsに応じて口の開き幅が変調され、未指定
     expect(loudPeak).toBeLessThanOrEqual(0.72 * 1.15 + 0.01);
 });
 
-it("chatとsincroでは音声解析値が既存のモーラ口形を上書きしない", () => {
+it("音声解析を選んだ通常会話ではモーラを無視し、シンクロの無音時にカメラへ戻る", () => {
     for (const mode of ["chat", "sincro"]) {
         const { controller, values } = createController();
         const speech = {
@@ -462,8 +462,21 @@ it("chatとsincroでは音声解析値が既存のモーラ口形を上書きし
         const frame = { aa: 0, ih: 1, ou: 0, ee: 0, oh: 0, volume: 1, speaking: true };
         const talkMode = mode === "chat" ? "chat" : "sincro";
         controller.update({ ...createSnapshot(0, speech, talkMode), audioLipSyncFrame: frame });
-        controller.update({ ...createSnapshot(50, speech, talkMode), audioLipSyncFrame: frame });
-        expect(values.get("aa")).toBeGreaterThan(0);
-        expect(values.get("ih")).toBe(0);
+        controller.update(
+            { ...createSnapshot(50, speech, talkMode), audioLipSyncFrame: frame },
+            cameraMouth(),
+        );
+        expect(values.get("aa")).toBe(0);
+        expect(values.get("ih")).toBeGreaterThan(0);
+        if (talkMode === "sincro") {
+            controller.update(
+                {
+                    ...createSnapshot(100, speech, talkMode),
+                    audioLipSyncFrame: { ...frame, speaking: false },
+                },
+                cameraMouth(),
+            );
+            expect(values.get("ee")).toBe(0.5);
+        }
     }
 });

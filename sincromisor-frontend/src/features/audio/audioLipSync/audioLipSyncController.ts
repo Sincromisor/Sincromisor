@@ -2,7 +2,7 @@ import type { WLipSyncAudioNode } from "wlipsync";
 import { frontendLogger } from "../../../shared/logging/appLogger";
 import { type AudioLipSyncFrame, clampAudioWeight, toAudioLipSyncFrame } from "./audioLipSyncFrame";
 
-/** 翻訳音声の解析と遅延再生を所有する。受信トラック自体の停止はRTC側に委ねる。 */
+/** 受信音声の解析と遅延再生を所有する。受信トラック自体の停止はRTC側に委ねる。 */
 export class AudioLipSyncController {
     private context?: AudioContext;
     private source?: MediaStreamAudioSourceNode;

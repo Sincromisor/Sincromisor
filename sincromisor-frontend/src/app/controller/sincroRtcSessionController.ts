@@ -3,6 +3,7 @@ import { AudioLipSyncController } from "../../features/audio/audioLipSync/audioL
 import { attachRemoteAudioLipSync } from "../../features/audio/audioLipSync/remoteAudioLipSyncAdapter";
 import type { TalkManager } from "../../features/conversation/talk/talkManager";
 import type { DebugConsoleManager } from "../../features/debug/model/debugConsoleManager";
+import { usesAudioLipSync } from "../../features/rtc/rtcBoundarySchema";
 import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
 import { RTCTalkClient } from "../../features/rtc/rtcTalkClient";
 import { buildRtcStopSystemMessage } from "../../features/rtc/rtcTalkModeMessages";
@@ -66,7 +67,7 @@ export class SincroRtcSessionController {
     }
 
     /** 利用者操作中に音声コンテキストを準備する。 */
-    prepareTranslation(signal?: AbortSignal): void {
+    prepareAudioLipSync(signal?: AbortSignal): void {
         this.audioLipSync ??= new AudioLipSyncController();
         const controller = this.audioLipSync;
         signal?.addEventListener(
@@ -91,8 +92,6 @@ export class SincroRtcSessionController {
         this.rtcc?.stop();
         this.rtcc = undefined;
         this.translation.clear();
-        if (talkMode === "translate") this.prepareTranslation();
-        else this.releaseAudioLipSync();
         this.pendingAudioTrack = audioTrack;
         this.activeTalkMode = talkMode;
         this.notifyStart({ status: "loading" });
@@ -106,6 +105,10 @@ export class SincroRtcSessionController {
             if (generation !== this.generation) return;
             const track = this.pendingAudioTrack;
             if (!track) return;
+            // 事前準備後の配置変更にも、今回受理した設定を適用する。
+            if (usesAudioLipSync(talkMode, prepared.config.lipSyncSource)) {
+                if (!this.audioLipSync) this.prepareAudioLipSync();
+            } else this.releaseAudioLipSync();
             this.connect(prepared.config, track, talkMode, prepared.translate);
         } catch (error) {
             if (generation !== this.generation) return;

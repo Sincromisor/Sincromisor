@@ -43,6 +43,7 @@ type Config struct {
 	PublicIPv4          string
 	Interface           string
 	GatherTimeout       time.Duration
+	AudioLipSync        bool
 	RecognizerLayout    RecognizerLayout
 	MaxSessions         int
 	OfferCacheCapacity  int

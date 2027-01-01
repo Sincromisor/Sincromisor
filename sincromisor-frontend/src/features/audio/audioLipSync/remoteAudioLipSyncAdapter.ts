@@ -1,6 +1,6 @@
 import type { AudioLipSyncController } from "./audioLipSyncController";
 
-/** RTCの接続世代と既存の音声要素の音量設定を、翻訳音声の再生経路へ引き継ぐ。 */
+/** RTCの接続世代と既存の音声要素の音量設定を、受信音声の再生経路へ引き継ぐ。 */
 export async function attachRemoteAudioLipSync(
     controller: AudioLipSyncController,
     track: MediaStreamTrack,

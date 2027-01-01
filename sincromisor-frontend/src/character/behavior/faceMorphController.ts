@@ -75,8 +75,12 @@ export class FaceMorphController {
     /** キャラクター全体と同じ描画ループで、現在の優先入力に応じた口形を適用する。 */
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         const dtMs = this.advanceClock(snapshot.nowMs);
-        // 翻訳ではカメラ追従中も受信音声が口形を所有し、生値直書きせず非対称スプリングで追従させる。
-        if (snapshot.talkMode === "translate") {
+        // 翻訳は常時、シンクロは発話中だけ受信音声をカメラより優先する。
+        if (
+            snapshot.talkMode === "translate" ||
+            (snapshot.audioLipSyncFrame &&
+                (snapshot.talkMode === "chat" || snapshot.audioLipSyncFrame.speaking))
+        ) {
             this.clearMoraState();
             const frame = snapshot.audioLipSyncFrame;
             for (const preset of this.weights.keys()) {
@@ -92,6 +96,7 @@ export class FaceMorphController {
             this.clearMoraState();
         }
         if (
+            !snapshot.audioLipSyncFrame &&
             snapshot.motionPolicy.allowAiLipSync &&
             speech.isSpeaking &&
             speech.currentMoraId !== undefined
@@ -246,7 +251,7 @@ function resolveCameraMouth(
     sincroFace?: SincroFaceRetargetFrame,
 ): SincroFaceRetargetFrame["expressions"] | undefined {
     if (
-        snapshot.aiSpeech.isSpeaking ||
+        (snapshot.audioLipSyncFrame?.speaking ?? snapshot.aiSpeech.isSpeaking) ||
         !snapshot.motionPolicy.allowFaceRetarget ||
         !snapshot.faceMotion.trackingEnabled
     ) {

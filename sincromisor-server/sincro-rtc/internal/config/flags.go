@@ -72,6 +72,18 @@ func newFlags(cfg *Config) *flag.FlagSet {
 	flags.StringVar(&cfg.Interface, "interface", "", "required: network interface used for ICE candidates")
 	flags.DurationVar(&cfg.GatherTimeout, "gather-timeout", defaultGatherTimeout, "ICE gathering timeout")
 	// 省略時はゼロ値の現行配置を使う。明示した値は待受開始前に検証する。
+	// モーラを持たない合成器では受信音声だけで口形を決める。
+	flags.Func("synthesizer-engine", "voicevox (default), irodori or chibi", func(value string) error {
+		switch value {
+		case "voicevox":
+			cfg.AudioLipSync = false
+		case "irodori", "chibi":
+			cfg.AudioLipSync = true
+		default:
+			return errors.New("unknown synthesizer engine")
+		}
+		return nil
+	})
 	flags.Func("recognizer-layout", "recognizer layout: current (default), cpu-chat or cpu-sincro", func(value string) error {
 		layout, err := ParseRecognizerLayout(value)
 		if err == nil {

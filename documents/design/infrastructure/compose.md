@@ -81,6 +81,8 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 
 ## 認識器の配置
 
+`SINCRO_SYNTHESIZER_ENGINE` を RTC の起動時に渡す。通常会話の口形同期は `voicevox`（既定）でモーラ、`irodori` と `chibi` で受信音声を使う。変更時は RTC と合成サービスを再作成してから接続を開始し直す。
+
 `SINCRO_RECOGNIZER_LAYOUT`を起動対象、Goの新規・再接続先、提供する会話モード、bandogの監視対象に共通で使う。未指定時は`current`とする。
 
 | 配置         | 起動する認識器 | chat       | sincro     |

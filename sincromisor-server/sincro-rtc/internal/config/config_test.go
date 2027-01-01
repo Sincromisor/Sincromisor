@@ -301,3 +301,15 @@ func TestFlagDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestSynthesizerEngine(t *testing.T) {
+	for name, audio := range map[string]bool{"voicevox": false, "irodori": true, "chibi": true} {
+		var cfg Config
+		if err := parseFlags(&cfg, []string{"--synthesizer-engine", name}); err != nil || cfg.AudioLipSync != audio {
+			t.Fatalf("%s: %v, audio=%t", name, err, cfg.AudioLipSync)
+		}
+	}
+	if parseFlags(&Config{}, []string{"--synthesizer-engine", "other"}) == nil {
+		t.Fatal("invalid engine accepted")
+	}
+}

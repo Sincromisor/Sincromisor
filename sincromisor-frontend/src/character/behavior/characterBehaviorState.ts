@@ -310,8 +310,7 @@ export class CharacterBehaviorState {
             faceMotion: this.faceMotion,
             poseMotion: this.poseMotion,
             sincroMotionPipeline: this.sincroMotionPipeline,
-            audioLipSyncFrame:
-                this.talkMode === "translate" ? this.audioLipSyncReader?.() : undefined,
+            audioLipSyncFrame: this.audioLipSyncReader?.(),
             aiSpeech: this.aiSpeech,
             errorMessage: this.errorMessage,
         });
@@ -394,8 +393,7 @@ export class CharacterBehaviorState {
         return deriveCharacterInteractionState({
             talkMode: this.talkMode,
             errorMessage: this.errorMessage,
-            audioLipSyncFrame:
-                this.talkMode === "translate" ? this.audioLipSyncReader?.() : undefined,
+            audioLipSyncFrame: this.audioLipSyncReader?.(),
             aiSpeech: this.aiSpeech,
             vad: this.vad,
             gaze: this.gaze,

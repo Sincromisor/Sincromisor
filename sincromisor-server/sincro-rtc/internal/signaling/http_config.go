@@ -11,6 +11,7 @@ type iceServerResponse struct {
 
 // configResponse は新規接続先、ICE設定、認証モードと、この配置で選べる会話モードを同じ応答で渡す。
 type configResponse struct {
+	LipSyncSource     string              `json:"lipSyncSource"`
 	AuthMode          string              `json:"authMode"`
 	ConversationModes []string            `json:"conversationModes"`
 	OfferURL          string              `json:"offerURL"`
@@ -27,6 +28,7 @@ func (s *Server) handleConfig(writer http.ResponseWriter, request *http.Request)
 	// 配置切替後の再取得に古い候補が残らないよう、中継側にも保存させない。
 	writer.Header().Set("Cache-Control", "no-store")
 	writeJSON(writer, http.StatusOK, configResponse{
+		LipSyncSource:     s.lipSyncSource,
 		AuthMode:          s.authMode(),
 		ConversationModes: s.conversationModes(request.Context()),
 		OfferURL:          offerPath,

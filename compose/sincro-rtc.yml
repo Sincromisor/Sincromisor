@@ -38,6 +38,8 @@ services:
                 "${SINCRO_PION_PUBLIC_IPV4:-127.0.0.1}",
                 "--interface",
                 "${SINCRO_PION_INTERFACE:-eth0}",
+                "--synthesizer-engine",
+                "${SINCRO_SYNTHESIZER_ENGINE:-voicevox}",
                 "--recognizer-layout",
                 "${SINCRO_RECOGNIZER_LAYOUT:-current}",
                 "--translate-mode",
