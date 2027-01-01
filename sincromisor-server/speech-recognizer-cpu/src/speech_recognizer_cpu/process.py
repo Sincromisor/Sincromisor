@@ -13,11 +13,10 @@ from sincro_config import (
 )
 from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
 from sincro_recognizer.recognition_connection import MAX_REQUEST_BYTES
-from sincro_recognizer.recognition_storage import RecognitionStorage
-from sincro_recognizer.recognition_storage_writer import RecognitionStorageWriter
 from sincro_recognizer.recognizer_app import create_recognizer_app
 from sincro_recognizer.recognizer_execution import RecognizerExecution
 from sincro_recognizer.recognizer_s3_client import SpeechRecognizerS3Client
+from sincro_recognizer.storage_settings import create_storage
 
 from .settings import CPUSettings
 from .worker import TinyASRRecognizer
@@ -51,9 +50,7 @@ def start(settings: CPUSettings) -> None:
             csv_path=settings.proper_noun_dict_path,
             logger=logging.getLogger("sincro.CPURecognizer"),
         )
-    storage = RecognitionStorage(
-        RecognitionStorageWriter(settings.voice_log_dir or None, create_s3)
-    )
+    storage = create_storage(settings, create_s3)
     try:
         execution = RecognizerExecution(
             partial(
@@ -84,7 +81,8 @@ def start(settings: CPUSettings) -> None:
         finally:
             execution.close()
     finally:
-        storage.close()
+        if storage is not None:
+            storage.close()
 
 
 def main() -> None:

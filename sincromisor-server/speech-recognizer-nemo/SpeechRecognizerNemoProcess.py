@@ -187,7 +187,9 @@ class SpeechRecognizerNemoProcess:
             secret_key=self.__args.s3_secret_key,
         )
 
-    def _build_execution(self, storage: RecognitionStorage) -> RecognizerExecution:
+    def _build_execution(
+        self, storage: RecognitionStorage | None
+    ) -> RecognizerExecution:
         from sincro_recognizer.recognizer_execution import RecognizerExecution
 
         prewarm_trigger = _PrewarmTrigger()
@@ -210,19 +212,15 @@ class SpeechRecognizerNemoProcess:
 
     def start(self) -> None:
         """発見登録後に API を起動し、Uvicorn でも共通ログ設定を維持する。"""
-        from sincro_recognizer.recognition_storage import RecognitionStorage
-        from sincro_recognizer.recognition_storage_writer import (
-            RecognitionStorageWriter,
-        )
+        from sincro_recognizer.storage_settings import create_storage
 
         self._init_service_discovery()
-        storage = RecognitionStorage(
-            RecognitionStorageWriter(self.__args.voice_log_dir, self._create_s3_client)
-        )
+        storage = create_storage(self.__args, self._create_s3_client)
         try:
             speech_recognizer = self._build_execution(storage)
         except BaseException:
-            storage.close()
+            if storage is not None:
+                storage.close()
             raise
         try:
             # 重みの取得・照合・復元が完了してから利用側へ登録する。
@@ -240,7 +238,8 @@ class SpeechRecognizerNemoProcess:
             try:
                 speech_recognizer.close()
             finally:
-                storage.close()
+                if storage is not None:
+                    storage.close()
 
     def create_app(self, speech_recognizer: RecognizerExecution) -> FastAPI:
         """NeMo の登録名を共通の接続管理へ渡す。"""

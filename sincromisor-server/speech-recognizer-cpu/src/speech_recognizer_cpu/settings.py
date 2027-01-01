@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from pydantic import Field
-from sincro_config import SincromisorArgumentParser
+from sincro_recognizer.storage_settings import StorageSettings
 
 from .tinyasr_model import (
     DEFAULT_BEAM_SIZE,
@@ -15,7 +15,7 @@ from .tinyasr_model import (
 )
 
 
-class CPUSettings(SincromisorArgumentParser):
+class CPUSettings(StorageSettings):
     """共有の保存・辞書設定と、CPUモデルの固定資材の場所を保持する。"""
 
     public_bind_default: ClassVar[str] = "speech-recognizer-cpu"
@@ -27,9 +27,6 @@ class CPUSettings(SincromisorArgumentParser):
     model_directory: Path
     threads: TinyASRPositiveInt
     beam_size: TinyASRPositiveInt
-    s3_access_key: str | None
-    s3_secret_key: str | None
-    voice_log_dir: str | None
     proper_noun_enable: bool
     proper_noun_dict_path: str | None
 
@@ -53,9 +50,6 @@ class CPUSettings(SincromisorArgumentParser):
             ),
             ("threads", "SINCRO_CPU_RECOGNIZER_THREADS", DEFAULT_THREADS),
             ("beam-size", "SINCRO_CPU_RECOGNIZER_BEAM_SIZE", DEFAULT_BEAM_SIZE),
-            ("s3-access-key", "SINCRO_S3_ACCESS_KEY", None),
-            ("s3-secret-key", "SINCRO_S3_SECRET_KEY", None),
-            ("voice-log-dir", "SINCRO_RECOGNIZER_VOICE_LOG_DIR", None),
             ("proper-noun-enable", "SINCRO_RECOGNIZER_PROPER_NOUN_ENABLE", "false"),
             ("proper-noun-dict-path", "SINCRO_RECOGNIZER_PROPER_NOUN_DICT_PATH", None),
         ]

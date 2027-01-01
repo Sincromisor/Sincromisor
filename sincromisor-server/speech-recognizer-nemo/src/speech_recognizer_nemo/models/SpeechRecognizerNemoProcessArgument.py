@@ -5,7 +5,7 @@ from argparse import ArgumentParser
 from typing import Literal
 
 from pydantic import Field, field_validator
-from sincro_config import SincromisorArgumentParser
+from sincro_recognizer.storage_settings import StorageSettings
 from speech_recognizer_cpu.tinyasr_model import (
     DEFAULT_BEAM_SIZE,
     DEFAULT_MODEL_DIRECTORY,
@@ -18,7 +18,7 @@ type RecognizerPrecision = Literal["bf16", "fp32", "int8"]
 type RecognizerPartialMode = Literal["throttled", "cpu", "gpu"]
 
 
-class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
+class SpeechRecognizerNemoProcessArgument(StorageSettings):
     """GPU認識サービス（Parakeet）の推論精度、暫定処理モード、確定時の辞書設定を保持する。"""
 
     precision: RecognizerPrecision = "bf16"
@@ -53,9 +53,6 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
     port: int
     public_bind_host: str
     public_bind_port: int
-    s3_access_key: str | None
-    s3_secret_key: str | None
-    voice_log_dir: str | None
     proper_noun_enable: bool
     proper_noun_dict_path: str | None
     proper_noun_context_biasing_enable: bool
@@ -154,30 +151,6 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             env_name="SINCRO_RECOGNIZER_PUBLIC_BIND_PORT",
             default=default_bind_port,
             help=f"Public bind port(default: {default_bind_port})",
-        )
-
-        cls.add_argument(
-            parser=parser,
-            cmd_name="--s3-access-key",
-            env_name="SINCRO_S3_ACCESS_KEY",
-            default=None,
-            help="S3 access key(default: None)",
-        )
-
-        cls.add_argument(
-            parser=parser,
-            cmd_name="--s3-secret-key",
-            env_name="SINCRO_S3_SECRET_KEY",
-            default=None,
-            help="S3 secret key(default: None)",
-        )
-
-        cls.add_argument(
-            parser=parser,
-            cmd_name="--voice-log-dir",
-            env_name="SINCRO_RECOGNIZER_VOICE_LOG_DIR",
-            default=None,
-            help="voice log directory path",
         )
 
         cls.add_argument(

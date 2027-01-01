@@ -6,15 +6,17 @@ export function StartupMediaNotice({ settings }: { settings: SincroAppSettingsSn
     return (
         <div className="settingsPrimitiveFieldStack">
             <p className="settingsPrimitiveFieldDescription">
-                音声を接続先サーバーへ送信します。
-                {recognizesSpeech ? "認識した音声と文章はサーバーに保存されます。" : ""}
+                音声を接続先のサーバーに送信します。
+                {recognizesSpeech
+                    ? "サーバーの設定によっては、録音データと音声認識の結果が保存されます。"
+                    : ""}
             </p>
             <ul>
                 <li>
                     {settings.talkMode === "translate"
                         ? "音声を翻訳に使います。自分の声以外は声色見本（先頭10秒以内）も送信します。誤訳が生じる場合があります。"
                         : recognizesSpeech
-                          ? "音声を認識・応答・音声合成に使います。認識音声と認識結果を接続先に保存します。"
+                          ? "音声を認識・応答・音声合成に使います。"
                           : "音声診断は認識・応答生成を使いません。折り返しでは送った入力を返し、サンプル再生では入力を再生に使いません。"}
                     {settings.talkMode === "chat" ? "会話履歴もサーバーに保存します。" : ""}
                 </li>

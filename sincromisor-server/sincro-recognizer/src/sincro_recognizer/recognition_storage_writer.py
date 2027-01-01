@@ -19,7 +19,7 @@ class RecognitionStorageWriter:
     def __init__(
         self,
         voice_log_dir: str | None,
-        create_s3: Callable[[], SpeechRecognizerS3Client | None],
+        create_s3: Callable[[], SpeechRecognizerS3Client | None] | None,
     ) -> None:
         self.voice_log_dir = voice_log_dir
         self.create_s3 = create_s3
@@ -33,7 +33,7 @@ class RecognitionStorageWriter:
         trace: dict[str, object] | None,
     ) -> None:
         """確定結果を保存し、一方の失敗でも他方の保存を試みる。本文は診断へ含めない。"""
-        if self.s3_client is None:
+        if self.create_s3 is not None and self.s3_client is None:
             try:
                 self.s3_client = self.create_s3()
             # reason: S3の準備失敗で独立したローカル保存を妨げない。
