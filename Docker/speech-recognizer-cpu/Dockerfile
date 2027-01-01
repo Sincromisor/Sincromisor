@@ -1,4 +1,17 @@
 # syntax=docker/dockerfile:1
+FROM rust:1.101.0-bookworm AS tinyasr-assets
+
+# 固定版ライブラリとモデルだけを実行イメージへ渡す。
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get install --no-install-recommends -y ca-certificates git python3
+COPY ./sincromisor-server/speech-recognizer-cpu/native/tinyasr/build.sh /tmp/build-tinyasr.sh
+RUN sh /tmp/build-tinyasr.sh /opt/tinyasr
+COPY ./sincromisor-server/speech-recognizer-cpu/src/speech_recognizer_cpu/tinyasr_assets.py /tmp/tinyasr_assets.py
+RUN python3 /tmp/tinyasr_assets.py /opt/tinyasr
+
 FROM ubuntu:24.04 AS runtime
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
@@ -64,10 +77,10 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/sincro-recognizer \
     ${SINCRO_USER_DIR}/sincromisor-server/sincro-recognizer
-# CPU認識モデルのライセンスを配置する。重みは固定版取得処理で検証して用意する。
+# TinyASRとモデルのライセンスを配置する。
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/assets/3rd_party/kodama \
-    ${SINCRO_USER_DIR}/sincromisor-server/assets/3rd_party/kodama
+    ./sincromisor-server/assets/3rd_party/tinyasr \
+    ${SINCRO_USER_DIR}/sincromisor-server/assets/3rd_party/tinyasr
 
 # ソース配置後もロックを検証してワークスペースを導入する。
 RUN --mount=type=cache,id=sincro-uv-cpu,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
@@ -75,8 +88,9 @@ RUN --mount=type=cache,id=sincro-uv-cpu,target=${SINCRO_USER_DIR}/.cache/uv,uid=
 
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server
 
-# 固定ハッシュのモデルをビルド時に用意し、サービス起動はオフラインにする。
-ENV SINCRO_CPU_RECOGNIZER_MODEL_DIR=/opt/sincromisor/models/kodama
-RUN uv run --no-sync python -m speech_recognizer_cpu.model_assets /opt/sincromisor/models/kodama
+# 固定ハッシュを検証済みのモデルとライブラリでオフライン起動する。
+COPY --link --from=tinyasr-assets --chown=1001:1001 /opt/tinyasr \
+    ${SINCRO_USER_DIR}/models/tinyasr
+ENV SINCRO_CPU_RECOGNIZER_MODEL_DIR=/opt/sincromisor/models/tinyasr
 EXPOSE 8003
 CMD ["uv", "run", "--no-sync", "python", "-m", "speech_recognizer_cpu.process"]

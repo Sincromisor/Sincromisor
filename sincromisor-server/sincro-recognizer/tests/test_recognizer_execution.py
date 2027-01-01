@@ -14,6 +14,7 @@ class Worker:
     def close(self):
         assert self.decoding == "default"
         self.closed_sessions += 1
+        self.closed_thread = threading.get_ident()
 
     def new_session(self):
         return self
@@ -96,6 +97,8 @@ def test_serial_execution_cancellation_and_failure(caplog):
             worker.release.set()
             execution.close()
         assert execution.worker is None
+        assert worker.closed_sessions == 1
+        assert worker.closed_thread == worker.thread
         with pytest.raises(RuntimeError, match="closed"):
             await execution.recognize(
                 execution.worker, SpeechExtractorResult(start_at=0, session_id="late")

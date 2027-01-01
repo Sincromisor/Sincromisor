@@ -20,7 +20,7 @@ from sincro_recognizer.recognizer_execution import RecognizerExecution
 from sincro_recognizer.recognizer_s3_client import SpeechRecognizerS3Client
 
 from .settings import CPUSettings
-from .worker import CPURecognizer
+from .worker import TinyASRRecognizer
 
 
 def start(settings: CPUSettings) -> None:
@@ -56,7 +56,14 @@ def start(settings: CPUSettings) -> None:
     )
     try:
         execution = RecognizerExecution(
-            partial(CPURecognizer, settings.model_directory, dictionary), storage
+            partial(
+                TinyASRRecognizer,
+                settings.model_directory,
+                dictionary,
+                threads=settings.threads,
+                beam=settings.beam_size,
+            ),
+            storage,
         )
         try:
             reporter = ServiceDiscoveryReporter(

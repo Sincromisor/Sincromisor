@@ -7,6 +7,13 @@ from typing import ClassVar
 from pydantic import Field
 from sincro_config import SincromisorArgumentParser
 
+from .tinyasr_model import (
+    DEFAULT_BEAM_SIZE,
+    DEFAULT_MODEL_DIRECTORY,
+    DEFAULT_THREADS,
+    TinyASRPositiveInt,
+)
+
 
 class CPUSettings(SincromisorArgumentParser):
     """共有の保存・辞書設定と、CPUモデルの固定資材の場所を保持する。"""
@@ -18,6 +25,8 @@ class CPUSettings(SincromisorArgumentParser):
     public_bind_host: str
     public_bind_port: int = Field(gt=0, le=65535)
     model_directory: Path
+    threads: TinyASRPositiveInt
+    beam_size: TinyASRPositiveInt
     s3_access_key: str | None
     s3_secret_key: str | None
     voice_log_dir: str | None
@@ -40,8 +49,10 @@ class CPUSettings(SincromisorArgumentParser):
             (
                 "model-directory",
                 "SINCRO_CPU_RECOGNIZER_MODEL_DIR",
-                "/opt/sincromisor/models/kodama",
+                str(DEFAULT_MODEL_DIRECTORY),
             ),
+            ("threads", "SINCRO_CPU_RECOGNIZER_THREADS", DEFAULT_THREADS),
+            ("beam-size", "SINCRO_CPU_RECOGNIZER_BEAM_SIZE", DEFAULT_BEAM_SIZE),
             ("s3-access-key", "SINCRO_S3_ACCESS_KEY", None),
             ("s3-secret-key", "SINCRO_S3_SECRET_KEY", None),
             ("voice-log-dir", "SINCRO_RECOGNIZER_VOICE_LOG_DIR", None),

@@ -3,9 +3,11 @@
 from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
+from typing import Annotated
 from weakref import finalize
 
 import numpy as np
+from pydantic import BeforeValidator
 
 from .tinyasr_assets import verify_assets
 from .tinyasr_events import TinyASRHypothesis
@@ -15,6 +17,22 @@ DEFAULT_MODEL_DIRECTORY = Path("/opt/sincromisor/models/tinyasr")
 DEFAULT_THREADS = 1
 DEFAULT_BEAM_SIZE = 1
 _MAX_UINT32 = (1 << 32) - 1
+
+
+def _positive_uint32(value: object) -> int:
+    if isinstance(value, str) and value.isascii() and value.isdecimal():
+        value = int(value)
+    if (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 1 <= value <= _MAX_UINT32
+    ):
+        return value
+    raise ValueError("TinyASR threads and beam size must be positive uint32 values")
+
+
+# CLI・環境変数は文字列から受ける。C APIが取る符号なし32ビット整数へ厳密に変換する。
+TinyASRPositiveInt = Annotated[int, BeforeValidator(_positive_uint32)]
 
 
 class TinyASRModel:
@@ -31,10 +49,8 @@ class TinyASRModel:
         threads: int = DEFAULT_THREADS,
         beam: int = DEFAULT_BEAM_SIZE,
     ) -> None:
-        if not 1 <= threads <= _MAX_UINT32 or not 1 <= beam <= _MAX_UINT32:
-            raise ValueError(
-                "TinyASR threads and beam size must be positive uint32 values"
-            )
+        threads = _positive_uint32(threads)
+        beam = _positive_uint32(beam)
         verify_assets(directory)
         self._native = TinyASRLibrary(directory)
         self._beam = beam

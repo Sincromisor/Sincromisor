@@ -102,7 +102,8 @@ GPU負荷を抑える構成の選び方として、GPU認識器を使う `curren
 配置を変更するときは旧配置で不要になる認識器を停止してから新配置を起動する。
 プロファイル変更だけでは既に動いている旧サービスは停止しない。モデル保存領域の削除は不要である。
 
-CPUは`SpeechRecognizerCPU`として共有 `consul-agent` へ登録する。内部待受は8003、分散時のホスト公開は8006で、
+CPU単独サービスはTinyASRを使用し、`SpeechRecognizerCPU`として共有 `consul-agent` へ登録する。
+`SINCRO_CPU_RECOGNIZER_THREADS` と `SINCRO_CPU_RECOGNIZER_BEAM_SIZE`（各既定1）で推論スレッド数と確定時探索幅を調整する。内部待受は8003、分散時のホスト公開は8006で、
 NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス内の共通待受設定へ渡し、
 `SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_HOST/PORT`にはGoとConsulから到達できる登録先を指定する。
 分散時は管理IPv4と8006を使う。固定モデルはイメージに含め、空のモデル用ボリュームを重ねない。

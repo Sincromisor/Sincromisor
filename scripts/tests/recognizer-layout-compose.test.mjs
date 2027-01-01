@@ -62,6 +62,18 @@ for (const layout of ["current", "cpu-chat"]) {
 						"service_completed_successfully",
 					);
 					if (name.endsWith("-cpu")) {
+						assert.equal(
+							s[name].environment.SINCRO_CPU_RECOGNIZER_MODEL_DIR,
+							"/opt/sincromisor/models/tinyasr",
+						);
+						assert.equal(
+							s[name].environment.SINCRO_CPU_RECOGNIZER_THREADS,
+							"1",
+						);
+						assert.equal(
+							s[name].environment.SINCRO_CPU_RECOGNIZER_BEAM_SIZE,
+							"1",
+						);
 						assert(!s[name].deploy?.resources?.reservations?.devices);
 						assert(
 							!s[name].volumes.some((v) =>
@@ -133,6 +145,8 @@ test("CPUの独自待受ポートを接続と監視へ反映する", () => {
 					COMPOSE_PROFILES: "full,chat",
 					SINCRO_RECOGNIZER_LAYOUT: "cpu-chat",
 					SINCRO_CPU_RECOGNIZER_PORT: "9003",
+					SINCRO_CPU_RECOGNIZER_THREADS: "2",
+					SINCRO_CPU_RECOGNIZER_BEAM_SIZE: "4",
 					SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_HOST: "192.0.2.10",
 					SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_PORT: "8006",
 					SINCRO_CONSUL_PUBLISH_HOST: "192.0.2.10",
@@ -152,4 +166,6 @@ test("CPUの独自待受ポートを接続と監視へ反映する", () => {
 		),
 	);
 	assert.equal(cpu.environment.SINCRO_RECOGNIZER_PUBLIC_BIND_PORT, "8006");
+	assert.equal(cpu.environment.SINCRO_CPU_RECOGNIZER_THREADS, "2");
+	assert.equal(cpu.environment.SINCRO_CPU_RECOGNIZER_BEAM_SIZE, "4");
 });

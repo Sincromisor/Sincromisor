@@ -15,6 +15,13 @@ class Model:
     def __init__(self):
         self.segments = []
         self.fail = False
+        self.closed = 0
+
+    def new_session(self):
+        return self
+
+    def close(self):
+        self.closed += 1
 
     def decode(self, pcm, *, final):
         if self.fail:
@@ -42,7 +49,10 @@ def send(session, audio, samples, sequence, *, confirmed=False, speech=1):
 def test_cumulative_input_delta_once_connection_isolation_and_reset():
     model = Model()
     processor = RecognizerPostProcessor(ProperNounDictionary.empty())
-    first, second = CPUSession(model, processor), CPUSession(model, processor)
+    first, second = (
+        CPUSession(model.new_session, processor, "tinyasr"),
+        CPUSession(model.new_session, processor, "tinyasr"),
+    )
     a, b = RecognitionInput(), RecognitionInput()
     partial = send(first, a, [1, 2], 3)
     assert partial.result == [("", None)]
@@ -51,17 +61,23 @@ def test_cumulative_input_delta_once_connection_isolation_and_reset():
     final = send(first, a, [3, 4], 7, confirmed=True)
     assert final.result == [("確定", None)]
     assert first.processed_samples == 0
+    assert model.closed == 1
     send(first, a, [5], 9, confirmed=True, speech=2)
     send(second, b, [8], 7, confirmed=True)
     actual = [np.frombuffer(pcm, dtype=np.int16).tolist() for pcm in model.segments]
-    assert actual == [[1, 2], [9], [1, 2, 3, 4], [5], [9, 8]]
+    assert actual == [[1, 2], [9], [3, 4], [5], [8]]
+    assert model.closed == 3
     assert SpeechRecognizerResult.from_msgpack(final.to_msgpack()) == final
     assert json.loads(final.to_json())["recognizedResult"] == [["確定", None]]
 
 
 def test_failed_final_never_uses_partial_and_releases_decoder():
     model = Model()
-    session = CPUSession(model, RecognizerPostProcessor(ProperNounDictionary.empty()))
+    session = CPUSession(
+        model.new_session,
+        RecognizerPostProcessor(ProperNounDictionary.empty()),
+        "tinyasr",
+    )
     audio = RecognitionInput()
     send(session, audio, [1], 1)
     model.fail = True
@@ -69,19 +85,27 @@ def test_failed_final_never_uses_partial_and_releases_decoder():
         send(session, audio, [2], 2, confirmed=True)
     assert session.processed_samples == 0
     model.fail = False
-    assert session.decode is None
-    session = CPUSession(model, RecognizerPostProcessor(ProperNounDictionary.empty()))
+    assert model.closed == 1
+    session = CPUSession(
+        model.new_session,
+        RecognizerPostProcessor(ProperNounDictionary.empty()),
+        "tinyasr",
+    )
     send(session, audio, [3], 3, confirmed=True, speech=2)
     assert np.frombuffer(model.segments[-1], dtype=np.int16).tolist() == [3]
 
 
 def test_disconnect_releases_pending_audio_even_when_session_is_retained():
     model = Model()
-    session = CPUSession(model, RecognizerPostProcessor(ProperNounDictionary.empty()))
+    session = CPUSession(
+        model.new_session,
+        RecognizerPostProcessor(ProperNounDictionary.empty()),
+        "tinyasr",
+    )
     audio = RecognitionInput()
     send(session, audio, [1, 2], 1)
     session.close()
-    assert session.decode is None
+    assert model.closed == 1
     assert session.processed_samples == 0
     with pytest.raises(RuntimeError, match="closed"):
         send(session, audio, [3], 2)

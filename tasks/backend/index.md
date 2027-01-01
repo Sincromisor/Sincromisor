@@ -4,14 +4,13 @@
 
 ## タスク一覧（自動生成 / 全 89 件）
 
-### open（未完） — 2 件
+### open（未完） — 1 件
 
-| タスク                                                                                   | タイトル                                                  | 判定 | 依存                                       |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- | ------------------------------------------ |
-| [task-270101231310-tinyasr-cpu-service](./task-270101231310-tinyasr-cpu-service/task.md) | CPU音声認識サービスをTinyASRへ切り替える                  | —    | `task-270101231307-tinyasr-native-runtime` |
-| [task-270101231313-tinyasr-gpu-partial](./task-270101231313-tinyasr-gpu-partial/task.md) | GPU音声認識のCPU暫定字幕をTinyASRへ移行しKodamaを撤去する | —    | `task-270101231310-tinyasr-cpu-service`    |
+| タスク                                                                                   | タイトル                                                  | 判定 | 依存                                    |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- | --------------------------------------- |
+| [task-270101231313-tinyasr-gpu-partial](./task-270101231313-tinyasr-gpu-partial/task.md) | GPU音声認識のCPU暫定字幕をTinyASRへ移行しKodamaを撤去する | —    | `task-270101231310-tinyasr-cpu-service` |
 
-### done（完了） — 85 件
+### done（完了） — 86 件
 
 | タスク                                                                                                                                                       | タイトル                                                                                   | 判定    | 依存                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -100,6 +99,7 @@
 | [task-261228012837-fix-agent-server-consolidation-budget-retry-and-api](./task-261228012837-fix-agent-server-consolidation-budget-retry-and-api/task.md)     | agent-server家族記憶の非同期統合プロンプト予算・再試行・専用LLM待機と明示起動APIを修正する | ✅ PASS | `task-261228012830-fix-agent-server-family-memory-sqlite-and-admin-guard`                                                                             |
 | [task-261231054641-improve-analyzer-client-recovery](./task-261231054641-improve-analyzer-client-recovery/task.md)                                           | voice-synthesizerの日本語解析障害時の復帰とキャッシュ運用を改善する                        | ✅ PASS | —                                                                                                                                                     |
 | [task-270101231307-tinyasr-native-runtime](./task-270101231307-tinyasr-native-runtime/task.md)                                                               | TinyASRの固定資材とネイティブ逐次認識基盤を準備する                                        | ✅ PASS | —                                                                                                                                                     |
+| [task-270101231310-tinyasr-cpu-service](./task-270101231310-tinyasr-cpu-service/task.md)                                                                     | CPU音声認識サービスをTinyASRへ切り替える                                                   | ✅ PASS | `task-270101231307-tinyasr-native-runtime`                                                                                                            |
 
 ### superseded（廃止） — 2 件
 

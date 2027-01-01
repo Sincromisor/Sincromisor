@@ -3,7 +3,7 @@
 ## 要約
 
 - SpeechRecognizerは抽出済み音声区間をテキストへ変換する下流サービスである。
-- GPUのParakeet（NeMo基盤）とCPUのKodamaを別サービスとして提供する。
+- GPUのParakeet（NeMo基盤）とCPUのTinyASRを別サービスとして提供する。
 - 固有名詞補強は取り組み計画と辞書契約に分離する。
 
 NeMoコンテナはCUDA 13.5.1を使う。ホスト側の条件は[Compose設計](../../infrastructure/compose.md#nemoのgpu基盤)を参照する。
@@ -12,7 +12,7 @@ NeMoコンテナはCUDA 13.5.1を使う。ホスト側の条件は[Compose設計
 
 - 対象
     - SpeechRecognizerサービス境界
-    - NeMo / Kodama音声認識処理の認識結果
+    - GPU / CPU音声認識処理の認識結果
     - 確定 / 暫定の扱い
     - 固有名詞補強との接続点
 - 非対象
@@ -57,13 +57,13 @@ Recognizerでも16kHz・モノラル・int16・2バイトと配列の整合、�
 
 ## CPU認識と共通処理
 
-`SpeechRecognizerCPU`はKodamaのCPUサービスであり、状態確認は `/api/v1/SpeechRecognizerCPU/statuses`、認識WebSocketは既存と同じ `/api/v1/SpeechRecognizer/recognize` を使う。Consulの登録名をNeMoの `SpeechRecognizer` と分ける。起動対象とGoの探索先は[認識器の配置](../../infrastructure/compose.md#認識器の配置)に従う。
+`SpeechRecognizerCPU`はTinyASRのCPUサービスであり、状態確認は `/api/v1/SpeechRecognizerCPU/statuses`、認識WebSocketは既存と同じ `/api/v1/SpeechRecognizer/recognize` を使う。Consulの登録名をNeMoの `SpeechRecognizer` と分ける。起動対象とGoの探索先は[認識器の配置](../../infrastructure/compose.md#認識器の配置)に従う。
 
 入力の累積・接続管理・推論実行器・辞書の表層補正・保存担当は `sincro-recognizer` パッケージに置き、NeMoやTorchを依存に含めない。CPU専用パッケージは `speech-recognizer-cpu`、イメージは `Docker/speech-recognizer-cpu/Dockerfile` から作る。NeMo専用の文脈補強・N-best再デコードはNeMoパッケージに残す。
 
-Kodamaは `ayousanz/kodama-ja-streaming-small@71287e980fff51b1d185c9ab93d5597766aa4e05` の浮動小数点符号器・cross-KVと動的INT8復号器を使う。全ONNX本体・外部重み・tokenizerを固定SHA-256で照合し、CPUExecutionProvider、演算内4・演算間1スレッドに限定する。資材の取得は明示的な準備またはイメージビルド時だけ行い、起動時はローカル照合で失敗させる。`SINCRO_CPU_RECOGNIZER_MODEL_DIR` は資材ディレクトリである。
+TinyASRは [日本語INT4モデルと付属Silero VAD](https://huggingface.co/TelegramMessenger/TinyASR/tree/688bb321efd4609a4ff1378647faba0a6ce4e48e)（2027-01-01参照）をAPI v10のネイティブライブラリで実行する。言語を `ja` に固定し、省CPUモード、既定1スレッド・確定時の貪欲復号で動作する。`SINCRO_CPU_RECOGNIZER_THREADS` と `SINCRO_CPU_RECOGNIZER_BEAM_SIZE` で調整できる。モデルとライブラリの配置・照合は[保存領域](../../infrastructure/storage.md#cpu認識器のモデル)に従う。GPU版のCPU暫定認識は移行完了までKodamaを使用する。
 
-接続ごとに復号関数・確定済み接頭辞・処理済み標本数を持つ。共通入力が貸す累積PCMの未処理末尾だけを追加するため、差分結合で通番が飛んでも音声を二重投入しない。5秒以上の未確定区間に120ms以上の静音があれば、その中点まで内部復号を確定して接頭辞へ連結する。これは内部の認識区間であり、要求の発話IDと録音の単位は変えない。前後の0.5秒余白と音声長に応じた貪欲生成上限は比較プローブの条件を維持する。
+接続ごとに発話の処理済み標本数と復号状態を保持し、共通入力が貸す累積PCMの未処理末尾だけを16 kHzモノラルfloat32へ変換して投入する。TinyASRが内部で確定した語を接頭辞に追加し、未確定語を差し替えて全文仮説を返す。発話終端はSpeechExtractorが決定し、確定要求の残りの音声を投入してからネイティブセッションを確定・解放する。
 
 暫定は全文仮説で、空でも同じ識別情報の応答を返す。確定時だけ辞書の表層補正を適用し、完全なPCMと補正後の結果を共通保存担当へ一回渡す。スコアは[欠測契約](../../contracts/audio-pipeline-websocket.md#認識スコアの欠測)に従う。推論例外を最後の暫定文へ置き換えず、接続失敗としてGoへ伝える。確定後は発話状態を初期化し、切断時は実行中推論の回収後に接続固有のPCM・復号状態を閉じる。同じ会話IDの再接続でも状態を共有しない。
 

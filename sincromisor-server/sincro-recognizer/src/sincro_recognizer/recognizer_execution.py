@@ -71,7 +71,7 @@ class RecognizerExecution:
         self.capacity = BoundedSemaphore(max_pending)
         self.storage = storage
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="asr")
-        # Kodamaの演算内並列度を考慮し、接続数にかかわらずCPU暫定推論は同時1件に制限する。
+        # CPU認識器の演算内並列度を考慮し、接続数にかかわらずCPU暫定推論は同時1件に制限する。
         self._cpu_partial_executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="asr-cpu-partial"
         )
@@ -346,4 +346,8 @@ class RecognizerExecution:
             self.executor.shutdown(wait=True, cancel_futures=True)
 
     def __release_worker(self) -> None:
-        self.worker = None
+        # ネイティブ資源を持つモデルは、全実行器の使用終了後に主実行器で明示解放する。
+        worker, self.worker = self.worker, None
+        close = getattr(worker, "close", None)
+        if callable(close):
+            close()

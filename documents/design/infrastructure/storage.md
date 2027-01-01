@@ -54,9 +54,9 @@ uvx --from huggingface-hub hf download tencent/LIVoice-Simul-4B --revision a132e
 
 ## CPU認識器のモデル
 
-CPU認識器はKodamaの固定資材をイメージ内の`/opt/sincromisor/models/kodama`へ配置する。
-ビルドと起動時にハッシュを確認し、起動時には取得しない。モデル用の永続マウントは不要である。
-`SINCRO_CPU_RECOGNIZER_MODEL_DIR`を変更する場合も固定資材一式が必要で、空のディレクトリでは起動を失敗させる。
+CPU単独認識器はTinyASRの日本語モデル・付属Silero VADとネイティブライブラリをイメージ内の`/opt/sincromisor/models/tinyasr`へ配置する。
+ビルドと起動時にモデルのハッシュを確認し、起動時にはライブラリのAPI版と読込みを確認する。モデル用の永続マウントは不要である。
+`SINCRO_CPU_RECOGNIZER_MODEL_DIR`を変更する場合も固定資材一式が必要で、旧Kodama資材の場所を指定している設定は更新が必要になる。GPU版CPU暫定時は移行完了まで`/opt/sincromisor/models/kodama`を使用する。
 NeMoのキャッシュとは分離し、配置の切替でキャッシュを削除しない。
 認識JSONと音声は既存と同じ保存処理・S3バケットを使う。
 
