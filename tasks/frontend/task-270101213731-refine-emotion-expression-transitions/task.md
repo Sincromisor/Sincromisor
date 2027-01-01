@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `FaceEmotionController` が各感情プリセット（`relaxed`, `happy`, `sad`, `angry`, `surprised`）の現在重みを独立に保持し、新感情の開始時に旧感情を即 `0.0` に落とさず滑らかにクロスフェード（ブレンド遷移）する。
-- [ ] 立ち上がり（アタック）と戻り（リリース）を非対称カーブとし、感情に応じた余韻が残るようにする。`surprised`・`happy` 等のリアクション系感情では目標強度をわずかに超えてから落ち着くオーバーシュートを適用する（総和や個別値は `[0, 1]` に安全収束）。
-- [ ] `chat` モードの通常待機時にごく控えめなベース表情（例：`relaxed` の微弱ブレンド、欠損モデルでは安全に無視）を適用し、発話感情や `allowAiEmotion === false` 時は適切に調停・解除する。
-- [ ] 既存の口形 viseme との重複 morph bind 除去・セッション世代切替時のリセット・同一 `message_id` 再トリガー抑止を維持する。
-- [ ] 既存および新規の Vitest 単体テスト（クロスフェード・オーバーシュート・非対称余韻・リセット）、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
+- [x] `FaceEmotionController` が各感情プリセット（`relaxed`, `happy`, `sad`, `angry`, `surprised`）の現在重みを独立に保持し、新感情の開始時に旧感情を即 `0.0` に落とさず滑らかにクロスフェード（ブレンド遷移）する。
+- [x] 立ち上がり（アタック）と戻り（リリース）を非対称カーブとし、感情に応じた余韻が残るようにする。`surprised`・`happy` 等のリアクション系感情では目標強度をわずかに超えてから落ち着くオーバーシュートを適用する（総和や個別値は `[0, 1]` に安全収束）。
+- [x] `chat` モードの通常待機時にごく控えめなベース表情（例：`relaxed` の微弱ブレンド、欠損モデルでは安全に無視）を適用し、発話感情や `allowAiEmotion === false` 時は適切に調停・解除する。
+- [x] 既存の口形 viseme との重複 morph bind 除去・セッション世代切替時のリセット・同一 `message_id` 再トリガー抑止を維持する。
+- [x] 既存および新規の Vitest 単体テスト（クロスフェード・オーバーシュート・非対称余韻・リセット）、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
 
 ## 設計判断
 
@@ -33,7 +33,11 @@
 
 ## テスト
 
-（実装後に記録）
+- 対象 Vitest（`src/character/behavior/__tests__/`、`src/app/controller/__tests__/sincroChatSpeech.test.ts`）: 9 ファイル 43 テスト通過。
+- Biome 検査（変更・新規 4 ファイル）: 通過。
+- `npm run typecheck`: 変更・新規ファイルはエラー 0 件（既存の `src/features/auth/*` 4 件のみ）。
+- `npm run tasks:check:structure`: `frontend-structure: strict=3, warnings=0, failures=0` で通過。
+- コメント点検: PASS（エンベロープ仕様定数・独立トラック状態機械・VRM適用責務へ日本語 TSDoc と実装コメントを整備）。
 
 ## ドキュメント同期の要否
 

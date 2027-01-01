@@ -1,24 +1,18 @@
 import type { VRMExpressionManager, VRMExpressionPresetName } from "@pixiv/three-vrm";
 import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
-
-type EmotionPreset = "neutral" | "relaxed" | "happy" | "sad" | "angry" | "surprised";
-
-// 本文の表情コードに対応するVRM標準表情と強さ。未指定・未知のコードでは表情を解除する。
-const emotions = new Map<number, { preset: EmotionPreset; intensity: number }>([
-    [1, { preset: "relaxed", intensity: 0.28 }],
-    [2, { preset: "sad", intensity: 0.32 }],
-    [3, { preset: "angry", intensity: 0.38 }],
-    [4, { preset: "happy", intensity: 0.34 }],
-    [5, { preset: "surprised", intensity: 0.46 }],
-]);
-
-type EmotionPlaybackOptions = {
-    preset: EmotionPreset;
-    intensity: number;
-    holdMs: number;
-    transitionMs: number;
-    nowMs: number;
-};
+import {
+    advanceEmotionTracks,
+    computeBlendedEmotionWeights,
+    createIdleEmotionTracks,
+    type EmotionTrackMap,
+    triggerEmotionTrack,
+} from "./faceEmotionEnvelope";
+import {
+    ANIMATED_EMOTION_PRESETS,
+    type AnimatedEmotionPreset,
+    type EmotionPreset,
+    resolveEmotionEnvelopeByCode,
+} from "./faceEmotionValues";
 
 type ExpressionWithBinds = {
     binds: unknown[];
@@ -28,63 +22,59 @@ type ExpressionWithMutableBinds = ExpressionWithBinds & {
     deleteBind: (bind: unknown) => void;
 };
 
-// text_ch の ChatMessage.expression_code (先頭 ^N) を受け取り、
-// VRM標準表情プリセットを短時間だけ適用する controller。
-//
-// 設計意図:
-// - 汎用VRM対応を優先し、モデルごとに名前が異なる個別morph（眉/目）を直接叩かない
-// - その代わり、標準プリセット(happy/sad/...)を使い、口パクvisemeとの重複morph bindだけ除去して
-//   口表現との干渉を最小化する（完全分離ではなく、汎用性重視の折衷）
+const MOUTH_VISEME_PRESETS: readonly VRMExpressionPresetName[] = [
+    "aa",
+    "ih",
+    "ou",
+    "oh",
+    "ee",
+] as const;
+
+const REQUIRED_LOG_PRESETS: readonly EmotionPreset[] = [
+    "neutral",
+    ...ANIMATED_EMOTION_PRESETS,
+] as const;
+
+/**
+ * `text_ch` の `expression_code`（先頭 `^N`）を VRM 標準表情プリセットへ適用する制御クラス。
+ *
+ * 汎用 VRM 対応を優先し、モデル固有の個別モーフは直接触らず標準プリセットだけを操作する。
+ * 各プリセットは独立トラックで管理し、感情切替時のクロスフェード・オーバーシュート・
+ * 非対称の余韻および `chat` モード待機時の控えめなベース表情を合成する。
+ * 口パク viseme と共有される morph bind は初期化時に感情側だけ外して口形との干渉を抑える。
+ */
 export class FaceEmotionController {
     private readonly expressionManager: VRMExpressionManager;
     private sessionGeneration = 0;
     private handledMessageId: string | undefined;
     private neutralizedSpeechId: number | undefined;
-    private activeEmotion:
-        | {
-              preset: EmotionPreset;
-              intensity: number;
-              startMs: number;
-              fadeInMs: number;
-              fadeOutStartMs: number;
-              endMs: number;
-          }
-        | undefined;
-    private readonly animatedPresets: EmotionPreset[] = [
-        "relaxed",
-        "happy",
-        "sad",
-        "angry",
-        "surprised",
-    ];
+    private tracks: EmotionTrackMap = createIdleEmotionTracks();
 
-    /** 口形との重複を除去して表情を初期化する。ログ通知先の省略は制御に影響しない。 */
+    /** 口形との重複 bind を除去し、利用可能な表情一覧をログへ出して初期化する。 */
     constructor(
         expressionManager: VRMExpressionManager,
         private readonly onLog?: (message: string) => void,
     ) {
         this.expressionManager = expressionManager;
-        // 口パク(aa/ih/...)と同じ morph target を感情プリセットが触るVRMでは、
-        // 表情と口の競合で破綻しやすい。初期化時に重複bindを除去して干渉を減らす。
+        // 口パク(aa/ih/...)と同じ morph target を感情プリセットが触る VRM では、
+        // 表情と口の競合で破綻しやすいため初期化時に重複 bind を外す。
         this.detachEmotionBindsOverlappingMouthVisemes();
-        // モデル差で感情プリセット未実装のことがあるため、起動時に一覧を出しておく。
+        // モデル差で感情プリセット未実装のことがあるため、起動時に一覧を残す。
         this.logAvailableExpressions();
         this.onLog?.("[emotion] FaceEmotionController initialized\n");
     }
 
-    // 感情表情も CharacterBehaviorSnapshot を正本にし、text_ch/telop_ch の順序差を状態層へ閉じ込める。
+    /** 行動スナップショットの最新状態から各表情トラックを進め、VRM へ重みを適用する。 */
     update(snapshot: CharacterBehaviorSnapshot): void {
-        if (this.sessionGeneration !== snapshot.aiSpeech.sessionGeneration) {
-            // 本文の再送判定と再生中の表情は同じ接続の中だけで有効。
+        const sessionReset = this.sessionGeneration !== snapshot.aiSpeech.sessionGeneration;
+        if (sessionReset) {
+            // 本文の再送判定と再生中の表情は同じ接続世代の中だけで有効にする。
             this.sessionGeneration = snapshot.aiSpeech.sessionGeneration;
-            this.handledMessageId = undefined;
-            this.neutralizedSpeechId = undefined;
-            this.activeEmotion = undefined;
-            this.setEmotionPresetValues("neutral", 0);
+            this.resetAllEmotions();
         }
         if (!snapshot.motionPolicy.allowAiEmotion) {
-            this.activeEmotion = undefined;
-            this.setEmotionPresetValues("neutral", 0.0);
+            this.tracks = createIdleEmotionTracks();
+            this.writeZeroWeights();
             return;
         }
 
@@ -96,116 +86,84 @@ export class FaceEmotionController {
             speechId !== this.neutralizedSpeechId
         ) {
             this.neutralizedSpeechId = speechId;
-            this.playEmotion({
-                preset: "neutral",
-                intensity: 0.0,
-                holdMs: 0,
-                transitionMs: 1,
-                nowMs: snapshot.nowMs,
-            });
+            this.tracks = triggerEmotionTrack(this.tracks, undefined, snapshot.nowMs);
         }
 
+        this.tryTriggerMessageEmotion(snapshot);
+        this.tracks = advanceEmotionTracks(this.tracks, snapshot.nowMs);
+        this.applyBlendedWeights(snapshot, !sessionReset);
+    }
+
+    private tryTriggerMessageEmotion(snapshot: CharacterBehaviorSnapshot): void {
         const msg = snapshot.aiSpeech.lastTextMessage;
-        if (!msg || msg.message_type !== "system") {
-            this.updateEmotionAnimation(snapshot.nowMs);
+        if (msg?.message_type !== "system") {
             return;
         }
+        const speechId = snapshot.aiSpeech.speechId;
         if (speechId !== undefined && msg.speech_id !== speechId) {
-            this.updateEmotionAnimation(snapshot.nowMs);
             return;
         }
-
         // 同一 message_id のストリーミング更新で表情を再トリガーしない。
         if (msg.message_id === this.handledMessageId) {
-            this.updateEmotionAnimation(snapshot.nowMs);
             return;
         }
         this.handledMessageId = msg.message_id;
 
         const code = typeof msg.expression_code === "number" ? msg.expression_code : 0;
-        const { preset, intensity } = emotions.get(code) ?? { preset: "neutral", intensity: 0 };
-        const holdMs = code === 5 ? 700 : 2200;
-        const transitionMs = code === 5 ? 120 : 180;
-        const expression = this.expressionManager.getExpression(preset) ?? undefined;
-        const presetExists = expression !== undefined;
-        // 同じコードでもVRMごとに見え方がかなり違うため、実機調整しやすいよう
-        // 適用先プリセット名と強度をログに残す。
+        const spec = resolveEmotionEnvelopeByCode(code);
+        const preset: EmotionPreset = spec?.preset ?? "neutral";
+        const intensity = spec?.intensity ?? 0;
+        const presetExists =
+            (this.expressionManager.getExpression(preset) ?? undefined) !== undefined;
+        // 同じコードでも VRM ごとに見え方が異なるため、調整用に適用結果と強度を残す。
         this.onLog?.(
             `[emotion] apply message_id=${msg.message_id} code=${code} preset=${preset} exists=${presetExists} intensity=${intensity.toFixed(2)}\n`,
         );
-        this.playEmotion({ preset, intensity, holdMs, transitionMs, nowMs: snapshot.nowMs });
-        this.updateEmotionAnimation(snapshot.nowMs);
+        this.tracks = triggerEmotionTrack(this.tracks, spec, snapshot.nowMs);
     }
 
-    private playEmotion({
-        preset,
-        intensity,
-        holdMs,
-        transitionMs,
-        nowMs,
-    }: EmotionPlaybackOptions): void {
-        // 新しい応答が来たら前の感情アニメーションを打ち切り、最新応答を優先する。
-        const startMs = nowMs;
-        const fadeInMs = Math.max(transitionMs, 1);
-        const fadeOutStartMs = startMs + fadeInMs + Math.max(holdMs, 0);
-        const endMs = fadeOutStartMs + fadeInMs;
-
-        if (preset === "neutral") {
-            this.activeEmotion = undefined;
-            this.setEmotionPresetValues("neutral", 0.0);
-            return;
+    private applyBlendedWeights(snapshot: CharacterBehaviorSnapshot, allowChatBase: boolean): void {
+        const hasRelaxedExpression =
+            (this.expressionManager.getExpression("relaxed") ?? undefined) !== undefined;
+        const applyChatBase =
+            allowChatBase &&
+            snapshot.talkMode === "chat" &&
+            snapshot.motionPolicy.allowAiEmotion &&
+            hasRelaxedExpression;
+        const weights = computeBlendedEmotionWeights({
+            tracks: this.tracks,
+            applyChatBase,
+        });
+        for (const preset of ANIMATED_EMOTION_PRESETS) {
+            this.expressionManager.setValue(preset, weights[preset]);
         }
-
-        this.activeEmotion = { preset, intensity, startMs, fadeInMs, fadeOutStartMs, endMs };
     }
 
-    private updateEmotionAnimation(nowMs: number): void {
-        if (!this.activeEmotion) {
-            return;
-        }
-
-        const animation = this.activeEmotion;
-        let value = 0.0;
-        if (nowMs < animation.startMs + animation.fadeInMs) {
-            value = animation.intensity * ((nowMs - animation.startMs) / animation.fadeInMs);
-        } else if (nowMs < animation.fadeOutStartMs) {
-            value = animation.intensity;
-        } else if (nowMs < animation.endMs) {
-            value =
-                animation.intensity *
-                (1.0 - (nowMs - animation.fadeOutStartMs) / animation.fadeInMs);
-        } else {
-            this.setEmotionPresetValues(animation.preset, 0.0);
-            this.activeEmotion = undefined;
-            return;
-        }
-
-        this.setEmotionPresetValues(animation.preset, Math.max(0.0, Math.min(1.0, value)));
+    private resetAllEmotions(): void {
+        this.handledMessageId = undefined;
+        this.neutralizedSpeechId = undefined;
+        this.tracks = createIdleEmotionTracks();
+        this.writeZeroWeights();
     }
 
-    private setEmotionPresetValues(targetPreset: EmotionPreset, value: number): void {
-        // 1つの感情プリセットだけを有効にし、他感情の残留値で顔が混ざるのを防ぐ。
-        for (const preset of this.animatedPresets) {
-            this.expressionManager.setValue(preset, preset === targetPreset ? value : 0.0);
+    private writeZeroWeights(): void {
+        for (const preset of ANIMATED_EMOTION_PRESETS) {
+            this.expressionManager.setValue(preset, 0.0);
         }
     }
 
     private logAvailableExpressions(): void {
-        const expressionMap = this.expressionManager.expressionMap;
-        const names = Object.keys(expressionMap).sort();
-        const required = ["neutral", "relaxed", "happy", "sad", "angry", "surprised"];
-        const availability = required
-            .map((name) => `${name}:${names.includes(name) ? "yes" : "no"}`)
-            .join(", ");
+        const names = Object.keys(this.expressionManager.expressionMap).sort();
+        const availability = REQUIRED_LOG_PRESETS.map(
+            (name) => `${name}:${names.includes(name) ? "yes" : "no"}`,
+        ).join(", ");
         const expressionList = names.length === 0 ? "(none)" : names.join(", ");
         this.onLog?.(`[emotion] available expressions: ${expressionList}\n`);
         this.onLog?.(`[emotion] preset availability: ${availability}\n`);
     }
 
     private detachEmotionBindsOverlappingMouthVisemes(): void {
-        // three-vrm の expression bind から morph target の識別子（primitive uuid + morph index）を抜き出し、
-        // 口パク用visemeと感情プリセットが同じ morph を共有している場合のみ感情側 bind を外す。
-        // これにより、モデル差が大きい「目/眉個別morph名」の知識を持たなくても競合を減らせる。
+        // primitive uuid と morph index の組で重複を判定し、共有時だけ感情側 bind を外す。
         const mouthMorphBindKeys = this.collectMouthMorphBindKeys();
         if (mouthMorphBindKeys.size === 0) {
             this.onLog?.(
@@ -215,34 +173,32 @@ export class FaceEmotionController {
         }
 
         let removedBindCount = 0;
-        for (const preset of this.animatedPresets) {
+        for (const preset of ANIMATED_EMOTION_PRESETS) {
             removedBindCount += this.detachOverlappingEmotionBinds(preset, mouthMorphBindKeys);
         }
-
         this.onLog?.(
             `[emotion] detached ${removedBindCount} emotion morph binds overlapping mouth visemes\n`,
         );
     }
 
     private collectMouthMorphBindKeys(): Set<string> {
-        const visemePresets: VRMExpressionPresetName[] = ["aa", "ih", "ou", "oh", "ee"];
-        const mouthMorphBindKeys = new Set<string>();
-        for (const preset of visemePresets) {
+        const keys = new Set<string>();
+        for (const preset of MOUTH_VISEME_PRESETS) {
             const expression = this.expressionManager.getExpression(preset) ?? undefined;
             if (!hasExpressionBinds(expression)) {
                 continue;
             }
             for (const bind of expression.binds) {
-                for (const key of this.extractMorphBindKeys(bind)) {
-                    mouthMorphBindKeys.add(key);
+                for (const key of extractMorphBindKeys(bind)) {
+                    keys.add(key);
                 }
             }
         }
-        return mouthMorphBindKeys;
+        return keys;
     }
 
     private detachOverlappingEmotionBinds(
-        preset: EmotionPreset,
+        preset: AnimatedEmotionPreset,
         mouthMorphBindKeys: Set<string>,
     ): number {
         const expression = this.expressionManager.getExpression(preset) ?? undefined;
@@ -252,7 +208,7 @@ export class FaceEmotionController {
         let removedBindCount = 0;
         // deleteBind() で配列が変化するため、スナップショットを走査する。
         for (const bind of [...expression.binds]) {
-            const bindKeys = this.extractMorphBindKeys(bind);
+            const bindKeys = extractMorphBindKeys(bind);
             if (bindKeys.some((key) => mouthMorphBindKeys.has(key))) {
                 expression.deleteBind(bind);
                 removedBindCount += 1;
@@ -260,20 +216,20 @@ export class FaceEmotionController {
         }
         return removedBindCount;
     }
+}
 
-    private extractMorphBindKeys(bind: unknown): string[] {
-        // MorphTargetBind だけを対象にし、Material/Texture系 bind はここでは干渉対象にしない。
-        if (!bind || typeof bind !== "object" || !("index" in bind) || !("primitives" in bind)) {
-            return [];
-        }
-        if (typeof bind.index !== "number" || !Array.isArray(bind.primitives)) {
-            return [];
-        }
-        return bind.primitives
-            .map((primitive) => primitiveUuid(primitive))
-            .filter((uuid): uuid is string => uuid !== undefined)
-            .map((uuid) => `${uuid}:${bind.index}`);
+function extractMorphBindKeys(bind: unknown): string[] {
+    // MorphTargetBind だけを対象にし、Material/Texture 系 bind は干渉対象にしない。
+    if (!bind || typeof bind !== "object" || !("index" in bind) || !("primitives" in bind)) {
+        return [];
     }
+    if (typeof bind.index !== "number" || !Array.isArray(bind.primitives)) {
+        return [];
+    }
+    return bind.primitives
+        .map((primitive) => primitiveUuid(primitive))
+        .filter((uuid): uuid is string => uuid !== undefined)
+        .map((uuid) => `${uuid}:${bind.index}`);
 }
 
 function hasExpressionBinds(value: unknown): value is ExpressionWithBinds {

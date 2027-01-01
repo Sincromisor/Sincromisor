@@ -1,13 +1,13 @@
 id: task-270101213731-refine-emotion-expression-transitions
 title: 表情遷移のクロスフェード・オーバーシュート・余韻の導入
 category: frontend
-status: open
+status: done
 depends_on: []
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2027-01-01
-closed_at: null
+closed_at: 2027-01-01
 legacy_ids: []
