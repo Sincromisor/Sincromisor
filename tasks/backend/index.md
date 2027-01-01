@@ -2,9 +2,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 85 件）
+## タスク一覧（自動生成 / 全 89 件）
 
-### done（完了） — 84 件
+### open（未完） — 2 件
+
+| タスク                                                                                   | タイトル                                                  | 判定 | 依存                                       |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---- | ------------------------------------------ |
+| [task-270101231310-tinyasr-cpu-service](./task-270101231310-tinyasr-cpu-service/task.md) | CPU音声認識サービスをTinyASRへ切り替える                  | —    | `task-270101231307-tinyasr-native-runtime` |
+| [task-270101231313-tinyasr-gpu-partial](./task-270101231313-tinyasr-gpu-partial/task.md) | GPU音声認識のCPU暫定字幕をTinyASRへ移行しKodamaを撤去する | —    | `task-270101231310-tinyasr-cpu-service`    |
+
+### done（完了） — 85 件
 
 | タスク                                                                                                                                                       | タイトル                                                                                   | 判定    | 依存                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -92,11 +99,13 @@
 | [task-261228012830-fix-text-processor-worker-speculative-and-url](./task-261228012830-fix-text-processor-worker-speculative-and-url/task.md)                 | text-processorの投機未対応バックエンド応答とworker URL正規化・Dockerfile既定値を修正する   | ✅ PASS | —                                                                                                                                                     |
 | [task-261228012837-fix-agent-server-consolidation-budget-retry-and-api](./task-261228012837-fix-agent-server-consolidation-budget-retry-and-api/task.md)     | agent-server家族記憶の非同期統合プロンプト予算・再試行・専用LLM待機と明示起動APIを修正する | ✅ PASS | `task-261228012830-fix-agent-server-family-memory-sqlite-and-admin-guard`                                                                             |
 | [task-261231054641-improve-analyzer-client-recovery](./task-261231054641-improve-analyzer-client-recovery/task.md)                                           | voice-synthesizerの日本語解析障害時の復帰とキャッシュ運用を改善する                        | ✅ PASS | —                                                                                                                                                     |
+| [task-270101231307-tinyasr-native-runtime](./task-270101231307-tinyasr-native-runtime/task.md)                                                               | TinyASRの固定資材とネイティブ逐次認識基盤を準備する                                        | ✅ PASS | —                                                                                                                                                     |
 
-### superseded（廃止） — 1 件
+### superseded（廃止） — 2 件
 
 | タスク                                                                                                                     | タイトル                                                      | 判定 | 依存 |
 | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---- | ---- |
 | [task-261231053121-colocate-mecari-in-voice-synthesizer](./task-261231053121-colocate-mecari-in-voice-synthesizer/task.md) | voice-synthesizer同居のMecari解析と自動準備ビルドを既定化する | —    | —    |
+| [task-270101230453-replace-kodama-with-tinyasr](./task-270101230453-replace-kodama-with-tinyasr/task.md)                   | CPU音声認識をKodamaからTinyASRへ置き換える                    | —    | —    |
 
 <!-- AUTOGEN:tasks END -->

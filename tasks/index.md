@@ -4,15 +4,20 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 0 件）
+## 進行中タスク（open 2 件 / blocked 0 件）
 
-_(進行中タスクなし)_
+### open（未完） — 2 件
 
-## カテゴリ別集計（全 26 カテゴリ / 全 1007 件）
+| カテゴリ                      | タスク                                                                                           | タイトル                                                  | 依存状況                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | ---------------------------------------------- |
+| [backend](./backend/index.md) | [task-270101231310-tinyasr-cpu-service](./backend/task-270101231310-tinyasr-cpu-service/task.md) | CPU音声認識サービスをTinyASRへ切り替える                  | 解決済み（着手可）                             |
+| [backend](./backend/index.md) | [task-270101231313-tinyasr-gpu-partial](./backend/task-270101231313-tinyasr-gpu-partial/task.md) | GPU音声認識のCPU暫定字幕をTinyASRへ移行しKodamaを撤去する | `task-270101231310-tinyasr-cpu-service` (open) |
+
+## カテゴリ別集計（全 26 カテゴリ / 全 1011 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 0    | 0      | 84   | 85   |
+| [backend](./backend/index.md)                                               | 2    | 0      | 85   | 89   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 0      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |

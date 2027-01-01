@@ -1,0 +1,17 @@
+TinyASR (Apache License 2.0)
+https://github.com/dkaraush/tinyasr
+Source: 82df8aaa266baacd80f54f80459028dd24e55b31
+
+TelegramMessenger/TinyASR (Apache License 2.0)
+https://huggingface.co/TelegramMessenger/TinyASR
+Model revision: 688bb321efd4609a4ff1378647faba0a6ce4e48e
+Japanese INT4 model: models/ja.tzf.gz
+
+Silero VAD (MIT)
+https://github.com/snakers4/silero-vad
+Bundled by TelegramMessenger/TinyASR: models/silero_vad.onnx.gz
+See SILERO-LICENSE.
+
+Training dataset attribution from the TinyASR model card:
+YODAS v3 (ESPnet, CC BY 3.0).
+https://huggingface.co/datasets/espnet/yodas3

@@ -1,0 +1,13 @@
+id: task-270101231307-tinyasr-native-runtime
+title: TinyASRの固定資材とネイティブ逐次認識基盤を準備する
+category: backend
+status: done
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: PASS
+attempts: 1
+created_at: 2027-01-01
+closed_at: 2027-01-01
+legacy_ids: []

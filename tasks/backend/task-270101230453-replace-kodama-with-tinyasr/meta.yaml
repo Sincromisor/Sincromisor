@@ -1,0 +1,13 @@
+id: task-270101230453-replace-kodama-with-tinyasr
+title: CPU音声認識をKodamaからTinyASRへ置き換える
+category: backend
+status: superseded
+depends_on: []
+superseded_by: task-270101231313-tinyasr-gpu-partial
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-01
+closed_at: 2027-01-01
+legacy_ids: []
