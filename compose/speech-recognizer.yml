@@ -19,7 +19,7 @@ services:
             context: ..
             dockerfile: ./Docker/speech-recognizer-nemo/Dockerfile
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/speech-recognizer-parakeet:latest
-        pull_policy: build
+        pull_policy: missing
         entrypoint: [sh, /with-s3-secret.sh]
         command: [uv, run, --no-sync, speech-recognizer-nemo/SpeechRecognizerNemoProcess.py]
         volumes:

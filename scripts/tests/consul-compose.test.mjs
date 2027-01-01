@@ -60,11 +60,26 @@ function ports(services) {
 		.sort();
 }
 
-test("標準fullはWeb・RTCを公開し、ログ収集と検索をループバックに限定する", () => {
+test("標準fullはWeb・RTCを含めループバックに限定し、明示設定で外部バインドへ広げられる", () => {
 	const full = config("full");
 	assert.deepEqual(ports(full), [
-		"sincro-frontend *:8086:80/tcp",
-		"sincro-rtc *:3479:3479/udp",
+		"sincro-frontend 127.0.0.1:8086:80/tcp",
+		"sincro-rtc 127.0.0.1:3479:3479/udp",
+		"vector 127.0.0.1:24224:24224/tcp",
+		"victoria-logs 127.0.0.1:9428:9428/tcp",
+	]);
+	for (const service of Object.values(full)) {
+		if (service.build) {
+			assert.equal(service.pull_policy, "missing");
+		}
+	}
+	const exposed = config("full", [], {
+		SINCRO_FRONTEND_BIND_HOST: managementHost,
+		SINCRO_PION_MEDIA_BIND_HOST: "0.0.0.0",
+	});
+	assert.deepEqual(ports(exposed), [
+		`sincro-frontend ${managementHost}:8086:80/tcp`,
+		"sincro-rtc 0.0.0.0:3479:3479/udp",
 		"vector 127.0.0.1:24224:24224/tcp",
 		"victoria-logs 127.0.0.1:9428:9428/tcp",
 	]);
@@ -140,7 +155,7 @@ test("管理用ポートをループバックに限定し、分散rtcにはロ�
 		[
 			`consul-agent ${managementHost}:8311:8311/tcp`,
 			`consul-agent ${managementHost}:8311:8311/udp`,
-			"sincro-rtc *:3479:3479/udp",
+			"sincro-rtc 127.0.0.1:3479:3479/udp",
 			"sincro-rtc 127.0.0.1:8001:8001/tcp",
 			`sincro-rtc ${managementHost}:8001:8001/tcp`,
 			"vector 127.0.0.1:24224:24224/tcp",
@@ -148,8 +163,8 @@ test("管理用ポートをループバックに限定し、分散rtcにはロ�
 	);
 	assert.deepEqual(ports(config("full", ["management"])), [
 		"sincro-consul-server 127.0.0.1:8500:8500/tcp",
-		"sincro-frontend *:8086:80/tcp",
-		"sincro-rtc *:3479:3479/udp",
+		"sincro-frontend 127.0.0.1:8086:80/tcp",
+		"sincro-rtc 127.0.0.1:3479:3479/udp",
 		"sincro-rtc 127.0.0.1:8001:8001/tcp",
 		"vector 127.0.0.1:24224:24224/tcp",
 		"victoria-logs 127.0.0.1:9428:9428/tcp",

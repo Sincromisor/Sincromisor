@@ -10,7 +10,7 @@ services:
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         build: ../Docker/logging/vector
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/vector:0.63.0
-        pull_policy: build
+        pull_policy: missing
         restart: unless-stopped
         # 時間切れで孤児化したヘルスチェックの子プロセスを回収する。
         init: true
@@ -56,7 +56,7 @@ services:
         profiles: [full, backend, external, rtc, frontend, chat, s3, logs, translate, analyzer]
         build: ../Docker/logging/observer
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/log-observer:latest
-        pull_policy: build
+        pull_policy: missing
         restart: unless-stopped
         volumes:
             - vector-data:/var/lib/vector:ro

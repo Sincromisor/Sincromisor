@@ -16,7 +16,7 @@ services:
         build:
             context: ../Docker/logging
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/victoria-logs:v1.56.0
-        pull_policy: build
+        pull_policy: missing
         restart: unless-stopped
         command:
             - -storageDataPath=/victoria-logs-data

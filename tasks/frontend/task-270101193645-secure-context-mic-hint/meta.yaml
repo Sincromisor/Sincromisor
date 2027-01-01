@@ -1,0 +1,13 @@
+id: task-270101193645-secure-context-mic-hint
+title: 非HTTPSアクセス時にマイク利用不可の理由を画面へ案内する
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-01
+closed_at: null
+legacy_ids: []

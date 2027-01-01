@@ -19,7 +19,7 @@ services:
             context: ..
             dockerfile: ./Docker/voice-synthesizer/Dockerfile
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/voice-synthesizer:latest
-        pull_policy: build
+        pull_policy: missing
         entrypoint: [sh, /with-s3-secret.sh]
         command: [uv, run, --no-sync, voice-synthesizer/VoiceSynthesizerProcess.py]
         volumes:
@@ -86,7 +86,7 @@ services:
             - analyzer
             - backend
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/voicevox:latest
-        pull_policy: build
+        pull_policy: missing
         build:
             context: ..
             dockerfile: ./Docker/voicevox/Dockerfile

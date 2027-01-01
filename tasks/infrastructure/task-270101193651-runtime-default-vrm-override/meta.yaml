@@ -1,0 +1,14 @@
+id: task-270101193651-runtime-default-vrm-override
+title: 既定VRMモデルを再ビルド不要で差し替えられるようにする
+category: infrastructure
+status: open
+depends_on:
+  - task-270101193643-default-compose-secure-ghcr
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-01
+closed_at: null
+legacy_ids: []

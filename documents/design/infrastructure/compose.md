@@ -174,16 +174,15 @@ docker compose up -d --no-deps --force-recreate bandog
 
 ## コンテナの依存導入
 
-プロジェクトのサービスは `pull_policy: build`で現在のソースから自動ビルドする。
-既存のビルドキャッシュを再利用し、起動前の手動ビルドを求めない。
+プロジェクトの自作サービスは `pull_policy: missing` を既定とし、ローカルにイメージがなければ `ghcr.io/sincromisor` の公開イメージを取得して起動する。ソースを改変してローカルで再ビルドしたい場合は、リポジトリルートで `docker compose build`（単体なら `docker compose build <サービス名>`）を実行してから `docker compose up -d` で反映する。
 
-`sincro-voicevox`はリポジトリ内の `Docker/voicevox/Dockerfile`から固定した公式Engineソースと段階拡大パッチを取得してビルドする。
-サービス名、内部ポート50021、`full` / `backend`、`pull_policy: build`を維持し、ホストへは公開しない。
+`sincro-voicevox`はリポジトリ内の `Docker/voicevox/Dockerfile`から固定した公式Engineソースと段階拡大パッチを取得してビルドできる。
+サービス名、内部ポート50021、`full` / `backend`、`pull_policy: missing`を維持し、ホストへは公開しない。
 死活確認は同梱PythonのHTTPクライアントで `/version`の成功を判定する。
 起動環境変数とConsul接続先は従来どおり `.env` / `env/*.env` と Compose 既定値から供給する。
 取得版と提供APIは [VoiceSynthesizer設計](../backend/services/voice-synthesizer.md#合成エンジン) を参照する。
 
-配布イメージを使う管理構成では `docker compose up -d --no-build --pull missing`を指定する。
+配布イメージの更新を取り込む場合は `docker compose pull` 後に `docker compose up -d` を実行する。
 GHCRへの月次更新は[コンテナイメージの公開](image-publishing.md)を参照する。
 
 フロントエンドは `npm ci`、Pythonサービスは `uv sync --locked`で管理済みロックに従う。
@@ -225,14 +224,15 @@ PTXや新機能には追加条件があるため、最低値だけで動作を�
 
 ## ブラウザの公開先
 
-`compose/frontend.yml`はHTTPをホストの8086からコンテナの80へ公開する。
+`compose/frontend.yml`はHTTPをホストの `${SINCRO_FRONTEND_BIND_HOST:-127.0.0.1}:8086` からコンテナの80へ公開する（既定はループバック限定）。
 標準の `configs/Caddyfile`は `:80`だけで、HTTPS・証明書は未設定である。未使用の `8443:443`は公開しない。
 マイク・カメラには安全な接続条件とブラウザーの利用許可が必要となる。
 同一PCのlocalhost利用、別端末向けのHTTPS・メディア到達性、分散配置の手順は[ネットワーク利用ガイド](../../guides/network-deployment.md)を参照する。
 
 ## 公開ポートの選択
 
-`full`は `8086/TCP`とメディアUDPをホストへ公開する。
+`full`の既定は `127.0.0.1:8086/TCP` と `127.0.0.1:3479/UDP` をホストのループバックのみへ公開する。
+別端末（LAN・インターネット）やWSL2のNATモードから音声を通す場合は、`.env` で `SINCRO_PION_PUBLIC_IPV4` に加えて `SINCRO_PION_MEDIA_BIND_HOST`（到達可能なNICのIPv4または `0.0.0.0`）を明示する。別ホストのリバースプロキシからフロントHTTPへ転送する場合は `SINCRO_FRONTEND_BIND_HOST` に管理用IPv4を指定する（同一ホスト上のリバースプロキシなら既定 `127.0.0.1` のまま利用できる）。
 既定の `full,chat`では管理画面の `127.0.0.1:4111/TCP`も公開する。中央ログの検索・投入は`127.0.0.1:9428/TCP`へ公開する。
 Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し、`expose`の追加も不要である。
 単一ホストではConsul広告先を空欄とし、サービスの `PUBLIC_BIND_HOST`とPionの登録先はサンプルのサービス名を使う。
@@ -255,6 +255,7 @@ Consul広告先とサービス登録先も管理ネットワークで到達で�
 ### 既存環境の移行
 
 これはホストへの公開範囲を変更する破壊的変更である。JSONやWebSocketの通信形式、コンテナ内ポートは変更しない。
+単一ホスト既定の `8086/TCP` と `3479/UDP` のバインド先は `0.0.0.0` から `127.0.0.1` へ変更された。別端末から直接アクセスしていた環境や別ホストのリバースプロキシを使っている環境、WSL2 の既定 NAT モードでは、`.env` に `SINCRO_PION_MEDIA_BIND_HOST`（必要に応じ `SINCRO_FRONTEND_BIND_HOST`）を明示設定して再作成する。
 分散配置では再作成前に、下流側とRTC側の両方で追加ファイルの選択と管理IPを設定する。
 単一ホストへ移行する場合は、Consul広告先を空欄、サービス登録先を内部サービス名へ戻してから公開を削除する。
 サンプルのメディアUDPは3478から3479へ変更したが、既存 `.env`の指定値を自動変更しない。
@@ -272,7 +273,7 @@ Consul広告先とサービス登録先も管理ネットワークで到達で�
 ローカルDocker Composeの既定サービスの待受ホストは`sincro-rtc`である。別ホストConsulを使う場合はConsulから死活確認可能な
 PionホストのVPNアドレスを指定する。ブラウザへ広告するIPv4は別値とする。`SINCRO_PION_PUBLIC_IPV4`の既定値は同じホスト向けの `127.0.0.1`とし、閉じたLANの別端末から使う場合はLANアドレスを指定する。インターネット上の公開IPを必須にしない。
 
-標準構成のPionは `${SINCRO_PION_MEDIA_UDP_PORT}`（サンプルは3479）をホスト・コンテナ同値のUDPポートとして公開する。
+標準構成のPionは `${SINCRO_PION_MEDIA_BIND_HOST:-127.0.0.1}:${SINCRO_PION_MEDIA_UDP_PORT}`（サンプルは3479）をホスト・コンテナ同値のUDPポートとして公開する（既定はループバック限定）。
 TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロントのCaddyから転送する。
 `SINCRO_PION_PUBLIC_IPV4`、`SINCRO_PION_STUN`、`SINCRO_RTC_MAX_SESSIONS`、
 `SINCRO_PION_FFMPEG_PATH`、`SINCRO_EXTRACTOR_CHAT_MAX_SILENCE_MS`（既定 `800`）、
