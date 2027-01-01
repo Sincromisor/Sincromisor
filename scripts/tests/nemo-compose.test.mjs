@@ -25,7 +25,13 @@ test("frontendはログ収集を同梱し、full・backendはモデル初期化�
 				],
 				{
 					encoding: "utf8",
-					env: { ...env, SINCRO_ENV_DIR: "examples/env", COMPOSE_PROFILES: profile },
+					env: {
+						...env,
+						SINCRO_ENV_DIR: "examples/env",
+						COMPOSE_PROFILES: profile,
+						SINCRO_CPU_RECOGNIZER_THREADS: "2",
+						SINCRO_CPU_RECOGNIZER_BEAM_SIZE: "4",
+					},
 				},
 			),
 		);
@@ -42,6 +48,14 @@ test("frontendはログ収集を同梱し、full・backendはモデル初期化�
 			continue;
 		}
 		assert(services["service-initializer"]);
+		assert.equal(
+			services["speech-recognizer"].environment.SINCRO_CPU_RECOGNIZER_THREADS,
+			"2",
+		);
+		assert.equal(
+			services["speech-recognizer"].environment.SINCRO_CPU_RECOGNIZER_BEAM_SIZE,
+			"4",
+		);
 		assert.equal(
 			services["speech-recognizer"].depends_on["service-initializer"].condition,
 			"service_completed_successfully",

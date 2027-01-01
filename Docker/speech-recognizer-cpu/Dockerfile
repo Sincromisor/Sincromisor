@@ -89,7 +89,7 @@ RUN --mount=type=cache,id=sincro-uv-cpu,target=${SINCRO_USER_DIR}/.cache/uv,uid=
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server
 
 # 固定ハッシュを検証済みのモデルとライブラリでオフライン起動する。
-COPY --link --from=tinyasr-assets --chown=1001:1001 /opt/tinyasr \
+COPY --from=tinyasr-assets --chown=1001:1001 /opt/tinyasr \
     ${SINCRO_USER_DIR}/models/tinyasr
 ENV SINCRO_CPU_RECOGNIZER_MODEL_DIR=/opt/sincromisor/models/tinyasr
 EXPOSE 8003

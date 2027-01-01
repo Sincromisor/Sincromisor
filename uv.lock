@@ -3259,22 +3259,22 @@ name = "speech-recognizer-cpu"
 version = "2.0.0"
 source = { editable = "sincromisor-server/speech-recognizer-cpu" }
 dependencies = [
-    { name = "onnxruntime" },
+    { name = "numpy" },
+    { name = "pydantic" },
     { name = "setproctitle" },
     { name = "sincro-config" },
     { name = "sincro-models" },
     { name = "sincro-recognizer" },
-    { name = "tokenizers" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "onnxruntime", specifier = ">=1.32.0" },
+    { name = "numpy", specifier = ">=2.5.5,<3" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "setproctitle", specifier = ">=1.3.8" },
     { name = "sincro-config", editable = "sincromisor-server/sincro-config" },
     { name = "sincro-models", editable = "sincromisor-server/sincro-models" },
     { name = "sincro-recognizer", editable = "sincromisor-server/sincro-recognizer" },
-    { name = "tokenizers", specifier = ">=0.23.3" },
 ]
 
 [[package]]

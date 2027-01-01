@@ -64,28 +64,32 @@ def _build_partial_config(
     *,
     on_cpu_partial_start: Callable[[], None] | None = None,
 ) -> PartialRecognitionConfig:
-    """暫定処理モードの設定を構築する。cpu モード時だけ Kodama モデルを検証・読込する。"""
+    """暫定処理モードの設定を構築する。cpuモード時だけTinyASRを検証・読込する。"""
     from pathlib import Path
 
     from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
     from speech_recognizer_nemo.partial_session import PartialRecognitionConfig
 
-    create_cpu_session = None
-    if args.partial_mode == "cpu":
-        from speech_recognizer_cpu.worker import CPURecognizer
-
-        # 暫定 CPU 側では辞書補正を行わず、確定 GPU 側で一括適用する。
-        cpu_recognizer = CPURecognizer(
-            Path(args.cpu_model_dir), ProperNounDictionary.empty()
+    if args.partial_mode != "cpu":
+        return PartialRecognitionConfig(
+            mode=args.partial_mode, min_interval_ms=args.partial_min_interval_ms
         )
-        create_cpu_session = cpu_recognizer.new_session
+
+    from speech_recognizer_cpu.worker import TinyASRRecognizer
+
+    # 暫定CPU側の辞書補正は無効とし、確定GPU側で一括適用する。
+    cpu_recognizer = TinyASRRecognizer(
+        Path(args.cpu_model_dir),
+        ProperNounDictionary.empty(),
+        threads=args.cpu_threads,
+        beam=args.cpu_beam_size,
+    )
     return PartialRecognitionConfig(
         mode=args.partial_mode,
         min_interval_ms=args.partial_min_interval_ms,
-        create_cpu_session=create_cpu_session,
-        on_cpu_partial_start=(
-            on_cpu_partial_start if args.partial_mode == "cpu" else None
-        ),
+        create_cpu_session=cpu_recognizer.new_session,
+        on_cpu_partial_start=on_cpu_partial_start,
+        close_cpu_model=cpu_recognizer.close,
     )
 
 
@@ -103,9 +107,6 @@ def create_worker(
     from speech_recognizer_nemo.parakeet_asset import resolve_parakeet
     from speech_recognizer_nemo.parakeet_worker import ParakeetWorker
 
-    partial_config = _build_partial_config(
-        args, on_cpu_partial_start=on_cpu_partial_start
-    )
     dictionary = ProperNounDictionary.empty()
     if args.proper_noun_enable:
         if not args.proper_noun_dict_path:
@@ -115,21 +116,29 @@ def create_worker(
         dictionary = ProperNounDictionary.load_from_csv_with_logger(
             args.proper_noun_dict_path, logging.getLogger("sincro.ParakeetWorker")
         )
-    return ParakeetWorker(
-        resolve_parakeet(),
-        dictionary,
-        ProperNounContextBiasingConfig(
-            enabled=args.proper_noun_context_biasing_enable,
-            beam_size=max(1, args.proper_noun_context_biasing_beam_size),
-        ),
-        ProperNounNbestRerankingConfig(
-            enabled=args.proper_noun_nbest_enable,
-            beam_size=max(1, args.proper_noun_nbest_beam_size),
-            strategy="malsd_batch",
-        ),
-        precision=args.precision,
-        partial_config=partial_config,
+    partial_config = _build_partial_config(
+        args, on_cpu_partial_start=on_cpu_partial_start
     )
+    try:
+        return ParakeetWorker(
+            resolve_parakeet(),
+            dictionary,
+            ProperNounContextBiasingConfig(
+                enabled=args.proper_noun_context_biasing_enable,
+                beam_size=max(1, args.proper_noun_context_biasing_beam_size),
+            ),
+            ProperNounNbestRerankingConfig(
+                enabled=args.proper_noun_nbest_enable,
+                beam_size=max(1, args.proper_noun_nbest_beam_size),
+                strategy="malsd_batch",
+            ),
+            precision=args.precision,
+            partial_config=partial_config,
+        )
+    except BaseException:
+        # GPUモデルの準備に失敗した場合も、先に読み込んだCPUモデルを解放する。
+        partial_config.close()
+        raise
 
 
 class SpeechRecognizerNemoProcess:

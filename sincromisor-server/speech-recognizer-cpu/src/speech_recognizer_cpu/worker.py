@@ -4,16 +4,13 @@ from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from traceback import clear_frames
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
 from sincro_models import SpeechExtractorResult, SpeechRecognizerResult
 from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
 from sincro_recognizer.recognizer_post_processor import RecognizerPostProcessor
 
 from .tinyasr_model import DEFAULT_BEAM_SIZE, DEFAULT_THREADS, TinyASRModel
-
-if TYPE_CHECKING:
-    from .caption import CaptionModel
 
 
 class _Decoder(Protocol):
@@ -23,40 +20,8 @@ class _Decoder(Protocol):
     def close(self) -> None: ...
 
 
-class _KodamaDecoder:
-    def __init__(self, model: CaptionModel) -> None:
-        from .caption import caption_decoder
-
-        self._decode: Callable[[bytes, bool], str] | None = caption_decoder(model)
-
-    def decode(self, pcm: bytes, *, final: bool) -> str:
-        if self._decode is None:
-            raise RuntimeError("Recognition decoder is closed")
-        return self._decode(pcm, final)
-
-    def close(self) -> None:
-        self._decode = None
-
-
-class CPURecognizer:
-    """NeMo版のCPU暫定認識が利用するKodamaモデルを共有する。"""
-
-    def __init__(self, model_directory: Path, dictionary: ProperNounDictionary) -> None:
-        # CPU単独サービスでKodamaの依存をロードしないよう、GPU暫定用の入口でのみ読み込む。
-        from .caption import CaptionModel
-
-        self.model = CaptionModel(model_directory)
-        self.post_processor = RecognizerPostProcessor(dictionary)
-
-    def new_session(self) -> CPUSession:
-        """接続固有の発話ごとの復号状態を作る。"""
-        return CPUSession(
-            lambda: _KodamaDecoder(self.model), self.post_processor, "kodama"
-        )
-
-
 class TinyASRRecognizer:
-    """CPU認識サービスの共有モデルと読み取り専用辞書を所有する。"""
+    """CPU単独認識とGPU版CPU暫定認識の共有モデル・読み取り専用辞書を所有する。"""
 
     def __init__(
         self,
@@ -71,7 +36,7 @@ class TinyASRRecognizer:
 
     def new_session(self) -> CPUSession:
         """実行器に初回認識を委ね、発話ごとのネイティブセッションを遅延生成する。"""
-        return CPUSession(self.model.new_session, self.post_processor, "tinyasr")
+        return CPUSession(self.model.new_session, self.post_processor)
 
     def close(self) -> None:
         """実行器が全接続の処理を回収した後に共有モデルを解放する。"""
@@ -85,11 +50,9 @@ class CPUSession:
         self,
         create_decoder: Callable[[], _Decoder],
         post_processor: RecognizerPostProcessor,
-        model_name: str,
     ) -> None:
         self._create_decoder = create_decoder
         self.post_processor = post_processor
-        self._model_name = model_name
         self._decoder: _Decoder | None = None
         self._closed = False
         self.processed_samples = 0
@@ -149,5 +112,5 @@ class CPUSession:
         return {
             **asdict(corrected),
             "decode_path": "baseline",
-            "model": self._model_name,
+            "model": "tinyasr",
         }

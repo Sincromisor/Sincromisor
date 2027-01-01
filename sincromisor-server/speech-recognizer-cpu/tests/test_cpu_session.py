@@ -50,8 +50,8 @@ def test_cumulative_input_delta_once_connection_isolation_and_reset():
     model = Model()
     processor = RecognizerPostProcessor(ProperNounDictionary.empty())
     first, second = (
-        CPUSession(model.new_session, processor, "tinyasr"),
-        CPUSession(model.new_session, processor, "tinyasr"),
+        CPUSession(model.new_session, processor),
+        CPUSession(model.new_session, processor),
     )
     a, b = RecognitionInput(), RecognitionInput()
     partial = send(first, a, [1, 2], 3)
@@ -76,7 +76,6 @@ def test_failed_final_never_uses_partial_and_releases_decoder():
     session = CPUSession(
         model.new_session,
         RecognizerPostProcessor(ProperNounDictionary.empty()),
-        "tinyasr",
     )
     audio = RecognitionInput()
     send(session, audio, [1], 1)
@@ -89,7 +88,6 @@ def test_failed_final_never_uses_partial_and_releases_decoder():
     session = CPUSession(
         model.new_session,
         RecognizerPostProcessor(ProperNounDictionary.empty()),
-        "tinyasr",
     )
     send(session, audio, [3], 3, confirmed=True, speech=2)
     assert np.frombuffer(model.segments[-1], dtype=np.int16).tolist() == [3]
@@ -100,7 +98,6 @@ def test_disconnect_releases_pending_audio_even_when_session_is_retained():
     session = CPUSession(
         model.new_session,
         RecognizerPostProcessor(ProperNounDictionary.empty()),
-        "tinyasr",
     )
     audio = RecognitionInput()
     send(session, audio, [1, 2], 1)

@@ -61,19 +61,16 @@ for (const layout of ["current", "cpu-chat"]) {
 						s[name].depends_on["s3-bootstrap"].condition,
 						"service_completed_successfully",
 					);
+					assert.equal(
+						s[name].environment.SINCRO_CPU_RECOGNIZER_MODEL_DIR,
+						"/opt/sincromisor/models/tinyasr",
+					);
+					assert.equal(s[name].environment.SINCRO_CPU_RECOGNIZER_THREADS, "1");
+					assert.equal(
+						s[name].environment.SINCRO_CPU_RECOGNIZER_BEAM_SIZE,
+						"1",
+					);
 					if (name.endsWith("-cpu")) {
-						assert.equal(
-							s[name].environment.SINCRO_CPU_RECOGNIZER_MODEL_DIR,
-							"/opt/sincromisor/models/tinyasr",
-						);
-						assert.equal(
-							s[name].environment.SINCRO_CPU_RECOGNIZER_THREADS,
-							"1",
-						);
-						assert.equal(
-							s[name].environment.SINCRO_CPU_RECOGNIZER_BEAM_SIZE,
-							"1",
-						);
 						assert(!s[name].deploy?.resources?.reservations?.devices);
 						assert(
 							!s[name].volumes.some((v) =>

@@ -48,6 +48,7 @@ class PartialRecognitionConfig:
     min_interval_ms: int = DEFAULT_PARTIAL_MIN_INTERVAL_MS
     create_cpu_session: Callable[[], RecognitionSession] | None = None
     on_cpu_partial_start: Callable[[], None] | None = None
+    close_cpu_model: Callable[[], None] | None = None
 
     def __post_init__(self) -> None:
         if self.min_interval_ms <= 0:
@@ -57,11 +58,16 @@ class PartialRecognitionConfig:
                 "create_cpu_session is required when partial_mode is 'cpu'"
             )
 
+    def close(self) -> None:
+        """CPU暫定実行器の終了後に、その共有モデルを解放する。"""
+        if self.close_cpu_model is not None:
+            self.close_cpu_model()
+
 
 class PartialRecognitionSession:
     """単一WebSocket接続の暫定認識状態を所有する。
 
-    接続間で前回暫定本文・最終GPU推論時刻・Kodama CPU状態を共有せず、
+    接続間で前回暫定本文・最終GPU推論時刻・TinyASR CPU状態を共有せず、
     確定要求の処理前および接続終了時に確実に解放・初期化する。
     """
 
@@ -73,7 +79,7 @@ class PartialRecognitionSession:
         clock: Callable[[], float] = perf_counter,
     ) -> None:
         # 接続固有の逐次状態はCPU暫定・GPU実行器と切断処理から参照される。
-        # 推論中も保持し、使用中のKodamaセッションを別スレッドで解放させない。
+        # 推論中も保持し、使用中のTinyASRセッションを別スレッドで解放させない。
         self._lock = Lock()
         self._worker = worker
         self._config = config
@@ -303,7 +309,7 @@ class PartialRecognitionSession:
     def _recognize_cpu_partial(
         self, request: SpeechExtractorResult
     ) -> tuple[SpeechRecognizerResult, dict[str, object] | None]:
-        """未確定要求だけを接続固有のKodama CPUセッションへ委譲する。"""
+        """未確定要求だけを接続固有のTinyASR CPUセッションへ委譲する。"""
         try:
             if self._cpu_session is None:
                 create_session = self._config.create_cpu_session

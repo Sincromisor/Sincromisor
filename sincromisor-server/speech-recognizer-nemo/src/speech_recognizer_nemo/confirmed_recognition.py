@@ -119,7 +119,8 @@ class ConfirmedRecognitionWorker:
         return PartialRecognitionSession(self, self.partial_config)
 
     def close(self) -> None:
-        """共有モデルの解放は実行器の終了に委ねる。"""
+        """実行器の終了時にCPU暫定の共有モデルを明示的に解放する。"""
+        self.partial_config.close()
 
     @property
     def is_offloaded_to_cpu(self) -> bool:

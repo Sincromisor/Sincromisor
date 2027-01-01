@@ -155,8 +155,14 @@ test("イメージを active / ephemeral / stale / unrelated に安全に分類�
 	});
 
 	const byRef = new Map(entries.map((e) => [e.ref, e]));
-	assert.equal(byRef.get("ghcr.io/sincromisor/sincro-rtc:latest").category, "active");
-	assert.equal(byRef.get("ghcr.io/sincromisor/vector:0.58.0").category, "active");
+	assert.equal(
+		byRef.get("ghcr.io/sincromisor/sincro-rtc:latest").category,
+		"active",
+	);
+	assert.equal(
+		byRef.get("ghcr.io/sincromisor/vector:0.58.0").category,
+		"active",
+	);
 	assert.equal(byRef.get("ubuntu:24.04").category, "active");
 
 	// 現役IDを共有する一時タグは ephemeral 扱いだが、タグ解除のみとして識別される。
@@ -254,9 +260,7 @@ test("CLI引数の解析と不正オプションの拒否を確認する", () =>
 	assert.throws(() => parseArgs(["audit", "--apply"]));
 	assert.throws(() => parseArgs(["clean", "--target=active"]));
 	assert.throws(() => parseArgs(["prune-cache", "--type=invalid"]));
-	assert.throws(() =>
-		parseArgs(["prune-cache", "--reserved-space=invalid"]),
-	);
+	assert.throws(() => parseArgs(["prune-cache", "--reserved-space=invalid"]));
 	assert.throws(() => parseArgs(["unknown"]));
 	assert.throws(() => parseArgs(["--unknown"]));
 });
@@ -324,7 +328,7 @@ test("Python 7サービスのDockerfileがuv専用キャッシュマウントと
 		resolve("Docker/speech-recognizer-nemo/Dockerfile"),
 		"utf8",
 	);
-	assert.match(nemo, /FROM nvidia\/cuda:\S+ AS kodama-assets/);
+	assert.match(nemo, /FROM rust:\S+ AS tinyasr-assets/);
 	assert.match(nemo, /COPY --link --from=builder --chown=1001:1001/);
 	assert.match(nemo, /ENV UV_LINK_MODE=copy/);
 	assert.match(
@@ -365,10 +369,7 @@ test("Python 7サービスのDockerfileがuv専用キャッシュマウントと
 	);
 	assert.match(analyzer, /FROM ubuntu:24\.04 AS mecari-builder/);
 	assert.match(analyzer, /FROM ubuntu:24\.04 AS runtime/);
-	assert.match(
-		analyzer,
-		/COPY --link --from=mecari-builder --chown=1001:1001/,
-	);
+	assert.match(analyzer, /COPY --link --from=mecari-builder --chown=1001:1001/);
 
 	const translator = readFileSync(
 		resolve("Docker/speech-translator/Dockerfile"),
@@ -384,6 +385,30 @@ test("Python 7サービスのDockerfileがuv専用キャッシュマウントと
 		!translator.includes("target=${SINCRO_USER_DIR}/.cache,"),
 		"speech-translator: 広域な ~/.cache マウントを残さない",
 	);
+});
+
+test("CPU・GPU認識イメージが共通TinyASR資材をビルド時に準備する", () => {
+	for (const service of ["speech-recognizer-cpu", "speech-recognizer-nemo"]) {
+		const content = readFileSync(
+			resolve(`Docker/${service}/Dockerfile`),
+			"utf8",
+		);
+		assert.match(content, /FROM rust:\S+ AS tinyasr-assets/);
+		assert.match(content, /RUN sh \/tmp\/build-tinyasr.sh \/opt\/tinyasr/);
+		assert.match(
+			content,
+			/RUN python3 \/tmp\/tinyasr_assets.py \/opt\/tinyasr/,
+		);
+		assert.match(
+			content,
+			/COPY (?:--link )?--from=tinyasr-assets --chown=1001:1001/,
+		);
+		assert.match(
+			content,
+			/SINCRO_CPU_RECOGNIZER_MODEL_DIR=\/opt\/sincromisor\/models\/tinyasr/,
+		);
+		assert.doesNotMatch(content, /kodama/);
+	}
 });
 
 test("Python 7サービスがワークスペースのメタデータを外部依存導入前にまとめて配置する", () => {

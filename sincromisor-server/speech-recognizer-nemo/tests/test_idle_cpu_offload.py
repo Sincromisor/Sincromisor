@@ -893,3 +893,26 @@ def test_schedule_idle_offload_now_deduplicates_while_running() -> None:
         assert s2t.offload_event.wait(2.0)
     finally:
         execution.close()
+
+
+def test_worker_releases_cpu_model_on_execution_shutdown() -> None:
+    released = Event()
+
+    def create_worker() -> _StubWorker:
+        worker = _StubWorker(_StubDecoder())
+        owner_thread = threading.get_ident()
+
+        def close_cpu_model() -> None:
+            assert threading.get_ident() == owner_thread
+            released.set()
+
+        worker.partial_config = PartialRecognitionConfig(
+            mode="cpu",
+            create_cpu_session=worker.new_session,
+            close_cpu_model=close_cpu_model,
+        )
+        return worker
+
+    execution = RecognizerExecution(create_worker)
+    execution.close()
+    assert released.is_set()

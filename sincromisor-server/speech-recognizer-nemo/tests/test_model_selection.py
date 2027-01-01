@@ -45,11 +45,12 @@ def test_selected_worker(
     assert args.precision == expected_precision
     assert args.partial_mode == "throttled"
     assert args.partial_min_interval_ms == 600
+    assert (args.cpu_threads, args.cpu_beam_size) == (1, 1)
     module = load_process_module()
     with (
         patch("speech_recognizer_nemo.parakeet_asset.resolve_parakeet") as resolve,
         patch("speech_recognizer_nemo.parakeet_worker.ParakeetWorker") as parakeet,
-        patch("speech_recognizer_cpu.worker.CPURecognizer") as cpu_recognizer,
+        patch("speech_recognizer_cpu.worker.TinyASRRecognizer") as cpu_recognizer,
     ):
         worker = module.create_worker(args)
         assert worker is parakeet.return_value
@@ -158,7 +159,7 @@ def test_idle_offload_seconds_cli_overrides_env(
 def test_partial_cli_overrides_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MODE", "throttled")
     monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS", "600")
-    monkeypatch.setenv("SINCRO_CPU_RECOGNIZER_MODEL_DIR", "/env/kodama")
+    monkeypatch.setenv("SINCRO_CPU_RECOGNIZER_MODEL_DIR", "/env/tinyasr")
     monkeypatch.setattr(
         "sys.argv",
         [
@@ -170,38 +171,43 @@ def test_partial_cli_overrides_env(monkeypatch: pytest.MonkeyPatch) -> None:
             "--partial-min-interval-ms",
             "900",
             "--cpu-model-dir",
-            "/cli/kodama",
+            "/cli/tinyasr",
         ],
     )
     args = Args.argparse()
     assert args.partial_mode == "cpu"
     assert args.partial_min_interval_ms == 900
-    assert args.cpu_model_dir == "/cli/kodama"
+    assert args.cpu_model_dir == "/cli/tinyasr"
 
 
-def test_cpu_partial_mode_loads_kodama_only_when_selected(
+def test_cpu_partial_mode_loads_tinyasr_only_when_selected(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MODE", "cpu")
-    monkeypatch.setenv("SINCRO_CPU_RECOGNIZER_MODEL_DIR", "/custom/kodama")
+    monkeypatch.setenv("SINCRO_CPU_RECOGNIZER_MODEL_DIR", "/custom/tinyasr")
+    monkeypatch.setenv("SINCRO_CPU_RECOGNIZER_THREADS", "2")
+    monkeypatch.setenv("SINCRO_CPU_RECOGNIZER_BEAM_SIZE", "4")
     args = arguments(monkeypatch)
     module = load_process_module()
     with (
         patch("speech_recognizer_nemo.parakeet_asset.resolve_parakeet"),
         patch("speech_recognizer_nemo.parakeet_worker.ParakeetWorker") as parakeet,
-        patch("speech_recognizer_cpu.worker.CPURecognizer") as cpu_recognizer,
+        patch("speech_recognizer_cpu.worker.TinyASRRecognizer") as cpu_recognizer,
     ):
         module.create_worker(args)
         assert cpu_recognizer.call_count == 1
-        assert cpu_recognizer.call_args.args[0] == Path("/custom/kodama")
+        assert cpu_recognizer.call_args.args[0] == Path("/custom/tinyasr")
+        assert cpu_recognizer.call_args.kwargs == {"threads": 2, "beam": 4}
         partial_config = parakeet.call_args.kwargs["partial_config"]
         assert partial_config.mode == "cpu"
         assert (
             partial_config.create_cpu_session is cpu_recognizer.return_value.new_session
         )
+        partial_config.close()
+        cpu_recognizer.return_value.close.assert_called_once()
 
 
-def test_cpu_partial_mode_fails_fast_when_kodama_missing(
+def test_cpu_partial_mode_fails_fast_when_tinyasr_missing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MODE", "cpu")
@@ -210,7 +216,50 @@ def test_cpu_partial_mode_fails_fast_when_kodama_missing(
     module = load_process_module()
     with (
         patch("speech_recognizer_nemo.parakeet_asset.resolve_parakeet") as resolve,
-        pytest.raises(ValueError, match="Kodama asset is missing or mismatched"),
+        pytest.raises(ValueError, match="TinyASR asset is missing or mismatched"),
     ):
         module.create_worker(args)
     assert resolve.call_count == 0
+
+
+def test_gpu_partial_mode_does_not_load_tinyasr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MODE", "gpu")
+    module = load_process_module()
+    with (
+        patch("speech_recognizer_cpu.worker.TinyASRRecognizer") as cpu_recognizer,
+        patch("speech_recognizer_nemo.parakeet_asset.resolve_parakeet"),
+        patch("speech_recognizer_nemo.parakeet_worker.ParakeetWorker") as parakeet,
+    ):
+        module.create_worker(arguments(monkeypatch))
+        config = parakeet.call_args.kwargs["partial_config"]
+        assert config.mode == "gpu"
+        assert config.create_cpu_session is None
+        cpu_recognizer.assert_not_called()
+
+
+def test_cpu_model_is_released_if_gpu_startup_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SINCRO_RECOGNIZER_PARTIAL_MODE", "cpu")
+    module = load_process_module()
+    with (
+        patch(
+            "speech_recognizer_nemo.parakeet_asset.resolve_parakeet",
+            side_effect=RuntimeError("GPU initialization failed"),
+        ),
+        patch("speech_recognizer_cpu.worker.TinyASRRecognizer") as cpu_recognizer,
+        pytest.raises(RuntimeError, match="GPU initialization failed"),
+    ):
+        module.create_worker(arguments(monkeypatch))
+    cpu_recognizer.return_value.close.assert_called_once()
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "1.0", "true", "4294967296"])
+def test_cpu_threads_reject_invalid_settings(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("SINCRO_CPU_RECOGNIZER_THREADS", value)
+    with pytest.raises(ValidationError):
+        arguments(monkeypatch)

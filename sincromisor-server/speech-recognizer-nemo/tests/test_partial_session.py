@@ -1,6 +1,9 @@
 """暫定処理モード（throttled / cpu / gpu）のセッション分離・間引き・解放順序を検証する。"""
 
 import asyncio
+import os
+import wave
+from pathlib import Path
 from threading import Event
 
 import numpy as np
@@ -87,11 +90,11 @@ class FakeGpuWorker:
         return PartialRecognitionSession(self, self.partial_config)
 
     def close(self) -> None:
-        pass
+        self.partial_config.close()
 
 
 class FakeCpuSession:
-    """接続固有のKodama CPUセッションの呼び出しと解放を記録する。"""
+    """接続固有のTinyASRのCPUセッションの呼び出しと解放を記録する。"""
 
     def __init__(
         self,
@@ -636,5 +639,67 @@ def test_cpu_partial_hook_and_execution_close_drain() -> None:
                 await closer
             else:
                 execution.close()
+
+    asyncio.run(run())
+
+
+def test_real_tinyasr_partial_then_gpu_confirmation() -> None:
+    """実CPU字幕とGPU代替ワーカーを既存実行器で接続して確定・終了を確認する。"""
+    from sincro_recognizer.proper_noun_dictionary import ProperNounDictionary
+    from speech_recognizer_cpu.worker import TinyASRRecognizer
+
+    directory = os.environ.get("SINCRO_TINYASR_TEST_MODEL_DIR")
+    if directory is None:
+        pytest.skip("Fixed TinyASR native assets are required")
+    fixture = (
+        Path(__file__).resolve().parents[2]
+        / "sincro-rtc/internal/rtcintegration/testdata/rtc-integration-input.wav"
+    )
+    with wave.open(str(fixture)) as audio:
+        pcm = np.frombuffer(audio.readframes(audio.getnframes()), dtype="<i2")
+
+    prewarm = Event()
+
+    def create_worker() -> FakeGpuWorker:
+        cpu = TinyASRRecognizer(Path(directory), ProperNounDictionary.empty())
+        worker = FakeGpuWorker()
+        worker.partial_config = PartialRecognitionConfig(
+            mode="cpu",
+            create_cpu_session=cpu.new_session,
+            on_cpu_partial_start=prewarm.set,
+            close_cpu_model=cpu.close,
+        )
+        return worker
+
+    async def run() -> None:
+        execution = RecognizerExecution(create_worker)
+        worker = execution.worker
+        session = execution.new_session()
+        try:
+            text = ""
+            for seq, end in enumerate(range(3584, pcm.size, 3584), 1):
+                req = make_request(sequence_id=seq)
+                req.voice = pcm[:end]
+                result = await execution.recognize(session, req)
+                text = result.result[0][0]
+            assert "おはよう" in text
+            assert prewarm.is_set()
+            assert worker.calls == []
+            final = make_request(sequence_id=seq + 1, confirmed=True)
+            final.voice = pcm
+            result = await execution.recognize(session, final)
+            assert result.result == [(f"gpu-final-{seq + 1}", None)]
+            assert len(worker.calls) == 1
+            assert worker.calls[0][-1]
+            second = make_request(speech_id=2, sequence_id=seq + 2, samples=16000)
+            result = await execution.recognize(session, second)
+            assert result.result == [("", None)]
+        finally:
+            session.close()
+            execution.close()
+        assert execution.worker is None
+        cpu_session = worker.partial_config.create_cpu_session()
+        with pytest.raises(RuntimeError, match="model is closed"):
+            cpu_session.recognize(make_request())
 
     asyncio.run(run())

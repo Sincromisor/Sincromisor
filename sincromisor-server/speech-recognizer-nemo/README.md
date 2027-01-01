@@ -2,6 +2,8 @@
 
 抽出済みの16kHzモノラル音声をNeMoで認識するサービス。責務と設定の接続は[サービス設計](../../documents/design/backend/services/speech-recognizer.md)を参照する。
 
+`SINCRO_RECOGNIZER_PARTIAL_MODE=cpu` では [CPU認識パッケージ](../speech-recognizer-cpu/README.md) のTinyASRを使って暫定字幕を生成する。確定認識はParakeetのGPU推論で行う。
+
 ## テスト
 
 リポジトリのルートで実行する。テスト用PCM、固定の認識候補、保存先の代替実装を使い、モデルの取得や評価用音声を必要としない。

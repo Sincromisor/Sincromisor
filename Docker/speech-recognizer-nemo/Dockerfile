@@ -1,15 +1,16 @@
 # syntax=docker/dockerfile:1
-FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS kodama-assets
+FROM rust:1.101.0-bookworm AS tinyasr-assets
 
-# cpu暫定モード用の固定ハッシュKodama資材をソース変更から独立して取得・検証する。
-# 資材リスト（model_assets.py）が変わらない限りキャッシュを再利用し、通常ビルドの再取得を防ぐ。
+# 固定版ライブラリとモデルだけを実行イメージへ渡す。
 RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     --mount=type=cache,target=/var/cache/apt/archives,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     apt-get update && \
-    apt-get install --no-install-recommends -y ca-certificates python3
-COPY ./sincromisor-server/speech-recognizer-cpu/src/speech_recognizer_cpu/model_assets.py /tmp/model_assets.py
-RUN python3 /tmp/model_assets.py /opt/sincromisor/models/kodama
+    apt-get install --no-install-recommends -y ca-certificates git python3
+COPY ./sincromisor-server/speech-recognizer-cpu/native/tinyasr/build.sh /tmp/build-tinyasr.sh
+RUN sh /tmp/build-tinyasr.sh /opt/tinyasr
+COPY ./sincromisor-server/speech-recognizer-cpu/src/speech_recognizer_cpu/tinyasr_assets.py /tmp/tinyasr_assets.py
+RUN python3 /tmp/tinyasr_assets.py /opt/tinyasr
 
 FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS builder
 
@@ -105,9 +106,9 @@ COPY --link --from=builder --chown=1001:1001 \
     ${SINCRO_USER_DIR}/.venv \
     ${SINCRO_USER_DIR}/.venv
 
-COPY --link --from=kodama-assets --chown=1001:1001 \
-    /opt/sincromisor/models/kodama \
-    ${SINCRO_USER_DIR}/models/kodama
+COPY --link --from=tinyasr-assets --chown=1001:1001 \
+    /opt/tinyasr \
+    ${SINCRO_USER_DIR}/models/tinyasr
 
 # COPY --link が親ディレクトリをroot所有で上書きするため、非再帰でホーム所有権だけ戻す。
 RUN chown 1001:1001 ${SINCRO_USER_DIR}
@@ -141,10 +142,10 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./sincromisor-server/speech-recognizer-cpu \
     ${SINCRO_USER_DIR}/sincromisor-server/speech-recognizer-cpu
-# cpu暫定モード用のKodamaライセンスを配置する。重みは固定版取得処理で検証して用意する。
+# CPU暫定モード用のTinyASRとモデルのライセンスを配置する。
 COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ./sincromisor-server/assets/3rd_party/kodama \
-    ${SINCRO_USER_DIR}/sincromisor-server/assets/3rd_party/kodama
+    ./sincromisor-server/assets/3rd_party/tinyasr \
+    ${SINCRO_USER_DIR}/sincromisor-server/assets/3rd_party/tinyasr
 
 # ソース配置後もロックを検証してワークスペースを導入する。
 RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid=1001,gid=1001 \
@@ -155,7 +156,7 @@ ENV SINCRO_RECOGNIZER_PRECISION=bf16
 ENV SINCRO_RECOGNIZER_PARTIAL_MODE=throttled
 ENV SINCRO_RECOGNIZER_PARTIAL_MIN_INTERVAL_MS=600
 ENV SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS=300
-ENV SINCRO_CPU_RECOGNIZER_MODEL_DIR=/opt/sincromisor/models/kodama
+ENV SINCRO_CPU_RECOGNIZER_MODEL_DIR=/opt/sincromisor/models/tinyasr
 ENV PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 WORKDIR ${SINCRO_USER_DIR}/sincromisor-server

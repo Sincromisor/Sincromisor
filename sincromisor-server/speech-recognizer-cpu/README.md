@@ -4,7 +4,7 @@ TinyASRをCPUで実行し、既存の音声パイプラインへ暫定字幕と�
 
 依存は `uv sync --locked --group speech-recognizer-cpu` で導入する。モデルとネイティブライブラリは下記の手順で固定版を準備し、`SINCRO_CPU_RECOGNIZER_MODEL_DIR` に指定する。起動は `python -m speech_recognizer_cpu.process`。Consul、公開側ホスト、保存先、辞書は `--help` と配布設定例で確認する。
 
-`Docker/speech-recognizer-cpu/Dockerfile` はモデルをビルド時に取得・照合し、起動時はオフラインで使う。モデルの[公式説明](https://huggingface.co/TelegramMessenger/TinyASR/tree/688bb321efd4609a4ff1378647faba0a6ce4e48e) と同梱の `assets/3rd_party/tinyasr` のライセンス資料を参照する。GPU版のCPU暫定認識は移行完了までKodamaを使用する。
+`Docker/speech-recognizer-cpu/Dockerfile` はモデルをビルド時に取得・照合し、起動時はオフラインで使う。モデルの[公式説明](https://huggingface.co/TelegramMessenger/TinyASR/tree/688bb321efd4609a4ff1378647faba0a6ce4e48e) と同梱の `assets/3rd_party/tinyasr` のライセンス資料を参照する。GPU版のCPU暫定認識も同じTinyASRの資材と設定を使用する。
 
 手動結合確認ではRTCモジュールから `go run ./internal/pipeline/client/testdata/probe_recognizer.go --address <host:port> --pcm <合成PCM> --session <試験ID>` を使う。標準出力には認識文を含むため、非公開検証原本へ保存する。
 

@@ -19,7 +19,7 @@ class SpeechRecognizerResult(BaseModel):
     start_at: float
     # Trueは発話終端の確定文。Falseは現在までの全文仮説。
     confirmed: bool = False
-    # NeMoは数値、Kodamaは欠測。終端記号を含む既存の二要素配列形式は維持する。
+    # ParakeetとTinyASRは欠測。終端記号を含む既存の二要素配列形式は維持する。
     result: list[tuple[str, float | None]]
 
     def result_text(self) -> str:

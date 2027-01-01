@@ -6,6 +6,12 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 from sincro_config import SincromisorArgumentParser
+from speech_recognizer_cpu.tinyasr_model import (
+    DEFAULT_BEAM_SIZE,
+    DEFAULT_MODEL_DIRECTORY,
+    DEFAULT_THREADS,
+    TinyASRPositiveInt,
+)
 
 # GPU認識サービス全体で共有する推論精度・暫定処理モードの正本型。
 type RecognizerPrecision = Literal["bf16", "fp32", "int8"]
@@ -19,7 +25,9 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
     partial_mode: RecognizerPartialMode = "throttled"
     partial_min_interval_ms: int = Field(default=600, gt=0)
     idle_offload_seconds: int = Field(default=300, ge=0)
-    cpu_model_dir: str = "/opt/sincromisor/models/kodama"
+    cpu_model_dir: str = str(DEFAULT_MODEL_DIRECTORY)
+    cpu_threads: TinyASRPositiveInt = DEFAULT_THREADS
+    cpu_beam_size: TinyASRPositiveInt = DEFAULT_BEAM_SIZE
     host: str
 
     @field_validator("partial_min_interval_ms", mode="before")
@@ -95,8 +103,23 @@ class SpeechRecognizerNemoProcessArgument(SincromisorArgumentParser):
             parser=parser,
             cmd_name="--cpu-model-dir",
             env_name="SINCRO_CPU_RECOGNIZER_MODEL_DIR",
-            default="/opt/sincromisor/models/kodama",
-            help="cpu暫定モードで使うKodamaモデルディレクトリ",
+            default=str(DEFAULT_MODEL_DIRECTORY),
+            help="cpu暫定モードで使うTinyASR資材ディレクトリ",
+        )
+
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--cpu-threads",
+            env_name="SINCRO_CPU_RECOGNIZER_THREADS",
+            default=DEFAULT_THREADS,
+            help="TinyASRの推論スレッド数",
+        )
+        cls.add_argument(
+            parser=parser,
+            cmd_name="--cpu-beam-size",
+            env_name="SINCRO_CPU_RECOGNIZER_BEAM_SIZE",
+            default=DEFAULT_BEAM_SIZE,
+            help="TinyASRの探索幅（1は貪欲復号）",
         )
 
         default_bind_port: int = 8003
