@@ -87,5 +87,18 @@ ENV XDG_CACHE_HOME=/opt/irodori-cache
 COPY --chmod=755 Docker/voice-synthesizer/irodori-worker.sh /opt/irodori/worker
 USER 1001:1001
 
+# カタログの資材はchibi専用ステージだけで取得し、実行時の外部接続を不要にする。
+FROM node:24.24.0-bookworm-slim AS chibi-assets
+WORKDIR /opt/chibi
+COPY Docker/voice-synthesizer/chibi/package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY Docker/voice-synthesizer/chibi/prepare.mjs ./
+RUN node prepare.mjs
+
+FROM synthesis-base AS chibi
+COPY --from=chibi-assets /usr/local/bin/node /usr/local/bin/node
+COPY --from=chibi-assets /opt/chibi /opt/chibi
+COPY Docker/voice-synthesizer/chibi/load.mjs /opt/chibi/
+
 # ターゲットを指定しない従来のビルドは追加のエンジンを含めない。
 FROM synthesis-base AS voicevox

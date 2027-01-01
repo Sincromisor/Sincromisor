@@ -177,3 +177,9 @@ UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を�
 [公式のモデル取得手順と利用条件](https://github.com/nyosegawa/irodori-cpu/tree/v0.2.1#ライセンス)を確認する。[v5-Small-MFのQ8_0](https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-MF-GGUF)と[Fast Decoder](https://huggingface.co/Aratako/Semantic-DACVAE-Japanese-32dim-Fast-Decoder)はMITライセンスである。[モデルカード](https://huggingface.co/Aratako/Irodori-TTS-v5-Small-MF)に従い、同意のない声の模倣や人を欺く用途には使わない。
 
 ビルドターゲット `irodori` のイメージで、書き込み可能なディレクトリを `/opt/irodori-cache` にマウントして `/opt/irodori/irodori-cpu pull irodori-tts-v5-mf:q8_0 fast-24k` を一度実行する。実行時には同じ場所を読み取り専用にする。起動用の [worker](../../../Docker/voice-synthesizer/irodori-worker.sh) は本体と選択したデコーダーの変換済みファイルをSHA-256で照合する。欠損・不一致時は起動を中止し、会話中に取得しない。
+
+## chibi-ttsのモデルと辞書
+
+[chibi-tts](https://huggingface.co/simulacra-inc/chibi-tts) と [chibi-yomi](https://huggingface.co/simulacra-inc/chibi-yomi) のINT4・INT8、英単語辞書をビルド時に取得する。ランタイムと両モデルの配布元はApache License 2.0を指定している。利用・再配布時には各配布元のライセンスと表示条件を確認する。
+
+[取得処理](../../../Docker/voice-synthesizer/chibi/prepare.mjs)はランタイムのカタログが指定するリビジョンを使う。取得時と[読込み時](../../../Docker/voice-synthesizer/chibi/load.mjs)にサイズとSHA-256を照合する。ファイルが欠けている場合や照合に失敗した場合は起動を中止する。実行時の外部通信や追加のダウンロードは不要である。

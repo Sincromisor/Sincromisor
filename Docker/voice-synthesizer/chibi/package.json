@@ -1,0 +1,5 @@
+{
+    "name": "sincro-chibi",
+    "private": true,
+    "dependencies": { "chibi-runtime": "0.6.0" }
+}

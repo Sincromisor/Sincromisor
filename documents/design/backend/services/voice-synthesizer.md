@@ -189,3 +189,7 @@ Processは `uvicorn.run` の `ws` に [BackpressureWebSocketProtocol](../../../.
 ## Irodoriの実行環境
 
 Linux x64向けのビルドターゲット `irodori` は[公式リリース v0.2.1](https://github.com/nyosegawa/irodori-cpu/releases/tag/v0.2.1) のアーカイブをSHA-256で照合して展開する。実行ファイルはApache License 2.0で、配布元のライセンスと説明を同梱する。モデルの準備は[保存領域](../../infrastructure/storage.md#irodoriのモデル)を参照する。
+
+## chibi-ttsの実行環境
+
+ビルドターゲット `chibi` にはNode.js 24.24.0と [chibi-runtime](https://github.com/simulacra-inc/chibi-runtime) 0.6.0を使う。npmのロックファイルで配布物を固定し、[モデルと辞書](../../infrastructure/storage.md#chibi-ttsのモデルと辞書)を専用イメージに含める。起動時に読みと合成の両方で同じ精度を選び、WebAssemblyで実行する。
