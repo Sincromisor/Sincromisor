@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 5 件 / blocked 0 件）
+## 進行中タスク（open 4 件 / blocked 0 件）
 
-### open（未完） — 5 件
+### open（未完） — 4 件
 
 | カテゴリ                                    | タスク                                                                                                          | タイトル                                               | 依存状況                                                                                             |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| [backend](./backend/index.md)               | [task-270102025521-tts-engine-selection](./backend/task-270102025521-tts-engine-selection/task.md)              | 配備時に合成エンジンを選び音声合成サービスへ接続する   | 解決済み（着手可）                                                                                   |
 | [infrastructure](./infrastructure/index.md) | [task-270102025521-optional-speech-storage](./infrastructure/task-270102025521-optional-speech-storage/task.md) | 認識保存と合成キャッシュを使わない構成の起動依存を外す | 解決済み（着手可）                                                                                   |
-| [infrastructure](./infrastructure/index.md) | [task-270102025521-tts-compose-selection](./infrastructure/task-270102025521-tts-compose-selection/task.md)     | 選択した合成エンジンだけをComposeで起動する            | `task-270102025521-tts-engine-selection` (open)                                                      |
+| [infrastructure](./infrastructure/index.md) | [task-270102025521-tts-compose-selection](./infrastructure/task-270102025521-tts-compose-selection/task.md)     | 選択した合成エンジンだけをComposeで起動する            | 解決済み（着手可）                                                                                   |
 | [infrastructure](./infrastructure/index.md) | [task-270102025522-sincro-lite-profile](./infrastructure/task-270102025522-sincro-lite-profile/task.md)         | 単一ホスト向けの軽量シンクロ構成を提供する             | `task-270102025521-optional-speech-storage` (open), `task-270102025521-tts-compose-selection` (open) |
 | [performance](./performance/index.md)       | [task-270102025522-sincro-lite-validation](./performance/task-270102025522-sincro-lite-validation/task.md)      | 2vCPU・2GB相当でシンクロの音声往復と資源消費を確認する | `task-270102025522-sincro-lite-profile` (open)                                                       |
 
@@ -20,7 +19,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 1    | 0      | 97   | 100  |
+| [backend](./backend/index.md)                                               | 0    | 0      | 98   | 100  |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 0      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
