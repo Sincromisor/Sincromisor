@@ -2,9 +2,9 @@
 """音声合成プロセスの環境変数とCLI引数を検証する。"""
 
 from argparse import ArgumentParser
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field
+from pydantic import ConfigDict, Field, model_validator
 from sincro_config import SincromisorArgumentParser
 from voice_synthesizer.analyzer_client import (
     DEFAULT_ANALYZER_CONNECT_TIMEOUT_SECONDS,
@@ -12,6 +12,7 @@ from voice_synthesizer.analyzer_client import (
     DEFAULT_ANALYZER_RECOVERY_COOLDOWN_SECONDS,
     AnalyzerClientConfig,
 )
+from voice_synthesizer.cache_policy import PolicyName
 
 
 class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
@@ -42,8 +43,20 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
     public_bind_host: str
     public_bind_port: int
     voicevox_default_style_id: int
-    s3_access_key: str
-    s3_secret_key: str
+    model_config = ConfigDict(hide_input_in_errors=True)
+    cache_policy: PolicyName = "all"
+    cache_max_chars: int = Field(default=16, gt=0)
+    s3_access_key: str = ""
+    s3_secret_key: str = ""
+
+    @model_validator(mode="after")
+    def check_cache_credentials(self) -> Self:
+        """キャッシュ無効時は認証情報なしで起動する。"""
+        if self.cache_policy != "off" and not (
+            self.s3_access_key and self.s3_secret_key
+        ):
+            raise ValueError("Voice cache requires S3 credentials")
+        return self
 
     def analyzer_client_config(self) -> AnalyzerClientConfig:
         """検証済みの解析待機上限と再探索間隔をクライアント設定へまとめる。"""
@@ -57,6 +70,20 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
     def set_args(cls, parser: ArgumentParser) -> None:
         """既定では独立した日本語解析サービスを参照し、必要に応じて直接接続へ戻せるようにする。"""
         super().set_args(parser=parser)
+        cls.add_argument(
+            parser,
+            "--cache-policy",
+            "SINCRO_SYNTHESIZER_CACHE_POLICY",
+            "合成音声の保存対象",
+            "all",
+        )
+        cls.add_argument(
+            parser,
+            "--cache-max-chars",
+            "SINCRO_SYNTHESIZER_CACHE_MAX_CHARS",
+            "短文として扱う文字数の上限",
+            16,
+        )
         cls.add_argument(
             parser=parser,
             cmd_name="--query-source",
@@ -141,7 +168,7 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
             parser=parser,
             cmd_name="--s3-access-key",
             env_name="SINCRO_S3_ACCESS_KEY",
-            default=None,
+            default="",
             help="S3 access key(default: None)",
         )
 
@@ -149,6 +176,6 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
             parser=parser,
             cmd_name="--s3-secret-key",
             env_name="SINCRO_S3_SECRET_KEY",
-            default=None,
+            default="",
             help="S3 secret key(default: None)",
         )

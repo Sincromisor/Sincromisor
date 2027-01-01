@@ -13,6 +13,7 @@ from sincro_models import (
     VoiceVoxQuery,
 )
 from voice_synthesizer.analysis_cache import AnalysisCache, cache_request
+from voice_synthesizer.cache_policy import DEFAULT_CACHE_POLICY, CachePolicy
 from voice_synthesizer.streaming_mora_timing import build_streaming_mora_queue
 from voice_synthesizer.wav_stream import PCM_CHUNK_BYTES, iter_pcm
 
@@ -56,11 +57,19 @@ def _cached_pcm(
 
 
 def stream_voice(
-    manager: VoiceCacheManager, request: VoiceSynthesizerRequest, context: StreamContext
+    manager: VoiceCacheManager,
+    request: VoiceSynthesizerRequest,
+    context: StreamContext,
+    *,
+    policy: CachePolicy = DEFAULT_CACHE_POLICY,
 ) -> Iterator[VoiceSynthesizerChunk]:
     """一要求を有限長PCMへ変換する。反復のclose/取消/失敗は保存・finalを飛ばす。"""
     analysis = context.analysis
-    key_request = cache_request(request, analysis, streaming=True)
+    key_request = (
+        cache_request(request, analysis, streaming=True)
+        if policy.accepts(request.message)
+        else None
+    )
     cached = (
         manager.load_cached_voice(key_request, context)
         if key_request is not None
@@ -76,14 +85,14 @@ def stream_voice(
             request, context.cancelled, context.ids, analysis
         )
     )
-    full_pcm = bytearray()
+    full_pcm = bytearray() if cached is None and key_request is not None else None
     sequence, offset = 0, 0
     query: VoiceVoxQuery | None = None
     try:
         for query, pcm in source:
             if context.cancelled.is_set():
                 raise InterruptedError("Synthesis cancelled")
-            if cached is None and key_request is not None:
+            if full_pcm is not None:
                 full_pcm.extend(pcm)
             yield VoiceSynthesizerChunk(
                 request_id=context.request_id,
@@ -125,7 +134,11 @@ def stream_voice(
     if context.cancelled.is_set():
         return
     if cached is None:
-        if key_request is not None and key_request.accepts(analysis):
+        if (
+            full_pcm is not None
+            and key_request is not None
+            and key_request.accepts(analysis)
+        ):
             manager.save_generated_voice(key_request, query, full_pcm, context)
     elif key_request is not None and context.cache_source == "s3":
         # S3命中も全WAVを検証してから昇格し、破損や取消済み音声をRedisへ広げない。

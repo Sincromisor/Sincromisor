@@ -30,6 +30,7 @@ from voice_synthesizer.analyzer_client import (
     AnalyzerClientConfig,
     AnalyzerError,
 )
+from voice_synthesizer.cache_policy import DEFAULT_CACHE_POLICY, CachePolicy
 from voice_synthesizer.cache_writer import S3_CONFIG, VoiceCacheWriter
 from voice_synthesizer.stream_logging import stream_log
 from voice_synthesizer.voice_stream import StreamContext, stream_voice
@@ -41,6 +42,7 @@ class VoiceCacheManager:
     """Redis、S3、実生成の順に音声を得て、本文の記録を一つの境界で制御する。"""
 
     analyzer: AnalyzerClient | None = None
+    policy = DEFAULT_CACHE_POLICY
 
     class VoiceSynthesizerServerException(Exception):
         """生成失敗を呼出元へ通知する。原因の値はログへ文字列化しない。"""
@@ -49,42 +51,45 @@ class VoiceCacheManager:
         self,
         voicevox_host: str,
         voicevox_port: int,
-        redis_host: str,
-        redis_port: int,
-        s3_host: str,
-        s3_port: int,
-        s3_access_key: str,
-        s3_secret_key: str,
+        redis_host: str = "",
+        redis_port: int = 0,
+        s3_host: str = "",
+        s3_port: int = 0,
+        s3_access_key: str = "",
+        s3_secret_key: str = "",
         *,
-        cache_writer: VoiceCacheWriter,
+        cache_writer: VoiceCacheWriter | None,
+        policy: CachePolicy = DEFAULT_CACHE_POLICY,
         analyzer_referrer: ServiceDiscoveryReferrer | None = None,
         analyzer_config: AnalyzerClientConfig | None = None,
     ) -> None:
         """接続ごとのキャッシュクライアントと独立した生成ログ設定を準備する。"""
+        self.policy = policy
         self.cache_writer = cache_writer
         self.log_synthesis = SincromisorLoggerConfig.synthesis_enabled()
         self.logger: Logger = logging.getLogger("sincro." + self.__class__.__name__)
         # 初期化途中の失敗も含め、取得した接続を逆順に必ず解放する。
         with ExitStack() as resources:
-            self.redis: Redis = Redis(
-                host=redis_host,
-                port=redis_port,
-                # VOICEVOXと同じ接続5秒・読取30秒。取消後の回収を無期限にしない。
-                socket_connect_timeout=5,
-                socket_timeout=30,
-                retry=Retry(NoBackoff(), 0),
-            )
-            resources.callback(self.redis.close)
-            self.s3_client: BaseClient = boto3.client(
-                "s3",
-                endpoint_url=f"http://{s3_host}:{s3_port}",
-                aws_access_key_id=s3_access_key,
-                aws_secret_access_key=s3_secret_key,
-                region_name="us-east-1",
-                config=S3_CONFIG,
-            )
-            resources.callback(self.s3_client.close)
-            self.bucket_name: str = "voice-synthesizer"
+            if policy.name != "off":
+                self.redis: Redis = Redis(
+                    host=redis_host,
+                    port=redis_port,
+                    # VOICEVOXと同じ接続5秒・読取30秒。取消後の回収を無期限にしない。
+                    socket_connect_timeout=5,
+                    socket_timeout=30,
+                    retry=Retry(NoBackoff(), 0),
+                )
+                resources.callback(self.redis.close)
+                self.s3_client: BaseClient = boto3.client(
+                    "s3",
+                    endpoint_url=f"http://{s3_host}:{s3_port}",
+                    aws_access_key_id=s3_access_key,
+                    aws_secret_access_key=s3_secret_key,
+                    region_name="us-east-1",
+                    config=S3_CONFIG,
+                )
+                resources.callback(self.s3_client.close)
+                self.bucket_name: str = "voice-synthesizer"
             if analyzer_referrer is not None:
                 session = requests.Session()
                 resources.callback(session.close)
@@ -194,7 +199,11 @@ class VoiceCacheManager:
         if self.analyzer is not None:
             context.analysis = self.analyzer.prepare(context.cancelled, context.ids)
         analysis = context.analysis
-        key_request = cache_request(request, analysis, streaming=False)
+        key_request = (
+            cache_request(request, analysis, streaming=False)
+            if self.policy.accepts(request.message)
+            else None
+        )
         if key_request is not None:
             cached = self.load_cached_voice(key_request, context)
             if cached is not None:
@@ -223,7 +232,7 @@ class VoiceCacheManager:
         with stream_log(self, request, context):
             if self.analyzer is not None:
                 context.analysis = self.analyzer.prepare(context.cancelled, context.ids)
-            yield from stream_voice(self, request, context)
+            yield from stream_voice(self, request, context, policy=self.policy)
 
     def load_cached_voice(
         self, request: VoiceSynthesizerRequest, context: StreamContext
@@ -247,6 +256,8 @@ class VoiceCacheManager:
         context: StreamContext,
     ) -> None:
         """WAV検証済みPCMの保存枠を予約し、その枠内だけで完成WAVを作る。"""
+        if self.cache_writer is None:
+            return
         self.cache_writer.submit_generated(request, query, pcm, context)
 
     def save_cached_voice(
@@ -258,6 +269,8 @@ class VoiceCacheManager:
         """WAV検証後だけ保存を予約する。受理済み保存は以後の接続取消に依存しない。"""
         if context.cancelled.is_set():
             raise InterruptedError("Synthesis cancelled")
+        if self.cache_writer is None:
+            return
         self.cache_writer.submit(
             request, result, context, redis_only=context.cache_source == "s3"
         )

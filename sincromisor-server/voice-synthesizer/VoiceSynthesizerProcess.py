@@ -21,6 +21,7 @@ from sincro_config import (
 from sincro_config.websocket_diagnostics import WebSocketDiagnostics
 from starlette.websockets import WebSocketState
 from voice_synthesizer.backpressure_websocket import BackpressureWebSocketProtocol
+from voice_synthesizer.cache_policy import CacheAddress, CachePolicy
 from voice_synthesizer.cache_writer import VoiceCacheWriter
 from voice_synthesizer.models import VoiceSynthesizerProcessArgument
 
@@ -71,6 +72,23 @@ class VoiceSynthesizerProcess:
         except KeyboardInterrupt:
             pass
 
+    def _cache_address(self, referrer: ServiceDiscoveryReferrer) -> CacheAddress | None:
+        """無効時は保存先を探索しない。有効時は両方を発見してから接続を受理する。"""
+        if self.__args.cache_policy == "off":
+            return None
+        redis = referrer.get_random_worker(worker_type="SincroRedis")
+        s3 = referrer.get_random_worker(worker_type="SincroS3")
+        if redis is None or s3 is None:
+            raise RuntimeError("Voice cache requires SincroRedis and SincroS3")
+        return CacheAddress(
+            redis_host=redis.service_address,
+            redis_port=redis.service_port,
+            s3_host=s3.service_address,
+            s3_port=s3.service_port,
+            s3_access_key=self.__args.s3_access_key,
+            s3_secret_key=self.__args.s3_secret_key,
+        )
+
     def create_app(
         self,
         referrer: ServiceDiscoveryReferrer,
@@ -108,16 +126,7 @@ class VoiceSynthesizerProcess:
             self.__sessions += 1
             voice_synthesizer: VoiceSynthesizerWorker | None = None
             try:
-                redis_description: ServiceDescription | None = (
-                    referrer.get_random_worker(worker_type="SincroRedis")
-                )
-                if redis_description is None:
-                    raise RuntimeError("No SincroRedis worker found.")
-                s3_description: ServiceDescription | None = referrer.get_random_worker(
-                    worker_type="SincroS3"
-                )
-                if s3_description is None:
-                    raise RuntimeError("No SincroS3 worker found.")
+                address = self._cache_address(referrer)
                 voicevox_description: ServiceDescription | None = (
                     referrer.get_random_worker(worker_type="SincroVoiceVox")
                 )
@@ -125,27 +134,18 @@ class VoiceSynthesizerProcess:
                     raise RuntimeError("No SincroVoiceVox worker found.")
                 # 最初の接続で発見した保存先へ専用接続を作り、以後はサービス内で共有する。
                 # 接続ごとの読取クライアントは背景保存へ貸し出さない。
-                if cache_writer is None:
-                    cache_writer = writer_factory(
-                        redis_host=redis_description.service_address,
-                        redis_port=redis_description.service_port,
-                        s3_host=s3_description.service_address,
-                        s3_port=s3_description.service_port,
-                        s3_access_key=self.__args.s3_access_key,
-                        s3_secret_key=self.__args.s3_secret_key,
-                    )
+                if cache_writer is None and address is not None:
+                    cache_writer = writer_factory(**address)
                 with diagnostic.operation("accept"):
                     await ws.accept()
                 voice_synthesizer = worker_factory(
                     voicevox_host=voicevox_description.service_address,
                     voicevox_port=voicevox_description.service_port,
                     voicevox_style_id=self.__args.voicevox_default_style_id,
-                    redis_host=redis_description.service_address,
-                    redis_port=redis_description.service_port,
-                    s3_host=s3_description.service_address,
-                    s3_port=s3_description.service_port,
-                    s3_access_key=self.__args.s3_access_key,
-                    s3_secret_key=self.__args.s3_secret_key,
+                    policy=CachePolicy(
+                        self.__args.cache_policy, self.__args.cache_max_chars
+                    ),
+                    **(address or {}),
                     cache_writer=cache_writer,
                     analyzer_referrer=referrer
                     if self.__args.query_source == "japanese_analyzer"

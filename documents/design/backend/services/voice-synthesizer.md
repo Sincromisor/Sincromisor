@@ -6,6 +6,10 @@
 - 出力音声はGoパイプライン調停器とPion RTCを通じてWebRTC音声トラックでフロントへ返る。
 - WebSocket / msgpack契約は `contracts/audio-pipeline-websocket.md`を正本とする。
 
+## キャッシュの利用条件
+
+[保存対象](../../infrastructure/storage.md#合成音声の保存対象)は逐次合成と完全音声で共通とする。`short` では要求の `message` が `SINCRO_SYNTHESIZER_CACHE_MAX_CHARS`（正の整数、既定16文字）以下のときだけ参照・保存する。対象外の音声はキー生成、保存用のPCM蓄積、S3からRedisへの昇格を省く。対象の音声は従来の解析版照合と保存条件を満たした場合だけ再利用する。
+
 ## 合成エンジン
 
 `SINCRO_VOICEVOX_CPU_THREADS` でVOICEVOXのCPUスレッド数を指定する。未指定時は4とし、空欄や正の整数以外の値はConsulへの登録前に拒否する。

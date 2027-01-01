@@ -225,7 +225,8 @@ def test_s3_promotion_waits_for_validated_wav(monkeypatch, outcome):
     s3.put_object.assert_not_called()
 
 
-def test_process_shares_writer_and_closes_it_after_connections(monkeypatch):
+@pytest.mark.parametrize("policy", ["all", "off"])
+def test_process_shares_writer_and_closes_it_after_connections(monkeypatch, policy):
     import asyncio
     from pathlib import Path
 
@@ -245,8 +246,9 @@ def test_process_shares_writer_and_closes_it_after_connections(monkeypatch):
         voicevox_default_style_id=0,
         consul_agent_host="unused",
         consul_agent_port=1,
-        s3_access_key="fixture",
-        s3_secret_key="fixture",
+        cache_policy=policy,
+        s3_access_key="fixture" if policy == "all" else "",
+        s3_secret_key="fixture" if policy == "all" else "",
     )
     description = SimpleNamespace(service_address="unused", service_port=1)
     referrer = Mock()
@@ -259,7 +261,7 @@ def test_process_shares_writer_and_closes_it_after_connections(monkeypatch):
         calls.append("communicate")
 
     def worker(**kwargs):
-        assert kwargs["cache_writer"] is writer
+        assert kwargs["cache_writer"] is (writer if policy == "all" else None)
         return SimpleNamespace(
             communicate=communicate, close=lambda: calls.append("worker_close")
         )
@@ -286,10 +288,18 @@ def test_process_shares_writer_and_closes_it_after_connections(monkeypatch):
                     )
                 )
             assert calls == ["communicate", "worker_close"] * 2
-        assert calls == ["communicate", "worker_close"] * 2 + ["writer_close"]
+        assert calls == ["communicate", "worker_close"] * 2 + (
+            ["writer_close"] if policy == "all" else []
+        )
 
     asyncio.run(serve())
-    create_writer.assert_called_once()
+    if policy == "all":
+        create_writer.assert_called_once()
+    else:
+        create_writer.assert_not_called()
+        assert [
+            c.kwargs["worker_type"] for c in referrer.get_random_worker.call_args_list
+        ] == ["SincroVoiceVox"] * 2
 
 
 def test_start_uses_backpressure_protocol(monkeypatch):
