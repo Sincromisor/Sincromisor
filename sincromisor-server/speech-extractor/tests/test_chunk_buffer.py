@@ -248,7 +248,8 @@ def test_received_tail_speech_invalidates_completed_prediction(models, probabili
         worker = SpeechExtractorWorker("tail")
         worker.diagnostic = WebSocketDiagnostics(worker.logger)
         state = TurnState("tail", 600)
-        state.feed(np.ones(512, np.int16), 0.9)
+        for _ in range(3):
+            state.feed(np.ones(512, np.int16), 0.9)
         for _ in range(19):
             state.feed(np.zeros(512, np.int16), 0.01)
         token, _ = state.candidate()
@@ -304,7 +305,8 @@ def test_endpoint_latency(models, monkeypatch, caplog, reason):
     async def run():
         worker = SpeechExtractorWorker("latency")
         state = TurnState("latency", 600)
-        state.feed(np.ones(512, np.int16), 0.9)
+        for _ in range(3):
+            state.feed(np.ones(512, np.int16), 0.9)
         for _ in range(19):
             state.feed(np.zeros(512, np.int16), 0.01)
         token, _ = state.candidate()
@@ -332,6 +334,9 @@ def test_endpoint_latency(models, monkeypatch, caplog, reason):
         assert record.reason == reason
         assert record.silence_samples == (19 + count) * 512
         assert record.silence_ms == (19 + count) * 32
+        assert record.vad_speech_samples == 3 * 512
+        assert record.vad_max_probability == 0.9
+        assert record.vad_pcm_rms == record.vad_pcm_peak == 1.0
         if reason == "silence_limit":
             assert record.turn_inference_ms is record.alignment_wait_ms is None
         else:
@@ -348,7 +353,8 @@ def test_confirmation_does_not_wait_for_160ms_alignment_and_preserves_remainder(
         worker = SpeechExtractorWorker("no-align")
         worker.diagnostic = WebSocketDiagnostics(worker.logger)
         state = TurnState("no-align", 600)
-        state.feed(np.ones(512, np.int16), 0.9)
+        for _ in range(3):
+            state.feed(np.ones(512, np.int16), 0.9)
         for _ in range(19):
             state.feed(np.zeros(512, np.int16), 0.01)
         token, _ = state.candidate()

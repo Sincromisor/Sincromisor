@@ -2,10 +2,12 @@
 
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 
+import pytest
 import test_chunk_buffer as harness
+from pydantic import ValidationError
 from sincro_models import SpeechExtractorInitializeRequest
+from speech_extractor.models import SpeechExtractorProcessArgument
 from speech_extractor.SpeechExtractor import SpeechExtractorWorker
 from starlette.websockets import WebSocketState
 
@@ -27,9 +29,17 @@ def test_endpoint_reconnect_uses_initialization_numbers(models, monkeypatch):
             self.application_state = WebSocketState.DISCONNECTED
 
     async def run():
-        app = SpeechExtractorProcess(SimpleNamespace()).create_app(
-            SpeechExtractorWorker
+        args = SpeechExtractorProcessArgument(
+            host="127.0.0.1",
+            port=8002,
+            public_bind_host="speech-extractor",
+            public_bind_port=8002,
+            consul_agent_host=None,
+            consul_agent_port=None,
+            log_file=None,
+            vad_min_speech_ms=320,
         )
+        app = SpeechExtractorProcess(args).create_app(SpeechExtractorWorker)
         endpoint = next(r.endpoint for r in app.routes if r.path.endswith("/extract"))
         start = SpeechExtractorInitializeRequest(session_id="resume")
         for expected_speech, expected_sequence in [(0, 1), (1, 2)]:
@@ -38,6 +48,8 @@ def test_endpoint_reconnect_uses_initialization_numbers(models, monkeypatch):
             task = asyncio.create_task(endpoint(ws))
             try:
                 await harness.push(ws, models, 1, 12)
+                assert not ws.output
+                await harness.push(ws, models, 1, 8)
                 await harness.until(lambda ws=ws: bool(ws.output))
                 result = ws.output[0]
                 assert result.speech_id == expected_speech
@@ -52,3 +64,25 @@ def test_endpoint_reconnect_uses_initialization_numbers(models, monkeypatch):
             )
 
     asyncio.run(run())
+
+
+def test_vad_startup_settings_are_validated(monkeypatch):
+    monkeypatch.setenv("SINCRO_EXTRACTOR_VAD_START_THRESHOLD", "0.7")
+    monkeypatch.setenv("SINCRO_EXTRACTOR_VAD_MIN_SPEECH_MS", "160")
+    monkeypatch.setattr(
+        "sys.argv", ["extractor", "--public-bind-host", "speech-extractor"]
+    )
+    args = SpeechExtractorProcessArgument.argparse()
+    assert args.vad_onset.start_threshold == 0.7
+    assert args.vad_onset.min_speech_ms == 160
+    for field, value in [
+        ("vad_start_threshold", 0.1),
+        ("vad_start_threshold", float("nan")),
+        ("vad_start_threshold", 1.1),
+        ("vad_min_speech_ms", 31),
+        ("vad_min_speech_ms", 501),
+    ]:
+        with pytest.raises(ValidationError):
+            SpeechExtractorProcessArgument.model_validate(
+                {**args.model_dump(), field: value}
+            )

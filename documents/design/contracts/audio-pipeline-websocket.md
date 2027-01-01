@@ -39,6 +39,7 @@
 ### 発話終端の判断
 
 SpeechExtractorはSilero VADで発話・休止を検出し、Smart Turnで終端を判断する。
+発話開始は[音声区間抽出設計](../backend/services/speech-extractor.md#発話検出と終端判断)の開始条件に従う。不成立の開始候補は抽出結果を送らず、発話IDや通番を消費しない。
 `max_silence_ms`は従来の無音だけによる確定時間から、モデル判定を始める非発話時間と
 推論失敗時の代替確定の基準へ変わる。Goが渡す既定値はchatが800ms・sincroが600msとし、
 `sincro-rtc` の設定（`SINCRO_EXTRACTOR_CHAT_MAX_SILENCE_MS` / `SINCRO_EXTRACTOR_SINCRO_MAX_SILENCE_MS`、安全範囲 `1..3000`）で調整できる。
@@ -46,7 +47,7 @@ SpeechExtractorはSilero VADで発話・休止を検出し、Smart Turnで終端
 遅れる場合がある。非発話時間は入力サンプル数で測り、32msの判定境界へ切り上げる。
 
 MessagePackのスキーマ、差分PCM、通番、確定後に発話IDを進める契約は維持する。
-`start_at`は同じ発話の開始検出時刻を保持する。発話途中で繰り返し更新する旧動作から変わる。
+`start_at`は成立した発話候補の最初の開始検出時刻を保持する。
 
 ### 通信方向
 

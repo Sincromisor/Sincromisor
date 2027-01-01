@@ -7,14 +7,15 @@ SpeechExtractorは16kHzモノラル音声から発話区間を抽出し、Silero
 ## 発話検出と終端判断
 
 - Goから20ms・640バイトのs16le PCMを連続して受け、欠落なく512サンプル（32ms）へ組み直す。
-- Silero v6.3の再帰状態と直前64サンプルは接続ごとに保持する。発話確率の開始閾値は0.5、継続閾値は0.35。発話を検出するまで先行500msを保持する。
+- Silero v6.3の再帰状態と直前64サンプルは接続ごとに保持する。発話確率が開始閾値（既定0.5）以上の状態が既定96ms（32msの3区間）連続すると発話を開始する。開始候補が途切れた場合は破棄する。開始候補までの先行500msと候補の全PCMを保持して送信する。
+- `SINCRO_EXTRACTOR_VAD_START_THRESHOLD`（`--vad-start-threshold`、0.35〜1.0）、`SINCRO_EXTRACTOR_VAD_MIN_SPEECH_MS`（`--vad-min-speech-ms`、32〜500ms、32ms境界へ切り上げ）で調整できる。96msは瞬間的な検出を抑えつつ短い発話を受理するための初期値である。32msで従来同様の単一区間判定となる。成立済み発話の継続閾値0.35と休止後の即時再開判定を維持する。
 - 発話内の無音を削らず、音声認識へ差分を送る。発話中は3,200サンプル以上が揃った32ms境界で送信するため、通常の区間は224msであり、VADの32msごとには認識要求を出さない。休止中の音声は発話再開か確定時に送る。
 - Smart Turn v3.2には現在の発話の直近最大8秒を渡す。短い入力は先頭をゼロ埋めし、Whisper形式の特徴量へ変換する。送信済みPCMも判定用履歴に保持するが、Recognizerへは再送しない。
 - `max_silence_ms`は既定でchatが800ms、sincroが600msとし、`sincro-rtc` の設定（`SINCRO_EXTRACTOR_CHAT_MAX_SILENCE_MS` / `SINCRO_EXTRACTOR_SINCRO_MAX_SILENCE_MS`、安全範囲 `1..3000`）で調整できる。従来の無音確定閾値から、Smart Turnの初回判定待ちと推論失敗時の代替確定の基準へ意味が変わる。閾値以上となる最初の32ms境界以降で判定する。
 - 完了確率が0.5超なら確定し、未完了なら同じ発話で待つ。同じ休止で繰り返し推論しない。発話が再開した後の次の休止では、累積した文脈を使って再判定する。
 - 連続非発話3,000msを待機上限とする。初期値は品質最適化済みを意味しない。無音時間は受信PCMのサンプル数で測り、ネットワークや推論の待ち時間を無音へ加算しない。
 
-`SpeechExtractorResult`の差分PCM・`speech_id`・`sequence_id`・`confirmed`の形式は維持する。`start_at`は発話検出時に一度設定し、同じ発話内では変更しない。終端評価には壁時計の`start_at`ではなく入力サンプル位置を使う。
+`SpeechExtractorResult`の差分PCM・`speech_id`・`sequence_id`・`confirmed`の形式は維持する。`start_at`は成立した発話候補の最初の検出時刻を保持し、同じ発話内では変更しない。終端評価には壁時計の`start_at`ではなく入力サンプル位置を使う。
 
 ## 非同期処理と所有権
 
@@ -31,6 +32,8 @@ SpeechExtractorは16kHzモノラル音声から発話区間を抽出し、Silero
 モデル欠落・ハッシュ不一致・ロード失敗は起動失敗とする。Sileroの推論失敗は発話の検出自体が不可能なため接続異常とする。Smart Turnの推論失敗は未完了と区別して記録し、対象の休止が継続中なら従来相当の無音確定へ縮退する。開始済み推論が戻らなくてもPCM上の無音上限で発話を確定できるが、ONNX処理の強制終了保証は設けない。
 
 `turn_inference`は採用可否・完了確率・待ち行列を含む推論時間、`speech_endpoint`は確定理由・発話ID・入力サンプル位置を記録する。音声や認識本文は含めない。
+
+発話の音響的な根拠を調査するため、`speech_endpoint` へVADが発話と判定した標本数・最大確率・PCM振幅の集計も記録する。項目の定義は[ログ設計](../../infrastructure/logging.md)を参照する。
 
 `speech_endpoint` の `silence_samples` は最終発話位置から確定までの無音サンプル数、`silence_ms` は16kHzで換算したミリ秒である。`turn_inference_ms` は待ち行列を含む推論所要時間、`alignment_wait_ms` は推論完了から端数検証を経て確定するまでの経過時間（いずれもミリ秒）を表す。`model_complete` と `inference_failed` で推論を採用した場合に記録し、`silence_limit` では両項目を `null` とする。
 

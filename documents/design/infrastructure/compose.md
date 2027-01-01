@@ -195,6 +195,7 @@ Pythonサービスは公式イメージ `ghcr.io/astral-sh/uv:0.13.15`のバイ�
 Pythonは全メンバーの依存宣言を保持し、ソースは対象サービスと `sincro-config` / `sincro-models`を配置する。認識サービスはモデルに依存しない `sincro-recognizer` も配置する。
 音声区間抽出はビルド時にSileroとSmart Turnの固定モデルを取得・検証し、ライセンスとともに配置する。
 モデルの版と準備方法は[音声区間抽出](../backend/services/speech-extractor.md#準備と検証)を参照する。
+音声区間抽出のVAD開始条件は `SINCRO_EXTRACTOR_VAD_START_THRESHOLD`（既定 `0.5`）と `SINCRO_EXTRACTOR_VAD_MIN_SPEECH_MS`（既定 `96`）を `speech-extractor` へ渡す。[設定例](../../../examples/env/advanced.env) と[発話検出の設計](../backend/services/speech-extractor.md#発話検出と終端判断)を参照する。
 日本語解析はマルチステージビルドで `mecari_worker` とSHA-256検証済みのMecariモデル・帰属資料を自動準備して配置し、ビルダー依存を実行イメージへ残さない。
 AgentServerは独立したコンテキストの `.dockerignore`を使う。
 依存を変更するときは開発環境で `npm install`または `uv lock`を実行し、

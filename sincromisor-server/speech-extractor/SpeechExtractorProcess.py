@@ -28,6 +28,7 @@ class SpeechExtractorProcess:
         self.__logger: Logger = logging.getLogger("sincro." + self.__class__.__name__)
         self.__logger.info("===== Starting SpeechExtractorProcess =====")
         self.__args: SpeechExtractorProcessArgument = args
+        self.__vad_onset = args.vad_onset
         self.__sessions: int = 0
 
     def start(self) -> None:
@@ -99,7 +100,10 @@ class SpeechExtractorProcess:
                     sequence_offset=speRequest.sequence_offset,
                 )
                 await speechExtractor.extract(
-                    ws=ws, max_silence_ms=max_silence_ms, diagnostic=diagnostic
+                    ws=ws,
+                    max_silence_ms=max_silence_ms,
+                    diagnostic=diagnostic,
+                    vad_onset=self.__vad_onset,
                 )
             except asyncio.CancelledError as error:
                 diagnostic.finish(error)

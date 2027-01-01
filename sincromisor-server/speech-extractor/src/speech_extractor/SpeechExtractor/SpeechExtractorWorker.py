@@ -16,6 +16,7 @@ from speech_extractor.endpoint_models import EndpointModels, VadMemory
 from speech_extractor.model_assets import DEFAULT_MODEL_DIR
 from speech_extractor.model_execution import ModelExecution
 from speech_extractor.turn_state import TurnState
+from speech_extractor.vad_onset import DEFAULT_VAD_ONSET, VadOnsetConfig
 
 
 @dataclass(frozen=True)
@@ -74,8 +75,10 @@ class SpeechExtractorWorker:
         ws: WebSocket,
         max_silence_ms: int = 600,
         diagnostic: WebSocketDiagnostics | None = None,
+        *,
+        vad_onset: VadOnsetConfig = DEFAULT_VAD_ONSET,
     ) -> None:
-        """受信・状態更新・送信を接続のTaskGroupへ閉じ込め、どれかの失敗で全て終了する。"""
+        """指定したVAD開始条件で受信・状態更新・送信を行い、失敗時は接続の全タスクを終了する。"""
         self.diagnostic = diagnostic or WebSocketDiagnostics(self.logger)
         self.diagnostic.ids = {"session_id": self.session_id}
         state = TurnState(
@@ -83,6 +86,7 @@ class SpeechExtractorWorker:
             max_silence_ms,
             start_speech_id=self.start_speech_id,
             sequence_offset=self.sequence_offset,
+            vad_onset=vad_onset,
         )
         # 通常20ms入力を最大2秒、送信は最大32区間。過負荷で音声を捨てず接続を失敗させる。
         incoming: asyncio.Queue[bytes] = asyncio.Queue(maxsize=100)
@@ -274,7 +278,7 @@ class SpeechExtractorWorker:
         reason: str,
         prediction: TurnPrediction | None = None,
     ) -> None:
-        """状態確定前の無音長と、採用した推論の所要時間・端数検証待ちを記録する。"""
+        """確定前の無音長、VAD陽性PCMの集計、推論所要時間・端数検証待ちを記録する。"""
         # 無音上限による確定では推論を採用しないため、両時間は None とする。
         inference_ms = alignment_ms = None
         if prediction is not None and reason in {"model_complete", "inference_failed"}:
@@ -293,6 +297,7 @@ class SpeechExtractorWorker:
                 "silence_ms": state.silence / state.SAMPLE_RATE * 1000,
                 "turn_inference_ms": inference_ms,
                 "alignment_wait_ms": alignment_ms,
+                **state.vad_metrics.log_fields(),
             },
         )
         outgoing.put_nowait(state.finish())

@@ -198,6 +198,8 @@ Uvicornのアクセス記録は各プロセスで一度だけ分類する。Spee
 
 `speech_endpoint` の `silence_samples` は最終発話位置から確定までの無音サンプル数、`silence_ms` は16kHzで換算したミリ秒である。`turn_inference_ms` は待ち行列を含む推論所要時間、`alignment_wait_ms` は推論完了から端数検証を経て確定するまでの経過時間（いずれもミリ秒）を表す。`model_complete` と `inference_failed` で推論を採用した場合に記録し、`silence_limit` では両項目を `null` とする。
 
+`speech_endpoint` の `vad_speech_samples` は成立した開始候補と発話中のVAD陽性フレームの合計標本数であり、`vad_max_probability` はその最大発話確率である。`vad_pcm_rms` と `vad_pcm_peak` は同じフレームのPCM二乗平均平方根と最大絶対振幅（int16の標本値単位）を表す。先行音声・無音フレーム・不成立の開始候補は集計対象外とする。
+
 `agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空の応答断片（Mastraの `text-delta`、workerの `choices[0].delta.content`）受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。`worker` バックエンドでも計測し、LLMを使わないPoke処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
 Pokeとチャットバックエンドは共通のテキスト処理ワーカー境界を通る。NeMo補正の詳細追跡は機能用保存にのみ渡す。
 

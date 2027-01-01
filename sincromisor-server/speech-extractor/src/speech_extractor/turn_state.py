@@ -6,6 +6,13 @@ from collections import deque
 import numpy as np
 from sincro_models import SpeechExtractorResult
 
+from .vad_onset import (
+    DEFAULT_VAD_ONSET,
+    VAD_CONTINUE_THRESHOLD,
+    VadOnsetConfig,
+    VadSpeechMetrics,
+)
+
 
 class TurnState:
     """接続内で一つだけ持つ。差分送信バッファと推論用履歴を別々に保持する。"""
@@ -24,11 +31,16 @@ class TurnState:
         *,
         start_speech_id: int = 0,
         sequence_offset: int = 0,
+        vad_onset: VadOnsetConfig = DEFAULT_VAD_ONSET,
     ) -> None:
         """RTCから通知された採番起点で新規発話を開始する。音声状態は接続ごとに初期化する。"""
         if not 1 <= max_silence_ms <= 3000:
             raise ValueError("max_silence_ms must be between 1 and 3000")
         self.candidate_samples = max_silence_ms * 16
+        self.vad_onset = vad_onset
+        self.min_speech_samples = vad_onset.min_speech_ms * (self.SAMPLE_RATE // 1000)
+        self.onset_at = -1.0
+        self.vad_metrics = VadSpeechMetrics()
         self.result = SpeechExtractorResult(
             session_id=session_id,
             start_at=-1,
@@ -54,31 +66,55 @@ class TurnState:
     def feed(self, pcm: np.ndarray, probability: float) -> SpeechExtractorResult | None:
         """32msの連続PCMを保持し、発話中だけ約200msごとに差分を返す。"""
         self.position += pcm.size
-        # 開始と終了の閾値を分け、境界付近の確率で状態が往復することを抑える。
-        self.vad_active = probability >= (0.35 if self.vad_active else 0.5)
         self.history.append(pcm)
         self.history_size += pcm.size
-        if self.vad_active:
-            self.last_speech = self.position
-            self.silence = 0
-        elif self.active:
-            self.silence += pcm.size
         if not self.active:
-            if not self.vad_active:
-                self._trim_history(self.PRE_ROLL)
+            if not self._accept_onset(pcm, probability):
                 return None
-            self.active = True
-            self.result.start_at = time.time()
-            self.unsent = list(self.history)
-            self.unsent_size = self.history_size
         else:
-            self.unsent.append(pcm)
-            self.unsent_size += pcm.size
+            self._continue_turn(pcm, probability)
         self._trim_history(self.HISTORY)
         # 無音は次の発話再開か終端で送る。確定パケットを非空に保つ。
         if self.vad_active and self.unsent_size >= self.PARTIAL:
             return self._emit(False)
         return None
+
+    def _accept_onset(self, pcm: np.ndarray, probability: float) -> bool:
+        """開始確率が連続した時間を測り、先行音声と候補のPCMをまとめて採用する。"""
+        if probability < self.vad_onset.start_threshold:
+            if self.vad_metrics.samples:
+                self.onset_at = -1.0
+                self.vad_metrics = VadSpeechMetrics()
+            self._trim_history(self.PRE_ROLL)
+            return False
+        if self.vad_metrics.samples == 0:
+            self.onset_at = time.time()
+        self.vad_metrics.add(pcm, probability)
+        if self.vad_metrics.samples < self.min_speech_samples:
+            # 待機時の先行500msを維持し、開始候補をその後ろに積む。
+            return False
+        self.active = self.vad_active = True
+        self.last_speech = self.position
+        self.result.start_at = self.onset_at
+        self.unsent = list(self.history)
+        self.unsent_size = self.history_size
+        return True
+
+    def _continue_turn(self, pcm: np.ndarray, probability: float) -> None:
+        """成立済み発話には継続閾値を使い、休止後の再開は即時検出する。"""
+        self.vad_active = probability >= (
+            VAD_CONTINUE_THRESHOLD
+            if self.vad_active
+            else self.vad_onset.start_threshold
+        )
+        if self.vad_active:
+            self.last_speech = self.position
+            self.silence = 0
+            self.vad_metrics.add(pcm, probability)
+        else:
+            self.silence += pcm.size
+        self.unsent.append(pcm)
+        self.unsent_size += pcm.size
 
     def candidate(self) -> tuple[tuple[int, int], np.ndarray] | None:
         """同じ休止では一度だけ推論する。履歴は別スレッドへ渡せる所有コピーにする。"""
@@ -108,6 +144,8 @@ class TurnState:
         self.result.start_at = -1
         self.active = False
         self.vad_active = False
+        self.onset_at = -1.0
+        self.vad_metrics = VadSpeechMetrics()
         self.silence = 0
         self.attempted = None
         self.history.clear()

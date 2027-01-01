@@ -86,7 +86,10 @@ test("テンプレート群は1変数1ファイルで重複がなく、既定値
 			}
 		}
 	}
-	assert.ok(seen.size >= 90, `テンプレート項目数が想定より少ない: ${seen.size}`);
+	assert.ok(
+		seen.size >= 90,
+		`テンプレート項目数が想定より少ない: ${seen.size}`,
+	);
 });
 
 test("分割された env/*.env の値が各サービスと distributed.yml へ正しく反映される", (t) => {
@@ -132,7 +135,7 @@ test("分割された env/*.env の値が各サービスと distributed.yml へ�
 	);
 	writeFileSync(
 		join(envDir, "advanced.env"),
-		"SINCRO_LLAMA_CTX_SIZE=8192\nSINCRO_REGISTRY_NAME=127.0.0.1:5000\n",
+		"SINCRO_LLAMA_CTX_SIZE=8192\nSINCRO_REGISTRY_NAME=127.0.0.1:5000\nSINCRO_EXTRACTOR_VAD_START_THRESHOLD=0.7\nSINCRO_EXTRACTOR_VAD_MIN_SPEECH_MS=160\n",
 		"utf8",
 	);
 
@@ -164,10 +167,21 @@ test("分割された env/*.env の値が各サービスと distributed.yml へ�
 		s["sincro-rtc"].environment.SINCRO_AGENT_ADMIN_TOKEN,
 		"shared-test-token-value-1234567890",
 	);
-	assert.equal(s["speech-recognizer"].environment.SINCRO_S3_ACCESS_KEY, "shareduser");
+	assert.equal(
+		s["speech-recognizer"].environment.SINCRO_S3_ACCESS_KEY,
+		"shareduser",
+	);
 	assert.equal(
 		s["speech-extractor"].environment.SINCRO_EXTRACTOR_PUBLIC_BIND_HOST,
 		"192.0.2.55",
+	);
+	assert.equal(
+		s["speech-extractor"].environment.SINCRO_EXTRACTOR_VAD_START_THRESHOLD,
+		"0.7",
+	);
+	assert.equal(
+		s["speech-extractor"].environment.SINCRO_EXTRACTOR_VAD_MIN_SPEECH_MS,
+		"160",
 	);
 	assert.equal(s["consul-agent"].environment.SINCRO_LOG_HOST, "gpu01");
 	assert.equal(
@@ -180,7 +194,9 @@ test("分割された env/*.env の値が各サービスと distributed.yml へ�
 		),
 	);
 	assert.equal(
-		s["llama-server"].command[s["llama-server"].command.indexOf("--ctx-size") + 1],
+		s["llama-server"].command[
+			s["llama-server"].command.indexOf("--ctx-size") + 1
+		],
 		"8192",
 	);
 	assert.equal(s["sincro-rtc"].image, "127.0.0.1:5000/sincro-rtc:latest");
