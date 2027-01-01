@@ -1,13 +1,13 @@
 id: task-270102025519-tts-lipsync-selection
 title: 音声合成方式に応じて受信音声による口形同期を選ぶ
 category: sincro-rtc
-status: open
+status: done
 depends_on: []
 superseded_by: null
 review: APPROVED
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 2
 created_at: 2027-01-02
-closed_at: null
+closed_at: 2027-01-02
 legacy_ids: []

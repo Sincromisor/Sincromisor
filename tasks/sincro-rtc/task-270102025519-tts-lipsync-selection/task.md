@@ -6,9 +6,9 @@
 
 ## 完了条件
 
-- [ ] 配備設定 `SINCRO_SYNTHESIZER_ENGINE` からRTCが `config.json` の通常会話用 `lipSyncSource`（`mora` / `audio`）を決める。既定の `voicevox` はモーラ、`irodori` と `chibi` は受信音声。旧設定応答で項目がなければモーラを使う。翻訳は従来の音声解析、診断は従来どおりとする。
-- [ ] 利用者操作時の準備から受信トラックの差替え・終了まで、既存のwLipSyncと遅延再生を共用する。解析不能時も通常再生でき、二重再生・旧接続の口形を残さない。カメラ追従を維持し、音声解析時は口形を競合させない。取消時は表示状態を解除し、受信済み音声の扱いを既存契約に合わせる。
-- [ ] 公開JSONの破壊的変更として[RTC契約](../../../documents/design/contracts/frontend-rtc.md)、[キャラクター動作](../../../documents/design/frontend/character/motion.md)、[Compose設計](../../../documents/design/infrastructure/compose.md)に選択規則と反映時点を記す。
+- [x] 配備設定 `SINCRO_SYNTHESIZER_ENGINE` からRTCが `config.json` の通常会話用 `lipSyncSource`（`mora` / `audio`）を決める。既定の `voicevox` はモーラ、`irodori` と `chibi` は受信音声。旧設定応答で項目がなければモーラを使う。翻訳は従来の音声解析、診断は従来どおりとする。
+- [x] 利用者操作時の準備から受信トラックの差替え・終了まで、既存のwLipSyncと遅延再生を共用する。解析不能時も通常再生でき、二重再生・旧接続の口形を残さない。カメラ追従を維持し、音声解析時は口形を競合させない。取消時は表示状態を解除し、受信済み音声の扱いを既存契約に合わせる。
+- [x] 公開JSONの破壊的変更として[RTC契約](../../../documents/design/contracts/frontend-rtc.md)、[キャラクター動作](../../../documents/design/frontend/character/motion.md)、[Compose設計](../../../documents/design/infrastructure/compose.md)に選択規則と反映時点を記す。
 
 ## 変更範囲
 
@@ -17,3 +17,7 @@
 ## 確認方法
 
 Go応答とTypeScriptの設定テストで方式を照合する。既存の受信トラック接続処理を通し、音声解析時の発話・無音、再接続、解析失敗時の単一再生を確認する。モーラと翻訳の対象テストも通す。
+
+## 確認結果
+
+Go の設定・シグナリング試験、go vet、フロントの型検査とテスト（1192件成功、3件スキップ）、npm run gate が成功。初回評価で指摘された再生準備と応答待ち解除を修正し再評価済み。
