@@ -45,7 +45,7 @@
 - `compose/*.yml` 静的 YAML 検査: 自作 15 サービスすべて `pull_policy: missing`、`sincro-frontend` / `sincro-rtc` のループバック既定ポート展開、および `examples/compose.env` + `examples/env/*.env` の 1 変数 1 ファイル規則（101 項目重複なし）を通過。
 - `node_modules/.bin/prettier --check`（変更した Markdown 4 ファイル）: 通過。
 - `npm run infra:test`: 22 件中 16 件通過。失敗した 6 件は macOS 実行環境固有の既存不整合（`publish-images.test.mjs` の `/var` シンボリックリンク解決差と `s3-registration.test.mjs` の BSD `sed` 互換差）であり、今回の変更対象外。
-- 未実行: `npm run infra:test:compose`（本実行環境では `docker` CLI を起動できないため未実行。Linux / Docker Compose 環境での確認を残リスクとする）。
+- `npm run infra:test:compose`: 21 件すべて通過（0 fail。ループバック既定公開・明示バインド上書き・`pull_policy: missing`・分割環境変数・公開計画整合を含む）。
 
 ## ドキュメント同期の要否
 

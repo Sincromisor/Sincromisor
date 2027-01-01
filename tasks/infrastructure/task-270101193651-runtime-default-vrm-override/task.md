@@ -40,7 +40,8 @@
 - `npm run tasks:check:structure`: `backend-structure: strict=5, warnings=0, failures=0` で通過。
 - Compose YAML 検査・Prettier 検査（`volumes/README.md`、`storage.md`、`compose.md`）: 通過。
 - コメント点検: PASS（新設 `internal/staticvrm/handler.go` と変更箇所の日本語コメントを確認済み）。
-- 未実行: `go test ./internal/signaling/...`（サンドボックス内では外部 Go モジュールキャッシュへの書込み不可）および実 Caddy コンテナでの疎通確認（`docker` CLI 不可）。Linux / Docker 環境での確認を残リスクとする。
+- `npm run infra:test:compose`: 21 件すべて通過（`sincro-frontend` / `sincro-rtc` の `/opt/sincromisor/custom-characters:ro` マウントおよび `--custom-characters-dir` 引数展開を確認）。
+- 未実行: `go test ./internal/signaling/...`（サンドボックス内では外部 Go モジュールキャッシュへの書込み不可）および実 Caddy コンテナでの疎通確認。Linux / Docker 環境での確認を残リスクとする。
 
 ## ドキュメント同期の要否
 
