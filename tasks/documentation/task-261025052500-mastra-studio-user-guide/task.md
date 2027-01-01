@@ -23,7 +23,7 @@ READMEの「管理画面の使い方」はAgentServerの設計資料を参照し
 
 ## 参照する現在の実装と文書
 
-- [README](../../../README.md#会話の設定を変える)
+- [README](../../../README.md#機能運用ガイド)
 - [AgentServer設計](../../../documents/design/backend/services/agent-server.md#管理者認証とeditor)
 - [認証の組立て](../../../sincromisor-server/agent-server/src/mastra/application.ts)
 - [トークンの読込み](../../../Docker/service-initializer/with-token.sh)

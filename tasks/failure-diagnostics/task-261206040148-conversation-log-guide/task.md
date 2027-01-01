@@ -2,7 +2,7 @@
 
 ## 背景と変更範囲
 
-[ログ利用ガイド](../../../documents/guides/logging.md)に、開発者が「字幕が出ない」「返答は出るが音が出ない」の2症状を調査できる切り分け手順を追加する。[RTC接続イベント](../task-261206040147-rtc-connection-log-events/task.md)と[会話・合成の観測点](../../../documents/design/infrastructure/logging.md)を前提とする。
+[ログ利用ガイド](../../../documents/guides/logging-troubleshooting.md)に、開発者が「字幕が出ない」「返答は出るが音が出ない」の2症状を調査できる切り分け手順を追加する。[RTC接続イベント](../task-261206040147-rtc-connection-log-events/task.md)と[会話・合成の観測点](../../../documents/design/infrastructure/logging.md)を前提とする。
 
 対象はログ利用ガイドの文書更新に限定し、アプリケーションのログ出力仕様自体は変更しない。
 

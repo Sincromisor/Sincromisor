@@ -2,7 +2,7 @@
 
 ## 背景
 
-[区間指定の仕様](../../../documents/design/frontend/scene-packages.md)と[作成ガイド](../../../documents/guides/scene-packages.md)は、区間が重なると配列の後ろを優先して画像を合成すると説明している。これだけでは、3枚目を追加すると下の画像が合成対象から外れることを作者が判断できない。
+[区間指定の仕様](../../../documents/design/frontend/scene-packages.md)と[作成ガイド](../../../documents/guides/scene-room-package.md)は、区間が重なると配列の後ろを優先して画像を合成すると説明している。これだけでは、3枚目を追加すると下の画像が合成対象から外れることを作者が判断できない。
 
 [朝夕の表示要件](../task-261207011335-window-day-cycle/task.md)には見た目重視で採光画を最大2枚に抑える条件がある。[画像選択処理](../../../sincromisor-frontend/src/character/scene/windowPaint.ts)も、通常の採光から時間帯指定へ移るときに2枚に抑え、区間の画像は空・室内それぞれで後ろの最大2枚を選ぶ。[形式変更](../task-261207022141-scene-package-format-redesign/task.md)で全画像を同時に描く要件は確認できない。
 

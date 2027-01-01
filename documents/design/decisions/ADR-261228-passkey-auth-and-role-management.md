@@ -49,7 +49,7 @@
 - **破壊的変更（実装フェーズで同時更新が必要）**:
     - [フロントエンドのRTC契約](../contracts/frontend-rtc.md): `config.json` への認証状態フィールド追加、および `SINCRO_AUTH_MODE=passkey` 時の `/offer`・`/candidate` に対する HTTP 401/403 契約の追加。
     - [音声パイプラインのWebSocket契約](../contracts/audio-pipeline-websocket.md): `TextProcessorRequest` への `speaker_role` 追加（`sincro-models`・`sincro-rtc`・`text-processor`・互換性固定データの同時更新）。`VoiceSynthesizer` 契約は変更しない。
-- **LAN 利用時の前提**: WebAuthn 仕様上、IP アドレス（`127.0.0.1` や LAN IP）は RP ID に使えないため、別端末からの Passkey 利用には [別端末からの利用と分散配置](../../guides/network-deployment.md) と同じく名前解決可能なホスト名と信頼済み HTTPS 終端が必要になる。
+- **LAN 利用時の前提**: WebAuthn 仕様上、IP アドレス（`127.0.0.1` や LAN IP）は RP ID に使えないため、別端末からの Passkey 利用には [サーバー1台を別端末・WSL2から使う](../../guides/remote-access.md) と同じく名前解決可能なホスト名と信頼済み HTTPS 終端が必要になる。
 - **データ同期境界**: 認証の正本（`auth_users`・`auth_passkeys`・`role`）は `sincro-rtc` の `auth.db`、家族記憶の正本（`family_members` 以降の記憶テーブル）は `agent-server` の `mastra.db` とし、不変の `user_id` で結合する。
 
 ## 見直し条件
@@ -65,5 +65,5 @@
 - [家族長期記憶と3種のチャットバックエンド](../backend/services/family-memory-and-chat-backends.md)
 - [フロントエンドのRTC契約](../contracts/frontend-rtc.md)
 - [音声パイプラインのWebSocket契約](../contracts/audio-pipeline-websocket.md)
-- [別端末からの利用と分散配置](../../guides/network-deployment.md)
+- [サーバー1台を別端末・WSL2から使う](../../guides/remote-access.md)
 - 関連タスク: [Passkey認証とユーザー・ロール管理の統合設計](../../../tasks/documentation/task-261228000424-passkey-user-auth-and-role-design/task.md)

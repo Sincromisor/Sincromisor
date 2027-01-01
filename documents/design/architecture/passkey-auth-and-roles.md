@@ -69,7 +69,7 @@ flowchart LR
 
 ## HTTPS / Origin・RP ID 要件とローカル／LAN 制約
 
-WebAuthn のセキュリティ境界は [別端末からの利用と分散配置](../../guides/network-deployment.md) の HTTPS 前提と整合させる。
+WebAuthn のセキュリティ境界は [サーバー1台を別端末・WSL2から使う](../../guides/remote-access.md) の HTTPS 前提と整合させる。
 
 | 利用形態             | URL / Origin 例                                 | `SINCRO_AUTH_RP_ID`   | 可否と条件                                                                                     |
 | -------------------- | ----------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------- |
@@ -209,5 +209,6 @@ WebAuthn のセキュリティ境界は [別端末からの利用と分散配置
 - [フロントエンドのページ構成](../frontend/pages.md)
 - [フロントエンドのRTC契約](../contracts/frontend-rtc.md)
 - [音声パイプラインのWebSocket契約](../contracts/audio-pipeline-websocket.md)
-- [別端末からの利用と分散配置](../../guides/network-deployment.md)
-- [ユーザー管理とPasskey認証の利用ガイド](../../guides/passkey-auth.md)
+- [サーバー1台を別端末・WSL2から使う](../../guides/remote-access.md)
+- [Passkey認証の導入とメンバー招待](../../guides/passkey-setup.md)
+- [Passkey認証の復旧と運用](../../guides/passkey-recovery.md)

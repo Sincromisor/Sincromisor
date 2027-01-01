@@ -26,7 +26,7 @@ Mastra Studioとログ検索のローカル限定公開を、一般利用者の�
 
 ## 参照する現在の実装と文書
 
-- [README](../../../README.md#別の端末から使う処理を分散させる)
+- [README](../../../README.md#機能運用ガイド)
 - [Compose設計](../../../documents/design/infrastructure/compose.md#ブラウザの公開先)
 - [Consul設計](../../../documents/design/infrastructure/consul.md)
 - [Compose設計](../../../documents/design/infrastructure/compose.md)

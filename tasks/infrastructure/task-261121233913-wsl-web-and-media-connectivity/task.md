@@ -6,7 +6,7 @@
 
 ## 変更範囲
 
-WSL手順の「導入後の確認と起動」にあるネットワークの説明を直す。Windows側からのローカル利用、LAN端末からのHTTPS経由の利用、音声用UDPの確認を順に案内する。HTTPS終端の設定は[別端末からの利用ガイド](../../../documents/guides/network-deployment.md)を参照する。導入前の準備は[Node.jsとnpmの版を早期確認するタスク](../task-261121231810-wsl-early-node-version-check/task.md)が扱う。
+WSL手順の「導入後の確認と起動」にあるネットワークの説明を直す。Windows側からのローカル利用、LAN端末からのHTTPS経由の利用、音声用UDPの確認を順に案内する。HTTPS終端の設定は[別端末からの利用ガイド](../../../documents/guides/remote-access.md)を参照する。導入前の準備は[Node.jsとnpmの版を早期確認するタスク](../task-261121231810-wsl-early-node-version-check/task.md)が扱う。
 
 ## 完了条件と確認方法
 

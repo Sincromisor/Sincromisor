@@ -7,13 +7,13 @@
 ## 完了条件（受け入れ条件）
 
 - [x] [documents/design/frontend/scene-packages.md](../../../documents/design/frontend/scene-packages.md) が刷新後の `version: 1` 仕様（`months`・`sunlight`・`rain` / `snow`・区間指定 `timeline`・相対補正・環境計算と画像描画の分離）と一致している。
-- [x] [documents/guides/scene-packages.md](../../../documents/guides/scene-packages.md) が最小2枚からの窓辺作成、月別景色・日差し・降水・軽量版の段階的追加、区間指定の朝夕表現と相対補正の説明へ更新されている。
+- [x] [documents/guides/scene-packages.md](../../../documents/guides/scene-background-image.md) が最小2枚からの窓辺作成、月別景色・日差し・降水・軽量版の段階的追加、区間指定の朝夕表現と相対補正の説明へ更新されている。
 - [x] [documents/design/frontend/character/overview.md](../../../documents/design/frontend/character/overview.md) など関連文書の参照・記述に矛盾がないことを確認する。
 - [x] Prettier による Markdown 整形検査と `npm run tasks:fixlinks -- --check` が通る。
 
 ## 設計判断
 
-- [documents/guides/scene-packages.md](../../../documents/guides/scene-packages.md) の丁寧な手順構成とトラブルシューティング表を活かしつつ、旧来の「まず4枚・12回重複・`version: 2`」の記述を新仕様に合わせて簡潔化する。
+- [documents/guides/scene-packages.md](../../../documents/guides/scene-background-image.md) の丁寧な手順構成とトラブルシューティング表を活かしつつ、旧来の「まず4枚・12回重複・`version: 2`」の記述を新仕様に合わせて簡潔化する。
 - [documents/design/frontend/scene-packages.md](../../../documents/design/frontend/scene-packages.md) に、将来の Three.js シェーダー等でも同じ環境解決層を利用する責務境界を簡潔に記載する。
 
 ## スコープ境界
@@ -24,7 +24,7 @@
 ## 実装方針
 
 - [documents/design/frontend/scene-packages.md](../../../documents/design/frontend/scene-packages.md) の窓辺仕様・バージョン節を新形式へ書き換える。
-- [documents/guides/scene-packages.md](../../../documents/guides/scene-packages.md) の「窓のある部屋を作る」およびトラブルシューティングを新形式へ更新する。
+- [documents/guides/scene-packages.md](../../../documents/guides/scene-background-image.md) の「窓のある部屋を作る」およびトラブルシューティングを新形式へ更新する。
 - 関連文書から旧形式（`version: 2`, `low`/`middle`/`high`, `at` 分数指定など）への残存参照がないか `rg` で確認する。
 
 ## テスト

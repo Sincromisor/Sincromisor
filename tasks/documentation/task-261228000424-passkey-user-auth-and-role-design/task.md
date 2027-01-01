@@ -33,7 +33,7 @@
 ## 実装方針
 
 - 実装着手時にユーザー指定の Passkey 認証参照資産を確認し、Sincromisor の技術スタック（Go `sincro-rtc` / Node.js `agent-server` / React フロントエンド / Caddy）に最も無理なく統合できる配置とプロトコルを選定する。
-- WebAuthn の RP ID・HTTPS 要件と [ネットワーク利用ガイド](../../../documents/guides/network-deployment.md) の localhost / LAN 運用前提の整合を確認する。
+- WebAuthn の RP ID・HTTPS 要件と [ネットワーク利用ガイド](../../../documents/guides/remote-access.md) の localhost / LAN 運用前提の整合を確認する。
 - 設計確定後、セキュリティ・公開通信契約・複数サービスをまたぐ高リスク変更として、適切な単位で実装タスクを分割起票する。
 
 ## テスト

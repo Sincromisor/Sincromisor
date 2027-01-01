@@ -135,7 +135,7 @@ AgentServer、TextProcessor、および `sincro-rtc`（家族記憶管理プロ�
 
 ## 認証データベース（`sincro-auth-data`）
 
-`sincro-auth-data` 名前付きボリュームを `sincro-rtc` の `/var/lib/sincromisor/auth`（UID 1001、権限 `700`）へマウントし、SQLite（WAL モード、権限 `600`）の `auth.db` を保存する。`SINCRO_AUTH_MODE=disabled`（既定）では初期化を行わず、`passkey` モードまたは `sincro-rtc auth` CLI 実行時に `auth_users`・`auth_passkeys`・`auth_sessions`・`auth_invites` を冪等に初期化する。セッション ID および招待・ブートストラップ・復旧トークンは SHA-256 ハッシュのみを保存し、生トークンは DB やログへ残さない。`agent-data` の `family_members` と不変 `user_id` で紐付くため、バックアップ・復元は両ボリュームを停止中に WAL 補助ファイルを含めて対で保全する（運用手順は [Passkey認証の利用ガイド](../../guides/passkey-auth.md#5-バックアップと復元) を参照）。
+`sincro-auth-data` 名前付きボリュームを `sincro-rtc` の `/var/lib/sincromisor/auth`（UID 1001、権限 `700`）へマウントし、SQLite（WAL モード、権限 `600`）の `auth.db` を保存する。`SINCRO_AUTH_MODE=disabled`（既定）では初期化を行わず、`passkey` モードまたは `sincro-rtc auth` CLI 実行時に `auth_users`・`auth_passkeys`・`auth_sessions`・`auth_invites` を冪等に初期化する。セッション ID および招待・ブートストラップ・復旧トークンは SHA-256 ハッシュのみを保存し、生トークンは DB やログへ残さない。`agent-data` の `family_members` と不変 `user_id` で紐付くため、バックアップ・復元は両ボリュームを停止中に WAL 補助ファイルを含めて対で保全する（運用手順は [Passkey認証の復旧と運用](../../guides/passkey-recovery.md#2-バックアップと復元) を参照）。
 
 ## Mastraの設定と会話
 
@@ -157,7 +157,7 @@ UID 1000のnodeユーザーが権限700の領域に単一libSQL `mastra.db`を�
 
 `victoria-logs-data`は中央保存、`vector-data`は通常ログ・死活確認ログ（各約256MiB）の送信待ちディスクバッファとVectorの収集状態、`observer-data`は配送の前回観測を保持する。ホストのjournalへは依存せず、各コンテナのローカル原本はDockerのデュアルロギングキャッシュ（Vector自身は`local`ドライバー）が保持する。[原本からの回収範囲](logging.md#原本バッファ復旧)は、DockerのメモリバッファとVectorのディスクバッファに残る範囲で決まる。既存環境から移行する際も`victoria-logs-data`、`vector-data`、`observer-data`は維持し、旧`journal-gap.json`が残っていても手動削除は不要である。原本とバッファを同時に失う物理故障には別ホスト保管が必要になる。
 
-中央の整合バックアップは停止中に採取する。操作と隔離復元の確認は[ログ利用ガイド](../../guides/logging.md#バックアップと復元確認)を参照する。バックアップ後の受理済みログをVectorが必ず再送する保証はなく、中央のみの故障でもその区間を失い得る。
+中央の整合バックアップは停止中に採取する。操作と隔離復元の確認は[ログ回収・バックアップガイド](../../guides/logging-backup.md#バックアップを取得する)を参照する。バックアップ後の受理済みログをVectorが必ず再送する保証はなく、中央のみの故障でもその区間を失い得る。
 
 ## 参照
 

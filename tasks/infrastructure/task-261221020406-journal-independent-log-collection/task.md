@@ -14,7 +14,7 @@
 - [ログ基盤設計](../../../documents/design/infrastructure/logging.md)の収集対象、識別子、秘匿処理、非同期配送、中央VictoriaLogsへのConsul経由の配送を維持する。保存方式の変更による回収範囲・欠落・重複の限界を明示する。DockerソケットやDocker管理APIへのアクセス、ホスト全体のファイル共有、特権モード、ホスト監視の再導入は行わない。
 - `compose/*.yml` のログドライバー、[収集サービス定義](../../../compose/log-collector.yml)、[Vector設定](../../../configs/vector.toml)、`Docker/logging/` のイメージ・収集確認・observer、関連するテストを変更する。ホストjournalのマウント、設定キー、journalctlによる入力・カーソル検査、過去の欠落マーカーに依存した死活判定を撤去する。
 - 受信先の待受・公開範囲、失敗時の有限バッファと再試行、収集状態の観測方法を定める。ログ基盤が停止しても会話サービスや初期化処理が起動・継続でき、収集サービス自身のログが循環や起動時の相互依存を生まない構成にする。
-- 配布設定、設定例、[Compose設計](../../../documents/design/infrastructure/compose.md)、[保存領域設計](../../../documents/design/infrastructure/storage.md)、[ログ利用ガイド](../../../documents/guides/logging.md)および関連導入文書を同期する。既存の中央ログと保存領域を保持し、旧方式の未配送ログを取り扱う移行手順と移行時の回収限界を記載する。
+- 配布設定、設定例、[Compose設計](../../../documents/design/infrastructure/compose.md)、[保存領域設計](../../../documents/design/infrastructure/storage.md)、[ログ利用ガイド](../../../documents/guides/logging-troubleshooting.md)および関連導入文書を同期する。既存の中央ログと保存領域を保持し、旧方式の未配送ログを取り扱う移行手順と移行時の回収限界を記載する。
 
 ## 完了条件
 

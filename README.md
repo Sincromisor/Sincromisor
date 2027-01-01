@@ -5,139 +5,83 @@ Webブラウザーで、かわいいキャラクターになっておしゃべ�
 ![Sincromisor](documents/images/sincromisor.jpg)
 ![配信画面の例](documents/images/sincromisor-example.webp)
 
-## 必要なもの
+## 動作要件
 
-### サーバー側
+### ハードウェア・ソフトウェア（サーバー側）
 
-x86_64のLinuxサーバーと、NVIDIA GPU、CUDA 13対応ドライバー（580系以降）が必要です。
-必要なVRAMは使うモードや会話モデルによって変わります。標準のチャット構成は16 GB級のGPUで、シンクロモードは12 GB級のGPUで動作確認しています。
+| 項目             | 要件・目安                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OS / CPU         | x86_64 Linux（Ubuntu 24.04 検証済み。WSL2 も可）                                                                                                                                                                                                                                                                                                            |
+| GPU              | **NVIDIA RTX 30 シリーズ以降（Ampere 世代以降・ネイティブ BF16 対応）**                                                                                                                                                                                                                                                                                     |
+| VRAM             | 標準チャット構成（`full,chat`）: 16 GB 級推奨 / シンクロモード単独（`full`）: 12 GB 級                                                                                                                                                                                                                                                                      |
+| メモリー / 容量  | RAM 16 GB 以上（64 GB で検証済み） / ディスク空き容量 30 GB 以上（配布イメージ＋初期モデル分）                                                                                                                                                                                                                                                              |
+| ドライバー・基盤 | [NVIDIA Driver（nvidia-open 580 系以降 / CUDA 13 対応）](https://www.nvidia.com/en-us/drivers/)、[Docker Engine（公式版・Docker Compose v2.24.4 以降）](https://docs.docker.com/engine/install/ubuntu/)、[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)（設定・Docker 再起動済み） |
 
-[Docker Engine](https://docs.docker.com/engine/install/ubuntu/)、[NVIDIA Driver（nvidia-open）](https://www.nvidia.com/en-us/drivers/)、[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)をインストールしてください。
-モデルやコンテナを初めて取得するときは、インターネット接続も必要です。
+RTX 20 系（BF16 非対応）や 12 GB GPU での調整、NVIDIA Container Toolkit の事前確認は [動作要件の補足と環境別チューニング](documents/guides/requirements-details.md) を参照してください。
 
-### クライアント側
+### ネットワーク要件
 
-ある程度のGPU性能を備えたPC、スマートフォン、タブレットで利用できます。
-マイク、カメラ、Webブラウザーを用意してください。
-キャラクターには好きなVRM 1.0モデルを使えるほか、同梱モデルも利用できます。
-
-## 検証済み環境
-
-### サーバー側
-
-| 項目     | シンクロモード   | チャットモード      |
-| -------- | ---------------- | ------------------- |
-| OS       | Ubuntu 24.04     | Ubuntu 24.04        |
-| CPU      | Core i5-12600K   | Core i5-14500       |
-| GPU      | RTX 3060（12GB） | RTX 4060 Ti（16GB） |
-| メモリー | DDR4-3200 64GB   | DDR5-5600 64GB      |
+| 利用形態               | 公開・通信要件                                                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 同一 PC（既定）        | 全公開ポートを `127.0.0.1` に限定（画面 HTTP `8086/tcp`、WebRTC `3479/udp`、管理 `4111`/`9428/tcp`、ログ収集 `24224/tcp`）。内部サブネット `172.28.0.0/16`                                 |
+| 初回起動・更新         | `ghcr.io`・Docker Hub・Hugging Face への外向き HTTPS 接続                                                                                                                                  |
+| 別端末（LAN / スマホ） | 信頼済み証明書付き HTTPS 終端が必須。`.env` で `SINCRO_PION_PUBLIC_IPV4` と `SINCRO_PION_MEDIA_BIND_HOST` を設定し、`3479/udp` を許可（IPv4/UDP 直接通信、TURN 非対応）                    |
+| WSL2（Windows 併用）   | `networkingMode=mirrored` は既定のまま利用可。既定の NAT モードは UDP 3479 のみ WSL2 IP バインドが必要（[手順](documents/guides/remote-access.md#wsl2-から-windows-ブラウザーで使う場合)） |
 
 ### クライアント側
 
-Windows 11搭載PC（Ryzen 2500U）、Pixel 6、iPad Air（第3世代）で検証済みです。
+PC・スマートフォン・タブレットとマイク（任意でカメラ）、最新の主要ブラウザー（Chromium 150 相当基準）を用意してください。Windows 11 PC・Pixel 6・iPad Air（第 3 世代）で検証済みです。
 
-## ローカル環境でサーバーを動かす
+## サーバーを起動する（クイックスタート）
 
-ソースコードを取得し、リポジトリのルートでサーバーを起動します。
+既定で `ghcr.io/sincromisor` の配布イメージを取得するため、初回にローカルビルドは不要です。リポジトリのルートで次を実行します。
 
 ```sh
 git clone https://github.com/Sincromisor/Sincromisor.git
 cd Sincromisor
 cp examples/compose.env .env
-cp -rn examples/env ./env
-docker compose up
+mkdir -p env && cp -n examples/env/*.env env/
+docker compose up -d
 ```
 
-同梱の設定で会話に必要なサービスが起動します。
-初回はコンテナイメージのビルドと会話・音声認識用モデルのダウンロードを自動で行います。
-保存先とサービス間の接続設定も自動で準備され、次回からは保存済みのモデルを再利用します。
-各テンプレート（`examples/compose.env` と `examples/env/*.env`）では既定値が `#` でコメントアウトされており、変更したい項目だけ `#` を外して書き換えます。上流更新時は `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で追加・削除を確認できます。
+初回は配布イメージの取得と会話・音声認識用モデルの自動ダウンロードに数分〜十数分かかります。次のコマンドで `bandog` や主要サービスが `healthy` になったことを確認してからブラウザーを開いてください。
 
-## ログを検索する
-
-標準構成では、Sincromisorの各サービスのログを自動で収集し、VictoriaLogsに保存します。
-ログは[ローカルのログ検索画面](http://127.0.0.1:9428/select/vmui/)で検索できます。
-
-対話本文と音声生成の詳細は、既定で記録されます。
-記録の有無は、`env/auth-logging.env`の`SINCRO_LOG_CONVERSATION_ENABLED`と`SINCRO_LOG_SYNTHESIS_ENABLED`でそれぞれ切り替えられます。
-設定を反映するには、対象サービスを再作成してください。
-
-詳しくは[ログの保存・検索と記録の切り替え](documents/guides/logging.md)を参照してください。
-[停止中のログの回収](documents/guides/logging.md#停止中のログを回収する)と[バックアップ・復元](documents/guides/logging.md#バックアップと復元確認)の手順も記載しています。
-
-## クライアント側の使い方
-
-1. サーバーを起動したPCのブラウザーで[http://localhost:8086/](http://localhost:8086/)を開きます。
-2. 会話を楽しむときは「キャラクターと話す」、自分の発話をキャラクターの声で読み上げるときは「キャラクターになる」を選ぶと、会話ページの設定画面が開きます。
-3. マイクと、必要に応じてカメラの利用を許可し、使用する機器を選びます。「開始」を押して、マイクに向かって話してください。
-
-360度動画やカメラを使う場合は、トップページの「360度カメラ（実験的）」を開いてください。
-「Looking Glass（専用機器が必要）」は[Looking Glass](https://lookingglassfactory.com/looking-glass-portrait)向けの画面です。
-
-会話画面の背景は「画面・保存」で選べます。自分の画像を使う場合や全利用者に背景を配布する場合は、[背景パッケージの作り方と追加手順](documents/guides/scene-packages.md)を参照してください。
-
-## キャラクターを差し替える
-
-キャラクターには[VRM 1.0形式](https://vrm.dev/vrm1/)のモデルを利用できます。
-最初の設定ダイアログで、利用したいVRMモデルを選択するか、ドラッグ＆ドロップしてください。
-登録したVRMファイルは、ブラウザーのキャッシュに保存されます。サーバーにはアップロードされません。
-
-既定のモデルを変更するには、サーバー上の`sincromisor-frontend/public/characters/default.vrm`を差し替えてください。
-
-## 音声認識の固有名詞辞書を追加する
-
-名前や作品名の読み方を辞書に登録して、音声認識の表記を補正できます。
-手順は[固有名詞辞書の利用ガイド](documents/guides/proper-noun-dictionary.md)を参照してください。
-
-## 会話の設定を変える
-
-キャラクターの話し方や指示は、同梱の管理画面で編集できます。
-[管理画面の使い方](documents/guides/mastra-studio.md)を参照してください。
-
-## リアルタイム音声翻訳を使う（任意機能）
-
-日本語と英語のリアルタイム音声翻訳を利用できます。翻訳された音声に同期したテロップ表示やキャラクターの口形同期、声色の選択に対応しています。
-
-この機能は既定では無効になっています。利用するには、モデルの利用規約に同意したうえで手動でモデルをダウンロードし、`.env`（`COMPOSE_PROFILES`）と `env/speech.env` の設定を変更して起動してください。
-モデルの入手手順やGPUごとの設定目安など、詳しくは[リアルタイム音声翻訳の利用ガイド](documents/guides/realtime-translate.md)を参照してください。
-
-## ユーザー管理とPasskey認証を使う（任意機能）
-
-家族や複数の利用者で使う環境向けに、Passkey（WebAuthn）によるサインインとロール管理（管理者・メンバー・ゲスト）、管理画面からのメンバー招待・家族記憶メンテナンスに対応しています。
-
-この機能は既定では無効（認証なしのローカル起動）です。有効にするには `env/auth-logging.env` の設定を変更し、初回管理者を登録してください。
-導入手順や端末紛失時の復旧、LAN での HTTPS 前提など、詳しくは[ユーザー管理とPasskey認証の利用ガイド](documents/guides/passkey-auth.md)を参照してください。
-
-## 別の端末から使う・処理を分散させる
-
-LAN内の別の端末から利用したり、複数のサーバーに処理を分散させたりすることもできます。
-[接続先と配置の設定](documents/guides/network-deployment.md)を参照してください。
-
-## OBSで利用する
-
-最新版のOBS Studioを対象としています。対応環境の詳細は[対象ブラウザーとCSS](documents/design/frontend/pages.md#対象ブラウザーとcss)を参照してください。
-
-### カメラ・マイクの利用許可
-
-次のオプションを指定してOBSを起動すると、ブラウザーソースでマイク・カメラを利用できます。
-
-```bat
-cd "C:\Program Files\obs-studio\bin\64bit"
-obs64.exe --enable-media-stream ^
-          --use-fake-ui-for-media-stream ^
-          --auto-accept-camera-and-microphone-capture ^
-          --autoplay-policy=no-user-gesture-required
+```sh
+docker compose ps
 ```
 
-### キャラクターの制御に利用するカメラ・マイクの設定
+1. サーバーを起動した PC のブラウザーで [http://localhost:8086/](http://localhost:8086/) を開きます。
+2. 会話を楽しむときは「キャラクターと話す」、自分の発話をキャラクターの声で読み上げるときは「キャラクターになる」を選びます。
+3. マイク（必要に応じてカメラ）の利用を許可し、「開始」を押して話しかけてください。
 
-Google Chromeの設定を変えると、Chromium Embedded Frameworkにも反映されます。
-キャラクターの操作には、OBSの映像入力とは別のカメラを選択してください。
+- **設定の変更**: 各テンプレート（`examples/compose.env`・`examples/env/*.env`）の `#` を外して編集し、`restart` ではなく `docker compose up -d` で対象コンテナを再作成します。
+- **最新版への更新**: `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で設定差分を確認し、`docker compose pull && docker compose up -d` を実行します。
 
-- <chrome://settings/content/camera>
-- [chrome://settings/content/microphone](chrome://settings/content/camera)
+## ソースを改変して再ビルドする
 
-## 音声認識・合成をコマンドラインで使う
+ソースコードや Dockerfile を変更して手元でビルドしたい場合は、リポジトリルートで `docker compose build` を実行してから起動します。
 
-[SincromisorCLI](https://github.com/Sincromisor/SincromisorCLI)を使うと、コマンドラインから音声認識・音声合成を実行できます。
-テロップ用のテキストも取得できます。
+```sh
+docker compose build
+docker compose up -d
+```
+
+単一サービスだけのビルドやビルド時のディスク・メモリー目安は [ソースを改変してローカルで再ビルドする](documents/guides/local-build.md) を参照してください。
+
+## 機能・運用ガイド
+
+- **環境・接続・配置**
+    - [動作要件の補足と環境別チューニング](documents/guides/requirements-details.md) — 12 GB / BF16 非対応 GPU 調整、SSH トンネル、ポート・サブネット競合回避
+    - [サーバー1台を別端末・WSL2から使う](documents/guides/remote-access.md) — LAN・スマホ向け HTTPS 終端、メディア UDP、WSL2 NAT モード対応
+    - [処理を複数ホストへ分散する](documents/guides/distributed-deployment.md) — RTC ホストと GPU 下流ホストの分離配置
+- **キャラクター・会話・音声のカスタマイズ**
+    - [キャラクター（VRM 1.0）を差し替える](documents/guides/custom-vrm.md) — ブラウザー登録と、再ビルド不要のサーバー既定モデル差し替え
+    - [Mastra Studio で会話の設定を変える](documents/guides/mastra-studio.md) — キャラクターの話し方・指示の編集
+    - [音声認識の固有名詞辞書を追加する](documents/guides/proper-noun-dictionary.md) — 名前や専門用語の認識表記補正
+    - [静止画1枚で背景を作って会話画面に追加する](documents/guides/scene-background-image.md) / [窓のある部屋パッケージを作る](documents/guides/scene-room-package.md) / [管理者が背景を全利用者へ配布する](documents/guides/scene-admin-distribution.md)
+    - [リアルタイム音声翻訳を使う（任意機能）](documents/guides/realtime-translate.md) — 日英リアルタイム音声翻訳
+- **認証・ログ・外部連携**
+    - [Passkey 認証の導入とメンバー招待](documents/guides/passkey-setup.md) / [Passkey 認証の復旧と運用](documents/guides/passkey-recovery.md) — 複数利用者向け認証・ロール管理・家族記憶
+    - [ログを検索する](documents/guides/logging-search.md) / [ログ記録のプライバシー設定と保持期間](documents/guides/logging-privacy.md) / [ログを使った障害切り分け](documents/guides/logging-troubleshooting.md) / [ログの回収とバックアップ・復元](documents/guides/logging-backup.md)
+    - [OBS Studio で利用する](documents/guides/obs-studio.md) — ブラウザーソース向け起動オプションと機器設定
+    - [SincromisorCLI](https://github.com/Sincromisor/SincromisorCLI) — コマンドラインから音声認識・音声合成・テロップ取得を実行

@@ -59,7 +59,7 @@ npm run gen:codex:check
 
 - Copilotの既定パスを維持し、AGENTS.md、タスク管理、設計索引への誘導に絞った。
 - Codex CLI対応文書を [tasks/codex-cli.md](../../codex-cli.md) に移設した。生成対象と手書きスキルの区別、モデル対応、フックの既知の制約を整理し、タスク管理と独自変更の両方からリンクした。
-- 導入手順は [README.md](../../../README.md) と [ネットワーク利用ガイド](../../../documents/guides/network-deployment.md) に集約済みである。旧Python RTCのプロセス構成と資源解放に関する経緯は [Pion移行記録](../../../documents/migration/pion/README.md) から辿れる。旧タスク移行案内も役割を終えているため、対象の3文書を削除した。空の `documents/tasks/` も削除し、直下は指定の6ディレクトリとなった。
+- 導入手順は [README.md](../../../README.md) と [ネットワーク利用ガイド](../../../documents/guides/remote-access.md) に集約済みである。旧Python RTCのプロセス構成と資源解放に関する経緯は [Pion移行記録](../../../documents/migration/pion/README.md) から辿れる。旧タスク移行案内も役割を終えているため、対象の3文書を削除した。空の `documents/tasks/` も削除し、直下は指定の6ディレクトリとなった。
 - `git grep` で対象5ファイルの参照元を調査した。過去の文書一覧のリンクを移設先または廃止済みの表記に更新し、当時のファイル名を記した履歴は保持した。設計索引には現行導入手順・Pion移行記録への既存の導線があり、削除・移設対象への参照はなかった。
 - `scripts/gen/genCodex.mjs` の説明コメントを移設先に同期した。生成処理自体は文書の配置に依存しない。`scripts/tasks/markdownFiles.mjs` は `tasks/` 直下のMarkdownを検査対象に含めるため、対象選定の変更は不要である。
 

@@ -22,7 +22,7 @@ Passkey認証とユーザー・ロール管理の実装は完了しているが�
     - よくあるつまずき・トラブルシュート（Origin / RP ID 不一致、証明書信頼、初回ブートストラップ期限切れ、`AgentServer` 未接続時の挙動）
 - [x] ルートの [README.md](../../../README.md) に、他の任意機能（リアルタイム音声翻訳・固有名詞辞書など）と揃えた簡潔な粒度（概要と既定無効の旨、3〜5 行程度）で「ユーザー管理とPasskey認証を使う（任意機能）」相当の節を追加し、`documents/guides/passkey-auth.md` へ誘導すること（詳細手順を `README.md` へ詰め込まない）。
 - [x] [examples/compose.env](../../../examples/compose.env) の `SINCRO_AUTH_*` および `SINCRO_AGENT_ADMIN_TOKEN` コメントに、新規ガイドへの参照、LAN 運用時の `localhost` 併用不可、および分散配置時の `SINCRO_AGENT_ADMIN_TOKEN` / `SINCRO_AUTH_AGENT_SERVER_URL` に関する注意を同期すること。
-- [x] [network-deployment.md](../../../documents/guides/network-deployment.md)、[compose.md](../../../documents/design/infrastructure/compose.md)、[storage.md](../../../documents/design/infrastructure/storage.md)、[passkey-auth-and-roles.md](../../../documents/design/architecture/passkey-auth-and-roles.md) から新規ガイドへ相互リンクし、分散配置時の `agent-server:4111` ループバック限定原則と家族記憶管理プロキシの制約を整合させること。
+- [x] [network-deployment.md](../../../documents/guides/remote-access.md)、[compose.md](../../../documents/design/infrastructure/compose.md)、[storage.md](../../../documents/design/infrastructure/storage.md)、[passkey-auth-and-roles.md](../../../documents/design/architecture/passkey-auth-and-roles.md) から新規ガイドへ相互リンクし、分散配置時の `agent-server:4111` ループバック限定原則と家族記憶管理プロキシの制約を整合させること。
 
 ## 設計判断
 
@@ -46,7 +46,7 @@ Passkey認証とユーザー・ロール管理の実装は完了しているが�
 ## 実装方針
 
 - [Markdown規約](../../../documents/rules/coding-md.md) に従い、環境変数一覧や契約詳細を複製せず正本へのリンクで案内する。
-- [realtime-translate.md](../../../documents/guides/realtime-translate.md) と [network-deployment.md](../../../documents/guides/network-deployment.md) の見出し構造・トーンに揃え、読者が上から順にコマンドを実行して導入完了できる構成にする。
+- [realtime-translate.md](../../../documents/guides/realtime-translate.md) と [network-deployment.md](../../../documents/guides/remote-access.md) の見出し構造・トーンに揃え、読者が上から順にコマンドを実行して導入完了できる構成にする。
 
 ## テスト
 

@@ -1,0 +1,59 @@
+# 処理を複数ホストへ分散する
+
+## 目的と前提
+
+WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生成（下流ホスト）を別サーバーへ分散配置するための手順である。両ホストを管理 LAN または管理 VPN で相互接続しておく。
+
+単一ホストで別端末から使うだけなら分散構成は不要であり、[サーバー1台を別端末・WSL2から使う](remote-access.md) を参照する。公開ポートの全体定義は [Compose 設計](../design/infrastructure/compose.md#公開ポートの選択)、Consul のポート要件は [Consul 設計](../design/infrastructure/consul.md#複数ホストの接続設定) に従う。
+
+## 1. ホストごとの役割を決める
+
+| 配置先                                   | `.env` の `COMPOSE_PROFILES` | `COMPOSE_FILE`（Linux は `:` 区切り）                                                                                          |
+| ---------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| RTC 専用ホスト                           | `rtc`                        | `compose.yml:compose/distributed.yml:compose/management.yml`（同梱フロント＋ログ収集を起動し `127.0.0.1:8001` 公開）           |
+| 下流・中央ログのホスト                   | `backend,chat,logs`          | `compose.yml:compose/distributed.yml`（Consul・音声処理・AgentServer・LLM・中央ログ。管理 API 併用時は `management.yml` 追加） |
+| 下流とローカルの画面・RTC を兼ねるホスト | `full,chat`                  | 下流と同じ。ローカル RTC を使う場合はメディア IPv4 とバインド先も設定する。                                                    |
+
+中央ログは 1 台だけに置く。RTC 専用ホストへ `frontend` や `logs` は追加しない。
+
+## 2. 各ホストの設定を揃える
+
+各ホストのリポジトリルートで `.env` と `env/` を編集する。全ホスト共通のシークレット（`SINCRO_AGENT_ADMIN_TOKEN` や S3 鍵）が必要な場合は [シークレット設定例](../../examples/env/secrets.env) を参照して `env/secrets.env` を揃える。
+
+| 設定                            | 設定ファイル          | RTC ホスト                        | 下流ホスト                                     |
+| ------------------------------- | --------------------- | --------------------------------- | ---------------------------------------------- |
+| `SINCRO_CONSUL_PUBLISH_HOST`    | `env/distributed.env` | RTC ホストの管理 IPv4             | 下流ホストの管理 IPv4                          |
+| `SINCRO_CONSUL_ADVERTISE_ADDR`  | `env/distributed.env` | RTC ホストの管理 IPv4             | 下流ホストの管理 IPv4                          |
+| `SINCRO_CONSUL_SERVER_HOST`     | `env/distributed.env` | 下流ホストの管理 IPv4             | 同居する `sincro-consul-server`                |
+| `SINCRO_PION_SERVICE_BIND_HOST` | `env/distributed.env` | RTC ホストの管理 IPv4             | ローカル RTC 併用時は下流ホストの管理 IPv4     |
+| `SINCRO_PION_PUBLIC_IPV4`       | `.env`                | ブラウザーから届く RTC の IPv4    | ローカル RTC 併用時は到達可能な IPv4           |
+| `SINCRO_PION_MEDIA_BIND_HOST`   | `.env`                | メディア受信用 NIC IPv4/`0.0.0.0` | ローカル RTC 併用時は受信用 NIC IPv4/`0.0.0.0` |
+| `SINCRO_LOG_HOST`               | `env/distributed.env` | 一意名（例: `rtc01`）             | 一意名（例: `backend01`）                      |
+
+下流ホストでは `env/distributed.env` の `SINCRO_EXTRACTOR_PUBLIC_BIND_HOST`、`SINCRO_RECOGNIZER_PUBLIC_BIND_HOST`、`SINCRO_PROCESSOR_PUBLIC_BIND_HOST`、`SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST`（日本語解析を別ホストから呼ぶ場合は `SINCRO_ANALYZER_PUBLIC_BIND_HOST`）も下流ホストの管理 IPv4 へ揃える。各ホストの時刻は同期する。
+
+管理ネットワークでは、RTC から下流 API の TCP `8002`〜`8005`（必要に応じ `8006`/`8008`/`8009`）と中央ログ TCP `9428` へ到達でき、Consul サーバー TCP `8300`・TCP/UDP `8301` および各ホスト `consul-agent` の TCP/UDP `8311` が相互到達できることを確認する。管理ポートは参加ホストに限定し、インターネットへ公開しない。
+
+## 3. 下流ホストから順に起動する
+
+両ホストで同じ公開版のソース・イメージを用意し、まず下流ホストのリポジトリルートで起動する。
+
+```sh
+docker compose config --quiet
+docker compose config --services
+docker compose up -d
+docker compose ps -a
+```
+
+下流ホストの準備完了を確認してから、RTC 専用ホストでも同じコマンドを実行する。
+
+- RTC 専用ホストの HTTPS 終端は、画面と API を含めて `http://127.0.0.1:8001` へ転送する（`management.yml` 有効時）。
+- `--profile rtc` の追加だけでは `.env` の `COMPOSE_PROFILES=full,chat` を置き換えられないため、RTC ホストは `.env` 自体を `rtc` にする。`-f` を手動指定すると `COMPOSE_FILE` を上書きするため必要なファイルを省かない。
+
+## 4. ホスト間の接続を確認する
+
+1. 各ホストで `docker compose ps -a` を確認し、RTC ホストで `docker compose exec -T consul-agent consul members` によりクラスター参加を確認する。
+2. Consul 管理 UI（下流ホストの `127.0.0.1:8500` へ SSH 転送等）またはログで、下流サービスのチェックが `passing` であることを確認する。
+3. 利用端末から HTTPS 画面と短い会話（認識・応答音声）を確認し、[ログ検索](logging-search.md) で各 `host` のログ到着を確認する。
+
+不調時は [障害切り分け](logging-troubleshooting.md) を参照する。

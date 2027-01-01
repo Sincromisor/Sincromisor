@@ -89,7 +89,7 @@ Python4サービスは対話設定を受け取り、認識・対話ワーカー�
 
 ## 検索と検証
 
-利用者の検索例と記録設定の反映は[ログ利用ガイド](../../guides/logging.md)を参照する。
+利用者の検索例は[ログ検索ガイド](../../guides/logging-search.md)、記録設定の反映は[ログプライバシー設定ガイド](../../guides/logging-privacy.md)を参照する。
 テスト用ログを使う隔離Composeの検証は `scripts/tests/logging-foundation.test.mjs` が担う。
 設定・公開先を変える際は標準構成と分散用Compose、Consul登録、bandog、保存領域を同時確認する。
 
@@ -152,7 +152,7 @@ Vector以外の全ComposeサービスはDockerの`fluentd`ドライバーを使�
 
 送信再試行中の滞留、観測不能、破棄をConsulの収集・observerチェックへ反映する。再試行は送信先別にエラー累計が増えてから同じ送信先で受理または破棄が増えるまで追跡する。通常ログはバッファに未送信分がある間、死活確認は再試行中を異常とする。復旧後のバッファ待ちだけでは異常に戻さない。破棄の増分は`logging_discarded`に残る。現在の収集・配送が復旧すれば自動で正常（passing）へ戻り、過去の欠落記録や旧`vector-data/journal-gap.json`の残存によって異常状態を継続させない。中央に保存された過去の欠落履歴は保持する。
 
-移行と復旧操作は[ログ利用ガイド](../../guides/logging.md#停止中のログを回収する)を参照する。ボリューム消失は未配送バッファの欠落につながる。
+移行と復旧操作は[ログ回収・バックアップガイド](../../guides/logging-backup.md#停止中のログを回収する)を参照する。ボリューム消失は未配送バッファの欠落につながる。
 
 Vectorはホストのjournal・Dockerソケット・ホストファイルシステムへの権限を持たない。observerは共有状態ファイルとVectorの配送指標だけを読む。監視API・指標・Docker APIはホストへ追加公開せず、Fluentd受信口もホストのループバック`127.0.0.1`に限定する。
 
@@ -163,7 +163,7 @@ Vectorはホストのjournal・Dockerソケット・ホストファイルシス�
 | ブラウザー未送信       | 端末の有限キューと再試行・破棄数が責任範囲。RTC受理前のタブ終了・端末消失はサーバーから回収できない                                                                 |
 | 中央保存               | 管理者が整合バックアップと別ホスト保管を行う。バックアップ後の受理済み区間は中央故障で失われ得る。Vectorバッファは中央バックアップではない                          |
 
-バックアップと隔離復元の手順は[ログ利用ガイド](../../guides/logging.md#バックアップと復元確認)を参照する。
+バックアップと隔離復元の手順は[ログ回収・バックアップガイド](../../guides/logging-backup.md#バックアップを取得する)を参照する。
 
 ### 収集の確認
 
@@ -326,7 +326,7 @@ Vectorはホストのjournal（`/var/log/journal`、`/run/log/journal`）、Dock
 
 Vectorのhealthcheckは`Docker/logging/check-vector.sh`を使い、Vector HTTP API（`127.0.0.1:8686/health`）のHTTP 200応答と、Fluent TCP受信口（`127.0.0.1:24224`）への接続受付をBashの`/dev/tcp`で直接確認する。ログ本文や秘密情報をhealthcheck出力・状態ファイルへ流さず、`vector_unavailable` / `fluent_input_unavailable` / `state_invalid` / `available`の固定語彙だけを`/var/lib/vector/collector-health.json`へ原子的に記録する。外側のGNU `timeout --kill-after=1s 10`で実行時間を制限し、TERMを受けたシェルは前景処理の終了を待つ。Vectorサービスは`init: true`で動かし、時間切れで孤児化した子プロセスを回収する。
 
-`vector`コンテナ自身は`local`ドライバーを使い、Fluent送信先へ循環させない。`container_fluent`変換は`com.docker.compose.project == SINCRO_LOG_PROJECT`、空でない`com.docker.compose.service`と`container_id`を検証し、外部入力による`service="vector"`の偽装も破棄する。なおホスト公開はループバックに限定する一方、コンテナ内は`0.0.0.0:24224`で待ち受けるため、同一`sincromisor-net`内のコンテナからは`vector:24224`へ直接到達できる。Composeラベルの検証は送信元の暗号学的認証ではない。確認手順は[中央ログが途切れたとき](../../guides/logging.md#中央ログが途切れたとき)を参照する。
+`vector`コンテナ自身は`local`ドライバーを使い、Fluent送信先へ循環させない。`container_fluent`変換は`com.docker.compose.project == SINCRO_LOG_PROJECT`、空でない`com.docker.compose.service`と`container_id`を検証し、外部入力による`service="vector"`の偽装も破棄する。なおホスト公開はループバックに限定する一方、コンテナ内は`0.0.0.0:24224`で待ち受けるため、同一`sincromisor-net`内のコンテナからは`vector:24224`へ直接到達できる。Composeラベルの検証は送信元の暗号学的認証ではない。確認手順は[中央ログが途切れたとき](../../guides/logging-troubleshooting.md#中央ログが途切れたとき)を参照する。
 
 2026-10-28に[Docker Composeのinit仕様](https://docs.docker.com/reference/compose-file/services/#init)のプロセス回収を確認し、2026-12-21にDocker 29.10.2の`fluentd`ドライバーとVector 0.63.0の`fluent` / `internal_logs`ソースの動作を隔離環境で確認した。
 

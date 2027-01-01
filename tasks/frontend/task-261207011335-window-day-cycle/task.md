@@ -12,7 +12,7 @@
 
 ## 設計と確認
 
-[パッケージ契約](../../../documents/design/frontend/scene-packages.md)、[作者向け手順](../../../documents/guides/scene-packages.md)、[朝昼夕夜の比較](../../../documents/images/window-day-cycle.webp)を参照する。太陽の入射と空からの反射光を分け、画像のない時点も既存の採光素材と色で表示する。時点の数と画像ファイル数は独立させ、ZIPの安全上限を共用する。
+[パッケージ契約](../../../documents/design/frontend/scene-packages.md)、[作者向け手順](../../../documents/guides/scene-room-package.md)、[朝昼夕夜の比較](../../../documents/images/window-day-cycle.webp)を参照する。太陽の入射と空からの反射光を分け、画像のない時点も既存の採光素材と色で表示する。時点の数と画像ファイル数は独立させ、ZIPの安全上限を共用する。
 
 ## 確認結果
 

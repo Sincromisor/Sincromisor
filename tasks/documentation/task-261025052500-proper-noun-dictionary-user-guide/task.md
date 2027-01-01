@@ -23,7 +23,7 @@ READMEの「辞書の追加手順」はSpeechRecognizer設計の一節を参照�
 
 ## 参照する現在の実装と文書
 
-- [README](../../../README.md#音声認識の固有名詞辞書を追加する)
+- [README](../../../README.md#機能運用ガイド)
 - [既存の辞書追加手順](../../../documents/design/backend/services/speech-recognizer.md#辞書の追加手順)
 - [辞書契約](../../../documents/design/contracts/proper-noun-dictionary.md)
 - [配置と設定受渡し](../../../compose/speech-recognizer.yml)

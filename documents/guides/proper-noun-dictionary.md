@@ -12,7 +12,7 @@ GPU認識サービス `speech-recognizer` を起動済みであることを前�
 
 ## CSVを作って配置する
 
-配置先を用意する。
+`volumes/proper-noun-dictionaries/` はリポジトリに含まれている。無い場合は作成する。
 
 ```sh
 mkdir -p volumes/proper-noun-dictionaries
@@ -93,7 +93,7 @@ Proper noun dictionary loaded: path=... rows=... enabled=... disabled=... skippe
 `path` が指定したファイルで、`enabled` が想定する登録件数かを確認する。上の2語だけなら `rows=2 enabled=2`、除外や警告がなければ `skipped=0 warnings=0` となる。
 読込み成功は、すべての行が採用されたことや実際の認識改善までを保証しない。
 通常画面で登録語を含む短い発話を行い、確定後の表記を確認する。暫定表示だけで判断しない。
-ログの探し方は [ログガイド](logging.md) を参照する。
+ログの探し方は [ログを検索する](logging-search.md) を参照する。
 
 ## 反映されないとき
 

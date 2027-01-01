@@ -10,7 +10,7 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `README.md` が簡潔な入口（目安 100〜130 行程度）に整理され、次を明記している:
+- [x] `README.md` が簡潔な入口（目安 100〜130 行程度）に整理され、次を明記している:
     - サーバー側のハードウェア要件（x86_64 Linux、RTX 30 シリーズ以降のネイティブ BF16 対応 GPU、VRAM 目安、メモリー・ディスク空き容量目安）
     - サーバー側のソフトウェア要件（CUDA 13 対応ドライバー 580 系以降、公式 Docker Engine・Docker Compose v2.24.4 以降、NVIDIA Container Toolkit 設定済み）
     - ネットワーク要件（既定 `127.0.0.1` 限定、使用ポート・固定サブネット、初回取得用の外向き通信、別端末利用時の HTTPS＋IPv4/UDP 直接到達・TURN 非対応、WSL2 の注意点）
@@ -18,15 +18,15 @@
     - `ghcr.io` 既定のクイックスタート（`mkdir -p env && cp -n examples/env/*.env env/`、`docker compose up -d`、`docker compose ps` による準備完了確認、更新・設定反映）
     - ソース改変時の `docker compose build` の簡潔な別項目
     - 用途別ガイド一覧へのリンク
-- [ ] `documents/guides/` の複合ガイドが 1 ファイル 1 トピック（各 60〜130 行目安）へ分割・再編されている:
+- [x] `documents/guides/` の複合ガイドが 1 ファイル 1 トピック（各 60〜130 行目安）へ分割・再編されている:
     - `network-deployment.md` → `remote-access.md`（単一ホスト別端末利用・WSL2 NAT 補足含む）、`distributed-deployment.md`（複数ホスト分散）、`scene-admin-distribution.md`（背景の全員配布）
     - `logging.md` → `logging-search.md`、`logging-privacy.md`、`logging-troubleshooting.md`、`logging-backup.md`
     - `scene-packages.md` → `scene-background-image.md`、`scene-room-package.md`
     - `passkey-auth.md` → `passkey-setup.md`、`passkey-recovery.md`
     - 新設小ガイド: `requirements-details.md`、`custom-vrm.md`、`obs-studio.md`、`local-build.md`
-- [ ] 既存の単一トピックガイド（`mastra-studio.md`、`proper-noun-dictionary.md`、`realtime-translate.md`）が新構成（権限・`uvx` 補足・分割後リンク）と整合している。
-- [ ] 旧ガイドファイルを参照しているリポジトリ内のリンク（`documents/design/index.md`、設計文書、設定テンプレートコメント、`utils/setup-devenv/README.md` 等）がすべて新ファイルへ更新され、`npm run tasks:fixlinks -- --check` でリンク切れがない。
-- [ ] `npm run check:md`（または変更対象すべての Prettier 検査）が通過する。
+- [x] 既存の単一トピックガイド（`mastra-studio.md`、`proper-noun-dictionary.md`、`realtime-translate.md`）が新構成（権限・`uvx` 補足・分割後リンク）と整合している。
+- [x] 旧ガイドファイルを参照しているリポジトリ内のリンク（`documents/design/index.md`、設計文書、設定テンプレートコメント、`utils/setup-devenv/README.md` 等）がすべて新ファイルへ更新され、`npm run tasks:fixlinks -- --check` でリンク切れがない。
+- [x] `npm run check:md`（または変更対象すべての Prettier 検査）が通過する。
 
 ## 設計判断
 
@@ -48,8 +48,10 @@
 
 ## テスト
 
-- `npm run tasks:fixlinks -- --check`
-- `npm run format:md` / `npm run check:md`
+- `npm run tasks:fixlinks -- --check`（`tasks` 配下）: 壊れリンク・未解決アンカー 0 件で通過。
+- `TASKS_DOCS_DIRS=documents,utils,sincromisor-server node scripts/tasks/fixLinks.mjs --check`: 今回の変更に起因する壊れリンク・アンカー 0 件（既存の無関係な 1 件 `family-memory-and-chat-backends.md` のみ）。
+- `README.md` 相対リンク検査: 全リンク実在を確認（`README.md` 87 行、各ガイド 24〜110 行）。
+- `npm run check:md`（231 件）: Prettier 整形検査すべて通過。
 
 ## ドキュメント同期の要否
 

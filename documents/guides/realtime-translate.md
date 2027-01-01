@@ -26,6 +26,8 @@ uvx --from huggingface-hub hf auth login
 uvx --from huggingface-hub hf download tencent/LIVoice-Simul-4B --revision a132ea1882f9787da1471b8dc01e9df801d59fed --local-dir volumes/translator-models
 ```
 
+ホストに `uvx` が無い場合は、Python 環境へ `pip install huggingface-hub` して `hf auth login` / `hf download` を実行するか、`docker run --rm -it -v "$PWD/volumes/translator-models:/models" python:3.14-slim ...` 等のコンテナ経由で取得する。
+
 3. `volumes/translator-models/config.json` とモデル資材一式が配置されていることを確認する。コンテナは非rootユーザー（UID 1001）で読み取り専用マウントするため、ディレクトリの通過とファイルの読み取り権限を許可する。
 
 認証トークンやモデル重みはGitに含めない。保存先を変更する場合は `env/speech.env` の `SINCRO_TRANSLATOR_MODEL_DIR` を指定する。
@@ -55,7 +57,7 @@ COMPOSE_PROFILES=full,chat,translate
 | 16 GB級       | `thinker-int4` | 約9.8〜10.1 GiB      | 16 GB級GPUでブラウザー描画と併用する場合 |
 | 12 GB級       | `int4`         | 約7.8〜8.1 GiB       | 12 GB級GPUでの単独運用・余裕優先向け     |
 
-量子化を使用した場合でも、16 GB級GPUでチャット構成（音声認識とLLM）と同時に稼働させる運用は対象外である。16 GB級以下のGPUではチャット構成を止めて `translate` を単独利用するか、24 GB級以上のGPU、または別GPUホストへの分散配置を使う。分散配置の手順は [別端末からの利用と分散配置](network-deployment.md) を参照する。
+量子化を使用した場合でも、16 GB級GPUでチャット構成（音声認識とLLM）と同時に稼働させる運用は対象外である。16 GB級以下のGPUではチャット構成を止めて `translate` を単独利用するか、24 GB級以上のGPU、または別GPUホストへの分散配置を使う。分散配置の手順は [処理を複数ホストへ分散する](distributed-deployment.md) を参照する。
 
 ### 待機中のVRAM解放（任意）
 
@@ -89,4 +91,4 @@ docker compose ps speech-translator
 | 起動や推論でVRAM不足になる             | GPU容量に合わせて `SINCRO_TRANSLATOR_QUANTIZATION` を `thinker-int4` または `int4` に変更し、16 GB級GPUではチャット構成と同時稼働しない    |
 | 初回接続時に数秒待たされる             | アイドル退避からのGPU復帰動作である。常駐させたい場合は `SINCRO_TRANSLATOR_IDLE_OFFLOAD_SECONDS=0` を指定して再作成する                    |
 
-ログの確認方法は [ログの保存・検索と記録の切り替え](logging.md) を参照する。
+ログの確認方法は [ログを検索する](logging-search.md) を参照する。

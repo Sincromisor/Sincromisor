@@ -45,4 +45,4 @@
 
 ## ドキュメント同期の要否
 
-要。公開パッケージ仕様と作成手順が変わるため、後続タスク `task-261207022147-scene-package-docs-update` で [scene-packages.md](../../../documents/design/frontend/scene-packages.md) と [scene-packages.md](../../../documents/guides/scene-packages.md) を同期する。
+要。公開パッケージ仕様と作成手順が変わるため、後続タスク `task-261207022147-scene-package-docs-update` で [scene-packages.md](../../../documents/design/frontend/scene-packages.md) と [scene-packages.md](../../../documents/guides/scene-background-image.md) を同期する。

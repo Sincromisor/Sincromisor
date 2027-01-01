@@ -74,10 +74,10 @@
 ## インフラ
 
 - [ログの保存と検索](infrastructure/logging.md)
-    - VictoriaLogsと共通ログ項目、保持期間、[利用者向けの検索・保存手順](../guides/logging.md)
+    - VictoriaLogsと共通ログ項目、保持期間、[ログを検索する](../guides/logging-search.md) / [ログ記録のプライバシー設定](../guides/logging-privacy.md) / [障害切り分け](../guides/logging-troubleshooting.md) / [回収とバックアップ](../guides/logging-backup.md)
 
 - [Docker Compose](infrastructure/compose.md)
-    - Docker Composeプロファイル、環境変数受け渡し、[別端末利用・分散配置の手順](../guides/network-deployment.md)
+    - Docker Composeプロファイル、環境変数受け渡し、[別端末・WSL2利用](../guides/remote-access.md) / [複数ホスト分散配置](../guides/distributed-deployment.md)
 - [コンテナイメージの公開](infrastructure/image-publishing.md)
     - GHCRへの月次更新、認証、旧構成の整理、失敗時の再開
 - [Consul](infrastructure/consul.md)

@@ -25,7 +25,7 @@ journal準備は管理者権限と各ホストへの影響を示し、値を一�
 
 ## 参照する現在の実装と文書
 
-- [README](../../../README.md#ログを検索する)
+- [README](../../../README.md#機能運用ガイド)
 - [ログ基盤設計](../../../documents/design/infrastructure/logging.md)
 - [保存領域設計](../../../documents/design/infrastructure/storage.md#ログ基盤)
 - [中央ログの配置](../../../compose/logging.yml)と[収集側の配置](../../../compose/log-collector.yml)

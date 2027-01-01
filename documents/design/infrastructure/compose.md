@@ -6,7 +6,7 @@
 - `.env`・`env/*.env`、Docker Composeサービス、Pion / フロントエンド設定の3点を常に整合させる。
 - `full` / `rtc`プロファイルはPion版 `sincro-rtc`を起動する。
 
-利用者向けの接続・配置は[別端末からの利用と分散配置](../../guides/network-deployment.md)を参照する。
+利用者向けの接続・配置は[別端末・WSL2利用](../../guides/remote-access.md)および[複数ホスト分散配置](../../guides/distributed-deployment.md)を参照する。
 
 ## ローカル起動の原則
 
@@ -15,7 +15,7 @@
 `http://localhost:8086/`から会話できる構成にする。
 READMEは起動と利用できる機能を案内し、内部のモデル形式や追加ファイルの選別を利用者に要求しない。
 
-- 手順の入口は[README](../../../README.md#ローカル環境でサーバーを動かす)。`examples/compose.env`をルートの `.env`へ、`examples/env/*.env`を `env/`へコピーする。同じホストでは設定編集を要しない。
+- 手順の入口は[README](../../../README.md#サーバーを起動するクイックスタート)。`examples/compose.env`をルートの `.env`へ、`examples/env/*.env`を `env/`へコピーする。同じホストでは設定編集を要しない。
 - 分割設定は1変数1ファイルで管理し、既定値の正本は `compose.yml` / `compose/*.yml` に置く。テンプレート（`examples/compose.env`・`examples/env/*.env`）では最小限の有効行（`COMPOSE_PROFILES`・`COMPOSE_FILE`）以外を `# KEY=default` でコメントアウトし、変更したい項目だけ `#` を外して上書きする。
 - ルート `compose.yml` は `include[].env_file` で `${SINCRO_ENV_DIR:-env}/` 配下の6ファイル（`chat.env`、`speech.env`、`auth-logging.env`、`secrets.env`、`distributed.env`、`advanced.env`）を読み込む。ルート `.env` は Compose 仕様により自動継承され `env/*.env` より優先されるため、既存の単一 `.env` を持つ環境でも `cp -rn examples/env ./env` 後に段階移行できる。
 - 上流更新時は `git pull` 後に `diff -u examples/compose.env .env` および `diff -ru examples/env env` で追加・削除とローカル差分を確認する。配布 Compose が参照しない項目やコンテナ内待受・固定パス等の内部固定項目はテンプレートへ載せず、`compose/*.yml` の既定値（必要時は環境変数で上書き可能）として維持する。
@@ -228,7 +228,7 @@ PTXや新機能には追加条件があるため、最低値だけで動作を�
 標準の `configs/Caddyfile`は `:80`だけで、HTTPS・証明書は未設定である。未使用の `8443:443`は公開しない。
 既定VRMの差し替え領域として `volumes/characters` を `sincro-frontend` と `sincro-rtc` の `/opt/sincromisor/custom-characters` へ読み取り専用でマウントし、`volumes/characters/default.vrm` が存在する場合のみ再ビルドなしで優先配信する（[保存領域](storage.md#既定-vrm-モデルの差し替え領域volumescharacters)）。
 マイク・カメラには安全な接続条件とブラウザーの利用許可が必要となる。
-同一PCのlocalhost利用、別端末向けのHTTPS・メディア到達性、分散配置の手順は[ネットワーク利用ガイド](../../guides/network-deployment.md)を参照する。
+同一PCのlocalhost利用と別端末向けのHTTPS・メディア到達性は[別端末・WSL2利用ガイド](../../guides/remote-access.md)、分散配置の手順は[分散配置ガイド](../../guides/distributed-deployment.md)を参照する。
 
 ## 公開ポートの選択
 
@@ -251,7 +251,7 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 `SINCRO_CONSUL_PUBLISH_HOST`は管理IPv4として必須で、未設定・空欄を拒否する。
 Consul広告先とサービス登録先も管理ネットワークで到達できるアドレスとし、ブラウザー用の `SINCRO_PION_PUBLIC_IPV4`と区別する。
 音声合成と同居するRedis・S3・VOICEVOX、ConsulのWAN federation、HTTPS/gRPC、ホスト向けDNSとS3メトリクスは公開しない。
-ホスト別の設定と反映・確認は[分散配置のガイド](../../guides/network-deployment.md#処理を複数ホストへ分散する)を参照する。
+ホスト別の設定と反映・確認は[分散配置のガイド](../../guides/distributed-deployment.md)を参照する。
 
 ### 既存環境の移行
 
@@ -261,7 +261,7 @@ Consul広告先とサービス登録先も管理ネットワークで到達で�
 単一ホストへ移行する場合は、Consul広告先を空欄、サービス登録先を内部サービス名へ戻してから公開を削除する。
 サンプルのメディアUDPは3478から3479へ変更したが、既存 `.env`の指定値を自動変更しない。
 
-反映と到達確認は[ネットワーク利用ガイド](../../guides/network-deployment.md)に従う。管理APIは追加ファイル使用時もループバック限定とし、SeaweedFS内部サービスのネットワーク分離と保存ボリュームを維持する。
+反映と到達確認は[別端末・WSL2利用ガイド](../../guides/remote-access.md)および[分散配置ガイド](../../guides/distributed-deployment.md)に従う。管理APIは追加ファイル使用時もループバック限定とし、SeaweedFS内部サービスのネットワーク分離と保存ボリュームを維持する。
 
 ## 共有橋渡しネットワーク
 
@@ -285,7 +285,7 @@ TCP 8001は内部待受のみとし、ブラウザのHTTP通信はフロント�
 `SINCRO_PREEMPTIVE_LLM_MAX_CONCURRENT`（既定 `1`）、
 `SINCRO_PREEMPTIVE_LLM_PAUSE_MS`（既定 `250`）はPionコマンドへ直接渡す。
 `SINCRO_RECOGNIZER_LAYOUT` は同じコマンドの `--recognizer-layout` で会話モードの提供可否を指定する。既定値と試作配置の適用範囲は[配置とモード選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。
-Passkey 認証設定（`SINCRO_AUTH_MODE`・`SINCRO_AUTH_RP_ID`・`SINCRO_AUTH_RP_NAME`・`SINCRO_AUTH_ORIGINS`・`SINCRO_AUTH_DB_PATH`・`SINCRO_AUTH_AGENT_SERVER_URL`・`SINCRO_AGENT_ADMIN_TOKEN`）は `compose/sincro-rtc.yml` の `environment` で受け渡し、名前付きボリューム `sincro-auth-data` を `/var/lib/sincromisor/auth` へ、`service-auth` を `/run/sincromisor-auth` へ読み取り専用マウントする（既定は `SINCRO_AUTH_MODE=disabled`）。`service-initializer` への起動依存は追加せず、`rtc` 単体プロファイルでも起動を妨げない。これにより `docker compose exec sincro-rtc sincro-rtc auth create-bootstrap` 等のホスト CLI も同じ `SINCRO_AUTH_DB_PATH` とボリュームを参照できる。なお分散配置では `agent-server:4111` のループバック限定原則を維持するため、RTC 専用ホストから `/admin/` の家族記憶管理プロキシを併用する場合は管理経路の到達先と共通の `SINCRO_AGENT_ADMIN_TOKEN` を明示設定する（導入・運用手順は [Passkey認証の利用ガイド](../../guides/passkey-auth.md) を参照）。
+Passkey 認証設定（`SINCRO_AUTH_MODE`・`SINCRO_AUTH_RP_ID`・`SINCRO_AUTH_RP_NAME`・`SINCRO_AUTH_ORIGINS`・`SINCRO_AUTH_DB_PATH`・`SINCRO_AUTH_AGENT_SERVER_URL`・`SINCRO_AGENT_ADMIN_TOKEN`）は `compose/sincro-rtc.yml` の `environment` で受け渡し、名前付きボリューム `sincro-auth-data` を `/var/lib/sincromisor/auth` へ、`service-auth` を `/run/sincromisor-auth` へ読み取り専用マウントする（既定は `SINCRO_AUTH_MODE=disabled`）。`service-initializer` への起動依存は追加せず、`rtc` 単体プロファイルでも起動を妨げない。これにより `docker compose exec sincro-rtc sincro-rtc auth create-bootstrap` 等のホスト CLI も同じ `SINCRO_AUTH_DB_PATH` とボリュームを参照できる。なお分散配置では `agent-server:4111` のループバック限定原則を維持するため、RTC 専用ホストから `/admin/` の家族記憶管理プロキシを併用する場合は管理経路の到達先と共通の `SINCRO_AGENT_ADMIN_TOKEN` を明示設定する（導入・運用手順は [Passkey認証の導入とメンバー招待](../../guides/passkey-setup.md) および [復旧と運用](../../guides/passkey-recovery.md) を参照）。
 
 通常運用は `.env`の `COMPOSE_PROFILES`に `full`または `rtc`を設定してPionを起動する。Pionは同じComposeの
 `consul-agent`のHTTP 8500を使い、`SINCRO_PION_SERVICE_BIND_HOST`をConsulサービスアドレスとして登録する。
@@ -293,7 +293,7 @@ Passkey 認証設定（`SINCRO_AUTH_MODE`・`SINCRO_AUTH_RP_ID`・`SINCRO_AUTH_R
 エージェントのHTTP 8500はホストへ公開せず、Pionは`depends_on`で`consul-agent`の死活確認成功後に起動し、
 `/health/ready`を10秒間隔・5秒時間切れで監視する。管理ネットワークでの広告先とポートは[Consul設計](consul.md#複数ホストのエージェント)に従う。
 
-`SINCRO_PION_STUN`のサンプルは空欄とし、同じホストから直接UDP通信する。外部STUNを使う管理構成では接続先を指定する。STUNを空にしても広告IPv4とメディアUDPポートへの到達性は必要であり、STUNだけでNATやファイアウォールの制約は解決しない。現行はIPv4・UDPでの直接接続が前提でTURNは未対応。詳細は[ネットワーク配備ガイド](../../guides/network-deployment.md)を参照する。
+`SINCRO_PION_STUN`のサンプルは空欄とし、同じホストから直接UDP通信する。外部STUNを使う管理構成では接続先を指定する。STUNを空にしても広告IPv4とメディアUDPポートへの到達性は必要であり、STUNだけでNATやファイアウォールの制約は解決しない。現行はIPv4・UDPでの直接接続が前提でTURNは未対応。詳細は[別端末・WSL2利用ガイド](../../guides/remote-access.md)を参照する。
 
 既存Dockerネットワークとサブネットが重複する環境では、`SINCRO_COMPOSE_NETWORK_SUBNET`だけを未使用サブネットへ変更する。
 
