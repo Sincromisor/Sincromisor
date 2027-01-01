@@ -4,13 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 158 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                       | タイトル                                         | 判定 | 依存 |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------ | ---- | ---- |
-| [task-270102025519-sincro-only-selection](./task-270102025519-sincro-only-selection/task.md) | シンクロ専用配置で利用可能なモードを初期選択する | —    | —    |
-
-### done（完了） — 156 件
+### done（完了） — 157 件
 
 | タスク                                                                                                                                         | タイトル                                                                                          | 判定    | 依存                                                                                                                                                                                                                                                                                           |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -170,6 +164,7 @@
 | [task-270101213734-refine-lipsync-attack-release-and-gate](./task-270101213734-refine-lipsync-attack-release-and-gate/task.md)                 | リップシンクの非対称アタック/リリースとノイズゲート・音量変調の改善                               | ✅ PASS | —                                                                                                                                                                                                                                                                                              |
 | [task-270101213809-integrate-chat-arm-speech-gesture-composer](./task-270101213809-integrate-chat-arm-speech-gesture-composer/task.md)         | chatモード腕待機揺れ・AI発話ジェスチャーの姿勢合成統合（弧の軌道・位相差）                        | ✅ PASS | `task-270101213732-organic-idle-torso-leg-motion`                                                                                                                                                                                                                                              |
 | [task-270101213821-stabilize-sincro-face-hysteresis-and-sync-docs](./task-270101213821-stabilize-sincro-face-hysteresis-and-sync-docs/task.md) | sincro顔表現のヒステリシス安定化・笑顔連動と動作設計文書の同期                                    | ✅ PASS | `task-270101213730-naturalize-blink-eye-head-motion`, `task-270101213731-refine-emotion-expression-transitions`, `task-270101213732-organic-idle-torso-leg-motion`, `task-270101213734-refine-lipsync-attack-release-and-gate`, `task-270101213809-integrate-chat-arm-speech-gesture-composer` |
+| [task-270102025519-sincro-only-selection](./task-270102025519-sincro-only-selection/task.md)                                                   | シンクロ専用配置で利用可能なモードを初期選択する                                                  | ✅ PASS | —                                                                                                                                                                                                                                                                                              |
 
 ### superseded（廃止） — 1 件
 

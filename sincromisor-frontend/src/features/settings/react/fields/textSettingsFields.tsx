@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { unavailableConversationModeReasons } from "../../../rtc/rtcBoundarySchema";
+import { unavailableTalkModeReason } from "../../../rtc/rtcBoundarySchema";
 import { rtcConfigManager } from "../../../rtc/sincroRtcConfigManager";
 import { SettingsButton, SettingsHelpLabel, SettingsInput } from "../primitives/settingsPrimitives";
 import type { SettingsFieldProps } from "./settingsFieldTypes";
@@ -111,7 +111,7 @@ export function TalkModeField({
                     role="status"
                     className="settingsPrimitiveFieldDescription"
                 >
-                    {unavailableConversationModeReasons[value]}
+                    {Array.isArray(modes) && unavailableTalkModeReason(modes, value)}
                 </p>
             ))}
             {(unavailable.length > 0 || modes === "failed") && (

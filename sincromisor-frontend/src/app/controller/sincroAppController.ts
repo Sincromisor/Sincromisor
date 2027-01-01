@@ -18,6 +18,7 @@ import { bindSincroAppControllerWindowEvents } from "../events/sincroAppControll
 import { emitSincroAppSettingsRelatedSnapshots } from "../events/sincroAppEmitHelpers";
 import { SincroAppEventHub } from "../events/sincroAppEventHub";
 import { SincroAppLookingGlassStateTracker } from "../events/sincroAppLookingGlassStateTracker";
+import { restorePageSettings } from "../settings/restorePageSettings";
 import { applySincroAppControllerSettings } from "../settings/sincroAppSettingsApplyFlow";
 import { createDefaultSincroAppStartupSettingsCapabilities } from "../settings/sincroAppSettingsDefaults";
 import {
@@ -335,21 +336,19 @@ export class SincroAppController {
                 this.settingsStore.setSaveFailed(persistence.hasUnsavedChanges()),
             ),
         );
-        this.applySettings({ ...defaults, ...this.persistence.load(), ...url }, "restore");
-        this.runtime.coreController.restoreAudioTuning(this.persistence);
-        const debug = this.runtime.debugConsoleManager;
-        const gaze = this.persistence.getGazeTuning();
-        if (gaze !== undefined) debug.applyCharacterGazeTrackingTuning(gaze, "sync");
-        this.pose.applyConfig({
-            intensityScale: this.getSettingsSnapshot().sincroPoseRetargetScale,
-            ...this.persistence.getPoseTuning(),
-        });
         this.eventUnsubscribers.push(
-            debug.subscribe((event) => {
-                if (event.type === "gaze_tuning_edit")
-                    this.persistence?.saveGazeTuning(event.config);
+            restorePageSettings({
+                runtime: this.runtime,
+                persistence,
+                defaults,
+                url,
+                apply: (settings) => this.applySettings(settings, "restore"),
             }),
         );
+        this.pose.applyConfig({
+            intensityScale: this.getSettingsSnapshot().sincroPoseRetargetScale,
+            ...persistence.getPoseTuning(),
+        });
     }
 
     /** 未保存の最新文書を再試行し、結果は設定ストアの購読で画面へ伝える。 */

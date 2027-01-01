@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { rtcConfigManager } from "../../../features/rtc/sincroRtcConfigManager";
 import { getActiveSincroAppController } from "../../controller/activeSincroAppController";
 import { SincroAppController } from "../../controller/sincroAppController";
 import { SincroAppSettingsModel } from "../../settings/sincroAppSettingsModel";
@@ -25,6 +26,7 @@ vi.mock("../../controller/sincroController", () => ({
 }));
 afterEach(() => {
     getActiveSincroAppController()?.releaseEventSubscriptions();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
 
@@ -325,3 +327,36 @@ it("旧保存値と不正な翻訳設定には既定値を適用する", () => {
         translateVoicePreset: "self",
     });
 });
+
+it.each(["初回", "保存済み", "URL", "操作中", "両モード"] as const)(
+    "最初の設定取得成功時だけ未指定の体験を補う（%s）",
+    (scenario) => {
+        storage();
+        const persistence = new SincroAppSettingsPersistence("simple-vrm");
+        if (scenario === "保存済み") persistence.save({ talkMode: "chat" });
+        const listeners = new Set<() => void>();
+        vi.spyOn(rtcConfigManager, "subscribe").mockImplementation((listener) => {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        });
+        const modes = vi.spyOn(rtcConfigManager, "getModes").mockReturnValue(undefined);
+        const app = new SincroAppController();
+        app.restoreSettings(
+            "simple-vrm",
+            { talkMode: "chat" },
+            scenario === "URL" ? { talkMode: "chat" } : {},
+        );
+        expect(app.getSettingsSnapshot().talkMode).toBe("chat");
+        modes.mockReturnValue("failed");
+        for (const listener of listeners) listener();
+        expect(app.getSettingsSnapshot().talkMode).toBe("chat");
+        if (scenario === "操作中") app.applySettings({ talkMode: "echo" });
+        modes.mockReturnValue(scenario === "両モード" ? ["sincro", "chat"] : ["sincro"]);
+        for (const listener of listeners) listener();
+        expect(app.getSettingsSnapshot().talkMode).toBe(
+            scenario === "初回" ? "sincro" : scenario === "操作中" ? "echo" : "chat",
+        );
+        if (scenario === "初回") expect(persistence.load().talkMode).toBeUndefined();
+        expect(listeners.size).toBe(0);
+    },
+);
