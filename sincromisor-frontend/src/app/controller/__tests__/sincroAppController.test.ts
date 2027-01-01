@@ -62,7 +62,12 @@ it("差し替えで旧外部購読を解除し、Reactの初期同期とRTC停�
         const open = vi.fn();
         openDialogs.push(open);
         return {
-            coreController: { start: vi.fn(), stopRTC, releaseTrackingSubscriptions: vi.fn() },
+            coreController: {
+                prepareAudioLipSync: vi.fn(),
+                start: vi.fn(),
+                stopRTC,
+                releaseTrackingSubscriptions: vi.fn(),
+            },
             chatMessageService: chat,
             debugConsoleManager: {
                 ...debug,

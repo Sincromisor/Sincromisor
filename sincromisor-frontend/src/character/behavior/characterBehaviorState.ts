@@ -279,28 +279,28 @@ export class CharacterBehaviorState {
             expressionCodeBySpeechId: this.expressionCodeBySpeechId,
             nowMs,
         });
+        const frame = this.audioLipSyncReader?.();
         if (
             this.errorMessage ||
-            this.aiSpeech.isSpeaking ||
+            (frame?.speaking ?? this.aiSpeech.isSpeaking) ||
             (this.replyWaitStartedAtMs !== undefined &&
                 nowMs - this.replyWaitStartedAtMs >= BEHAVIOR_TIMING.replyWaitLimitMs)
         ) {
             this.replyWaitStartedAtMs = undefined;
         }
-        const nextState = this.deriveState(nowMs);
+        const nextState = this.deriveState(nowMs, frame);
         if (nextState !== this.state) {
             this.previousState = this.state;
             this.state = nextState;
             this.stateChangedAtMs = nowMs;
         }
-        return this.getSnapshot(nowMs);
+        return this.getSnapshot(nowMs, frame);
     }
 
-    getSnapshot(nowMs: number = performance.now()): CharacterBehaviorSnapshot {
-        const motionPolicy = this.buildMotionPolicy(nowMs);
+    getSnapshot(nowMs = performance.now(), frame = this.audioLipSyncReader?.()) {
         return buildCharacterBehaviorSnapshot({
             talkMode: this.talkMode,
-            motionPolicy,
+            motionPolicy: this.buildMotionPolicy(nowMs),
             state: this.state,
             previousState: this.previousState,
             stateChangedAtMs: this.stateChangedAtMs,
@@ -310,7 +310,7 @@ export class CharacterBehaviorState {
             faceMotion: this.faceMotion,
             poseMotion: this.poseMotion,
             sincroMotionPipeline: this.sincroMotionPipeline,
-            audioLipSyncFrame: this.audioLipSyncReader?.(),
+            audioLipSyncFrame: frame,
             aiSpeech: this.aiSpeech,
             errorMessage: this.errorMessage,
         });
@@ -389,11 +389,11 @@ export class CharacterBehaviorState {
         });
     }
 
-    private deriveState(nowMs: number): CharacterInteractionState {
+    private deriveState(nowMs: number, frame?: AudioLipSyncFrame): CharacterInteractionState {
         return deriveCharacterInteractionState({
             talkMode: this.talkMode,
             errorMessage: this.errorMessage,
-            audioLipSyncFrame: this.audioLipSyncReader?.(),
+            audioLipSyncFrame: frame,
             aiSpeech: this.aiSpeech,
             vad: this.vad,
             gaze: this.gaze,

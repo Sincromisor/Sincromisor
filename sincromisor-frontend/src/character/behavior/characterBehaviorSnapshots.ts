@@ -94,7 +94,14 @@ export function buildCharacterBehaviorSnapshot(
                 ? undefined
                 : cloneSincroMotionPipelineState(options.sincroMotionPipeline),
         audioLipSyncFrame: options.audioLipSyncFrame && { ...options.audioLipSyncFrame },
-        aiSpeech: { ...options.aiSpeech },
+        // 音声解析中は目や頭の発話動作も受信音声に合わせ、モーラや拍は作らない。
+        aiSpeech: {
+            ...options.aiSpeech,
+            isSpeaking:
+                options.talkMode === "chat" && options.audioLipSyncFrame
+                    ? options.audioLipSyncFrame.speaking
+                    : options.aiSpeech.isSpeaking,
+        },
         errorMessage: options.errorMessage,
     };
 }

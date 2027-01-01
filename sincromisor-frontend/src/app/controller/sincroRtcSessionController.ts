@@ -77,7 +77,6 @@ export class SincroRtcSessionController {
             },
             { once: true },
         );
-        this.characterBehaviorState.setAudioLipSyncReader(() => controller.readFrame());
         void controller.prepare();
     }
 
@@ -108,6 +107,9 @@ export class SincroRtcSessionController {
             // 事前準備後の配置変更にも、今回受理した設定を適用する。
             if (usesAudioLipSync(talkMode, prepared.config.lipSyncSource)) {
                 if (!this.audioLipSync) this.prepareAudioLipSync();
+                const controller = this.audioLipSync;
+                if (controller)
+                    this.characterBehaviorState.setAudioLipSyncReader(() => controller.readFrame());
             } else this.releaseAudioLipSync();
             this.connect(prepared.config, track, talkMode, prepared.translate);
         } catch (error) {

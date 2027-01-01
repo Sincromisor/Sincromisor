@@ -59,3 +59,27 @@ it("カメラなしの一往復で待ちの開始・解除と視線の往復を�
     state.setTalkMode("chat", 21200);
     expect(sample(22000).state).toBe("idle");
 });
+
+it("モーラのない応答でも発話動作と応答待ちを受信音声に合わせる", () => {
+    const state = CharacterBehaviorState.getManager();
+    state.setTalkMode("chat");
+    state.applyVadState({ isSpeech: true, rms: 0, peak: 0 } as VadStateReport, 50000);
+    state.applyVadState({ isSpeech: true, rms: 0, peak: 0 } as VadStateReport, 50500);
+    state.applyVadState({ isSpeech: false, rms: 0, peak: 0 } as VadStateReport, 51000);
+    expect(state.update(51100).state).toBe("thinking");
+    let speaking = true;
+    state.setAudioLipSyncReader(() => ({ aa: 1, ih: 0, ou: 0, ee: 0, oh: 0, volume: 1, speaking }));
+    try {
+        expect(state.update(51200)).toMatchObject({
+            state: "ai_speaking",
+            aiSpeech: { isSpeaking: true },
+        });
+        speaking = false;
+        expect(state.update(51400)).toMatchObject({
+            state: "idle",
+            aiSpeech: { isSpeaking: false },
+        });
+    } finally {
+        state.setAudioLipSyncReader(undefined);
+    }
+});

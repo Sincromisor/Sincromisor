@@ -1,5 +1,3 @@
-import { usesAudioLipSync } from "../../features/rtc/rtcBoundarySchema";
-import { rtcConfigManager } from "../../features/rtc/sincroRtcConfigManager";
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { emitSincroAppLifecycle } from "../events/sincroAppEmitHelpers";
 import {
@@ -59,19 +57,12 @@ export class SincroAppLifecycleController {
     /** 設定復元後の明示開始だけを受理し、重複操作と終了済みアプリの開始を抑止する。 */
     start(): void {
         if (this.deps.isReleased()) return;
-        if (
-            this.state === "running" &&
-            this.rtcStartState.status === "failed" &&
-            usesAudioLipSync(this.deps.getSettings().talkMode, rtcConfigManager.getLipSyncSource())
-        )
-            this.deps.core.prepareAudioLipSync();
         if (this.state === "running" && this.tryRetryRunningFailure()) return;
         if (this.state === "starting" || this.state === "running") return;
         const generation = ++this.startGeneration;
         const preparationAbort = new AbortController();
         this.preparationAbort = preparationAbort;
-        if (usesAudioLipSync(this.deps.getSettings().talkMode, rtcConfigManager.getLipSyncSource()))
-            this.deps.core.prepareAudioLipSync(preparationAbort.signal);
+        this.preparePlayback(preparationAbort.signal);
         this.preparing = true;
         this.notify("starting");
         if (generation !== this.startGeneration || this.deps.isReleased()) return;
@@ -107,6 +98,16 @@ export class SincroAppLifecycleController {
             });
     }
 
+    /** 設定の再取得後には利用者操作の効力が切れるため、音声解析を使い得るモードで先に準備する。 */
+    private preparePlayback(signal?: AbortSignal): void {
+        const { enableTalk, talkMode } = this.deps.getSettings();
+        if (
+            enableTalk &&
+            (talkMode === "chat" || talkMode === "sincro" || talkMode === "translate")
+        )
+            this.deps.core.prepareAudioLipSync(signal);
+    }
+
     /** 稼働中に失敗している描画・音声・RTCのいずれかだけを個別に再試行する。 */
     private tryRetryRunningFailure(): boolean {
         if (this.hooks.retryRender?.()) return true;
@@ -119,6 +120,7 @@ export class SincroAppLifecycleController {
             this.audioInputState.status === "ready" &&
             this.mediaState.experienceActive
         ) {
+            this.preparePlayback();
             this.deps.core.retryRTC();
             return true;
         }
@@ -157,6 +159,7 @@ export class SincroAppLifecycleController {
             return;
         // RTC停止後も残っている音声失敗からの明示回復では、追跡を再開せず接続表示だけを戻す。
         if (this.state === "stopped") this.notify("running");
+        this.preparePlayback();
         this.deps.core.retryAudioInput();
     }
 

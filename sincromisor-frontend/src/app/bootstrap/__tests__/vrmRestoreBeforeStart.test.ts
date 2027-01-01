@@ -14,6 +14,7 @@ vi.mock("../../controller/sincroController", () => ({
         restoreAudioTuning() {}
         releaseTrackingSubscriptions() {}
         stopRTC() {}
+        prepareAudioLipSync() {}
         endExperience() {}
         start() {
             coreStart();
