@@ -5,33 +5,62 @@ import { CharacterGaze } from "../../features/gaze/characterGaze/characterGaze";
 import type { SincroFaceRetargetFrame } from "../retargeting/sincroFaceRetargeter";
 import type { VRMCamera } from "../scene/vrmCamera";
 import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
+import {
+    advanceHeadSpeechOffset,
+    clampHeadTargetYaw,
+    createHeadSpeechMotionState,
+    HEAD_MOTION_CONFIG,
+    type HeadRotationOffset,
+    stepFirstOrderLag,
+} from "./headBoneMotion";
 
-/** 首の向きは顔の動作、視線、表示中のカメラの順で決める。 */
+/** `HeadBoneController` の初期化オプション。テストでは `random` を注入できる。 */
+export type HeadBoneControllerOptions = {
+    random?: () => number;
+};
+
+/**
+ * 頭部・首ボーンの追従と発話動作を制御する。
+ *
+ * `sincro` 顔リターゲット時は `applySincroFaceMotion` が `upperChest`/`neck`/`head` を直接駆動する。
+ * `chat` モード時は視線・カメラ目標の全経路を `deltaMs` ベースの一次遅れへ統一し、
+ * `head` と `neck` の両方を持つモデルでは角度を分配して「目先行 → 頭 → 首」の遅延追従を行う。
+ */
 export class HeadBoneController {
-    private position: Vector3 = new Vector3(0, 0, 0);
-    private rotation: Euler = new Euler(0, 0, 0);
-    private scale: Vector3 = new Vector3(1, 1, 1);
-    private vrm: VRM;
-    private vrmCamera: VRMCamera;
-    private headControlNode: Object3D | undefined;
-    private readonly sincroHeadNodes = new Map<SincroHeadBoneName, SincroHeadBone>();
-    private characterGaze: CharacterGaze;
+    private readonly position: Vector3 = new Vector3(0, 0, 0);
+    private readonly scale: Vector3 = new Vector3(1, 1, 1);
+    private readonly tempWorldPosition = new Vector3();
+    private readonly headStageRotation = new Euler(0, 0, 0);
+    private readonly neckStageRotation = new Euler(0, 0, 0);
+    private readonly speechState = createHeadSpeechMotionState();
+    private readonly vrm: VRM;
+    private readonly vrmCamera: VRMCamera;
+    private readonly random: () => number;
+    private readonly headControlNode: Object3D | undefined;
+    private readonly chatHeadBone: CapturedHeadBone | undefined;
+    private readonly chatNeckBone: CapturedHeadBone | undefined;
+    private readonly sincroHeadNodes = new Map<SincroHeadBoneName, CapturedHeadBone>();
+    private readonly characterGaze: CharacterGaze;
     private lastUpdateAtMs: number | undefined;
-    private aiSpeechBlend = 0;
-    private lastAiSpeechBeatId = 0;
-    private aiSpeechBeatStartedAtMs: number | undefined;
-    private aiSpeechBeatIntensity = 0;
-    private aiSpeechBeatDirection = 1;
 
-    constructor(vrm: VRM, vrmCamera: VRMCamera) {
+    constructor(vrm: VRM, vrmCamera: VRMCamera, options?: HeadBoneControllerOptions) {
         this.vrm = vrm;
         this.vrmCamera = vrmCamera;
+        this.random = options?.random ?? Math.random;
         this.headControlNode = this.getHeadControlNode();
         this.captureSincroHeadBones();
+        this.chatHeadBone = this.sincroHeadNodes.get("head");
+        this.chatNeckBone = this.sincroHeadNodes.get("neck");
         this.characterGaze = CharacterGaze.getManager();
     }
 
-    /** 首の追従と発話時の動きを合成し、制御対象のボーンへ反映する。 */
+    /** 非表示休止などからの再開時に前回更新時刻と発話ビート状態を初期化する。 */
+    resetClock(): void {
+        this.lastUpdateAtMs = undefined;
+        this.speechState.beatStartedAtMs = undefined;
+    }
+
+    /** 頭部・首の追従と発話時の動きを合成し、制御対象のボーンへ反映する。 */
     update(snapshot?: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         if (!this.headControlNode) return;
         const nowMs = snapshot?.nowMs ?? performance.now();
@@ -48,62 +77,119 @@ export class HeadBoneController {
             this.applySincroFaceMotion(sincroFace);
             return;
         }
+
+        const followTarget = this.resolveFollowTarget(snapshot);
+        this.advanceFollowStages(followTarget, deltaMs);
+        const speechOffset = snapshot?.motionPolicy.allowAiSpeechGesture
+            ? advanceHeadSpeechOffset({
+                  state: this.speechState,
+                  snapshot,
+                  nowMs,
+                  deltaMs,
+                  random: this.random,
+              })
+            : { x: 0, y: 0, z: 0 };
+        this.applyChatRotations(speechOffset);
+    }
+
+    private resolveFollowTarget(snapshot?: CharacterBehaviorSnapshot): FollowTarget {
         if (
             snapshot?.motionPolicy.allowGazeMotion &&
             (snapshot.gaze.trackingEnabled || this.characterGaze.modelIsLoaded())
         ) {
-            this.followGaze(snapshot.gaze, deltaMs);
-        } else {
-            // 首の上下の動きは半分に抑える。表示用のカメラや各視点の位置は変更しない。
-            const target = this.vrmCamera.headTargetPosition ?? this.vrmCamera.camera.position;
-            const direction = this.headControlNode.getWorldPosition(new Vector3());
-            const { x, y, z } = direction.subVectors(target, direction);
-            this.setEyeTarget(-Math.atan2(y, Math.hypot(x, z)) / 2, Math.atan2(x, z), 0);
+            const targetX = snapshot.gaze.detected ? snapshot.gaze.targetX : 0.5;
+            const targetY = snapshot.gaze.detected ? snapshot.gaze.targetY : 0.5;
+            return {
+                rx: MathUtils.clamp(
+                    (targetY - 0.5) * HEAD_MOTION_CONFIG.gazePitchGainRad,
+                    -HEAD_MOTION_CONFIG.gazePitchMaxRad,
+                    HEAD_MOTION_CONFIG.gazePitchMaxRad,
+                ),
+                ry: MathUtils.clamp(
+                    -(targetX - 0.5) * HEAD_MOTION_CONFIG.gazeYawGainRad,
+                    -HEAD_MOTION_CONFIG.gazeYawMaxRad,
+                    HEAD_MOTION_CONFIG.gazeYawMaxRad,
+                ),
+                headTimeConstantMs: snapshot.gaze.detected
+                    ? HEAD_MOTION_CONFIG.headFollowTimeConstantMs
+                    : HEAD_MOTION_CONFIG.headFallbackTimeConstantMs,
+                neckTimeConstantMs: snapshot.gaze.detected
+                    ? HEAD_MOTION_CONFIG.neckFollowTimeConstantMs
+                    : HEAD_MOTION_CONFIG.neckFallbackTimeConstantMs,
+            };
         }
-        if (snapshot?.motionPolicy.allowAiSpeechGesture) {
-            this.applyAiSpeechMotion(snapshot, nowMs, deltaMs);
+
+        // カメラ未追跡時も直接代入せず、同じ deltaMs 一次遅れで滑らかに追従させる。
+        const target = this.vrmCamera.headTargetPosition ?? this.vrmCamera.camera.position;
+        const origin = this.headControlNode
+            ? this.headControlNode.getWorldPosition(this.tempWorldPosition)
+            : this.tempWorldPosition.set(0, 0, 0);
+        const { x, y, z } = origin.subVectors(target, origin);
+        return {
+            rx: -Math.atan2(y, Math.hypot(x, z)) / 2,
+            ry: clampHeadTargetYaw(Math.atan2(x, z)),
+            headTimeConstantMs: HEAD_MOTION_CONFIG.cameraHeadTimeConstantMs,
+            neckTimeConstantMs: HEAD_MOTION_CONFIG.cameraNeckTimeConstantMs,
+        };
+    }
+
+    private advanceFollowStages(target: FollowTarget, deltaMs: number): void {
+        const hasSplitRig = Boolean(this.chatHeadBone && this.chatNeckBone);
+        const headShare = hasSplitRig ? HEAD_MOTION_CONFIG.headShareRatio : 1;
+        const neckShare = hasSplitRig ? HEAD_MOTION_CONFIG.neckShareRatio : 0;
+
+        this.headStageRotation.x = stepFirstOrderLag(
+            this.headStageRotation.x,
+            target.rx * headShare,
+            deltaMs,
+            target.headTimeConstantMs,
+        );
+        this.headStageRotation.y = stepFirstOrderLag(
+            this.headStageRotation.y,
+            target.ry * headShare,
+            deltaMs,
+            target.headTimeConstantMs,
+        );
+        this.neckStageRotation.x = stepFirstOrderLag(
+            this.neckStageRotation.x,
+            target.rx * neckShare,
+            deltaMs,
+            target.neckTimeConstantMs,
+        );
+        this.neckStageRotation.y = stepFirstOrderLag(
+            this.neckStageRotation.y,
+            target.ry * neckShare,
+            deltaMs,
+            target.neckTimeConstantMs,
+        );
+    }
+
+    private applyChatRotations(speechOffset: HeadRotationOffset): void {
+        if (this.chatHeadBone && this.chatNeckBone) {
+            const hs = HEAD_MOTION_CONFIG.headShareRatio;
+            const ns = HEAD_MOTION_CONFIG.neckShareRatio;
+            this.chatNeckBone.node.rotation.set(
+                this.chatNeckBone.baseRotation.x + this.neckStageRotation.x + speechOffset.x * ns,
+                this.chatNeckBone.baseRotation.y + this.neckStageRotation.y + speechOffset.y * ns,
+                this.chatNeckBone.baseRotation.z + speechOffset.z * ns,
+            );
+            this.chatHeadBone.node.rotation.set(
+                this.chatHeadBone.baseRotation.x + this.headStageRotation.x + speechOffset.x * hs,
+                this.chatHeadBone.baseRotation.y + this.headStageRotation.y + speechOffset.y * hs,
+                this.chatHeadBone.baseRotation.z + speechOffset.z * hs,
+            );
+            return;
+        }
+        if (!this.headControlNode) {
+            return;
         }
         this.headControlNode.position.copy(this.position);
-        this.headControlNode.rotation.copy(this.rotation);
+        this.headControlNode.rotation.set(
+            this.headStageRotation.x + speechOffset.x,
+            this.headStageRotation.y + speechOffset.y,
+            speechOffset.z,
+        );
         this.headControlNode.scale.copy(this.scale);
-    }
-
-    /** 視線を見失ったときは、追従時より時間をかけて正面に戻す。 */
-    private followGaze(gaze: CharacterBehaviorSnapshot["gaze"], deltaMs: number): void {
-        const targetX = gaze.detected ? gaze.targetX : 0.5;
-        const targetY = gaze.detected ? gaze.targetY : 0.5;
-        const targetRx = MathUtils.clamp(
-            (targetY - 0.5) * MathUtils.degToRad(24),
-            MathUtils.degToRad(-10),
-            MathUtils.degToRad(10),
-        );
-        const targetRy = MathUtils.clamp(
-            -(targetX - 0.5) * MathUtils.degToRad(42),
-            MathUtils.degToRad(-18),
-            MathUtils.degToRad(18),
-        );
-        const timeConstantMs = gaze.detected ? 260 : 420;
-        const alpha = 1 - Math.exp(-deltaMs / timeConstantMs);
-        this.setEyeTarget(
-            this.rotation.x + (targetRx - this.rotation.x) * alpha,
-            this.rotation.y + (targetRy - this.rotation.y) * alpha,
-            0,
-        );
-    }
-
-    // 現状は簡易的に neck 回転へ直接反映する。極端な左右回転は clamp して不自然さを抑える。
-    private setEyeTarget(rx: number, ry: number, rz: number) {
-        this.rotation.x = (this.rotation.x + rx) / 2;
-        this.rotation.z = rz;
-        if (ry > MathUtils.degToRad(90) || ry < MathUtils.degToRad(-90)) {
-            this.rotation.y = this.rotation.y / 1.1;
-        } else if (ry > MathUtils.degToRad(45)) {
-            this.rotation.y = (this.rotation.y + MathUtils.degToRad(45)) / 2;
-        } else if (ry < MathUtils.degToRad(-45)) {
-            this.rotation.y = (this.rotation.y + MathUtils.degToRad(-45)) / 2;
-        } else {
-            this.rotation.y = ry;
-        }
     }
 
     private getHeadControlNode(): Object3D | undefined {
@@ -152,7 +238,7 @@ export class HeadBoneController {
 
     private applySincroBone(
         name: SincroHeadBoneName,
-        rotation: { x: number; y: number; z: number },
+        rotation: HeadRotationOffset,
         appliedNodes: Set<Object3D>,
     ): void {
         const bone = this.sincroHeadNodes.get(name);
@@ -166,133 +252,18 @@ export class HeadBoneController {
         );
         appliedNodes.add(bone.node);
     }
-
-    private applyAiSpeechMotion(
-        snapshot: CharacterBehaviorSnapshot,
-        nowMs: number,
-        deltaMs: number,
-    ): void {
-        const expression = this.aiSpeechExpressionProfile(snapshot.aiSpeech.expressionCode);
-        const targetBlend =
-            snapshot.motionPolicy.allowAiSpeechGesture && snapshot.aiSpeech.isSpeaking
-                ? expression.intentScale
-                : 0;
-        const timeConstantMs = targetBlend > this.aiSpeechBlend ? 240 : 720;
-        const alpha = 1 - Math.exp(-deltaMs / timeConstantMs);
-        this.aiSpeechBlend += (targetBlend - this.aiSpeechBlend) * alpha;
-
-        if (
-            snapshot.motionPolicy.allowAiSpeechGesture &&
-            snapshot.aiSpeech.isSpeaking &&
-            snapshot.aiSpeech.beatId !== this.lastAiSpeechBeatId &&
-            snapshot.aiSpeech.beatIntensity > 0
-        ) {
-            this.lastAiSpeechBeatId = snapshot.aiSpeech.beatId;
-            this.aiSpeechBeatStartedAtMs = nowMs;
-            this.aiSpeechBeatDirection *= -1;
-            const kindScale =
-                snapshot.aiSpeech.beatKind === "speech_start"
-                    ? 1
-                    : snapshot.aiSpeech.beatKind === "punctuation"
-                      ? 0.5
-                      : 0.74;
-            this.aiSpeechBeatIntensity = MathUtils.clamp(
-                snapshot.aiSpeech.beatIntensity * expression.beatScale * kindScale,
-                0,
-                1,
-            );
-        }
-
-        const beat = this.currentAiSpeechBeat(nowMs, snapshot.aiSpeech.isSpeaking);
-        this.rotation.x +=
-            this.aiSpeechBlend * expression.pitchRad - beat * MathUtils.degToRad(1.15);
-        this.rotation.y +=
-            beat * this.aiSpeechBeatDirection * MathUtils.degToRad(1.8) +
-            this.aiSpeechBlend * expression.yawRad;
-        this.rotation.z +=
-            beat * this.aiSpeechBeatDirection * MathUtils.degToRad(0.75) +
-            this.aiSpeechBlend * expression.rollRad;
-    }
-
-    private currentAiSpeechBeat(nowMs: number, isSpeaking: boolean): number {
-        if (this.aiSpeechBeatStartedAtMs === undefined) {
-            return 0;
-        }
-        const progress = (nowMs - this.aiSpeechBeatStartedAtMs) / 520;
-        if (progress >= 1 || !isSpeaking) {
-            this.aiSpeechBeatStartedAtMs = undefined;
-            return 0;
-        }
-        return Math.sin(Math.PI * MathUtils.clamp(progress, 0, 1)) * this.aiSpeechBeatIntensity;
-    }
-
-    private aiSpeechExpressionProfile(
-        expressionCode: number | undefined,
-    ): HeadSpeechExpressionProfile {
-        switch (expressionCode) {
-            case 2:
-                return {
-                    intentScale: 0.58,
-                    beatScale: 0.52,
-                    pitchRad: MathUtils.degToRad(1.2),
-                    yawRad: MathUtils.degToRad(-0.25),
-                    rollRad: MathUtils.degToRad(-0.5),
-                };
-            case 3:
-                return {
-                    intentScale: 0.72,
-                    beatScale: 0.62,
-                    pitchRad: MathUtils.degToRad(-0.25),
-                    yawRad: 0,
-                    rollRad: 0,
-                };
-            case 4:
-                return {
-                    intentScale: 0.76,
-                    beatScale: 0.68,
-                    pitchRad: MathUtils.degToRad(-0.75),
-                    yawRad: MathUtils.degToRad(0.2),
-                    rollRad: MathUtils.degToRad(0.45),
-                };
-            case 5:
-                return {
-                    intentScale: 0.78,
-                    beatScale: 0.78,
-                    pitchRad: MathUtils.degToRad(-1.0),
-                    yawRad: 0,
-                    rollRad: 0,
-                };
-            case 1:
-                return {
-                    intentScale: 0.5,
-                    beatScale: 0.42,
-                    pitchRad: MathUtils.degToRad(-0.2),
-                    yawRad: MathUtils.degToRad(0.12),
-                    rollRad: MathUtils.degToRad(0.28),
-                };
-            default:
-                return {
-                    intentScale: 0.52,
-                    beatScale: 0.46,
-                    pitchRad: MathUtils.degToRad(-0.25),
-                    yawRad: 0,
-                    rollRad: 0,
-                };
-        }
-    }
 }
 
-type HeadSpeechExpressionProfile = {
-    intentScale: number;
-    beatScale: number;
-    pitchRad: number;
-    yawRad: number;
-    rollRad: number;
+type FollowTarget = {
+    rx: number;
+    ry: number;
+    headTimeConstantMs: number;
+    neckTimeConstantMs: number;
 };
 
 type SincroHeadBoneName = "upperChest" | "neck" | "head";
 
-type SincroHeadBone = {
+type CapturedHeadBone = {
     node: Object3D;
     baseRotation: Euler;
 };

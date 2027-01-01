@@ -104,12 +104,13 @@ export class VRMCharacterManager {
         return this.frameUpdater;
     }
 
-    /** 非表示による更新休止からの再開時に、姿勢・口形・顔リターゲット・視線・揺れ物が大きな経過時間差で跳ぶのを防ぐ。 */
+    /** 非表示による更新休止からの再開時に、姿勢・口形・顔リターゲット・視線・頭部・揺れ物が大きな経過時間差で跳ぶのを防ぐ。 */
     resetMotionTimer(): void {
         this.getFrameUpdater().resetMotionTimer(this.timer);
         this.sincroFaceRetargeter.resetClock?.();
         this.mouthMorphController?.resetClock();
         this.eyeBehaviorController?.resetClock();
+        this.headBoneController?.resetClock();
     }
 
     /**

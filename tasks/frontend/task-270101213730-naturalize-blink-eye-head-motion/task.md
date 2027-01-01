@@ -12,11 +12,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `EyeBlinkController` が指数分布に基づく間隔（状態別平均レート＋最小/最大クランプ）と低確率のダブルブリンク、および速く閉じて滑らかに開く非対称イージング開閉カーブで動作し、大きな視線移動時に確率的にまばたきを誘発できる。
-- [ ] `EyeBehaviorController` と `eyeBehaviorTarget.ts` が高速な眼球サッカード応答と思考時視線外しの方向バリエーションを持ち、既存の `chat` / `sincro` の責務境界を維持する。
-- [ ] `HeadBoneController` がカメラ未追跡時を含め全経路で `deltaMs` ベースの一次遅れ追従へ統一され、`chat` モードでも `head` と `neck` へ角度を分配し目先行→頭→首の遅延追従を行う（欠損ボーン時はフォールバック）。発話ビートも非対称カーブと自然な方向変化を持つ。
-- [ ] 静止待機 15fps 制御（`vrmIdleFrameRateController.ts`）と矛盾せず、待機中のまばたきや視線遷移が破綻しない設計・調整（または一時解除/持続時間配慮）が入っている。
-- [ ] 既存および新規の Vitest 単体テスト、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
+- [x] `EyeBlinkController` が指数分布に基づく間隔（状態別平均レート＋最小/最大クランプ）と低確率のダブルブリンク、および速く閉じて滑らかに開く非対称イージング開閉カーブで動作し、大きな視線移動時に確率的にまばたきを誘発できる。
+- [x] `EyeBehaviorController` と `eyeBehaviorTarget.ts` が高速な眼球サッカード応答と思考時視線外しの方向バリエーションを持ち、既存の `chat` / `sincro` の責務境界を維持する。
+- [x] `HeadBoneController` がカメラ未追跡時を含め全経路で `deltaMs` ベースの一次遅れ追従へ統一され、`chat` モードでも `head` と `neck` へ角度を分配し目先行→頭→首の遅延追従を行う（欠損ボーン時はフォールバック）。発話ビートも非対称カーブと自然な方向変化を持つ。
+- [x] 静止待機 15fps 制御（`vrmIdleFrameRateController.ts`）と矛盾せず、待機中のまばたきや視線遷移が破綻しない設計・調整（または一時解除/持続時間配慮）が入っている。
+- [x] 既存および新規の Vitest 単体テスト、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
 
 ## 設計判断
 
@@ -38,7 +38,11 @@
 
 ## テスト
 
-（実装後に記録）
+- 対象 Vitest（`src/character/behavior/__tests__/`、`src/character/scene/__tests__/vrmIdleFrameRateController.test.ts`、`src/character/vrmCharacter/__tests__/`）: 15 ファイル 64 テスト通過。
+- Biome 検査（変更・新規 11 ファイル）: 通過。
+- `npm run typecheck`: 変更・新規ファイルはエラー 0 件（既存の未導入パッケージ `@simplewebauthn/browser` による `src/features/auth/*` のエラー 4 件のみ）。
+- `npm run tasks:check:structure`: `frontend-structure: strict=8, warnings=0, failures=0` で通過。
+- コメント点検: PASS（新規純粋計算モジュールと更新した制御器・定数へ日本語 TSDoc・しきい値根拠コメントを整備）。
 
 ## ドキュメント同期の要否
 

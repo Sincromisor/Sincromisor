@@ -21,6 +21,11 @@ import {
 } from "./eyeBehaviorValues";
 import { EyeBlinkController } from "./eyeBlinkController";
 
+export type EyeBehaviorControllerOptions = {
+    nowMs?: number;
+    random?: () => number;
+};
+
 // 目線、まばたき、短い視線外しをまとめる controller。
 // 標準look expressionを優先し、未実装モデルでは左右eyeボーンへフォールバックする。
 export class EyeBehaviorController {
@@ -29,11 +34,16 @@ export class EyeBehaviorController {
     private readonly availableLookPresets = new Set<VRMExpressionPresetName>();
     private readonly blinkController: EyeBlinkController;
     private smoothedTarget: EyeTarget = { x: 0.5, y: 0.5 };
-    private readonly targetRuntime: EyeTargetRuntimeState = createEyeTargetRuntimeState();
+    private lastRawTarget: EyeTarget | undefined;
+    private readonly targetRuntime: EyeTargetRuntimeState;
     private lastUpdateAtMs: number | undefined;
     private tuning: CharacterMotionTuning = DEFAULT_CHARACTER_MOTION_TUNING;
 
-    constructor(vrm: VRM, expressionManager: VRMExpressionManager) {
+    constructor(
+        vrm: VRM,
+        expressionManager: VRMExpressionManager,
+        options?: EyeBehaviorControllerOptions,
+    ) {
         this.expressionManager = expressionManager;
         const availableBlinkPresets = new Set<VRMExpressionPresetName>();
         for (const preset of LOOK_PRESETS) {
@@ -48,14 +58,21 @@ export class EyeBehaviorController {
                 availableBlinkPresets.add(preset);
             }
         }
-        this.blinkController = new EyeBlinkController(expressionManager, availableBlinkPresets);
+        const nowMs = options?.nowMs ?? performance.now();
+        this.targetRuntime = createEyeTargetRuntimeState(nowMs, options?.random);
+        this.blinkController = new EyeBlinkController(expressionManager, availableBlinkPresets, {
+            nowMs,
+            random: options?.random,
+        });
         this.captureEyeBone(vrm, "leftEye");
         this.captureEyeBone(vrm, "rightEye");
     }
 
-    /** 非表示による更新休止からの再開時に前回更新時刻を初期化し、視線補間の急変を防ぐ。 */
+    /** 非表示による更新休止からの再開時に前回更新時刻とまばたき状態を初期化する。 */
     resetClock(): void {
         this.lastUpdateAtMs = undefined;
+        this.lastRawTarget = undefined;
+        this.blinkController.resetClock();
     }
 
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
@@ -79,6 +96,15 @@ export class EyeBehaviorController {
             nowMs,
             state: this.targetRuntime,
         });
+        if (this.lastRawTarget !== undefined) {
+            const jumpMagnitude = Math.hypot(
+                target.x - this.lastRawTarget.x,
+                target.y - this.lastRawTarget.y,
+            );
+            this.blinkController.notifySaccade(jumpMagnitude, nowMs);
+        }
+        this.lastRawTarget = { x: target.x, y: target.y };
+
         const timeConstantMs = snapshot.gaze.detected
             ? EYE_BEHAVIOR_CONFIG.smoothingTimeConstantMs
             : EYE_BEHAVIOR_CONFIG.fallbackSmoothingTimeConstantMs;
