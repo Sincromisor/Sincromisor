@@ -75,8 +75,12 @@ export class ChatMessageService {
         };
     }
 
-    /** 同じIDはその位置で更新し、新規IDは履歴の先頭へ追加して通知する。 */
+    /** 同じIDはその位置で更新する。空の利用者認識文は同じIDの暫定表示を取り消す。 */
     writeMessage(cMessage: ChatMessage, isHTML: boolean = false): void {
+        if (cMessage.message_type === "user" && cMessage.message === "") {
+            this.removeRecognition(cMessage);
+            return;
+        }
         this.upsertMessageSnapshot(cMessage, isHTML);
         frontendLogger.debug("Chat message render requested.", {
             messageId: cMessage.message_id,
@@ -97,13 +101,18 @@ export class ChatMessageService {
         }
         // 認識文とせりふで共通の発話番号は接続ごとに再利用されるため、接続世代を表示用IDに含める。
         const recognition = message.message_type === "user";
-        this.writeMessage({
+        const displayMessage = {
             ...message,
             message_id: `sincro-${sessionGeneration}-${message.speech_id}`,
             message_type: "system",
             speaker_id: recognition ? this.systemUserID : message.speaker_id,
             speaker_name: recognition ? this.systemUserName : message.speaker_name,
-        });
+        };
+        if (recognition && message.message === "") {
+            this.removeRecognition(displayMessage);
+            return;
+        }
+        this.writeMessage(displayMessage);
     }
 
     /** 訳文増分を接続世代ごとの履歴として更新する。本文は通常文字列として描画する。 */
@@ -187,6 +196,17 @@ export class ChatMessageService {
         this.snapshot = { ...this.snapshot, importantNotice: undefined };
         this.lastErrorMessage = "";
         this.notifySnapshot();
+    }
+
+    // 履歴に残さず、同じIDの読み上げ待ちにも空本文を通知して取り消す。
+    private removeRecognition(message: ChatMessage): void {
+        const messages = this.snapshot.messages.filter(
+            (record) => record.message.message_id !== message.message_id,
+        );
+        if (messages.length === this.snapshot.messages.length) return;
+        this.snapshot = { ...this.snapshot, messages };
+        this.notifySnapshot();
+        this.emitMessage(message, false);
     }
 
     // React描画向けの履歴正本。message_id ベースで更新/新規挿入を行う。

@@ -108,6 +108,12 @@ func (c *Coordinator) recognizerLoop(work *generationWork, recognizer Recognizer
 			}
 			stopTimer(pauseTimer, &pauseCh)
 			stopTimer(safetyTimer, &safetyCh)
+			if message.Message == "" {
+				if err := c.discardEmptyRecognition(work, value); err != nil {
+					return
+				}
+				continue
+			}
 			adopted, adoptErr := c.tryAdoptSpeculativeOnConfirm(work, processor, message)
 			if adoptErr != nil {
 				return
@@ -271,12 +277,13 @@ func (c *Coordinator) acceptSynthesisResult(work *generationWork) bool {
 }
 
 // publishText は文字キューへの受理と確定履歴への追加を同じ順序で行う。
-// 確定認識ではその時点の要求履歴を返す。旧世代の破棄は accepted=false として次段にも伝える。
+// 確定認識ではその時点の要求履歴を返す。空の認識は字幕取り消しだけを配送する。
+// 旧世代の破棄は accepted=false として次段にも伝える。
 func (c *Coordinator) publishText(generation uint64, service pclient.Service, message protocol.ChatMessage, confirmed bool) (history []protocol.ChatMessage, accepted bool, err error) {
 	c.outputMu.Lock()
 	defer c.outputMu.Unlock()
 	accepted, err = enqueueOutputLocked(c, service, c.textOut, Output[protocol.ChatMessage]{Generation: generation, Value: message, Confirmed: confirmed})
-	if !accepted || !confirmed {
+	if !accepted || !confirmed || (service == pclient.ServiceRecognizer && message.Message == "") {
 		return nil, accepted, err
 	}
 	c.mu.Lock()

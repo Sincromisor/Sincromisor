@@ -225,14 +225,13 @@ func (c *Coordinator) evaluateBargeIn(
 	return BargeInEvent{TriggerSpeechID: value.SpeechID, TriggerReason: reason}, c.bargeInHandler, true
 }
 
-// meaningfulRuneCount は空白・句読点・記号を除いた実質的な認識文字数を数える。
+// meaningfulRuneCount は会話入力として有効な文字と数字を数える。記号、空白、制御文字だけの認識を除外する。
 func meaningfulRuneCount(text string) int {
 	count := 0
 	for _, r := range text {
-		if unicode.IsSpace(r) || unicode.IsPunct(r) || unicode.IsSymbol(r) {
-			continue
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			count++
 		}
-		count++
 	}
 	return count
 }

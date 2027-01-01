@@ -1,0 +1,14 @@
+id: task-270102013320-reject-empty-processor-input
+title: 文章処理の入力境界で無効な発話を拒否する
+category: backend
+status: open
+depends_on:
+  - task-270102013318-discard-empty-recognition
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []

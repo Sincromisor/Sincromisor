@@ -148,13 +148,15 @@ func (c *conversation) acceptRecognition(value protocol.RecognizerResult) (proto
 }
 
 // recognitionMessageはpartial間でChatMessage identityを維持し、confirmedでだけcurrent userを閉じる。
-// これによりFrontendは同じmessageを更新でき、reset時は未確定messageがhistoryへ残らない。
+// 無効な認識文は空本文にそろえ、同じIDの字幕を取り消す。確定時は次発話に備えて状態を閉じる。
 func (c *conversation) recognitionMessage(value protocol.RecognizerResult) protocol.ChatMessage {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var text strings.Builder
 	for _, token := range value.Result {
-		text.WriteString(token.Text)
+		if token.Text != "</s>" {
+			text.WriteString(token.Text)
+		}
 	}
 	if c.currentUser == nil {
 		speaker := c.speaker
@@ -171,6 +173,9 @@ func (c *conversation) recognitionMessage(value protocol.RecognizerResult) proto
 		return protocol.ChatMessage{}
 	}
 	c.currentUser.Message = text.String()
+	if meaningfulRuneCount(c.currentUser.Message) == 0 {
+		c.currentUser.Message = ""
+	}
 	result := *c.currentUser
 	if value.Confirmed {
 		c.currentUser = nil

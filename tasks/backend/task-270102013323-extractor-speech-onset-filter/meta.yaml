@@ -1,0 +1,13 @@
+id: task-270102013323-extractor-speech-onset-filter
+title: 音声区間の短時間誤検出を抑制し診断情報を追加する
+category: backend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []

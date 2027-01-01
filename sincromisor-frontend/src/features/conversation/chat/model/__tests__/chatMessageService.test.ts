@@ -105,3 +105,38 @@ it("同じ接続の認識文とせりふは同じ履歴と通知を更新し、�
             .map(({ message }) => message.message_id),
     ).toEqual([ids[4], ids[3], ids[0]]);
 });
+
+it("空の認識更新はchatとsincroの暫定表示を同じIDで取り消す", () => {
+    const service = ChatMessageService.getService();
+    const input = {
+        speech_id: 90,
+        message_id: "discard-recognition",
+        message_type: "user",
+        speaker_id: "user",
+        speaker_name: "User",
+        message: "途中",
+        created_at: 1,
+    };
+    const listener = vi.fn();
+    const stop = service.subscribe(listener);
+    for (const write of [
+        (message: typeof input) => service.writeMessage(message),
+        (message: typeof input) => service.writeSincroMessage(message, 99),
+    ]) {
+        write(input);
+        const id = service.getSnapshot().messages[0].message.message_id;
+        write({ ...input, message: "" });
+        expect(
+            service.getSnapshot().messages.some(({ message }) => message.message_id === id),
+        ).toBe(false);
+        expect(listener).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                message: expect.objectContaining({ message_id: id, message: "" }),
+            }),
+        );
+        const snapshot = service.getSnapshot();
+        write({ ...input, message: "" });
+        expect(service.getSnapshot()).toBe(snapshot);
+    }
+    stop();
+});

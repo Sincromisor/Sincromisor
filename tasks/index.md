@@ -4,15 +4,20 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 0 件 / blocked 0 件）
+## 進行中タスク（open 2 件 / blocked 0 件）
 
-_(進行中タスクなし)_
+### open（未完） — 2 件
 
-## カテゴリ別集計（全 26 カテゴリ / 全 1011 件）
+| カテゴリ                      | タスク                                                                                                               | タイトル                                         | 依存状況           |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------ |
+| [backend](./backend/index.md) | [task-270102013320-reject-empty-processor-input](./backend/task-270102013320-reject-empty-processor-input/task.md)   | 文章処理の入力境界で無効な発話を拒否する         | 解決済み（着手可） |
+| [backend](./backend/index.md) | [task-270102013323-extractor-speech-onset-filter](./backend/task-270102013323-extractor-speech-onset-filter/task.md) | 音声区間の短時間誤検出を抑制し診断情報を追加する | なし（着手可）     |
+
+## カテゴリ別集計（全 26 カテゴリ / 全 1013 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 0    | 0      | 87   | 89   |
+| [backend](./backend/index.md)                                               | 2    | 0      | 87   | 91   |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 0      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
@@ -20,7 +25,7 @@ _(進行中タスクなし)_
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 54   | 54   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 0    | 0      | 157  | 158  |
+| [frontend](./frontend/index.md)                                             | 0    | 0      | 156  | 157  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
@@ -36,7 +41,7 @@ _(進行中タスクなし)_
 | [rtc](./rtc/index.md)                                                       | 0    | 0      | 2    | 2    |
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 10   | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
-| [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 84   | 90   |
+| [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 85   | 91   |
 | [task-management](./task-management/index.md)                               | 0    | 0      | 49   | 49   |
 
 <!-- AUTOGEN:tasks END -->

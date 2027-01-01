@@ -193,6 +193,8 @@ Uvicornのアクセス記録は各プロセスで一度だけ分類する。Spee
 応答はWebSocket送信成功後に記録し、取消・生成／送信失敗は最終結果として扱わない。
 本文が無効でも`recognition_processing`、`conversation_processing`の処理時間・結果は残る。
 
+`recognition_discarded` はRTCが無効な確定認識を会話処理から除外したことを示す。`session_id`、`speech_id`、`sequence_id`、`generation`、`reason="empty_transcript"` を記録し、認識本文を含めない。
+
 `speech_endpoint` の `silence_samples` は最終発話位置から確定までの無音サンプル数、`silence_ms` は16kHzで換算したミリ秒である。`turn_inference_ms` は待ち行列を含む推論所要時間、`alignment_wait_ms` は推論完了から端数検証を経て確定するまでの経過時間（いずれもミリ秒）を表す。`model_complete` と `inference_failed` で推論を採用した場合に記録し、`silence_limit` では両項目を `null` とする。
 
 `agent_stream` と `conversation_processing` の `ttft_ms` は、それぞれHTTP要求開始とワーカー処理開始から最初の非空の応答断片（Mastraの `text-delta`、workerの `choices[0].delta.content`）受信までのミリ秒を表す。空応答、失敗、取消などで未到達の場合は `null` とし、到達後の失敗・取消では計測済みの値を保持する。`worker` バックエンドでも計測し、LLMを使わないPoke処理では `null` とする。既存の `response_time`（最初の応答送信完了までの秒数）、`query_time`（処理全体の秒数）と区別して記録する。
