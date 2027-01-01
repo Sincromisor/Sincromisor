@@ -4,13 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 17 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                         | タイトル                                               | 判定 | 依存                                    |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ---- | --------------------------------------- |
-| [task-270102025522-sincro-lite-validation](./task-270102025522-sincro-lite-validation/task.md) | 2vCPU・2GB相当でシンクロの音声往復と資源消費を確認する | —    | `task-270102025522-sincro-lite-profile` |
-
-### done（完了） — 13 件
+### done（完了） — 14 件
 
 | タスク                                                                                                                       | タイトル                                                              | 判定    | 依存                                                                                                                                                       |
 | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,6 +21,7 @@
 | [task-261101110038-synthesis-cache-isolation](./task-261101110038-synthesis-cache-isolation/task.md)                         | 合成音声の配信とキャッシュ保存の待機を分離する                        | ✅ PASS | —                                                                                                                                                          |
 | [task-261227045735-voice-pipeline-critical-path-analysis](./task-261227045735-voice-pipeline-critical-path-analysis/task.md) | 音声パイプラインの1ターン実測タイムラインとクリティカルパスを分析する | ✅ PASS | `task-261227045728-pipeline-python-latency-logs`, `task-261227045729-rtc-first-audio-latency-log`, `task-261227045729-frontend-jitter-buffer-delay-metric` |
 | [task-261227045756-preemptive-llm-generation](./task-261227045756-preemptive-llm-generation/task.md)                         | 資源上限とオプトイン制御を備えた投機的LLM生成を導入する               | ✅ PASS | `task-261227045741-extractor-turn-wait-optimization`, `task-261227045741-utterance-cancel-contract-and-control`                                            |
+| [task-270102025522-sincro-lite-validation](./task-270102025522-sincro-lite-validation/task.md)                               | 2vCPU・2GB相当でシンクロの音声往復と資源消費を確認する                | ✅ PASS | `task-270102025522-sincro-lite-profile`                                                                                                                    |
 
 ### cancelled（取りやめ） — 3 件
 
