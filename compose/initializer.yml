@@ -13,7 +13,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles: [full, backend, external, s3]
+        profiles: [s3]
         image: curlimages/curl:8.24.0
         user: "0:0"
         entrypoint: [sh, /initialize.sh, s3]

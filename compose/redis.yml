@@ -12,10 +12,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles:
-            - full
-            - backend
-            - external
+        profiles: [redis]
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/redis:latest
         pull_policy: missing
         build:

@@ -59,6 +59,10 @@ case "${1:?初期化対象が必要です}" in
         if [ "$(stat -c %u /cache)" = 0 ]; then
             chown 1001:1001 /cache
         fi
+        # 明示的なローカル録音用の新規ボリュームだけを認識器へ渡す。
+        if [ -d /recordings ] && [ "$(stat -c %u /recordings)" = 0 ]; then
+            chown 1001:1001 /recordings
+        fi
         generate_secret /auth/token
         ;;
     s3)

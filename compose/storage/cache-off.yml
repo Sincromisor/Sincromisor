@@ -1,0 +1,9 @@
+services:
+    voice-synthesizer:
+        environment:
+            SINCRO_SYNTHESIZER_CACHE_POLICY: "off"
+        entrypoint: !reset null
+        volumes: !reset []
+        depends_on:
+            s3-bootstrap: !reset null
+            sincro-s3: !reset null

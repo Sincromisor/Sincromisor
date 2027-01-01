@@ -171,3 +171,77 @@ test("CPUの独自待受ポートを接続と監視へ反映する", () => {
 	assert.equal(cpu.environment.SINCRO_CPU_RECOGNIZER_THREADS, "2");
 	assert.equal(cpu.environment.SINCRO_CPU_RECOGNIZER_BEAM_SIZE, "4");
 });
+
+/** 保存を使わない側に認証情報や初期化待ちが残ると、保存先を省いた構成は起動できない。 */
+test("保存先を必要とするサービスだけに認証と初期化を配線する", () => {
+	for (const [storage, cache] of [
+		["off", "off"],
+		["s3", "off"],
+		["local", "short"],
+		["both", "all"],
+	]) {
+		const { services } = JSON.parse(
+			execFileSync(
+				"docker",
+				[
+					"compose",
+					"--env-file",
+					"examples/compose.env",
+					"-f",
+					"compose.yml",
+					"config",
+					"--format",
+					"json",
+				],
+				{
+					encoding: "utf8",
+					env: {
+						...cleanEnv,
+						SINCRO_ENV_DIR: "examples/env",
+						COMPOSE_PROFILES: "full",
+						SINCRO_RECOGNIZER_LAYOUT: "cpu-sincro",
+						SINCRO_RECOGNIZER_STORAGE: storage,
+						SINCRO_SYNTHESIZER_CACHE_POLICY: cache,
+					},
+				},
+			),
+		);
+		const asr = ["s3", "both"].includes(storage);
+		const tts = cache !== "off";
+		for (const service of [
+			"sincro-s3",
+			"s3-bootstrap",
+			"consul-s3-registrar",
+			"s3-credential-initializer",
+		])
+			assert.equal(Boolean(services[service]), asr || tts);
+		assert.equal(Boolean(services["sincro-redis"]), tts);
+		for (const [name, usesS3] of [
+			["speech-recognizer-cpu", asr],
+			["voice-synthesizer", tts],
+		]) {
+			const service = services[name];
+			assert.equal(Boolean(service.depends_on["s3-bootstrap"]), usesS3);
+			assert.equal(Boolean(service.entrypoint), usesS3);
+			assert.equal("SINCRO_S3_SECRET_KEY" in service.environment, usesS3);
+			assert.equal(
+				(service.volumes ?? []).some((v) => v.source === "s3-auth"),
+				usesS3,
+			);
+		}
+		assert.equal(
+			services["speech-recognizer-cpu"].volumes.some(
+				(v) => v.source === "recognition-audio",
+			),
+			["local", "both"].includes(storage),
+		);
+		assert.equal(
+			services.bandog.environment.SINCRO_RECOGNIZER_STORAGE,
+			storage,
+		);
+		assert.equal(
+			services.bandog.environment.SINCRO_SYNTHESIZER_CACHE_POLICY,
+			cache,
+		);
+	}
+});

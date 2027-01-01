@@ -12,11 +12,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles:
-            - full
-            - backend
-            - external
-            - s3
+        profiles: [s3]
         image: chrislusf/seaweedfs:4.57
         command: 'master -ip=seaweed-master -ip.bind=0.0.0.0 -metricsPort=9324'
         volumes:
@@ -50,11 +46,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles:
-            - full
-            - backend
-            - external
-            - s3
+        profiles: [s3]
         image: chrislusf/seaweedfs:4.57
         command: 'volume -ip=seaweed-volume -master="seaweed-master:9333" -ip.bind=0.0.0.0 -port=8080 -metricsPort=9325'
         volumes:
@@ -90,11 +82,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles:
-            - full
-            - backend
-            - external
-            - s3
+        profiles: [s3]
         image: chrislusf/seaweedfs:4.57
         command: 'filer -ip=seaweed-filer -master="seaweed-master:9333" -ip.bind=0.0.0.0 -metricsPort=9326'
         # オブジェクトの場所と認証設定をdown/up後も同じ領域から読み込む。
@@ -135,11 +123,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles:
-            - full
-            - backend
-            - external
-            - s3
+        profiles: [s3]
         image: chrislusf/seaweedfs:4.57
         command: 's3 -filer="seaweed-filer:8888" -ip.bind=0.0.0.0 -metricsPort=9327'
         volumes:
@@ -177,11 +161,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles:
-            - full
-            - backend
-            - external
-            - s3
+        profiles: [s3]
         image: curlimages/curl:8.24.0
         networks:
             - sincromisor-net
@@ -216,11 +196,7 @@ services:
                 mode: non-blocking
                 max-buffer-size: "4m"
                 labels: "com.docker.compose.project,com.docker.compose.service"
-        profiles:
-            - full
-            - backend
-            - external
-            - s3
+        profiles: [s3]
         image: chrislusf/seaweedfs:4.57
         networks:
             - s3-internal-net

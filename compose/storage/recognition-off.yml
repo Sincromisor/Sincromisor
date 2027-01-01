@@ -1,0 +1,18 @@
+services:
+    speech-recognizer:
+        environment:
+            SINCRO_RECOGNIZER_STORAGE: "off"
+        entrypoint: !reset null
+        depends_on:
+            s3-bootstrap: !reset null
+        volumes: !override
+            - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro
+            - ../volumes/sincro-cache:/opt/sincromisor/.cache
+    speech-recognizer-cpu:
+        environment:
+            SINCRO_RECOGNIZER_STORAGE: "off"
+        entrypoint: !reset null
+        depends_on:
+            s3-bootstrap: !reset null
+        volumes: !override
+            - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro

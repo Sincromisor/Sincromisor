@@ -1,0 +1,29 @@
+x-storage: &storage
+    profiles: [full, backend, external]
+services:
+    speech-recognizer:
+        environment:
+            SINCRO_S3_ACCESS_KEY: ${SINCRO_S3_ACCESS_KEY:-sincromisor}
+            SINCRO_S3_SECRET_KEY: ${SINCRO_S3_SECRET_KEY:-}
+            SINCRO_RECOGNIZER_STORAGE: "both"
+        volumes:
+            - recognition-audio:${SINCRO_RECOGNIZER_VOICE_LOG_DIR:-/opt/sincromisor/.voice}
+    speech-recognizer-cpu:
+        environment:
+            SINCRO_S3_ACCESS_KEY: ${SINCRO_S3_ACCESS_KEY:-sincromisor}
+            SINCRO_S3_SECRET_KEY: ${SINCRO_S3_SECRET_KEY:-}
+            SINCRO_RECOGNIZER_STORAGE: "both"
+        volumes:
+            - recognition-audio:${SINCRO_RECOGNIZER_VOICE_LOG_DIR:-/opt/sincromisor/.voice}
+    s3-credential-initializer: *storage
+    seaweed-master: *storage
+    seaweed-volume: *storage
+    seaweed-filer: *storage
+    sincro-s3: *storage
+    consul-s3-registrar: *storage
+    s3-bootstrap: *storage
+    service-initializer:
+        volumes:
+            - recognition-audio:/recordings
+volumes:
+    recognition-audio:

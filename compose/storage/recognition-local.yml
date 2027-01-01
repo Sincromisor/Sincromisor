@@ -1,0 +1,25 @@
+services:
+    speech-recognizer:
+        environment:
+            SINCRO_RECOGNIZER_STORAGE: "local"
+        entrypoint: !reset null
+        depends_on:
+            s3-bootstrap: !reset null
+        volumes: !override
+            - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro
+            - ../volumes/sincro-cache:/opt/sincromisor/.cache
+            - recognition-audio:${SINCRO_RECOGNIZER_VOICE_LOG_DIR:-/opt/sincromisor/.voice}
+    speech-recognizer-cpu:
+        environment:
+            SINCRO_RECOGNIZER_STORAGE: "local"
+        entrypoint: !reset null
+        depends_on:
+            s3-bootstrap: !reset null
+        volumes: !override
+            - ../volumes/proper-noun-dictionaries:/opt/sincromisor/proper-noun-dictionaries:ro
+            - recognition-audio:${SINCRO_RECOGNIZER_VOICE_LOG_DIR:-/opt/sincromisor/.voice}
+    service-initializer:
+        volumes:
+            - recognition-audio:/recordings
+volumes:
+    recognition-audio:

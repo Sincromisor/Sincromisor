@@ -26,13 +26,22 @@ if [ "${SINCRO_RECOGNIZER_LAYOUT:-current}" = cpu-sincro ]; then
     chat_services=""
 fi
 
+# 保存を使う側があるときだけ、その保存先の登録を待つ。
+storage_services="SincroRedis SincroS3"
+if [ "${SINCRO_SYNTHESIZER_CACHE_POLICY:-all}" = off ]; then
+    case "${SINCRO_RECOGNIZER_STORAGE:-}" in
+        off|local) storage_services="" ;;
+        *) storage_services="SincroS3" ;;
+    esac
+fi
+
 # 固定サービス名だけをJSONへ埋め、配置ホストは収集側が付ける。
 # 前回値は一時ファイルに保持し、再起動後は全対象を初回として記録する。
 state_dir=$(mktemp -d)
 trap 'rm -rf "$state_dir"' EXIT
 while true; do
     SERVICE_FAILURE=0
-    for service in consul RTCSignalingServer SincroFrontend SincroRedis SincroS3 \
+    for service in consul RTCSignalingServer SincroFrontend $storage_services \
         SincroVoiceVox SpeechExtractor $recognizers TextProcessor VoiceSynthesizer \
         $chat_services SincroLogCollector SincroLogRouter SincroLogs SincroLogObserver; do
         status=passing

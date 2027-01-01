@@ -15,8 +15,6 @@ x-env-files: &env-files
     - ${SINCRO_ENV_DIR:-env}/advanced.env
 
 include:
-    - path: compose/initializer.yml
-      env_file: *env-files
     - path: compose/frontend.yml
       env_file: *env-files
     - path: compose/sincro-rtc.yml
@@ -25,8 +23,15 @@ include:
       env_file: *env-files
     # 配置別ファイルはプロファイルを置換し、非選択の認識器をfull/backendから外す。
     - path:
+          - compose/initializer.yml
+          - compose/s3.yml
+          - compose/redis.yml
+          - compose/voice-synthesizer.yml
           - compose/speech-recognizer.yml
           - compose/speech-recognizer-cpu.yml
+          # 認識と合成のどちらかが使う保存先だけを有効にする。
+          - compose/storage/cache-${SINCRO_SYNTHESIZER_CACHE_POLICY:-all}.yml
+          - compose/storage/recognition-${SINCRO_RECOGNIZER_STORAGE:-default}.yml
           - compose/recognizer-layouts/${SINCRO_RECOGNIZER_LAYOUT:-current}.yml
       env_file: *env-files
     - path: compose/text-processor.yml
@@ -34,8 +39,6 @@ include:
     - path: compose/llama-server.yml
       env_file: *env-files
     - path: compose/agent-server.yml
-      env_file: *env-files
-    - path: compose/voice-synthesizer.yml
       env_file: *env-files
     - path: compose/japanese-analyzer.yml
       env_file: *env-files
@@ -48,10 +51,6 @@ include:
     - path: compose/logging.yml
       env_file: *env-files
     - path: compose/log-collector.yml
-      env_file: *env-files
-    - path: compose/s3.yml
-      env_file: *env-files
-    - path: compose/redis.yml
       env_file: *env-files
     # vrm360でLive配信を行いたい場合は、以下のコメントアウトを外す
     # - path: compose/mediamtx.yml
