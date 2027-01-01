@@ -1,0 +1,18 @@
+id: task-270101213821-stabilize-sincro-face-hysteresis-and-sync-docs
+title: sincro顔表現のヒステリシス安定化・笑顔連動と動作設計文書の同期
+category: frontend
+status: open
+depends_on:
+  - task-270101213730-naturalize-blink-eye-head-motion
+  - task-270101213731-refine-emotion-expression-transitions
+  - task-270101213732-organic-idle-torso-leg-motion
+  - task-270101213734-refine-lipsync-attack-release-and-gate
+  - task-270101213809-integrate-chat-arm-speech-gesture-composer
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-01
+closed_at: null
+legacy_ids: []
