@@ -25,7 +25,7 @@ def _read(iterator: Iterator[VoiceSynthesizerChunk]) -> _ReadResult:
     return _ReadResult(next(iterator, None))
 
 
-async def _join(pending: asyncio.Task[_ReadResult]) -> None:
+async def _join[T](pending: asyncio.Task[T]) -> None:
     """繰り返し取消を受けても同期読取りを回収し、HTTPの同時closeを避ける。"""
     cleanup = asyncio.gather(pending, return_exceptions=True)
     while not cleanup.done():
@@ -70,7 +70,7 @@ async def deliver_stream(
     finally:
         if pending is not None:
             await _join(pending)
-        # generatorは読取りスレッドの終了後に閉じる。withがHTTP応答を必ず解放する。
+        # 子プロセスの回収やHTTPの終了待ちで他接続の送受信を止めない。
         close = getattr(iterator, "close", None)
         if close is not None:
-            close()
+            await _join(asyncio.create_task(asyncio.to_thread(close)))

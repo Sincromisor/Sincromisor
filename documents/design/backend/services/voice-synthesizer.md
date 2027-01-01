@@ -193,3 +193,7 @@ Linux x64向けのビルドターゲット `irodori` は[公式リリース v0.2
 ## chibi-ttsの実行環境
 
 ビルドターゲット `chibi` にはNode.js 24.24.0と [chibi-runtime](https://github.com/simulacra-inc/chibi-runtime) 0.6.0を使う。npmのロックファイルで配布物を固定し、[モデルと辞書](../../infrastructure/storage.md#chibi-ttsのモデルと辞書)を専用イメージに含める。起動時に読みと合成の両方で同じ精度を選び、WebAssemblyで実行する。
+
+## 逐次音声の共通処理
+
+エンジンは48kHz・モノラル・符号付き16ビットのPCMと任意のモーラ列を `AudioBlock` で渡す。`pcm_chunks` が最大100msに区切り、先頭だけに本文とモーラ列を載せる。空のモーラ列でも音声の標本数から再生時間を求める。VOICEVOX用の解析版照合や口形計算は専用の経路で行う。非空の音声が正常に終了した場合だけ正常終端を送る。取消時の終端は送信済みの標本位置に合わせ、生成元の終了処理は読取りの回収後に別スレッドで行う。

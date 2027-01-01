@@ -41,7 +41,9 @@ def stream_log(
         yield
     except (Exception, GeneratorExit) as error:
         peer = (
-            "voicevox" if context.cache_source == "generated" else context.cache_source
+            context.engine
+            if context.cache_source == "generated"
+            else context.cache_source
         )
         manager.logger.log(
             logging.INFO
@@ -65,7 +67,7 @@ def stream_log(
             },
         )
         raise
-    if manager.log_synthesis and context.query is not None:
+    if manager.log_synthesis:
         # 保存省略時も、完成WAVを作らず生成条件と長さの成功ログを維持する。
         query = context.query
         manager.logger.info(
@@ -75,7 +77,9 @@ def stream_log(
                 "text": request.message,
                 "style_id": request.style_id,
                 "audio_format": "audio/wav",
-                "parameters": query.model_dump(exclude={"accent_phrases", "kana"}),
+                "parameters": query.model_dump(exclude={"accent_phrases", "kana"})
+                if query is not None
+                else {"engine": context.engine},
                 "cache": context.cache_source,
                 "outcome": "success",
                 "query_time": perf_counter() - started,
