@@ -351,6 +351,7 @@ function cameraMouth(): SincroFaceRetargetFrame {
             lookRight: 0,
             lookUp: 0,
             lookDown: 0,
+            happy: 0,
             aa: 0.1,
             ih: 0.2,
             ou: 0.3,

@@ -1,5 +1,10 @@
 import { VRMExpression, VRMExpressionManager } from "@pixiv/three-vrm";
 import { expect, it, vi } from "vitest";
+import {
+    NEUTRAL_SINCRO_FACE_EXPRESSIONS,
+    NEUTRAL_SINCRO_FACE_HEAD,
+    type SincroFaceRetargetFrame,
+} from "../../retargeting/sincroFaceRetargetTypes";
 import { type CharacterBehaviorSnapshot, CharacterBehaviorState } from "../characterBehaviorState";
 import { FaceEmotionController } from "../faceEmotionController";
 import {
@@ -24,6 +29,8 @@ function createEmotionSnapshot(overrides?: {
     nowMs?: number;
     talkMode?: "chat" | "sincro" | "translate";
     allowAiEmotion?: boolean;
+    allowFaceRetarget?: boolean;
+    trackingEnabled?: boolean;
     sessionGeneration?: number;
     isSpeaking?: boolean;
     speechId?: number;
@@ -36,9 +43,15 @@ function createEmotionSnapshot(overrides?: {
     return {
         ...initial,
         talkMode: overrides?.talkMode ?? "chat",
+        faceMotion: {
+            ...initial.faceMotion,
+            trackingEnabled: overrides?.trackingEnabled ?? initial.faceMotion.trackingEnabled,
+        },
         motionPolicy: {
             ...initial.motionPolicy,
             allowAiEmotion: overrides?.allowAiEmotion ?? true,
+            allowFaceRetarget:
+                overrides?.allowFaceRetarget ?? initial.motionPolicy.allowFaceRetarget,
         },
         aiSpeech: {
             ...initial.aiSpeech,
@@ -381,4 +394,131 @@ it("高強度のオーバーシュートや複数感情重複時でも重みと�
         expect(value).toBeGreaterThanOrEqual(0);
         expect(value).toBeLessThanOrEqual(1);
     }
+});
+
+function createSincroFaceFrame(happy: number): SincroFaceRetargetFrame {
+    return {
+        active: true,
+        confidence: 0.9,
+        head: NEUTRAL_SINCRO_FACE_HEAD,
+        expressions: {
+            ...NEUTRAL_SINCRO_FACE_EXPRESSIONS,
+            happy,
+        },
+    };
+}
+
+it("sincro モードでカメラ笑顔 happy を反映し、AI発話・無効化時に 0 へ調停する", () => {
+    const expressions = createEmotionExpressions();
+    const controller = new FaceEmotionController(expressions);
+    const smileFrame = createSincroFaceFrame(0.32);
+
+    // allowAiEmotion=false でも allowFaceRetarget=true かつ trackingEnabled=true なら反映される。
+    controller.update(
+        createEmotionSnapshot({
+            nowMs: 100,
+            talkMode: "sincro",
+            allowAiEmotion: false,
+            allowFaceRetarget: true,
+            trackingEnabled: true,
+            isSpeaking: false,
+        }),
+        smileFrame,
+    );
+    expect(expressions.getValue("happy")).toBeCloseTo(0.32, 4);
+    expect(expressions.getValue("relaxed")).toBe(0);
+
+    // AI 発話中はカメラ笑顔を抑えて 0 に調停する。
+    controller.update(
+        createEmotionSnapshot({
+            nowMs: 150,
+            talkMode: "sincro",
+            allowAiEmotion: false,
+            allowFaceRetarget: true,
+            trackingEnabled: true,
+            isSpeaking: true,
+        }),
+        smileFrame,
+    );
+    expect(expressions.getValue("happy")).toBe(0);
+
+    // allowFaceRetarget=false になったら解除する。
+    controller.update(
+        createEmotionSnapshot({
+            nowMs: 200,
+            talkMode: "chat",
+            allowAiEmotion: false,
+            allowFaceRetarget: false,
+            trackingEnabled: true,
+            isSpeaking: false,
+        }),
+        smileFrame,
+    );
+    expect(expressions.getValue("happy")).toBe(0);
+
+    // trackingEnabled=false でも解除する。
+    controller.update(
+        createEmotionSnapshot({
+            nowMs: 250,
+            talkMode: "sincro",
+            allowAiEmotion: false,
+            allowFaceRetarget: true,
+            trackingEnabled: false,
+            isSpeaking: false,
+        }),
+        smileFrame,
+    );
+    expect(expressions.getValue("happy")).toBe(0);
+});
+
+it("AI 感情再生中はカメラ笑顔よりも AI 感情を優先し、happy 欠損モデルでも安全に動作する", () => {
+    const expressions = createEmotionExpressions();
+    const controller = new FaceEmotionController(expressions);
+    const smileFrame = createSincroFaceFrame(0.45);
+
+    controller.update(
+        createEmotionSnapshot({
+            nowMs: 0,
+            talkMode: "chat",
+            allowAiEmotion: true,
+            allowFaceRetarget: true,
+            trackingEnabled: true,
+            messageId: "ai-sad",
+            expressionCode: 2,
+            speechId: 1,
+        }),
+        smileFrame,
+    );
+    controller.update(
+        createEmotionSnapshot({
+            nowMs: 200,
+            talkMode: "chat",
+            allowAiEmotion: true,
+            allowFaceRetarget: true,
+            trackingEnabled: true,
+            messageId: "ai-sad",
+            expressionCode: 2,
+            speechId: 1,
+        }),
+        smileFrame,
+    );
+    expect(expressions.getValue("sad")).toBeCloseTo(0.32, 4);
+    expect(expressions.getValue("happy")).toBe(0);
+
+    // happy プリセットを持たないモデルでも例外を出さず無視する。
+    const noHappyExpressions = createEmotionExpressions(["relaxed", "sad"]);
+    const noHappyController = new FaceEmotionController(noHappyExpressions);
+    expect(() => {
+        noHappyController.update(
+            createEmotionSnapshot({
+                nowMs: 0,
+                talkMode: "sincro",
+                allowAiEmotion: false,
+                allowFaceRetarget: true,
+                trackingEnabled: true,
+            }),
+            smileFrame,
+        );
+    }).not.toThrow();
+    expect(noHappyExpressions.getValue("happy")).toBeNull();
 });

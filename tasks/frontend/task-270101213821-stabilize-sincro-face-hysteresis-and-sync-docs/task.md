@@ -8,10 +8,10 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `SincroFaceRetargeter` が笑顔強度（`happy`）や境界値に対してヒステリシス（ON閾値 > OFF閾値）を適用し、閾値付近の入力揺らぎで表情が細かくオン・オフ反転しない。
-- [ ] `sincro` モードでカメラの笑顔（`mouthSmileLeft` / `mouthSmileRight`）から抽出した微笑みを、口形 viseme との干渉を抑えた形で VRM の `happy` 表情へ控えめに反映でき、トラッキングロスト時は滑らかに `0` へ復帰する（AI発話中・`allowFaceRetarget=false` 時は適切に調停）。
-- [ ] [motion.md](../../../documents/design/frontend/character/motion.md)（および必要なら [overview.md](../../../documents/design/frontend/character/overview.md)）を最新のアニメーション仕様（指数分布まばたき、目先行多段追従、表情クロスフェード・オーバーシュート、パーリンノイズ＋位相差待機、chat腕・発話ジェスチャー合成、リップシンク非対称AR・ヒステリシスゲート、sincro笑顔ヒステリシス）へ同期する。
-- [ ] フロントエンドのテスト（`npm run test`）、静的検査（`npm run check`）、構造検査（`npm run tasks:check:structure`）、型チェック（変更ファイルエラー0件）が通過する。
+- [x] `SincroFaceRetargeter` が笑顔強度（`happy`）や境界値に対してヒステリシス（ON閾値 > OFF閾値）を適用し、閾値付近の入力揺らぎで表情が細かくオン・オフ反転しない。
+- [x] `sincro` モードでカメラの笑顔（`mouthSmileLeft` / `mouthSmileRight`）から抽出した微笑みを、口形 viseme との干渉を抑えた形で VRM の `happy` 表情へ控えめに反映でき、トラッキングロスト時は滑らかに `0` へ復帰する（AI発話中・`allowFaceRetarget=false` 時は適切に調停）。
+- [x] [motion.md](../../../documents/design/frontend/character/motion.md)（および必要なら [overview.md](../../../documents/design/frontend/character/overview.md)）を最新のアニメーション仕様（指数分布まばたき、目先行多段追従、表情クロスフェード・オーバーシュート、パーリンノイズ＋位相差待機、chat腕・発話ジェスチャー合成、リップシンク非対称AR・ヒステリシスゲート、sincro笑顔ヒステリシス）へ同期する。
+- [x] フロントエンドのテスト（`npm run test`）、静的検査（`npm run check`）、構造検査（`npm run tasks:check:structure`）、型チェック（変更ファイルエラー0件）が通過する。
 
 ## 設計判断
 
@@ -32,7 +32,13 @@
 
 ## テスト
 
-（実装後に記録）
+- キャラクター・リップシンク・chat発話系 Vitest（`src/character/`、`src/features/audio/audioLipSync/`、`src/app/controller/__tests__/sincroChatSpeech.test.ts`）: 全 104 ファイル通過（`vrmSceneAsyncStart.test.ts` の回帰および独立評価指摘の非有限値ガード回帰テスト含む）。
+- フロントエンド全体 `npm run test`: 今回の変更範囲の失敗 0 件（既存の未導入パッケージ `@simplewebauthn/browser` 起因の `features/admin/__tests__/adminApiClient.test.ts` と `features/auth/__tests__/talkAuthGuard.test.ts` のみ対象外失敗）。
+- Biome 検査・`npm run check:md`: 通過。
+- `npm run typecheck`: 変更・新規ファイルはエラー 0 件（既存の `src/features/auth/*` 4 件のみ）。
+- `npm run tasks:check:structure`: `frontend-structure: inventory=30, strict=13, warnings=0, failures=0` で通過。
+- 独立評価（`Gemini Helium High`）: 初回指摘（非有限値ガード3件等）を修正・再評価し、最終判定 `PASS`（詳細は `eval.md`）。
+- コメント点検: PASS（`sincro` 笑顔ヒステリシス・調停・非有限値防御の日本語コメントと `motion.md` の数値一致を確認）。
 
 ## ドキュメント同期の要否
 

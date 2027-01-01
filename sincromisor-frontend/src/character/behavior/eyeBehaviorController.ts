@@ -76,17 +76,19 @@ export class EyeBehaviorController {
     }
 
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
-        const nowMs = snapshot.nowMs;
-        const deltaMs =
-            this.lastUpdateAtMs === undefined
-                ? 1000 / 60
-                : MathUtils.clamp(nowMs - this.lastUpdateAtMs, 1, 100);
+        const nowMs = Number.isFinite(snapshot.nowMs) ? snapshot.nowMs : (this.lastUpdateAtMs ?? 0);
+        const rawDeltaMs =
+            this.lastUpdateAtMs === undefined ? 1000 / 60 : nowMs - this.lastUpdateAtMs;
+        const deltaMs = Number.isFinite(rawDeltaMs)
+            ? MathUtils.clamp(rawDeltaMs, 1, 100)
+            : 1000 / 60;
         this.lastUpdateAtMs = nowMs;
         if (
             snapshot.motionPolicy.allowFaceRetarget &&
             snapshot.faceMotion.trackingEnabled &&
             sincroFace
         ) {
+            this.lastRawTarget = undefined;
             this.applySincroFaceMotion(sincroFace);
             return;
         }

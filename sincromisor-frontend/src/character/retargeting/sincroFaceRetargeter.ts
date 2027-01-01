@@ -1,6 +1,9 @@
 import { MathUtils } from "three";
 import type { SincroFaceMotionSnapshot } from "../../features/gaze/faceTracking/sincroFaceMotionSnapshot";
-import { retargetSincroFaceExpressions } from "./sincroFaceExpressionRetargeter";
+import {
+    resolveSincroSmileHysteresis,
+    retargetSincroFaceExpressions,
+} from "./sincroFaceExpressionRetargeter";
 import { retargetSincroFaceHeadPose } from "./sincroFaceHeadRetargeter";
 import {
     cloneSincroFaceHead,
@@ -50,6 +53,7 @@ export class SincroFaceRetargeter {
     private neutralPose?: SincroFaceNeutralPose;
     private neutralStartedAtMs?: number;
     private lastUpdateAtMs?: number;
+    private smileActive = false;
     private smoothedHead: SincroFaceRetargetedHeadPose =
         cloneSincroFaceHead(NEUTRAL_SINCRO_FACE_HEAD);
     private smoothedExpressions: SincroFaceRetargetedExpressions = {
@@ -76,6 +80,10 @@ export class SincroFaceRetargeter {
                 ...DEFAULT_SINCRO_FACE_RETARGET_CONFIG.blinkCalibration,
                 ...config.blinkCalibration,
             },
+            smileHysteresis: {
+                ...DEFAULT_SINCRO_FACE_RETARGET_CONFIG.smileHysteresis,
+                ...config.smileHysteresis,
+            },
         };
     }
 
@@ -85,14 +93,17 @@ export class SincroFaceRetargeter {
     }
 
     retarget(snapshot: SincroFaceMotionSnapshot, nowMs: number): SincroFaceRetargetFrame {
-        const deltaMs =
-            this.lastUpdateAtMs === undefined
-                ? 1000 / 60
-                : MathUtils.clamp(nowMs - this.lastUpdateAtMs, 1, 100);
-        this.lastUpdateAtMs = nowMs;
+        const safeNowMs = Number.isFinite(nowMs) ? nowMs : (this.lastUpdateAtMs ?? 0);
+        const rawDeltaMs =
+            this.lastUpdateAtMs === undefined ? 1000 / 60 : safeNowMs - this.lastUpdateAtMs;
+        const deltaMs = Number.isFinite(rawDeltaMs)
+            ? MathUtils.clamp(rawDeltaMs, 1, 100)
+            : 1000 / 60;
+        this.lastUpdateAtMs = safeNowMs;
 
         if (!this.snapshotIsUsable(snapshot)) {
             this.neutralStartedAtMs = undefined;
+            this.smileActive = false;
             return this.smoothFrame({
                 active: false,
                 confidence: 0,
@@ -103,9 +114,19 @@ export class SincroFaceRetargeter {
             });
         }
 
-        this.updateNeutral(snapshot, nowMs);
+        this.updateNeutral(snapshot, safeNowMs);
         const targetHead = retargetSincroFaceHeadPose(snapshot, this.neutralPose, this.config);
-        const targetExpressions = retargetSincroFaceExpressions(snapshot.blendshapes, this.config);
+        const previousSmileActive = this.smileActive;
+        const targetExpressions = retargetSincroFaceExpressions(
+            snapshot.blendshapes,
+            this.config,
+            previousSmileActive,
+        );
+        this.smileActive = resolveSincroSmileHysteresis(
+            snapshot.blendshapes,
+            this.config.smileHysteresis,
+            previousSmileActive,
+        ).active;
         return this.smoothFrame({
             active: true,
             confidence: snapshot.confidence,
@@ -119,6 +140,7 @@ export class SincroFaceRetargeter {
         this.neutralPose = undefined;
         this.neutralStartedAtMs = undefined;
         this.lastUpdateAtMs = undefined;
+        this.smileActive = false;
         this.smoothedHead = cloneSincroFaceHead(NEUTRAL_SINCRO_FACE_HEAD);
         this.smoothedExpressions = { ...NEUTRAL_SINCRO_FACE_EXPRESSIONS };
     }

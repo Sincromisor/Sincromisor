@@ -63,11 +63,13 @@ export class HeadBoneController {
     /** 頭部・首の追従と発話時の動きを合成し、制御対象のボーンへ反映する。 */
     update(snapshot?: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         if (!this.headControlNode) return;
-        const nowMs = snapshot?.nowMs ?? performance.now();
-        const deltaMs =
-            this.lastUpdateAtMs === undefined
-                ? 1000 / 60
-                : MathUtils.clamp(nowMs - this.lastUpdateAtMs, 1, 100);
+        const rawNowMs = snapshot?.nowMs ?? performance.now();
+        const nowMs = Number.isFinite(rawNowMs) ? rawNowMs : (this.lastUpdateAtMs ?? 0);
+        const rawDeltaMs =
+            this.lastUpdateAtMs === undefined ? 1000 / 60 : nowMs - this.lastUpdateAtMs;
+        const deltaMs = Number.isFinite(rawDeltaMs)
+            ? MathUtils.clamp(rawDeltaMs, 1, 100)
+            : 1000 / 60;
         this.lastUpdateAtMs = nowMs;
         if (
             snapshot?.motionPolicy.allowFaceRetarget &&
@@ -97,26 +99,7 @@ export class HeadBoneController {
             snapshot?.motionPolicy.allowGazeMotion &&
             (snapshot.gaze.trackingEnabled || this.characterGaze.modelIsLoaded())
         ) {
-            const targetX = snapshot.gaze.detected ? snapshot.gaze.targetX : 0.5;
-            const targetY = snapshot.gaze.detected ? snapshot.gaze.targetY : 0.5;
-            return {
-                rx: MathUtils.clamp(
-                    (targetY - 0.5) * HEAD_MOTION_CONFIG.gazePitchGainRad,
-                    -HEAD_MOTION_CONFIG.gazePitchMaxRad,
-                    HEAD_MOTION_CONFIG.gazePitchMaxRad,
-                ),
-                ry: MathUtils.clamp(
-                    -(targetX - 0.5) * HEAD_MOTION_CONFIG.gazeYawGainRad,
-                    -HEAD_MOTION_CONFIG.gazeYawMaxRad,
-                    HEAD_MOTION_CONFIG.gazeYawMaxRad,
-                ),
-                headTimeConstantMs: snapshot.gaze.detected
-                    ? HEAD_MOTION_CONFIG.headFollowTimeConstantMs
-                    : HEAD_MOTION_CONFIG.headFallbackTimeConstantMs,
-                neckTimeConstantMs: snapshot.gaze.detected
-                    ? HEAD_MOTION_CONFIG.neckFollowTimeConstantMs
-                    : HEAD_MOTION_CONFIG.neckFallbackTimeConstantMs,
-            };
+            return this.resolveGazeFollowTarget(snapshot.gaze);
         }
 
         // カメラ未追跡時も直接代入せず、同じ deltaMs 一次遅れで滑らかに追従させる。
@@ -130,6 +113,29 @@ export class HeadBoneController {
             ry: clampHeadTargetYaw(Math.atan2(x, z)),
             headTimeConstantMs: HEAD_MOTION_CONFIG.cameraHeadTimeConstantMs,
             neckTimeConstantMs: HEAD_MOTION_CONFIG.cameraNeckTimeConstantMs,
+        };
+    }
+
+    private resolveGazeFollowTarget(gaze: CharacterBehaviorSnapshot["gaze"]): FollowTarget {
+        const targetX = gaze.detected && Number.isFinite(gaze.targetX) ? gaze.targetX : 0.5;
+        const targetY = gaze.detected && Number.isFinite(gaze.targetY) ? gaze.targetY : 0.5;
+        return {
+            rx: MathUtils.clamp(
+                (targetY - 0.5) * HEAD_MOTION_CONFIG.gazePitchGainRad,
+                -HEAD_MOTION_CONFIG.gazePitchMaxRad,
+                HEAD_MOTION_CONFIG.gazePitchMaxRad,
+            ),
+            ry: MathUtils.clamp(
+                -(targetX - 0.5) * HEAD_MOTION_CONFIG.gazeYawGainRad,
+                -HEAD_MOTION_CONFIG.gazeYawMaxRad,
+                HEAD_MOTION_CONFIG.gazeYawMaxRad,
+            ),
+            headTimeConstantMs: gaze.detected
+                ? HEAD_MOTION_CONFIG.headFollowTimeConstantMs
+                : HEAD_MOTION_CONFIG.headFallbackTimeConstantMs,
+            neckTimeConstantMs: gaze.detected
+                ? HEAD_MOTION_CONFIG.neckFollowTimeConstantMs
+                : HEAD_MOTION_CONFIG.neckFallbackTimeConstantMs,
         };
     }
 

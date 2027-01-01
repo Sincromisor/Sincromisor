@@ -188,6 +188,7 @@ export class VRMCharacterManager {
         // モデル固有のプロファイル変換結果はモデル交換まで不変のため、採用時に一度だけキャッシュする。
         this.cachedAvatarMotionProfile = profile;
         this.cachedMinimalAvatarMotionProfile = minimalProfile;
+        this.sincroFaceRetargeter.reset();
         this.getFrameUpdater().resetForModelSwap();
         // 交換が成功するまで旧シーンと制御を保持し、その後だけ旧 GPU 資源を解放する。
         if (previous) {

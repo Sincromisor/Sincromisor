@@ -72,8 +72,15 @@ export function stepFirstOrderLag(
     deltaMs: number,
     timeConstantMs: number,
 ): number {
+    const safeCurrent = Number.isFinite(current) ? current : 0;
+    if (!Number.isFinite(target) || !Number.isFinite(deltaMs) || deltaMs <= 0) {
+        return safeCurrent;
+    }
+    if (!Number.isFinite(timeConstantMs) || timeConstantMs <= 0) {
+        return target;
+    }
     const alpha = 1 - Math.exp(-deltaMs / timeConstantMs);
-    return current + (target - current) * alpha;
+    return safeCurrent + (target - safeCurrent) * alpha;
 }
 
 /**
@@ -81,6 +88,9 @@ export function stepFirstOrderLag(
  * 真後ろ（±90°超）の対象には正面へ戻す目標値（0）を返し、一次遅れで滑らかに復帰させる。
  */
 export function clampHeadTargetYaw(ry: number): number {
+    if (!Number.isFinite(ry)) {
+        return 0;
+    }
     if (ry > HEAD_MOTION_CONFIG.hardYawRejectRad || ry < -HEAD_MOTION_CONFIG.hardYawRejectRad) {
         return 0;
     }
@@ -114,7 +124,8 @@ export function selectSpeechBeatDirection(
     beatKind: CharacterBehaviorAiSpeechBeatKind | undefined,
     random: () => number = Math.random,
 ): number {
-    const value = Number.isFinite(random()) ? MathUtils.clamp(random(), 0, 1) : 0.5;
+    const raw = random();
+    const value = Number.isFinite(raw) ? MathUtils.clamp(raw, 0, 1) : 0.5;
     if (beatKind === "speech_start") {
         return value < 0.5 ? -1 : 1;
     }

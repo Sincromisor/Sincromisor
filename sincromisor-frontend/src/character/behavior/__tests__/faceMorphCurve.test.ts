@@ -55,4 +55,32 @@ describe("faceMorphCurve", () => {
         );
         expect(settled).toEqual({ weight: 0, velocity: 0 });
     });
+
+    it("stepCriticalSpring は NaN や Infinity の入力でも内部状態を汚染しない", () => {
+        const nanDt = stepCriticalSpring(
+            { weight: 0.4, velocity: 0.01 },
+            0.8,
+            Number.NaN,
+            CHAT_SPRING_TIMING,
+        );
+        expect(nanDt).toEqual({ weight: 0.4, velocity: 0.01 });
+
+        const infDt = stepCriticalSpring(
+            { weight: 0.4, velocity: 0.01 },
+            0.8,
+            Number.POSITIVE_INFINITY,
+            CHAT_SPRING_TIMING,
+        );
+        expect(infDt).toEqual({ weight: 0.4, velocity: 0.01 });
+
+        const nanDesired = stepCriticalSpring(
+            { weight: 0.4, velocity: 0 },
+            Number.NaN,
+            16,
+            CHAT_SPRING_TIMING,
+        );
+        expect(Number.isFinite(nanDesired.weight)).toBe(true);
+        expect(Number.isFinite(nanDesired.velocity)).toBe(true);
+        expect(nanDesired.weight).toBeLessThan(0.4);
+    });
 });

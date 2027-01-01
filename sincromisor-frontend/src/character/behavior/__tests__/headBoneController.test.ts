@@ -223,6 +223,7 @@ describe("HeadBoneController", () => {
                 blink: 0,
                 blinkLeft: 0,
                 blinkRight: 0,
+                happy: 0,
                 aa: 0,
                 ih: 0,
                 ou: 0,
@@ -251,5 +252,26 @@ describe("HeadBoneController", () => {
         controller.resetClock();
         controller.update(createSnapshot(5000, { aiSpeaking: false, beatId: 1 }));
         expect(Math.abs(bones.get("head")?.rotation.y ?? 0)).toBeLessThan(0.01);
+    });
+
+    it("非有限の nowMs や視線座標が入力されても回転状態が NaN に汚染されない", () => {
+        const { vrm, bones } = createRig(["neck", "head"]);
+        const controller = new HeadBoneController(vrm, createMockCamera(new Vector3(0, 0, 2)));
+        controller.update(createSnapshot(100, { gazeDetected: true, targetX: 0.2, targetY: 0.4 }));
+        controller.update(
+            createSnapshot(Number.NaN, {
+                gazeDetected: true,
+                targetX: Number.NaN,
+                targetY: Number.POSITIVE_INFINITY,
+            }),
+        );
+        controller.update(createSnapshot(150, { gazeDetected: true, targetX: 0.2, targetY: 0.4 }));
+
+        for (const name of ["neck", "head"] as const) {
+            const rot = bones.get(name)?.rotation;
+            expect(Number.isFinite(rot?.x)).toBe(true);
+            expect(Number.isFinite(rot?.y)).toBe(true);
+            expect(Number.isFinite(rot?.z)).toBe(true);
+        }
     });
 });

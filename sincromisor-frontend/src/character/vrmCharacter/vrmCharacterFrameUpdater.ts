@@ -215,14 +215,16 @@ function composePoseForFrame(
                   elapsedSeconds: timing.elapsedSeconds,
                   behavior: { vad: snapshot.vad, gaze: snapshot.gaze, state: snapshot.state },
                   motionScale: resolveChatMotionScale(ctx, snapshot),
-                  aiSpeech: {
-                      isSpeaking: snapshot.aiSpeech.isSpeaking,
-                      expressionCode: snapshot.aiSpeech.expressionCode,
-                      beatId: snapshot.aiSpeech.beatId,
-                      beatKind: snapshot.aiSpeech.beatKind,
-                      beatIntensity: snapshot.aiSpeech.beatIntensity,
-                      allowAiSpeechGesture: snapshot.motionPolicy.allowAiSpeechGesture,
-                  },
+                  aiSpeech: snapshot.aiSpeech
+                      ? {
+                            isSpeaking: snapshot.aiSpeech.isSpeaking,
+                            expressionCode: snapshot.aiSpeech.expressionCode,
+                            beatId: snapshot.aiSpeech.beatId,
+                            beatKind: snapshot.aiSpeech.beatKind,
+                            beatIntensity: snapshot.aiSpeech.beatIntensity,
+                            allowAiSpeechGesture: snapshot.motionPolicy.allowAiSpeechGesture,
+                        }
+                      : undefined,
               }
             : undefined,
         profile: ctx.avatarMotionProfile,
@@ -249,7 +251,7 @@ function applyControllersAndPose(
     ctx.headBoneController?.update(snapshot, sincroFace);
     ctx.eyeBehaviorController?.update(snapshot, sincroFace);
     ctx.mouthMorphController?.update(snapshot, sincroFace);
-    ctx.emotionMorphController?.update(snapshot);
+    ctx.emotionMorphController?.update(snapshot, sincroFace);
     const fullApplication = applyFullNormalizedPoseApplication(ctx.vrm, composerResult);
     // 診断購読が無い通常運転では、注釈付きコピーや要約の生成を省く。
     if (ctx.diagnostics?.onComposerSummary || ctx.diagnostics?.onComposerResult) {

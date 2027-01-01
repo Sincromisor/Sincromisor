@@ -4,13 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 1 件 / blocked 0 件）
+## 進行中タスク（open 0 件 / blocked 0 件）
 
-### open（未完） — 1 件
-
-| カテゴリ                        | タスク                                                                                                                                                  | タイトル                                                       | 依存状況           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------ |
-| [frontend](./frontend/index.md) | [task-270101213821-stabilize-sincro-face-hysteresis-and-sync-docs](./frontend/task-270101213821-stabilize-sincro-face-hysteresis-and-sync-docs/task.md) | sincro顔表現のヒステリシス安定化・笑顔連動と動作設計文書の同期 | 解決済み（着手可） |
+_(進行中タスクなし)_
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 1007 件）
 
@@ -24,7 +20,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 0    | 0      | 54   | 54   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 1    | 0      | 156  | 158  |
+| [frontend](./frontend/index.md)                                             | 0    | 0      | 157  | 158  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |

@@ -21,12 +21,64 @@ const EYE_LOOK_DOWN_KEYS = ["eyeLookDownLeft", "eyeLookDownRight"] as const;
 
 type SincroFaceExpressionRetargetConfig = Pick<
     SincroFaceRetargetConfig,
-    "expressionDeadband" | "blinkCalibration"
+    "expressionDeadband" | "blinkCalibration" | "smileHysteresis"
 >;
 
+/** 笑顔ヒステリシスの評価結果。 */
+export type SincroSmileHysteresisResult = {
+    active: boolean;
+    happy: number;
+};
+
+/**
+ * 笑顔入力（0〜1）へ ON/OFF ヒステリシスを適用し、境界付近のちらつきを抑えた `happy` 重みを返す。
+ *
+ * `onThreshold` を超えたら ON になり、`offThreshold` を下回るまで ON を維持する。
+ * ON 中は `offThreshold..1` を smoothstep で `0..maxIntensity` へ写像して境界段差を抑える。
+ */
+export function evaluateSmileHysteresis(
+    rawSmile: number,
+    config: SincroFaceRetargetConfig["smileHysteresis"],
+    previousActive: boolean,
+): SincroSmileHysteresisResult {
+    const clamped = clamp01(rawSmile);
+    const offThreshold = clamp01(config.offThreshold);
+    const onThreshold = Math.max(offThreshold + 0.001, clamp01(config.onThreshold));
+    const maxIntensity = clamp01(config.maxIntensity);
+    const active = previousActive ? clamped >= offThreshold : clamped > onThreshold;
+    if (!active) {
+        return { active: false, happy: 0 };
+    }
+    const normalized = MathUtils.clamp(
+        (clamped - offThreshold) / Math.max(0.001, 1 - offThreshold),
+        0,
+        1,
+    );
+    const eased = normalized * normalized * (3 - 2 * normalized);
+    return { active: true, happy: clamp01(eased * maxIntensity) };
+}
+
+/**
+ * 左右の笑顔ブレンドシェイプ平均と前回状態から、ヒステリシス適用済みの `happy` 状態を返す。
+ */
+export function resolveSincroSmileHysteresis(
+    blendshapes: Record<string, number>,
+    config: SincroFaceRetargetConfig["smileHysteresis"],
+    previousActive: boolean,
+): SincroSmileHysteresisResult {
+    return evaluateSmileHysteresis(computeSmileInput(blendshapes), config, previousActive);
+}
+
+/**
+ * MediaPipe ブレンドシェイプから VRM 標準表現の目標値を算出する。
+ *
+ * 第3引数 `previousSmileActive` に前フレームの笑顔ヒステリシス状態を渡すことで、
+ * 境界揺らぎによる `happy` の細かいオン・オフ反転を抑える（省略時は `false`）。
+ */
 export function retargetSincroFaceExpressions(
     blendshapes: Record<string, number>,
     config: SincroFaceExpressionRetargetConfig = DEFAULT_SINCRO_FACE_RETARGET_CONFIG,
+    previousSmileActive = false,
 ): SincroFaceRetargetedExpressions {
     const blinkLeft = calibrateBlink(
         maxBlendshape(blendshapes, EYE_BLINK_LEFT_KEYS),
@@ -37,12 +89,18 @@ export function retargetSincroFaceExpressions(
         config.blinkCalibration,
     );
     const mouthShape = retargetMouthShape(blendshapes);
+    const smile = evaluateSmileHysteresis(
+        mouthShape.smile,
+        config.smileHysteresis,
+        previousSmileActive,
+    );
 
     return {
         blink: Math.max(blinkLeft, blinkRight),
         blinkLeft,
         blinkRight,
         ...retargetEyeLookExpressions(blendshapes, config.expressionDeadband),
+        happy: smile.happy,
         ...retargetMouthExpressions(mouthShape, config.expressionDeadband),
     };
 }
@@ -75,18 +133,24 @@ type SincroFaceMouthShape = {
     funnel: number;
     openness: number;
     rounded: number;
+    smile: number;
     spread: number;
 };
+
+function computeSmileInput(blendshapes: Record<string, number>): number {
+    return (
+        (maxBlendshape(blendshapes, MOUTH_SMILE_LEFT_KEYS) +
+            maxBlendshape(blendshapes, MOUTH_SMILE_RIGHT_KEYS)) /
+        2
+    );
+}
 
 function retargetMouthShape(blendshapes: Record<string, number>): SincroFaceMouthShape {
     const jawOpen = maxBlendshape(blendshapes, MOUTH_OPEN_KEYS);
     const mouthClose = maxBlendshape(blendshapes, MOUTH_CLOSE_KEYS);
     const funnel = maxBlendshape(blendshapes, MOUTH_FUNNEL_KEYS);
     const pucker = maxBlendshape(blendshapes, MOUTH_PUCKER_KEYS);
-    const smile =
-        (maxBlendshape(blendshapes, MOUTH_SMILE_LEFT_KEYS) +
-            maxBlendshape(blendshapes, MOUTH_SMILE_RIGHT_KEYS)) /
-        2;
+    const smile = computeSmileInput(blendshapes);
     const openness = MathUtils.clamp(jawOpen * (1 - mouthClose * 0.72), 0, 1);
     const rounded = Math.max(funnel, pucker);
 
@@ -94,6 +158,7 @@ function retargetMouthShape(blendshapes: Record<string, number>): SincroFaceMout
         funnel,
         openness,
         rounded,
+        smile,
         spread: smile * (1 - rounded * 0.5),
     };
 }

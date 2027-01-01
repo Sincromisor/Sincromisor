@@ -68,18 +68,24 @@ export function stepCriticalSpring(
     dtMs: number,
     timing: CriticalSpringTiming,
 ): CriticalSpringState {
-    if (dtMs <= 0) {
+    if (!Number.isFinite(dtMs) || dtMs <= 0) {
         return current;
     }
-    const clampedDesired = MathUtils.clamp(desired, 0, 1);
+    const clampedDesired = Number.isFinite(desired) ? MathUtils.clamp(desired, 0, 1) : 0;
+    const baseWeight = Number.isFinite(current.weight) ? MathUtils.clamp(current.weight, 0, 1) : 0;
+    const baseVelocity = Number.isFinite(current.velocity) ? current.velocity : 0;
     const smoothTimeMs =
-        clampedDesired > current.weight ? timing.openSmoothTimeMs : timing.closeSmoothTimeMs;
-    const omega = 2 / smoothTimeMs;
+        clampedDesired > baseWeight ? timing.openSmoothTimeMs : timing.closeSmoothTimeMs;
+    const omega = 2 / Math.max(1e-3, smoothTimeMs);
     const decay = Math.exp(-omega * dtMs);
-    const diff = current.weight - clampedDesired;
-    const step = (current.velocity + omega * diff) * dtMs;
-    let nextVelocity = (current.velocity - omega * step) * decay;
+    const diff = baseWeight - clampedDesired;
+    const step = (baseVelocity + omega * diff) * dtMs;
+    let nextVelocity = (baseVelocity - omega * step) * decay;
     let nextWeight = clampedDesired + (diff + step) * decay;
+
+    if (!Number.isFinite(nextWeight) || !Number.isFinite(nextVelocity)) {
+        return { weight: clampedDesired, velocity: 0 };
+    }
 
     if (nextWeight <= 0) {
         nextWeight = 0;

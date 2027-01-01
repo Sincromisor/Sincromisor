@@ -30,6 +30,7 @@ export function smoothSincroFaceExpressions(
         lookRight: lerp(previous.lookRight, next.lookRight, alpha),
         lookUp: lerp(previous.lookUp, next.lookUp, alpha),
         lookDown: lerp(previous.lookDown, next.lookDown, alpha),
+        happy: lerp(previous.happy, next.happy, alpha),
         aa: lerp(previous.aa, next.aa, alpha),
         ih: lerp(previous.ih, next.ih, alpha),
         ou: lerp(previous.ou, next.ou, alpha),

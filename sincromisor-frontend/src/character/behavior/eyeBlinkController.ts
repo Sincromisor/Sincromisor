@@ -132,8 +132,8 @@ export class EyeBlinkController {
     }
 
     applyExpressions(left: number, right: number): void {
-        const leftValue = MathUtils.clamp(left, 0, 1);
-        const rightValue = MathUtils.clamp(right, 0, 1);
+        const leftValue = Number.isFinite(left) ? MathUtils.clamp(left, 0, 1) : 0;
+        const rightValue = Number.isFinite(right) ? MathUtils.clamp(right, 0, 1) : 0;
         const hasSeparateBlink =
             this.availableBlinkPresets.has("blinkLeft") ||
             this.availableBlinkPresets.has("blinkRight");
@@ -150,10 +150,16 @@ export class EyeBlinkController {
     }
 
     private observeFrameInterval(nowMs: number): void {
+        if (!Number.isFinite(nowMs)) {
+            return;
+        }
         if (this.lastApplyAtMs !== undefined) {
-            const deltaMs = MathUtils.clamp(nowMs - this.lastApplyAtMs, 1, 100);
-            this.smoothedFrameIntervalMs +=
-                (deltaMs - this.smoothedFrameIntervalMs) * FRAME_INTERVAL_EMA_ALPHA;
+            const rawDeltaMs = nowMs - this.lastApplyAtMs;
+            if (Number.isFinite(rawDeltaMs)) {
+                const deltaMs = MathUtils.clamp(rawDeltaMs, 1, 100);
+                this.smoothedFrameIntervalMs +=
+                    (deltaMs - this.smoothedFrameIntervalMs) * FRAME_INTERVAL_EMA_ALPHA;
+            }
         }
         this.lastApplyAtMs = nowMs;
     }

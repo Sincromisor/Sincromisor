@@ -174,6 +174,7 @@ describe("EyeBehaviorController", () => {
                 blink: 0.6,
                 blinkLeft: 0.6,
                 blinkRight: 0.6,
+                happy: 0,
                 aa: 0,
                 ih: 0,
                 ou: 0,

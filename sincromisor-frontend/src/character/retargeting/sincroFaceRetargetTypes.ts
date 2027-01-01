@@ -20,6 +20,7 @@ export type SincroFaceRetargetedExpressions = {
     lookRight: number;
     lookUp: number;
     lookDown: number;
+    happy: number;
     aa: number;
     ih: number;
     ou: number;
@@ -46,6 +47,12 @@ export type SincroFaceRetargetConfig = {
         openThreshold: number;
         closeThreshold: number;
         gamma: number;
+    };
+    /** 笑顔（`happy`）抽出のヒステリシス設定。ON 閾値 > OFF 閾値で境界のちらつきを抑える。 */
+    smileHysteresis: {
+        onThreshold: number;
+        offThreshold: number;
+        maxIntensity: number;
     };
     mirrorYaw: boolean;
     headInputScale: {
@@ -78,6 +85,11 @@ export const DEFAULT_SINCRO_FACE_RETARGET_CONFIG: SincroFaceRetargetConfig = {
         closeThreshold: 0.62,
         gamma: 0.72,
     },
+    smileHysteresis: {
+        onThreshold: 0.34,
+        offThreshold: 0.22,
+        maxIntensity: 0.55,
+    },
     mirrorYaw: false,
     headInputScale: {
         yaw: 0.58,
@@ -104,6 +116,7 @@ export const NEUTRAL_SINCRO_FACE_EXPRESSIONS: SincroFaceRetargetedExpressions = 
     lookRight: 0,
     lookUp: 0,
     lookDown: 0,
+    happy: 0,
     aa: 0,
     ih: 0,
     ou: 0,

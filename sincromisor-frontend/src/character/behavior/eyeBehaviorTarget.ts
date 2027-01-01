@@ -121,7 +121,8 @@ function selectNextThinkingAversionIndex(
         return 0;
     }
     const candidateCount = THINKING_AVERSION_PRESETS.length - 1;
-    const u = Number.isFinite(random()) ? MathUtils.clamp(random(), 0, 1 - 1e-6) : 0;
+    const raw = random();
+    const u = Number.isFinite(raw) ? MathUtils.clamp(raw, 0, 1 - 1e-6) : 0;
     const pick = Math.floor(u * candidateCount);
     return pick >= previousIndex ? pick + 1 : pick;
 }
@@ -148,6 +149,7 @@ function updateMicrosaccade(
 }
 
 function randomRange(min: number, max: number, random: () => number): number {
-    const u = Number.isFinite(random()) ? MathUtils.clamp(random(), 0, 1) : 0.5;
+    const raw = random();
+    const u = Number.isFinite(raw) ? MathUtils.clamp(raw, 0, 1) : 0.5;
     return min + (max - min) * u;
 }

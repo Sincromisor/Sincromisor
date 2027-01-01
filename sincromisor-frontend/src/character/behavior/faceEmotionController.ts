@@ -1,4 +1,6 @@
 import type { VRMExpressionManager, VRMExpressionPresetName } from "@pixiv/three-vrm";
+import { MathUtils } from "three";
+import type { SincroFaceRetargetFrame } from "../retargeting/sincroFaceRetargeter";
 import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
 import {
     advanceEmotionTracks,
@@ -64,8 +66,8 @@ export class FaceEmotionController {
         this.onLog?.("[emotion] FaceEmotionController initialized\n");
     }
 
-    /** 行動スナップショットの最新状態から各表情トラックを進め、VRM へ重みを適用する。 */
-    update(snapshot: CharacterBehaviorSnapshot): void {
+    /** 行動スナップショットと任意の `sincro` 顔表現から各表情トラックを進め、VRM へ重みを適用する。 */
+    update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         const sessionReset = this.sessionGeneration !== snapshot.aiSpeech.sessionGeneration;
         if (sessionReset) {
             // 本文の再送判定と再生中の表情は同じ接続世代の中だけで有効にする。
@@ -74,7 +76,7 @@ export class FaceEmotionController {
         }
         if (!snapshot.motionPolicy.allowAiEmotion) {
             this.tracks = createIdleEmotionTracks();
-            this.writeZeroWeights();
+            this.writeZeroWeights(this.resolveCameraHappyWeight(snapshot, sincroFace));
             return;
         }
 
@@ -91,7 +93,7 @@ export class FaceEmotionController {
 
         this.tryTriggerMessageEmotion(snapshot);
         this.tracks = advanceEmotionTracks(this.tracks, snapshot.nowMs);
-        this.applyBlendedWeights(snapshot, !sessionReset);
+        this.applyBlendedWeights(snapshot, !sessionReset, sincroFace);
     }
 
     private tryTriggerMessageEmotion(snapshot: CharacterBehaviorSnapshot): void {
@@ -122,7 +124,11 @@ export class FaceEmotionController {
         this.tracks = triggerEmotionTrack(this.tracks, spec, snapshot.nowMs);
     }
 
-    private applyBlendedWeights(snapshot: CharacterBehaviorSnapshot, allowChatBase: boolean): void {
+    private applyBlendedWeights(
+        snapshot: CharacterBehaviorSnapshot,
+        allowChatBase: boolean,
+        sincroFace?: SincroFaceRetargetFrame,
+    ): void {
         const hasRelaxedExpression =
             (this.expressionManager.getExpression("relaxed") ?? undefined) !== undefined;
         const applyChatBase =
@@ -134,9 +140,34 @@ export class FaceEmotionController {
             tracks: this.tracks,
             applyChatBase,
         });
+        const hasActiveAiEmotion = ANIMATED_EMOTION_PRESETS.some(
+            (preset) => this.tracks[preset].mode !== "idle",
+        );
+        const cameraHappy = hasActiveAiEmotion
+            ? 0
+            : this.resolveCameraHappyWeight(snapshot, sincroFace);
         for (const preset of ANIMATED_EMOTION_PRESETS) {
-            this.expressionManager.setValue(preset, weights[preset]);
+            const weight =
+                preset === "happy" ? Math.max(weights.happy, cameraHappy) : weights[preset];
+            this.expressionManager.setValue(preset, weight);
         }
+    }
+
+    private resolveCameraHappyWeight(
+        snapshot: CharacterBehaviorSnapshot,
+        sincroFace?: SincroFaceRetargetFrame,
+    ): number {
+        if (
+            !snapshot.motionPolicy.allowFaceRetarget ||
+            !snapshot.faceMotion.trackingEnabled ||
+            snapshot.aiSpeech.isSpeaking ||
+            sincroFace === undefined ||
+            (this.expressionManager.getExpression("happy") ?? undefined) === undefined
+        ) {
+            return 0;
+        }
+        const raw = sincroFace.expressions.happy;
+        return Number.isFinite(raw) ? MathUtils.clamp(raw, 0, 1) : 0;
     }
 
     private resetAllEmotions(): void {
@@ -146,9 +177,9 @@ export class FaceEmotionController {
         this.writeZeroWeights();
     }
 
-    private writeZeroWeights(): void {
+    private writeZeroWeights(happyOverride = 0): void {
         for (const preset of ANIMATED_EMOTION_PRESETS) {
-            this.expressionManager.setValue(preset, 0.0);
+            this.expressionManager.setValue(preset, preset === "happy" ? happyOverride : 0.0);
         }
     }
 
