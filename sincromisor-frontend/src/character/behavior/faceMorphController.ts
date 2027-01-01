@@ -2,6 +2,13 @@ import type { VRMExpressionManager } from "@pixiv/three-vrm";
 import { MathUtils } from "three";
 import type { SincroFaceRetargetFrame } from "../retargeting/sincroFaceRetargeter";
 import type { CharacterBehaviorSnapshot } from "./characterBehaviorState";
+import {
+    CHAT_SPRING_TIMING,
+    type CriticalSpringTiming,
+    computeSpeechVolumeGain,
+    stepCriticalSpring,
+    TRANSLATE_SPRING_TIMING,
+} from "./faceMorphCurve";
 
 type MouthPreset = "aa" | "ih" | "ou" | "ee" | "oh";
 const VOWEL_PRESETS = new Map<string, MouthPreset>([
@@ -15,14 +22,6 @@ const VOWEL_PRESETS = new Map<string, MouthPreset>([
 // telop_ch は20ms間隔で切り替わるため、モーラ終端のわずかな超過で閉じ始めてカタつかない猶予を置く。
 const RELEASE_GRACE_MS = 32;
 
-// 臨界減衰スプリングの応答時定数（ミリ秒）。
-// 線形補間や短モーラ短縮による急開・急ブレーキ・2フレーム急閉を抑えつつ、70ms前後の撥音にも追従させる。
-const OPEN_SMOOTH_TIME_MS = 36;
-const CLOSE_SMOOTH_TIME_MS = 40;
-
-// 無音へ収束しきった微小な残留値と速度を0へ丸めるしきい値。
-const STOP_EPSILON = 1e-4;
-
 // 会話時は各表情を控えめに使う。ア・オは開きを残し、イ・ウは唇の形で区別する。
 const CHAT_VOWEL_PEAK: Record<MouthPreset, number> = {
     aa: 0.72,
@@ -33,10 +32,11 @@ const CHAT_VOWEL_PEAK: Record<MouthPreset, number> = {
 };
 
 /**
- * カメラの顔追従と `telop_ch` の母音情報から、VRM の口形を制御する。
+ * カメラの顔追従と `telop_ch`・受信音声の母音情報から、VRM の口形を制御する。
  *
  * キャラクターの発話中は合成音声と同期する母音口形を優先し、母音未着時もカメラ口形へ戻さない。
- * 発話中の各母音重みは臨界減衰スプリングで速度連続に追従させ、モーラ境目や短音でのカタつきを防ぐ。
+ * 発話中と翻訳モードの各母音重みは非対称な臨界減衰スプリングで速度連続に追従させ、
+ * 立ち上がりを明瞭に保ちながらモーラ境目や語尾・ノイズゲート切替のパタつきを防ぐ。
  * chat / sincro では発話していない間だけカメラ口形を適用する。translate では受信音声が口形を所有する。
  */
 export class FaceMorphController {
@@ -75,13 +75,13 @@ export class FaceMorphController {
     /** キャラクター全体と同じ描画ループで、現在の優先入力に応じた口形を適用する。 */
     update(snapshot: CharacterBehaviorSnapshot, sincroFace?: SincroFaceRetargetFrame): void {
         const dtMs = this.advanceClock(snapshot.nowMs);
-        // 翻訳ではカメラ追従中も受信音声が口形を所有し、無音時は閉口する。
+        // 翻訳ではカメラ追従中も受信音声が口形を所有し、生値直書きせず非対称スプリングで追従させる。
         if (snapshot.talkMode === "translate") {
             this.clearMoraState();
-            this.resetVelocities();
             const frame = snapshot.audioLipSyncFrame;
             for (const preset of this.weights.keys()) {
-                this.writeWeight(preset, frame?.speaking ? frame[preset] : 0);
+                const desired = frame?.speaking ? frame[preset] : 0;
+                this.stepPresetToward(preset, desired, dtMs, TRANSLATE_SPRING_TIMING);
             }
             return;
         }
@@ -110,7 +110,7 @@ export class FaceMorphController {
 
         // 発話終了後や母音未着時は0へ即時に落とさず、同じ追従カーブで滑らかに閉じる。
         for (const preset of this.weights.keys()) {
-            this.stepPresetToward(preset, 0, dtMs);
+            this.stepPresetToward(preset, 0, dtMs, CHAT_SPRING_TIMING);
         }
     }
 
@@ -156,11 +156,16 @@ export class FaceMorphController {
         const desiredTarget = this.computeDesiredTarget(snapshot);
         for (const preset of this.weights.keys()) {
             const desired = preset === this.target ? desiredTarget : 0;
-            this.stepPresetToward(preset, desired, dtMs);
+            this.stepPresetToward(preset, desired, dtMs, CHAT_SPRING_TIMING);
         }
     }
 
-    private computeDesiredTarget({ nowMs, talkMode, aiSpeech }: CharacterBehaviorSnapshot): number {
+    private computeDesiredTarget({
+        nowMs,
+        talkMode,
+        aiSpeech,
+        audioLipSyncFrame,
+    }: CharacterBehaviorSnapshot): number {
         if (this.target === undefined) {
             return 0;
         }
@@ -179,7 +184,15 @@ export class FaceMorphController {
         const emphasis = 0.5 - 0.5 * Math.cos(2 * Math.PI * progress);
         if (talkMode === "chat") {
             const floor = this.sameVowelContinuation ? 0.88 : 0.72;
-            return CHAT_VOWEL_PEAK[this.target] * MathUtils.lerp(floor, 1, emphasis);
+            const volumeRms =
+                aiSpeech.speechVolumeRms ??
+                (audioLipSyncFrame?.speaking ? audioLipSyncFrame.volume : undefined);
+            const volumeGain = computeSpeechVolumeGain(volumeRms);
+            return MathUtils.clamp(
+                CHAT_VOWEL_PEAK[this.target] * MathUtils.lerp(floor, 1, emphasis) * volumeGain,
+                0,
+                1,
+            );
         }
         const floor = this.sameVowelContinuation ? 0.8 : 0.5;
         return MathUtils.lerp(floor, 1, emphasis);
@@ -197,36 +210,23 @@ export class FaceMorphController {
         return Math.max(0, this.durationMs - Math.max(0, deadlineMs - nowMs));
     }
 
-    /** 臨界減衰スプリングの厳密解で1プリセットを更新し、フレームレート差や大ステップでも発散させない。 */
-    private stepPresetToward(preset: MouthPreset, desired: number, dtMs: number): void {
-        const current = this.weights.get(preset) ?? 0;
-        const velocity = this.velocities.get(preset) ?? 0;
-        if (dtMs <= 0) {
-            this.writeWeight(preset, current);
-            return;
-        }
-        const smoothTimeMs = desired > current ? OPEN_SMOOTH_TIME_MS : CLOSE_SMOOTH_TIME_MS;
-        const omega = 2 / smoothTimeMs;
-        const decay = Math.exp(-omega * dtMs);
-        const diff = current - desired;
-        const step = (velocity + omega * diff) * dtMs;
-        let nextVelocity = (velocity - omega * step) * decay;
-        let nextWeight = desired + (diff + step) * decay;
-
-        if (nextWeight <= 0) {
-            nextWeight = 0;
-            nextVelocity = Math.max(0, nextVelocity);
-        } else if (nextWeight >= 1) {
-            nextWeight = 1;
-            nextVelocity = Math.min(0, nextVelocity);
-        }
-        if (desired === 0 && nextWeight < STOP_EPSILON && Math.abs(nextVelocity) < STOP_EPSILON) {
-            nextWeight = 0;
-            nextVelocity = 0;
-        }
-
-        this.velocities.set(preset, nextVelocity);
-        this.writeWeight(preset, nextWeight);
+    private stepPresetToward(
+        preset: MouthPreset,
+        desired: number,
+        dtMs: number,
+        timing: CriticalSpringTiming,
+    ): void {
+        const next = stepCriticalSpring(
+            {
+                weight: this.weights.get(preset) ?? 0,
+                velocity: this.velocities.get(preset) ?? 0,
+            },
+            desired,
+            dtMs,
+            timing,
+        );
+        this.velocities.set(preset, next.velocity);
+        this.writeWeight(preset, next.weight);
     }
 
     private resetVelocities(): void {

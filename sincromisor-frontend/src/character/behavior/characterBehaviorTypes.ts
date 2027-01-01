@@ -69,6 +69,8 @@ export type CharacterBehaviorAiSpeechSnapshot = {
     currentVowel?: string;
     currentText?: string;
     currentLengthSeconds: number;
+    /** 再生中AI音声の実効音量（RMS、0〜1目安）。未供給または非有限時は口形へ音量変調を掛けない。 */
+    speechVolumeRms?: number;
     beatId: number;
     beatKind?: CharacterBehaviorAiSpeechBeatKind;
     beatText?: string;

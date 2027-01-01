@@ -159,3 +159,34 @@ it("Chromium向け消音audioシンクを接続し解放時に停止する", asy
     await controller.dispose();
     expect(pause).toHaveBeenCalledTimes(1);
 });
+
+it("前回の発話状態を保持してヒステリシス判定し、解放と差し替えでリセットする", async () => {
+    const controller = new AudioLipSyncController();
+    mock.analyzer.weights = { A: 1 };
+
+    expect(await controller.attachTrack(makeTrack())).toBe(true);
+    mock.analyzer.volume = 0.07;
+    expect(controller.readFrame().speaking).toBe(true);
+
+    mock.analyzer.volume = 0.04;
+    expect(controller.readFrame().speaking).toBe(true);
+
+    mock.analyzer.volume = 0.025;
+    expect(controller.readFrame().speaking).toBe(false);
+
+    mock.analyzer.volume = 0.04;
+    expect(controller.readFrame().speaking).toBe(false);
+
+    // 発話中のまま差し替えると履歴が初期化され、0.04では再び発話にならない。
+    mock.analyzer.volume = 0.07;
+    expect(controller.readFrame().speaking).toBe(true);
+    expect(await controller.attachTrack(makeTrack())).toBe(true);
+    mock.analyzer.volume = 0.04;
+    expect(controller.readFrame().speaking).toBe(false);
+
+    mock.analyzer.volume = 0.07;
+    expect(controller.readFrame().speaking).toBe(true);
+    await controller.dispose();
+    mock.analyzer.volume = 0.04;
+    expect(controller.readFrame().speaking).toBe(false);
+});

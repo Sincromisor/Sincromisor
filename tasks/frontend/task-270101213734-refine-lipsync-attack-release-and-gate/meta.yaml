@@ -1,13 +1,13 @@
 id: task-270101213734-refine-lipsync-attack-release-and-gate
 title: リップシンクの非対称アタック/リリースとノイズゲート・音量変調の改善
 category: frontend
-status: open
+status: done
 depends_on: []
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2027-01-01
-closed_at: null
+closed_at: 2027-01-01
 legacy_ids: []

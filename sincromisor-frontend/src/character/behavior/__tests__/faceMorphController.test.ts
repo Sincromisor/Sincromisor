@@ -360,22 +360,92 @@ function cameraMouth(): SincroFaceRetargetFrame {
     };
 }
 
-it("翻訳時はカメラの口形より受信音声を優先し無音時に閉口する", () => {
+it("翻訳時はカメラの口形より受信音声を優先し非対称スプリングで追従して無音時に滑らかに閉口する", () => {
     const { controller, values } = createController();
-    const snapshot = createSnapshot(1000, createDefaultBehaviorAiSpeechSnapshot(), "translate");
-    expect(snapshot.motionPolicy.allowFaceRetarget).toBe(true);
+    const baseSnapshot = createSnapshot(1000, createDefaultBehaviorAiSpeechSnapshot(), "translate");
+    expect(baseSnapshot.motionPolicy.allowFaceRetarget).toBe(true);
+    const speakingFrame = {
+        aa: 0.8,
+        ih: 0.1,
+        ou: 0,
+        ee: 0,
+        oh: 0,
+        volume: 1,
+        speaking: true,
+    };
+    controller.update({ ...baseSnapshot, audioLipSyncFrame: speakingFrame }, cameraMouth());
+    expect(values.get("aa")).toBe(0);
+    expect(values.get("ee")).toBe(0);
+
+    // 生値直書きせず、時間経過に沿って目標値へ滑らかに開く。
     controller.update(
         {
-            ...snapshot,
-            audioLipSyncFrame: { aa: 0.8, ih: 0.1, ou: 0, ee: 0, oh: 0, volume: 1, speaking: true },
+            ...createSnapshot(1016, createDefaultBehaviorAiSpeechSnapshot(), "translate"),
+            audioLipSyncFrame: speakingFrame,
         },
         cameraMouth(),
     );
-    expect(values.get("aa")).toBe(0.8);
+    const firstOpen = values.get("aa") ?? 0;
+    expect(firstOpen).toBeGreaterThan(0);
+    expect(firstOpen).toBeLessThan(0.8);
+
+    for (let t = 1032; t <= 1200; t += 16) {
+        controller.update(
+            {
+                ...createSnapshot(t, createDefaultBehaviorAiSpeechSnapshot(), "translate"),
+                audioLipSyncFrame: speakingFrame,
+            },
+            cameraMouth(),
+        );
+    }
+    const opened = values.get("aa") ?? 0;
+    expect(opened).toBeGreaterThan(0.75);
     expect(values.get("ee")).toBe(0);
-    controller.update(snapshot, cameraMouth());
-    expect(values.get("aa")).toBe(0);
+
+    // 無音時は即時に0へ落とさず、開くより緩やかなリリースで閉口する。
+    controller.update(
+        createSnapshot(1216, createDefaultBehaviorAiSpeechSnapshot(), "translate"),
+        cameraMouth(),
+    );
+    const firstClose = values.get("aa") ?? 0;
+    expect(firstClose).toBeGreaterThan(0);
+    expect(opened - firstClose).toBeLessThan(firstOpen);
+
+    for (let t = 1232; t <= 1600; t += 16) {
+        controller.update(
+            createSnapshot(t, createDefaultBehaviorAiSpeechSnapshot(), "translate"),
+            cameraMouth(),
+        );
+    }
+    expect(values.get("aa")).toBeLessThan(0.01);
     expect(values.get("ee")).toBe(0);
+});
+
+it("chatのspeechVolumeRmsに応じて口の開き幅が変調され、未指定時は従来通りとなる", () => {
+    function measurePeak(speechVolumeRms: number | undefined): number {
+        const { controller, values } = createController();
+        const speech = {
+            ...createDefaultBehaviorAiSpeechSnapshot(),
+            isSpeaking: true,
+            currentMoraId: 1,
+            currentVowel: "a",
+            currentLengthSeconds: 0.2,
+            speechVolumeRms,
+        };
+        let peak = 0;
+        for (let t = 0; t <= 200; t += 16) {
+            controller.update(createSnapshot(t, speech, "chat"));
+            peak = Math.max(peak, values.get("aa") ?? 0);
+        }
+        return peak;
+    }
+
+    const quietPeak = measurePeak(0.02);
+    const baselinePeak = measurePeak(undefined);
+    const loudPeak = measurePeak(0.3);
+    expect(quietPeak).toBeLessThan(baselinePeak);
+    expect(loudPeak).toBeGreaterThan(baselinePeak);
+    expect(loudPeak).toBeLessThanOrEqual(0.72 * 1.15 + 0.01);
 });
 
 it("chatとsincroでは音声解析値が既存のモーラ口形を上書きしない", () => {

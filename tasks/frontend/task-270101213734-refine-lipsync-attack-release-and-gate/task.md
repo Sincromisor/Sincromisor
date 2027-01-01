@@ -11,11 +11,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `audioLipSyncFrame.ts`（および `AudioLipSyncController`）がヒステリシス付きノイズゲート（発話開始閾値 > 発話終了閾値）をサポートし、閾値付近の微小雑音で `speaking` がちらつかない。
-- [ ] `FaceMorphController` の `translate` モードが生値直書きではなく非対称アタック/リリース（速く開き、滑らかに閉じる）で口形を追従し、停止・無音時は滑らかに閉口する。
-- [ ] `FaceMorphController` の `chat` モードが開閉時定数を非対称化（開く側を速く、閉じる側をやや緩やか）しつつ、既存の口形試験（[faceMorphController.test.ts](../../../sincromisor-frontend/src/character/behavior/__tests__/faceMorphController.test.ts) と [sincroChatSpeech.test.ts](../../../sincromisor-frontend/src/app/controller/__tests__/sincroChatSpeech.test.ts)）の滑らかさ・切替条件を満たす。
-- [ ] `chat` モードの口形計算が任意の音量係数（RMS 由来、未供給時は 1.0）による開き幅変調（例：0.75〜1.15倍の安全なクランプ）を受け取れる設計とし、利用可能な場合は再生音声または行動スナップショットから接続する（未接続時も完全互換）。
-- [ ] 既存および新規の Vitest 単体テスト、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
+- [x] `audioLipSyncFrame.ts`（および `AudioLipSyncController`）がヒステリシス付きノイズゲート（発話開始閾値 > 発話終了閾値）をサポートし、閾値付近の微小雑音で `speaking` がちらつかない。
+- [x] `FaceMorphController` の `translate` モードが生値直書きではなく非対称アタック/リリース（速く開き、滑らかに閉じる）で口形を追従し、停止・無音時は滑らかに閉口する。
+- [x] `FaceMorphController` の `chat` モードが開閉時定数を非対称化（開く側を速く、閉じる側をやや緩やか）しつつ、既存の口形試験（[faceMorphController.test.ts](../../../sincromisor-frontend/src/character/behavior/__tests__/faceMorphController.test.ts) と [sincroChatSpeech.test.ts](../../../sincromisor-frontend/src/app/controller/__tests__/sincroChatSpeech.test.ts)）の滑らかさ・切替条件を満たす。
+- [x] `chat` モードの口形計算が任意の音量係数（RMS 由来、未供給時は 1.0）による開き幅変調（例：0.75〜1.15倍の安全なクランプ）を受け取れる設計とし、利用可能な場合は再生音声または行動スナップショットから接続する（未接続時も完全互換）。
+- [x] 既存および新規の Vitest 単体テスト、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
 
 ## 設計判断
 
@@ -37,7 +37,11 @@
 
 ## テスト
 
-（実装後に記録）
+- 対象 Vitest（`src/features/audio/audioLipSync/__tests__/`、`src/character/behavior/__tests__/faceMorphCurve.test.ts`、`src/character/behavior/__tests__/faceMorphController.test.ts`、`src/app/controller/__tests__/sincroChatSpeech.test.ts`）: 5 ファイル 28 テスト通過。
+- Biome 検査（変更・新規 9 ファイル）: 通過。
+- `npm run typecheck`: 変更・新規ファイルはエラー 0 件（既存の `src/features/auth/*` 4 件のみ）。
+- `npm run tasks:check:structure`: `frontend-structure: inventory=30, strict=5, warnings=0, failures=0` で通過。
+- コメント点検: PASS（ヒステリシス閾値・非対称時定数・音量変調クランプ・欠損フォールバックの理由を日本語コメントで整備）。
 
 ## ドキュメント同期の要否
 

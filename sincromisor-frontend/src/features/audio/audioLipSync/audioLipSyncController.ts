@@ -19,6 +19,8 @@ export class AudioLipSyncController {
     private volume = 1;
     private muted = false;
     private generation = 0;
+    /** ノイズゲートのヒステリシス判定に使う直前フレームの発話状態。 */
+    private lastSpeaking = false;
 
     /** 接続開始のユーザー操作中に呼び、ブラウザーの自動再生制限に対応する。 */
     async prepare(): Promise<boolean> {
@@ -109,17 +111,23 @@ export class AudioLipSyncController {
         this.updateGain();
     }
 
-    /** 描画時点の推定を返す。未接続や停止中は閉口する。 */
+    /** 描画時点の推定を返す。未接続や停止中は閉口し、ヒステリシス状態を初期化する。 */
     readFrame(): AudioLipSyncFrame {
         if (this.context?.state !== "running" || !this.analyzer) {
-            return toAudioLipSyncFrame({}, 0);
+            this.lastSpeaking = false;
+            return toAudioLipSyncFrame({}, 0, { wasSpeaking: false });
         }
-        return toAudioLipSyncFrame(this.analyzer.weights, this.analyzer.volume);
+        const frame = toAudioLipSyncFrame(this.analyzer.weights, this.analyzer.volume, {
+            wasSpeaking: this.lastSpeaking,
+        });
+        this.lastSpeaking = frame.speaking;
+        return frame;
     }
 
     /** 接続終了・差し替え・ページ離脱時に解析と再生を停止する。 */
     async dispose(): Promise<void> {
         this.generation += 1;
+        this.lastSpeaking = false;
         this.trackEvents?.abort();
         this.trackEvents = undefined;
         this.pageEvents?.abort();
