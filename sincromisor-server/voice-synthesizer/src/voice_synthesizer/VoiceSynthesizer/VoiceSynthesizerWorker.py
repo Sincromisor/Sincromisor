@@ -21,6 +21,7 @@ from sincro_models import (
 from voice_synthesizer.analyzer_client import AnalyzerClientConfig
 from voice_synthesizer.cache_policy import DEFAULT_CACHE_POLICY, CachePolicy
 from voice_synthesizer.cache_writer import VoiceCacheWriter
+from voice_synthesizer.local_engine import LocalEngine
 from voice_synthesizer.stream_delivery import SEND_TIMEOUT_SECONDS, deliver_stream
 from voice_synthesizer.voice_stream import StreamContext
 
@@ -51,6 +52,7 @@ class VoiceSynthesizerWorker:
         s3_secret_key: str = "",
         *,
         cache_writer: VoiceCacheWriter | None,
+        local_engine: LocalEngine | None = None,
         policy: CachePolicy = DEFAULT_CACHE_POLICY,
         analyzer_referrer: ServiceDiscoveryReferrer | None = None,
         analyzer_config: AnalyzerClientConfig | None = None,
@@ -67,6 +69,7 @@ class VoiceSynthesizerWorker:
             s3_secret_key=s3_secret_key,
             cache_writer=cache_writer,
             policy=policy,
+            local_engine=local_engine,
             analyzer_referrer=analyzer_referrer,
             analyzer_config=analyzer_config,
         )

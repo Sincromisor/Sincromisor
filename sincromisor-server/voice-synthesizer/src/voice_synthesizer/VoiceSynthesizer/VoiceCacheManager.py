@@ -32,6 +32,8 @@ from voice_synthesizer.analyzer_client import (
 )
 from voice_synthesizer.cache_policy import DEFAULT_CACHE_POLICY, CachePolicy
 from voice_synthesizer.cache_writer import S3_CONFIG, VoiceCacheWriter
+from voice_synthesizer.local_engine import LocalEngine
+from voice_synthesizer.local_stream import local_stream
 from voice_synthesizer.stream_logging import stream_log
 from voice_synthesizer.voice_stream import StreamContext, stream_voice
 
@@ -42,6 +44,7 @@ class VoiceCacheManager:
     """Redis、S3、実生成の順に音声を得て、本文の記録を一つの境界で制御する。"""
 
     analyzer: AnalyzerClient | None = None
+    local_engine: LocalEngine | None = None
     policy = DEFAULT_CACHE_POLICY
 
     class VoiceSynthesizerServerException(Exception):
@@ -59,11 +62,13 @@ class VoiceCacheManager:
         s3_secret_key: str = "",
         *,
         cache_writer: VoiceCacheWriter | None,
+        local_engine: LocalEngine | None = None,
         policy: CachePolicy = DEFAULT_CACHE_POLICY,
         analyzer_referrer: ServiceDiscoveryReferrer | None = None,
         analyzer_config: AnalyzerClientConfig | None = None,
     ) -> None:
         """接続ごとのキャッシュクライアントと独立した生成ログ設定を準備する。"""
+        self.local_engine = local_engine
         self.policy = policy
         self.cache_writer = cache_writer
         self.log_synthesis = SincromisorLoggerConfig.synthesis_enabled()
@@ -90,6 +95,10 @@ class VoiceCacheManager:
                 )
                 resources.callback(self.s3_client.close)
                 self.bucket_name: str = "voice-synthesizer"
+            if local_engine is not None:
+                # 子の所有者はサービスであり、ここでは接続専用の保存先だけを回収する。
+                self._resources = resources.pop_all()
+                return
             if analyzer_referrer is not None:
                 session = requests.Session()
                 resources.callback(session.close)
@@ -122,6 +131,8 @@ class VoiceCacheManager:
 
         会話IDは運用ログだけに使い、キャッシュキー・MessagePackへ追加しない。
         """
+        if self.local_engine is not None:
+            raise RuntimeError("Complete synthesis requires VOICEVOX")
         ids: dict[str, object] = {
             "session_id": session_id,
             "speech_id": vs_request.speech_id,
@@ -231,6 +242,11 @@ class VoiceCacheManager:
         self, request: VoiceSynthesizerRequest, context: StreamContext
     ) -> Iterator[VoiceSynthesizerChunk]:
         """通常会話用の逐次PCMを返す。呼出元がiteratorと進行中の読取りを回収する。"""
+        if self.local_engine is not None:
+            context.engine = self.local_engine.name
+            with stream_log(self, request, context):
+                yield from local_stream(self, self.local_engine, request, context)
+            return
         with stream_log(self, request, context):
             if self.analyzer is not None:
                 context.analysis = self.analyzer.prepare(context.cancelled, context.ids)

@@ -13,14 +13,38 @@ from voice_synthesizer.analyzer_client import (
     AnalyzerClientConfig,
 )
 from voice_synthesizer.cache_policy import PolicyName
+from voice_synthesizer.local_engine import ChibiOptions, IrodoriOptions
 
 
 class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
-    """解析先の選択と日本語解析クライアントの待機・復帰条件を保持する。
+    """合成方式ごとの設定と、共通の保存条件・待受設定を検証する。"""
 
-    モデルや辞書の設定は日本語解析サービス側に委ね、ここでは接続先切替と
-    障害時フォールバックの時間制御だけを管理する。
-    """
+    engine: Literal["voicevox", "irodori", "chibi"] = "voicevox"
+    local_options: IrodoriOptions | ChibiOptions | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def select_engine(cls, values: object) -> object:
+        """CLI と環境変数のうち、選んだ方式の項目だけを検証する。"""
+        if not isinstance(values, dict):
+            return values
+        data = values.copy()
+        engine = data.get("engine", "voicevox")
+        data["local_options"] = None
+        if engine in ("irodori", "chibi"):
+            for key in (
+                "query_source",
+                "voicevox_default_style_id",
+                "analyzer_connect_timeout",
+                "analyzer_read_timeout",
+                "analyzer_recovery_cooldown",
+            ):
+                data.pop(key, None)
+            options = IrodoriOptions if engine == "irodori" else ChibiOptions
+            data["local_options"] = options.model_validate(
+                {key: data[key] for key in options.model_fields if key in data}
+            )
+        return data
 
     query_source: Literal["direct", "japanese_analyzer"] = "japanese_analyzer"
     analyzer_connect_timeout: float = Field(
@@ -42,7 +66,7 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
     port: int
     public_bind_host: str
     public_bind_port: int
-    voicevox_default_style_id: int
+    voicevox_default_style_id: int = 0
     model_config = ConfigDict(hide_input_in_errors=True)
     cache_policy: PolicyName = "all"
     cache_max_chars: int = Field(default=16, gt=0)
@@ -70,6 +94,11 @@ class VoiceSynthesizerProcessArgument(SincromisorArgumentParser):
     def set_args(cls, parser: ArgumentParser) -> None:
         """既定では独立した日本語解析サービスを参照し、必要に応じて直接接続へ戻せるようにする。"""
         super().set_args(parser=parser)
+        cls.add_argument(
+            parser, "--engine", "SINCRO_SYNTHESIZER_ENGINE", "音声合成方式", "voicevox"
+        )
+        IrodoriOptions.add_args(parser)
+        ChibiOptions.add_args(parser)
         cls.add_argument(
             parser,
             "--cache-policy",

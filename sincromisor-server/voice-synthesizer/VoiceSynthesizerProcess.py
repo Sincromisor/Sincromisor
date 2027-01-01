@@ -4,7 +4,7 @@ import asyncio
 import logging
 import logging.config
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from logging import Logger
 from typing import TYPE_CHECKING
 
@@ -23,6 +23,7 @@ from starlette.websockets import WebSocketState
 from voice_synthesizer.backpressure_websocket import BackpressureWebSocketProtocol
 from voice_synthesizer.cache_policy import CacheAddress, CachePolicy
 from voice_synthesizer.cache_writer import VoiceCacheWriter
+from voice_synthesizer.local_worker import WorkerError
 from voice_synthesizer.models import VoiceSynthesizerProcessArgument
 
 if TYPE_CHECKING:
@@ -40,7 +41,7 @@ class VoiceSynthesizerProcess:
         self.__sessions: int = 0
 
     def start(self) -> None:
-        """発見登録後にAPIを起動し、Uvicornでも共通ログ設定を維持する。"""
+        """サービス登録をアプリの起動処理へ渡し、Uvicornでも共通ログ設定を維持する。"""
         from voice_synthesizer.VoiceSynthesizer import VoiceSynthesizerWorker
 
         if not self.__args.consul_agent_host or not self.__args.consul_agent_port:
@@ -59,11 +60,12 @@ class VoiceSynthesizerProcess:
             public_bind_host=self.__args.public_bind_host,
             public_bind_port=self.__args.public_bind_port,
         )
-        self.sd_reporter.start()
 
         try:
             uvicorn.run(
-                self.create_app(referrer, VoiceSynthesizerWorker, VoiceCacheWriter),
+                self.create_app(
+                    referrer, VoiceSynthesizerWorker, VoiceCacheWriter, self.sd_reporter
+                ),
                 host=self.__args.host,
                 port=self.__args.port,
                 log_config=None,
@@ -94,26 +96,54 @@ class VoiceSynthesizerProcess:
         referrer: ServiceDiscoveryReferrer,
         worker_factory: type[VoiceSynthesizerWorker],
         writer_factory: type[VoiceCacheWriter],
+        reporter: ServiceDiscoveryReporter | None = None,
     ) -> FastAPI:
         """接続ごとのワーカーと全接続が共有する保存処理を組み立て、アプリ終了時に保存を完了する。"""
         cache_writer: VoiceCacheWriter | None = None
 
+        options = self.__args.local_options
+        local = options.engine() if options is not None else None
+        analyzer = local is None and self.__args.query_source == "japanese_analyzer"
+        recovery: asyncio.Task[None] | None = None
+
+        async def recover() -> None:
+            """子が消えた場合は新規接続がなくても死活確認から復帰できるようにする。"""
+            if local is not None:
+                try:
+                    await asyncio.to_thread(local.worker.start)
+                except WorkerError, OSError:
+                    self.__logger.warning("Synthesis worker restart failed")
+
         @asynccontextmanager
         async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
             """接続回収後に保存キューを完了し、最後にサービス所有クライアントを閉じる。"""
-            try:
-                yield
-            finally:
-                if cache_writer is not None:
-                    await asyncio.to_thread(cache_writer.close)
+            async with AsyncExitStack() as resources:
+                if local is not None:
+                    resources.push_async_callback(asyncio.to_thread, local.worker.close)
+                    await asyncio.to_thread(local.worker.start)
+                if reporter is not None:
+                    reporter.start()
+                try:
+                    yield
+                finally:
+                    if recovery is not None:
+                        recovery.cancel()
+                        await asyncio.gather(recovery, return_exceptions=True)
+                    if cache_writer is not None:
+                        await asyncio.to_thread(cache_writer.close)
 
         app: FastAPI = FastAPI(lifespan=lifespan)
 
         @app.get("/api/v1/VoiceSynthesizer/statuses")
         async def get_status() -> JSONResponse:
-            """監視へ処理種別と現在の接続数だけを返す。"""
+            """モデルの再読込中は利用可能とせず、同時に複数の再起動を予約しない。"""
+            nonlocal recovery
+            ready = local is None or local.worker.ready
+            if not ready and (recovery is None or recovery.done()):
+                recovery = asyncio.create_task(recover())
             return JSONResponse(
-                {"worker_type": "VoiceSynthesizer", "sessions": self.__sessions}
+                {"worker_type": "VoiceSynthesizer", "sessions": self.__sessions},
+                status_code=200 if ready else 503,
             )
 
         @app.websocket("/api/v1/VoiceSynthesizer/synthesize")
@@ -127,11 +157,13 @@ class VoiceSynthesizerProcess:
             voice_synthesizer: VoiceSynthesizerWorker | None = None
             try:
                 address = self._cache_address(referrer)
-                voicevox_description: ServiceDescription | None = (
-                    referrer.get_random_worker(worker_type="SincroVoiceVox")
-                )
-                if voicevox_description is None:
-                    raise RuntimeError("No SincroVoiceVox worker found.")
+                voicevox_description: ServiceDescription | None = None
+                if local is None:
+                    voicevox_description = referrer.get_random_worker(
+                        worker_type="SincroVoiceVox"
+                    )
+                    if voicevox_description is None:
+                        raise RuntimeError("No SincroVoiceVox worker found.")
                 # 最初の接続で発見した保存先へ専用接続を作り、以後はサービス内で共有する。
                 # 接続ごとの読取クライアントは背景保存へ貸し出さない。
                 if cache_writer is None and address is not None:
@@ -139,19 +171,22 @@ class VoiceSynthesizerProcess:
                 with diagnostic.operation("accept"):
                     await ws.accept()
                 voice_synthesizer = worker_factory(
-                    voicevox_host=voicevox_description.service_address,
-                    voicevox_port=voicevox_description.service_port,
+                    local_engine=local,
+                    voicevox_host=voicevox_description.service_address
+                    if voicevox_description
+                    else "",
+                    voicevox_port=voicevox_description.service_port
+                    if voicevox_description
+                    else 0,
                     voicevox_style_id=self.__args.voicevox_default_style_id,
                     policy=CachePolicy(
                         self.__args.cache_policy, self.__args.cache_max_chars
                     ),
                     **(address or {}),
                     cache_writer=cache_writer,
-                    analyzer_referrer=referrer
-                    if self.__args.query_source == "japanese_analyzer"
-                    else None,
+                    analyzer_referrer=referrer if analyzer else None,
                     analyzer_config=self.__args.analyzer_client_config()
-                    if self.__args.query_source == "japanese_analyzer"
+                    if analyzer
                     else None,
                 )
                 await voice_synthesizer.communicate(ws=ws, diagnostic=diagnostic)

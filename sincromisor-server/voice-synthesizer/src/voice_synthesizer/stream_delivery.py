@@ -25,14 +25,16 @@ def _read(iterator: Iterator[VoiceSynthesizerChunk]) -> _ReadResult:
     return _ReadResult(next(iterator, None))
 
 
-async def _join[T](pending: asyncio.Task[T]) -> None:
+async def _join[T](pending: asyncio.Task[T]) -> bool:
     """繰り返し取消を受けても同期読取りを回収し、HTTPの同時closeを避ける。"""
+    interrupted = False
     cleanup = asyncio.gather(pending, return_exceptions=True)
     while not cleanup.done():
         try:
             await asyncio.shield(cleanup)
         except asyncio.CancelledError:
-            continue
+            interrupted = True
+    return interrupted
 
 
 async def deliver_stream(
@@ -68,9 +70,14 @@ async def deliver_stream(
         context.cancelled.set()
         raise
     finally:
-        if pending is not None:
-            await _join(pending)
+        interrupted = pending is not None and await _join(pending)
         # 子プロセスの回収やHTTPの終了待ちで他接続の送受信を止めない。
         close = getattr(iterator, "close", None)
         if close is not None:
-            await _join(asyncio.create_task(asyncio.to_thread(close)))
+            interrupted = (
+                await _join(asyncio.create_task(asyncio.to_thread(close)))
+                or interrupted
+            )
+        # 正常終端直後の切断も回収後に親へ伝え、次の要求を待ち続けない。
+        if interrupted:
+            raise asyncio.CancelledError
