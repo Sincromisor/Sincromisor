@@ -415,3 +415,43 @@ it("通常画面で試験用の vrmForceWebGL 指定を引き継ぎ、キャラ�
     expect(sceneStart).not.toHaveBeenCalled();
     app2?.releaseEventSubscriptions();
 });
+
+it("非Secure ContextでgetUserMediaが無いときはHTTPSまたはlocalhost必須の案内を設定する", async () => {
+    for (const [isSecureContext, expectedHint] of [
+        [false, "マイクを利用するには HTTPS または localhost でアクセスしてください。"],
+        [true, "このブラウザーではマイク入力を取得できません。"],
+    ] as const) {
+        vi.resetModules();
+        vi.stubGlobal(
+            "window",
+            Object.assign(new EventTarget(), {
+                isSecureContext,
+                localStorage: { getItem: () => null, setItem: vi.fn() },
+                location: { search: "?talkMode=chat" },
+            }),
+        );
+        vi.stubGlobal("document", { querySelector: () => ({}) });
+        vi.stubGlobal("navigator", {});
+        const { frontendLogger } = await import("../../../shared/logging/appLogger");
+        vi.spyOn(frontendLogger, "debug").mockImplementation(() => {});
+        vi.spyOn(frontendLogger, "warn").mockImplementation(() => {});
+        vi.spyOn(frontendLogger, "error").mockImplementation(() => {});
+        const { getActiveSincroAppController } = await import(
+            "../../controller/activeSincroAppController"
+        );
+        const { initializeSimpleVrmPage } = await import("../../../pages/simpleVrm/mainVrm");
+        initializeSimpleVrmPage({
+            canvasRoot: Object.create(null),
+            characterControlLayer: Object.create(null),
+        });
+        await vi.waitFor(() => expect(getActiveSincroAppController()).toBeDefined());
+        const app = getActiveSincroAppController();
+        await vi.waitFor(() =>
+            expect(app?.getDialogUiState()).toMatchObject({
+                startButtonDisabled: true,
+                startButtonHint: expectedHint,
+            }),
+        );
+        app?.releaseEventSubscriptions();
+    }
+});

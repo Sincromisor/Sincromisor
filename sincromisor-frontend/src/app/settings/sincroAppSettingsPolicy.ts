@@ -1,4 +1,5 @@
 import type { SincroMediaDeviceSelectionState } from "../../features/media/devices/sincroMediaDeviceService";
+import type { UserMediaUnavailableReason } from "./sincroAppSettingsMediaDevices";
 import type { SincroAppSettingsValues } from "./sincroAppSettingsValues";
 
 /** 通常設定UIが入力部品を無効にするための現在状態。 */
@@ -39,6 +40,7 @@ export type DialogStartButtonState = {
 
 type DialogMediaDeviceUiContext = {
     isUserMediaAvailable: boolean;
+    userMediaUnavailableReason?: UserMediaUnavailableReason;
     audioInputSelection: SincroMediaDeviceSelectionState;
     videoInputSelection: SincroMediaDeviceSelectionState;
 };
@@ -125,6 +127,7 @@ export class SincroAppSettingsPolicy {
         return {
             audioInputDeviceReason: buildAudioInputDeviceHint(
                 context.isUserMediaAvailable,
+                context.userMediaUnavailableReason,
                 selectedAudioUnavailable,
             ),
             videoInputDeviceReason: buildVideoInputDeviceHint(
@@ -177,7 +180,7 @@ export class SincroAppSettingsPolicy {
             return {
                 startButtonDisabled: true,
                 startButtonText: "開始できません",
-                startButtonHint: "このブラウザーではマイク入力を取得できません。",
+                startButtonHint: buildUserMediaUnavailableHint(context.userMediaUnavailableReason),
             };
         }
 
@@ -245,12 +248,20 @@ export class SincroAppSettingsPolicy {
     }
 }
 
+function buildUserMediaUnavailableHint(reason?: UserMediaUnavailableReason): string {
+    if (reason === "insecure_context") {
+        return "マイクを利用するには HTTPS または localhost でアクセスしてください。";
+    }
+    return "このブラウザーではマイク入力を取得できません。";
+}
+
 function buildAudioInputDeviceHint(
     isUserMediaAvailable: boolean,
+    unavailableReason: UserMediaUnavailableReason | undefined,
     selectedAudioUnavailable: boolean,
 ): string | undefined {
     if (!isUserMediaAvailable) {
-        return "このブラウザーではマイク入力を取得できません。";
+        return buildUserMediaUnavailableHint(unavailableReason);
     }
     if (selectedAudioUnavailable) {
         return "選択中のマイクが見つかりません。別のマイクか「既定のマイク」を選んでください。";

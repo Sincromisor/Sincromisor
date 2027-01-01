@@ -126,9 +126,13 @@ export class SincroVRMInitializer {
     }
 
     private getUserMediaAvailabilityCheck(): void {
-        // ブラウザ API 自体が無い環境では、起動前 dialog の開始ボタン状態へ即反映する。
+        // ブラウザ API 自体が無い環境では、非 Secure Context か非対応かを区別して開始ボタン状態へ反映する。
         if (!UserMediaManager.hasGetUserMedia()) {
-            this.appController.dialog.updateUserMediaAvailabilityStatus(false);
+            const reason =
+                typeof window !== "undefined" && window.isSecureContext === false
+                    ? "insecure_context"
+                    : "unsupported";
+            this.appController.dialog.updateUserMediaAvailabilityStatus(false, reason);
         }
     }
 

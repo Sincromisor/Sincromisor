@@ -4,13 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 152 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                           | タイトル                                                | 判定 | 依存 |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ---- | ---- |
-| [task-270101193645-secure-context-mic-hint](./task-270101193645-secure-context-mic-hint/task.md) | 非HTTPSアクセス時にマイク利用不可の理由を画面へ案内する | —    | —    |
-
-### done（完了） — 150 件
+### done（完了） — 151 件
 
 | タスク                                                                                                                                         | タイトル                                                                                          | 判定    | 依存                                                                                                                                                                    |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -164,6 +158,7 @@
 | [task-261230011309-fix-admin-console-ux-and-pagination](./task-261230011309-fix-admin-console-ux-and-pagination/task.md)                       | 管理者コンソール(/admin/)の表示名編集・リンクコピー状態・セッション失効・記憶ページ送りを改善する | ✅ PASS | `task-261230011300-passkey-auth-profile-preview-and-session-revocation-api`                                                                                             |
 | [task-261230011309-fix-auth-page-ux-and-profile-management](./task-261230011309-fix-auth-page-ux-and-profile-management/task.md)               | 認証ページ(/auth/)のサインイン後遷移・招待フロー・表示名変更と全端末ログアウトUXを改善する        | ✅ PASS | `task-261230011300-passkey-auth-profile-preview-and-session-revocation-api`                                                                                             |
 | [task-261230013831-fix-passkey-auth-and-admin-review-edge-cases](./task-261230013831-fix-passkey-auth-and-admin-review-edge-cases/task.md)     | Passkey認証・管理者UIのレース条件・ページング削除ずれ・無効リンク再入力とエラー表示を修正する     | ✅ PASS | —                                                                                                                                                                       |
+| [task-270101193645-secure-context-mic-hint](./task-270101193645-secure-context-mic-hint/task.md)                                               | 非HTTPSアクセス時にマイク利用不可の理由を画面へ案内する                                           | ✅ PASS | —                                                                                                                                                                       |
 
 ### superseded（廃止） — 1 件
 

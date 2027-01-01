@@ -1,5 +1,6 @@
 import type { SincroPoseRetargetConfig } from "../../character/retargeting/sincroPoseRetargeter";
 import type { SincroPoseTuningConfig } from "../../character/runtime/sincroPoseSettingsModel";
+import type { UserMediaUnavailableReason } from "../settings/sincroAppSettingsMediaDevices";
 
 /** アプリから初期化処理とReactへ公開する操作窓口。サービスの所有権は移さない。 */
 
@@ -9,7 +10,10 @@ export type SincroAppDialogBridge = {
     setVrmDragOver: (isDragOver: boolean) => void;
     close: () => void;
     open: () => void;
-    updateUserMediaAvailabilityStatus: (available: boolean) => void;
+    updateUserMediaAvailabilityStatus: (
+        available: boolean,
+        reason?: UserMediaUnavailableReason,
+    ) => void;
     updateCharacterAvailabilityStatus: (available: boolean) => void;
     isCharacterEnabled: () => boolean;
     isVREnabled: () => boolean;

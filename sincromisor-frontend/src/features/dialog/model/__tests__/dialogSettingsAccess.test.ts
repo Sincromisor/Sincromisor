@@ -188,3 +188,30 @@ it("ダイアログを生成せず通常設定を適用し、復元と同値編�
     settings.updateSettings({ titleText: "解除後" });
     expect(edited).toHaveBeenCalledOnce();
 });
+
+it("getUserMedia利用不可時の案内文を非HTTPSとブラウザー非対応で出し分ける", () => {
+    const settings = new SincroAppSettingsModel();
+    settings.updateUserMediaAvailabilityStatus(false, "insecure_context");
+    expect(settings.getStartButtonState()).toEqual({
+        startButtonDisabled: true,
+        startButtonText: "開始できません",
+        startButtonHint: "マイクを利用するには HTTPS または localhost でアクセスしてください。",
+    });
+    expect(settings.settingsUiHints().audioInputDeviceReason).toBe(
+        "マイクを利用するには HTTPS または localhost でアクセスしてください。",
+    );
+
+    settings.updateUserMediaAvailabilityStatus(false, "unsupported");
+    expect(settings.getStartButtonState()).toEqual({
+        startButtonDisabled: true,
+        startButtonText: "開始できません",
+        startButtonHint: "このブラウザーではマイク入力を取得できません。",
+    });
+    expect(settings.settingsUiHints().audioInputDeviceReason).toBe(
+        "このブラウザーではマイク入力を取得できません。",
+    );
+
+    settings.updateUserMediaAvailabilityStatus(true);
+    expect(settings.getStartButtonState().startButtonDisabled).toBe(false);
+    expect(settings.settingsUiHints().audioInputDeviceReason).toBeUndefined();
+});

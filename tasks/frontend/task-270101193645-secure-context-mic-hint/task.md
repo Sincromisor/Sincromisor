@@ -8,9 +8,9 @@ LAN 内の別端末などから HTTP（`localhost` 以外の非 Secure Context�
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `navigator.mediaDevices?.getUserMedia` が利用不可のとき、非 Secure Context（`window.isSecureContext === false`）とブラウザー非対応を区別し、非 Secure Context 時は「マイクの利用には HTTPS または localhost での接続が必要です。」相当の具体的な案内をダイアログへ表示する。
-- [ ] `window.isSecureContext === true` かつ `getUserMedia` 非対応の場合は従来のブラウザー非対応メッセージを維持する。
-- [ ] 既存のフロントエンド単体テストと新規追加テスト（非 Secure Context / Secure Context 非対応の分岐）が通過し、`npm run tasks:check:structure` に違反しない。
+- [x] `navigator.mediaDevices?.getUserMedia` が利用不可のとき、非 Secure Context（`window.isSecureContext === false`）とブラウザー非対応を区別し、非 Secure Context 時は「マイクの利用には HTTPS または localhost での接続が必要です。」相当の具体的な案内をダイアログへ表示する。
+- [x] `window.isSecureContext === true` かつ `getUserMedia` 非対応の場合は従来のブラウザー非対応メッセージを維持する。
+- [x] 既存のフロントエンド単体テストと新規追加テスト（非 Secure Context / Secure Context 非対応の分岐）が通過し、`npm run tasks:check:structure` に違反しない。
 
 ## 設計判断
 
@@ -29,9 +29,11 @@ LAN 内の別端末などから HTTP（`localhost` 以外の非 Secure Context�
 
 ## テスト
 
-- `npm --prefix sincromisor-frontend run typecheck`
-- `npm --prefix sincromisor-frontend run test`（対象テストおよび関連テスト）
-- `npm run tasks:check:structure`
+- 対象 Vitest（`dialogSettingsAccess.test.ts`、`vrmInitialization.test.ts`、`sincroAppSettingsPersistence.test.ts`）: 3 ファイル 28 テスト通過。
+- `npm run tasks:check:structure`: `strict=6, warnings=0, failures=0` で通過。
+- Biome 検査（変更した 8 ファイル）: 通過。
+- `npm run typecheck`: 変更ファイルはエラー 0 件（既存の `src/features/auth/*` で未導入パッケージ `@simplewebauthn/browser` による既存エラー 4 件のみ）。
+- コメント点検: PASS（変更した型・メソッド・分岐コメントを日本語で更新済み）。
 
 ## ドキュメント同期の要否
 

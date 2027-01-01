@@ -8,7 +8,10 @@ import { clampAndRoundToStep } from "./sincroAppSettingsApply";
 import { SincroAppSettingsChangeBatcher } from "./sincroAppSettingsChangeBatcher";
 import type { SincroAppSettingKey, SincroAppSettings } from "./sincroAppSettingsDefaults";
 import { sincroAppNumericSettingConstraints } from "./sincroAppSettingsDefaults";
-import { SincroAppSettingsMediaDevices } from "./sincroAppSettingsMediaDevices";
+import {
+    SincroAppSettingsMediaDevices,
+    type UserMediaUnavailableReason,
+} from "./sincroAppSettingsMediaDevices";
 import { SincroAppSettingsPolicy } from "./sincroAppSettingsPolicy";
 import { SincroAppSettingsValues } from "./sincroAppSettingsValues";
 
@@ -137,9 +140,12 @@ export class SincroAppSettingsModel {
         });
     }
 
-    /** メディアの利用可否に応じて設定と開始操作を更新し、一度通知する。 */
-    updateUserMediaAvailabilityStatus(available: boolean): void {
-        this.mediaDevices.setUserMediaAvailability(available);
+    /** メディアの利用可否と理由に応じて設定と開始操作を更新し、一度通知する。 */
+    updateUserMediaAvailabilityStatus(
+        available: boolean,
+        reason?: UserMediaUnavailableReason,
+    ): void {
+        this.mediaDevices.setUserMediaAvailability(available, reason);
         this.settingsChangeBatcher.run(() => {
             this.updateEnableCharacterGazeStatus(!this.stateStore.isDisabled("enableCharacter"));
             // getUserMedia 可否に連動した設定項目の disabled 変化を通知する。

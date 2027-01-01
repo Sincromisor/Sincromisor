@@ -4,14 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 0 件）
+## 進行中タスク（open 2 件 / blocked 0 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
 | カテゴリ                                    | タスク                                                                                                                     | タイトル                                                            | 依存状況                                                |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------- |
 | [documentation](./documentation/index.md)   | [task-270101193723-readme-and-guides-restructure](./documentation/task-270101193723-readme-and-guides-restructure/task.md) | README.mdの簡潔化・動作要件明記とガイド文書の1ファイル1トピック分割 | `task-270101193651-runtime-default-vrm-override` (open) |
-| [frontend](./frontend/index.md)             | [task-270101193645-secure-context-mic-hint](./frontend/task-270101193645-secure-context-mic-hint/task.md)                  | 非HTTPSアクセス時にマイク利用不可の理由を画面へ案内する             | なし（着手可）                                          |
 | [infrastructure](./infrastructure/index.md) | [task-270101193651-runtime-default-vrm-override](./infrastructure/task-270101193651-runtime-default-vrm-override/task.md)  | 既定VRMモデルを再ビルド不要で差し替えられるようにする               | 解決済み（着手可）                                      |
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 1001 件）
@@ -26,7 +25,7 @@
 | [docs](./docs/index.md)                                                     | 0    | 0      | 10   | 10   |
 | [documentation](./documentation/index.md)                                   | 1    | 0      | 53   | 54   |
 | [failure-diagnostics](./failure-diagnostics/index.md)                       | 0    | 0      | 32   | 32   |
-| [frontend](./frontend/index.md)                                             | 1    | 0      | 150  | 152  |
+| [frontend](./frontend/index.md)                                             | 0    | 0      | 151  | 152  |
 | [frontend-coding-standards](./frontend-coding-standards/index.md)           | 0    | 0      | 13   | 13   |
 | [frontend-directory-restructure](./frontend-directory-restructure/index.md) | 0    | 0      | 26   | 26   |
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |

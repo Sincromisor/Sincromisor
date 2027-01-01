@@ -78,8 +78,8 @@ export function createSincroAppRuntimeBundle(params: {
             setVrmDragOver: (isDragOver) => dialogManager.setVrmDragOver(isDragOver),
             close: () => dialogManager.closeDialog(),
             open: () => dialogManager.showDialog(),
-            updateUserMediaAvailabilityStatus: (available) =>
-                settingsModel.updateUserMediaAvailabilityStatus(available),
+            updateUserMediaAvailabilityStatus: (available, reason) =>
+                settingsModel.updateUserMediaAvailabilityStatus(available, reason),
             updateCharacterAvailabilityStatus: (available) =>
                 settingsModel.updateCharacterStatus(available),
             isCharacterEnabled: () => settingsModel.getSetting("enableCharacter"),
