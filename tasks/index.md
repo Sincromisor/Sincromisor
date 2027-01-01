@@ -4,17 +4,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 14 件 / blocked 0 件）
+## 進行中タスク（open 13 件 / blocked 0 件）
 
-### open（未完） — 14 件
+### open（未完） — 13 件
 
 | カテゴリ                                    | タスク                                                                                                          | タイトル                                               | 依存状況                                                                                                                                                                                                                        |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [backend](./backend/index.md)               | [task-270102025520-tts-engine-boundary](./backend/task-270102025520-tts-engine-boundary/task.md)                | 逐次音声合成の共通処理をVOICEVOXから分離する           | 解決済み（着手可）                                                                                                                                                                                                              |
 | [backend](./backend/index.md)               | [task-270102025520-tts-engine-cache](./backend/task-270102025520-tts-engine-cache/task.md)                      | 合成方式と話者ごとに音声キャッシュを分離する           | `task-270102025520-tts-engine-boundary` (open)                                                                                                                                                                                  |
-| [backend](./backend/index.md)               | [task-270102025520-tts-worker-lifecycle](./backend/task-270102025520-tts-worker-lifecycle/task.md)              | ローカル音声合成ワーカーの要求と終了処理を共通化する   | なし（着手可）                                                                                                                                                                                                                  |
-| [backend](./backend/index.md)               | [task-270102025521-chibi-worker](./backend/task-270102025521-chibi-worker/task.md)                              | chibi-ttsとchibi-yomiで日本語音声を合成する            | `task-270102025520-tts-worker-lifecycle` (open), `task-270102025520-tts-engine-boundary` (open), `task-270102025521-chibi-assets` (open)                                                                                        |
-| [backend](./backend/index.md)               | [task-270102025521-irodori-worker](./backend/task-270102025521-irodori-worker/task.md)                          | Irodoriの省メモリ合成を常駐ワーカーへ接続する          | `task-270102025520-tts-worker-lifecycle` (open), `task-270102025520-tts-engine-boundary` (open), `task-270102025521-irodori-assets` (open)                                                                                      |
+| [backend](./backend/index.md)               | [task-270102025521-chibi-worker](./backend/task-270102025521-chibi-worker/task.md)                              | chibi-ttsとchibi-yomiで日本語音声を合成する            | `task-270102025520-tts-engine-boundary` (open), `task-270102025521-chibi-assets` (open)                                                                                                                                         |
+| [backend](./backend/index.md)               | [task-270102025521-irodori-worker](./backend/task-270102025521-irodori-worker/task.md)                          | Irodoriの省メモリ合成を常駐ワーカーへ接続する          | `task-270102025520-tts-engine-boundary` (open), `task-270102025521-irodori-assets` (open)                                                                                                                                       |
 | [backend](./backend/index.md)               | [task-270102025521-tts-engine-selection](./backend/task-270102025521-tts-engine-selection/task.md)              | 配備時に合成エンジンを選び音声合成サービスへ接続する   | `task-270102025521-irodori-worker` (open), `task-270102025521-chibi-worker` (open), `task-270102025520-tts-engine-cache` (open), `task-270102025519-tts-lipsync-selection` (open), `task-270102025519-tts-segment-telop` (open) |
 | [infrastructure](./infrastructure/index.md) | [task-270102025521-chibi-assets](./infrastructure/task-270102025521-chibi-assets/task.md)                       | chibi-ttsの実行環境と量子化モデルを配布用に準備する    | なし（着手可）                                                                                                                                                                                                                  |
 | [infrastructure](./infrastructure/index.md) | [task-270102025521-irodori-assets](./infrastructure/task-270102025521-irodori-assets/task.md)                   | IrodoriのCPU実行環境とモデルの準備手順を用意する       | なし（着手可）                                                                                                                                                                                                                  |
@@ -29,7 +28,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 6    | 0      | 92   | 100  |
+| [backend](./backend/index.md)                                               | 5    | 0      | 93   | 100  |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 0      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
