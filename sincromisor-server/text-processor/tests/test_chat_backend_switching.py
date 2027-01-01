@@ -526,7 +526,7 @@ def test_sincro_endpoint_unaffected_when_chat_config_missing(
     from TextProcessorProcess import TextProcessorProcess
 
     monkeypatch.setattr(
-        PokeTextProcessorWorker.pokeText, "convert", lambda text: iter([text])
+        "text_processor.PokeText.PokeText.convert", lambda self, text: [text]
     )
     args = _make_args(chat_backend="worker", mastra_token=None)
     app = TextProcessorProcess(args=args).create_app(

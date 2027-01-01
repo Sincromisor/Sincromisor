@@ -2,8 +2,9 @@
 """TextProcessorの起動引数と環境変数境界を定義する。"""
 
 from argparse import ArgumentParser
+from typing import Literal
 
-from pydantic import field_validator
+from pydantic import PositiveInt, field_validator
 from sincro_config import SincromisorArgumentParser
 
 from ..chat_backend import (
@@ -20,6 +21,8 @@ from ..chat_backend import (
 class TextProcessorProcessArgument(SincromisorArgumentParser):
     """TextProcessorの待受設定と、chatモードで使うバックエンド接続設定を保持する。"""
 
+    segmentation: Literal["punctuation", "sudachi"] = "sudachi"
+    segment_max_chars: PositiveInt = 48
     host: str
     port: int
     public_bind_host: str
@@ -68,6 +71,20 @@ class TextProcessorProcessArgument(SincromisorArgumentParser):
     def set_args(cls, parser: ArgumentParser) -> None:
         super().set_args(parser=parser)
 
+        cls.add_argument(
+            parser,
+            "--segmentation",
+            "SINCRO_PROCESSOR_SEGMENTATION",
+            "シンクロの分割方式",
+            "sudachi",
+        )
+        cls.add_argument(
+            parser,
+            "--segment-max-chars",
+            "SINCRO_PROCESSOR_SEGMENT_MAX_CHARS",
+            "句読点分割の上限文字数",
+            48,
+        )
         default_bind_port: int = 8004
 
         cls.add_argument(

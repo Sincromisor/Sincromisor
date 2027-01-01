@@ -55,7 +55,12 @@ class TextProcessorProcess:
                 "Consul agent is not set. Service discovery will not be available.",
             )
 
-        app = self.create_app(PokeTextProcessorWorker, create_chat_worker)
+        app = self.create_app(
+            lambda: PokeTextProcessorWorker(
+                self.__args.segmentation, self.__args.segment_max_chars
+            ),
+            create_chat_worker,
+        )
         self.sd_reporter: ServiceDiscoveryReporter = ServiceDiscoveryReporter(
             worker_type="TextProcessor",
             consul_host=self.__args.consul_agent_host,
@@ -78,7 +83,7 @@ class TextProcessorProcess:
 
     def create_app(
         self,
-        sincro_worker: type[PokeTextProcessorWorker],
+        sincro_worker: Callable[[], PokeTextProcessorWorker],
         chat_worker_factory: ChatWorkerFactory | None = None,
     ) -> FastAPI:
         """接続ごとに指定のワーカーを生成する経路を組み立てる。登録と待受はstartが担う。"""

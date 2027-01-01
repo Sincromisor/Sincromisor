@@ -382,7 +382,7 @@ def test_conversation_logs(monkeypatch, caplog, enabled, outcome, engine):
     monkeypatch.setenv("SINCRO_LOG_CONVERSATION_ENABLED", enabled)
     if engine == "poke":
         monkeypatch.setattr(
-            PokeTextProcessorWorker.pokeText, "convert", lambda text: iter([text])
+            "text_processor.PokeText.PokeText.convert", lambda self, text: [text]
         )
         worker = PokeTextProcessorWorker()
     else:
@@ -609,3 +609,33 @@ def test_utterance_cancel_closes_http_and_continues(caplog):
         and record.msg.get("outcome") == "cancelled"
         for record in caplog.records
     )
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("今日は、晴れです。", ["今日は、", "晴れです。"]),
+        ("長い文章を分けます", ["長い文章を", "分けます"]),
+        ("…！？いいね！！", ["いいね！！"]),
+        ("！！", []),
+        ("", []),
+    ],
+)
+def test_punctuation_without_dictionary(monkeypatch, message, expected):
+    """辞書不要の経路で増分を順に送り、記号を含む本文は最終履歴に残す。"""
+    import importlib
+
+    module = importlib.import_module(
+        "text_processor.TextProcessor.PokeTextProcessorWorker"
+    )
+    monkeypatch.setattr(module, "_sudachi", lambda: pytest.fail("dictionary loaded"))
+    worker = PokeTextProcessorWorker("punctuation", 5)
+    chunks = []
+    for result in worker.process(_request(message)):
+        if result.end_of_response:
+            assert result.history.messages[-1].message == message
+            assert result.voice_text is None
+        else:
+            chunks.append(result.voice_text)
+    assert result.end_of_response
+    assert chunks == expected
