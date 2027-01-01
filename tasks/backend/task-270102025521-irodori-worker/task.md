@@ -6,8 +6,8 @@
 
 ## 完了条件
 
-- [ ] `SINCRO_IRODORI_MODEL`、`SINCRO_IRODORI_THREADS`、`SINCRO_IRODORI_LOW_MEMORY`、`SINCRO_IRODORI_CODEC_DECODER` を起動引数へ変換する。軽量構成の初期値は `irodori-tts-v5-mf`、INT8、2スレッド、省メモリ有効、`fast-24k`。標準デコーダーも選べる。参照音声なしで動作する。
-- [ ] 共通の子プロセス管理で `ready` と応答ID・連番・終端を検証し、`worker` が返す48kHzモノラルPCMを二重に変換せず共通区間へ渡す。モーラは空配列。再現可能な合成条件を識別し、特定できない場合はキャッシュ対象外とする。
+- [x] `SINCRO_IRODORI_MODEL`、`SINCRO_IRODORI_THREADS`、`SINCRO_IRODORI_LOW_MEMORY`、`SINCRO_IRODORI_CODEC_DECODER` を起動引数へ変換する。軽量構成の初期値は `irodori-tts-v5-mf`、INT8、2スレッド、省メモリ有効、`fast-24k`。標準デコーダーも選べる。参照音声なしで動作する。
+- [x] 共通の子プロセス管理で `ready` と応答ID・連番・終端を検証し、`worker` が返す48kHzモノラルPCMを二重に変換せず共通区間へ渡す。モーラは空配列。再現可能な合成条件を識別し、特定できない場合はキャッシュ対象外とする。
 
 ## 変更範囲
 
@@ -16,3 +16,7 @@
 ## 確認方法
 
 実ワーカーで短文と続く別発話を合成し、PCM長・先頭・終端を確認する。異常応答と途中取消後の隔離を固定例で確認する。
+
+## 確認結果
+
+両デコーダーをオフラインで起動し、最初の発話53,760標本と、途中取消後の次の発話96,000標本を確認した。設定・異常応答・取消の9テスト、Ruff、型と構造の検査に成功した。

@@ -197,3 +197,7 @@ Linux x64向けのビルドターゲット `irodori` は[公式リリース v0.2
 ## 逐次音声の共通処理
 
 エンジンは48kHz・モノラル・符号付き16ビットのPCMと任意のモーラ列を `AudioBlock` で渡す。`pcm_chunks` が最大100msに区切り、先頭だけに本文とモーラ列を載せる。空のモーラ列でも音声の標本数から再生時間を求める。VOICEVOX用の解析版照合や口形計算は専用の経路で行う。非空の音声が正常に終了した場合だけ正常終端を送る。取消時の終端は送信済みの標本位置に合わせ、生成元の終了処理は読取りの回収後に別スレッドで行う。
+
+## Irodoriの合成条件
+
+`SINCRO_IRODORI_MODEL` は準備済みの `irodori-tts-v5-mf` に限定する。INT8、参照音声なし、乱数シード3で発話し、`SINCRO_IRODORI_THREADS`（既定2）、`SINCRO_IRODORI_LOW_MEMORY`（既定true）、`SINCRO_IRODORI_CODEC_DECODER`（既定 `fast-24k`、標準版は `original`）を起動時に指定する。どちらのデコーダーでもworkerの出力は48kHzなので再変換しない。モーラ列は空にする。

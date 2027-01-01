@@ -4,16 +4,15 @@
 
 ## タスク一覧（自動生成 / 全 100 件）
 
-### open（未完） — 4 件
+### open（未完） — 3 件
 
 | タスク                                                                                     | タイトル                                             | 判定 | 依存                                                                                                                                                                                         |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [task-270102025520-tts-engine-cache](./task-270102025520-tts-engine-cache/task.md)         | 合成方式と話者ごとに音声キャッシュを分離する         | —    | `task-270102025520-tts-engine-boundary`                                                                                                                                                      |
 | [task-270102025521-chibi-worker](./task-270102025521-chibi-worker/task.md)                 | chibi-ttsとchibi-yomiで日本語音声を合成する          | —    | `task-270102025520-tts-worker-lifecycle`, `task-270102025520-tts-engine-boundary`, `task-270102025521-chibi-assets`                                                                          |
-| [task-270102025521-irodori-worker](./task-270102025521-irodori-worker/task.md)             | Irodoriの省メモリ合成を常駐ワーカーへ接続する        | —    | `task-270102025520-tts-worker-lifecycle`, `task-270102025520-tts-engine-boundary`, `task-270102025521-irodori-assets`                                                                        |
 | [task-270102025521-tts-engine-selection](./task-270102025521-tts-engine-selection/task.md) | 配備時に合成エンジンを選び音声合成サービスへ接続する | —    | `task-270102025521-irodori-worker`, `task-270102025521-chibi-worker`, `task-270102025520-tts-engine-cache`, `task-270102025519-tts-lipsync-selection`, `task-270102025519-tts-segment-telop` |
 
-### done（完了） — 94 件
+### done（完了） — 95 件
 
 | タスク                                                                                                                                                       | タイトル                                                                                   | 判定    | 依存                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -111,6 +110,7 @@
 | [task-270102025520-sincro-punctuation](./task-270102025520-sincro-punctuation/task.md)                                                                       | シンクロの読み上げを辞書不要の句読点単位で分ける                                           | ✅ PASS | —                                                                                                                                                     |
 | [task-270102025520-tts-engine-boundary](./task-270102025520-tts-engine-boundary/task.md)                                                                     | 逐次音声合成の共通処理をVOICEVOXから分離する                                               | ✅ PASS | `task-270102025519-tts-cache-policy`                                                                                                                  |
 | [task-270102025520-tts-worker-lifecycle](./task-270102025520-tts-worker-lifecycle/task.md)                                                                   | ローカル音声合成ワーカーの要求と終了処理を共通化する                                       | ✅ PASS | —                                                                                                                                                     |
+| [task-270102025521-irodori-worker](./task-270102025521-irodori-worker/task.md)                                                                               | Irodoriの省メモリ合成を常駐ワーカーへ接続する                                              | ✅ PASS | `task-270102025520-tts-worker-lifecycle`, `task-270102025520-tts-engine-boundary`, `task-270102025521-irodori-assets`                                 |
 
 ### superseded（廃止） — 2 件
 
