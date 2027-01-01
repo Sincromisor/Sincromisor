@@ -45,7 +45,33 @@ export class ChatListeningPosture {
             }
         }
         const phase = (nowMs - (this.nodStart ?? Infinity)) / (1000 * config.nodDurationSeconds);
-        const nod = phase > 0 && phase < 1 ? Math.sin(Math.PI * phase) ** 2 : 0;
+        const nod = evaluateNodEnvelope(phase);
         return { listening: this.lean, nod, yaw: this.yaw };
     }
+}
+
+/**
+ * うなずきの正規化進行度（`0..1`）から非対称な強度を返す。
+ *
+ * 開始直後に負の予備動作（わずかな上向き）を挟み、素早く正の頂点 `1.0` に到達したあと、
+ * 余韻を持たせて緩やかに `0` へ戻す。区間外は `0`。
+ */
+export function evaluateNodEnvelope(phase: number): number {
+    if (phase <= 0 || phase >= 1 || !Number.isFinite(phase)) {
+        return 0;
+    }
+    const config = CHARACTER_IDLE_MOTION_CONFIG.listening;
+    const anticipationEnd = config.nodAnticipationEndPhase;
+    const peakPhase = config.nodPeakPhase;
+
+    if (phase < anticipationEnd) {
+        const u = phase / anticipationEnd;
+        return -config.nodAnticipationDepth * Math.sin(Math.PI * u);
+    }
+    if (phase < peakPhase) {
+        const u = (phase - anticipationEnd) / (peakPhase - anticipationEnd);
+        return Math.sin((Math.PI / 2) * u) ** 2;
+    }
+    const u = (phase - peakPhase) / (1 - peakPhase);
+    return (0.5 * (1 + Math.cos(Math.PI * u))) ** 1.5;
 }

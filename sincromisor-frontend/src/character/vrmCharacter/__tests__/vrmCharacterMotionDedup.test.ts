@@ -60,6 +60,7 @@ vi.mock("../vrmModelRuntime", () => ({
                 finalPose: {},
             })),
             reset: vi.fn(),
+            getChatPosture: vi.fn(),
         },
     })),
 }));

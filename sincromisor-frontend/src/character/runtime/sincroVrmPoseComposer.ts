@@ -70,6 +70,7 @@ export type SincroVrmPoseComposerResult = {
  */
 export class SincroVrmPoseComposerService {
     private listeningPosture?: ChatListeningPosture;
+    private latestChatPosture?: ListeningPosture;
     private lastMediaTimeMs?: number;
     private lastResult?: SincroVrmPoseComposerResult;
     private previousFinalPose: VrmNormalizedLocalPose | undefined;
@@ -82,6 +83,7 @@ export class SincroVrmPoseComposerService {
      */
     reset(): void {
         this.listeningPosture = undefined;
+        this.latestChatPosture = undefined;
         this.lastMediaTimeMs = undefined;
         this.lastResult = undefined;
         this.previousFinalPose = undefined;
@@ -125,8 +127,10 @@ export class SincroVrmPoseComposerService {
                 chat.elapsedSeconds * 1000,
                 input.deltaSeconds ?? 1 / 60,
             );
+            this.latestChatPosture = posture;
         } else {
             this.listeningPosture = undefined;
+            this.latestChatPosture = undefined;
         }
         const profile = normalizeProfile(input.profile);
         const layerResult = createComposerLayers(
@@ -155,6 +159,11 @@ export class SincroVrmPoseComposerService {
             warnings: [...profile.warnings, ...layerResult.warnings, ...result.warnings],
         };
         return structuredClone(this.lastResult);
+    }
+
+    /** 直近の `chat` 合成で評価した傾聴姿勢（うなずき等）を返す。非 `chat` 時やリセット後は `undefined`。 */
+    getChatPosture(): ListeningPosture | undefined {
+        return this.latestChatPosture;
     }
 }
 

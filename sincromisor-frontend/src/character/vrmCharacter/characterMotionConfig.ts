@@ -40,10 +40,18 @@ export const CHARACTER_IDLE_MOTION_CONFIG = {
         chestRollRad: MathUtils.degToRad(0.25),
         shoulderLiftRad: MathUtils.degToRad(0.8),
         shoulderRollRad: MathUtils.degToRad(0.35),
+        // spine → chest → upperChest → 肩の順で呼吸が波及するよう遅延秒数を設定する。
+        chestPhaseDelaySeconds: 0.18,
+        upperChestPhaseDelaySeconds: 0.34,
+        shoulderPhaseDelaySeconds: 0.46,
+        timingJitterSeconds: 0.32,
+        depthJitterRatio: 0.18,
     },
     balance: {
         sidePeriodSeconds: 9.5,
         spineYawRad: MathUtils.degToRad(0.35),
+        sideRollRad: MathUtils.degToRad(0.32),
+        sideNoiseFrequencyHz: 0.11,
     },
     listening: {
         attackSeconds: 0.35,
@@ -59,6 +67,10 @@ export const CHARACTER_IDLE_MOTION_CONFIG = {
         nodMinimumSpeechMs: 900,
         nodSpinePitchRad: MathUtils.degToRad(0.8),
         nodChestPitchRad: MathUtils.degToRad(1.6),
+        // うなずき開始直後にごく小さな上向き予備動作を挟み、素早く頂点へ達した後に緩やかに戻す。
+        nodAnticipationEndPhase: 0.16,
+        nodAnticipationDepth: 0.14,
+        nodPeakPhase: 0.42,
         envelopeRmsCeiling: 0.08,
         envelopePeakCeiling: 0.22,
     },
@@ -95,6 +107,15 @@ export const CHARACTER_IDLE_MOTION_CONFIG = {
         swayPeriodSeconds: 6.8,
         kneeSwayRad: MathUtils.degToRad(0.15),
         footSwayRad: MathUtils.degToRad(0.12),
+        hipSwayRad: MathUtils.degToRad(0.28),
+        noiseFrequencyHz: 0.14,
+    },
+    hips: {
+        breathBounceMeters: 0.0022,
+        swayBounceMeters: 0.0012,
+        nodBounceMeters: 0.0024,
+        // 腰位置の基準破綻や足元の浮き沈みを防ぐ安全クランプ上限（±12mm）。
+        maxBounceOffsetMeters: 0.012,
     },
 } as const;
 

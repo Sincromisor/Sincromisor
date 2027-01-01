@@ -12,11 +12,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] 決定的で軽量な 1D パーリン（勾配）ノイズ / fBm モジュールを追加し、呼吸の微細な揺らぎと体幹の左右・前後重心揺れ（`sideWave` を含む）が固定周期の反復にならないようにする。
-- [ ] `chatTorsoOffsets` において `spine` → `chest` → `upperChest` → `leftShoulder`/`rightShoulder` へ位相差を付けた呼吸・揺れの伝播を実装し、体幹プロファイル配分と欠損ボーンフォールバックを維持する。
-- [ ] `ChatListeningPosture` のうなずきに微小な予備動作（直前のわずかな上向きプレディップ）と非対称カーブ（素早く頷きゆっくり戻る）を導入する。
-- [ ] `LegBoneController` がノイズ連動の自然な重心揺らぎを反映し、`CharacterRootStabilizer` / `VrmCharacterFrameUpdater` が `chat` モード時に呼吸・うなずきと連動する数ミリ単位の `hips` Y軸マイクロバウンスを安全に適用できる（`sincro` 追跡時やモデル交換時の安定性を損なわない）。
-- [ ] 既存および新規の Vitest 単体テスト、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
+- [x] 決定的で軽量な 1D パーリン（勾配）ノイズ / fBm モジュールを追加し、呼吸の微細な揺らぎと体幹の左右・前後重心揺れ（`sideWave` を含む）が固定周期の反復にならないようにする。
+- [x] `chatTorsoOffsets` において `spine` → `chest` → `upperChest` → `leftShoulder`/`rightShoulder` へ位相差を付けた呼吸・揺れの伝播を実装し、体幹プロファイル配分と欠損ボーンフォールバックを維持する。
+- [x] `ChatListeningPosture` のうなずきに微小な予備動作（直前のわずかな上向きプレディップ）と非対称カーブ（素早く頷きゆっくり戻る）を導入する。
+- [x] `LegBoneController` がノイズ連動の自然な重心揺らぎを反映し、`CharacterRootStabilizer` / `VrmCharacterFrameUpdater` が `chat` モード時に呼吸・うなずきと連動する数ミリ単位の `hips` Y軸マイクロバウンスを安全に適用できる（`sincro` 追跡時やモデル交換時の安定性を損なわない）。
+- [x] 既存および新規の Vitest 単体テスト、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
 
 ## 設計判断
 
@@ -38,7 +38,11 @@
 
 ## テスト
 
-（実装後に記録）
+- 対象 Vitest（`src/character/vrmCharacter/__tests__/`、`src/character/behavior/__tests__/chatListeningPosture.test.ts`、`src/character/runtime/__tests__/`）: 20 ファイル 77 テスト通過。
+- Biome 検査（変更・新規 16 ファイル）: 通過。
+- `npm run typecheck`: 変更・新規ファイルはエラー 0 件（既存の `src/features/auth/*` 4 件のみ）。
+- `npm run tasks:check:structure`: `frontend-structure: inventory=30, strict=10, warnings=0, failures=0` で通過（`characterMotionTorsoComposerLayer.ts` を 406 行 → 171 行へ整理）。
+- コメント点検: PASS（ノイズ・体幹位相差・うなずき予備動作・腰マイクロバウンスの契約と定数根拠を日本語コメントで整備）。
 
 ## ドキュメント同期の要否
 

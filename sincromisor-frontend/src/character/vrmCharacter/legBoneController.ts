@@ -1,14 +1,22 @@
 import type { VRM, VRMHumanBoneName } from "@pixiv/three-vrm";
 import type { Object3D } from "three";
 import { MathUtils } from "three";
-import { CHARACTER_IDLE_MOTION_CONFIG, sineWave } from "./characterMotionConfig";
+import { CHARACTER_IDLE_MOTION_CONFIG } from "./characterMotionConfig";
+import { sampleOrganicBreathState } from "./chatTorsoIdleMotion";
+import { sampleMotionNoise } from "./organicMotionNoise";
 
 /*
     Humanoid bones: https://docs.unity3d.com/ja/2019.4/ScriptReference/HumanBodyBones.html
  */
 
-// 脚・足の既定ポーズを作る controller。
-// 片足側に小さな揺れを入れて、静止中でも完全固定に見えないようにしている。
+const LEG_MICRO_NOISE_CHANNEL = 53;
+
+/**
+ * 脚・足の待機姿勢を更新するコントローラー。
+ *
+ * 体幹と同じ呼吸・重心揺れノイズを左右の脚で協調させて受け、
+ * 片脚だけの機械的な反復ではなく自然な体重移動を小さく表現する。
+ */
 export class LegBoneController {
     private vrm: VRM;
 
@@ -16,36 +24,48 @@ export class LegBoneController {
         this.vrm = vrm;
     }
 
-    // 毎フレーム、脚の待機姿勢と足先向きを更新する。
+    /** 毎フレーム、呼吸・重心ノイズに連動した脚の待機姿勢と足先向きを更新する。 */
     update(elapsedSeconds: number): void {
-        const sway = sineWave(
+        const legs = CHARACTER_IDLE_MOTION_CONFIG.legs;
+        const { breathWave, sideWave } = sampleOrganicBreathState(elapsedSeconds);
+        const kneeMicro = sampleMotionNoise(
             elapsedSeconds,
-            CHARACTER_IDLE_MOTION_CONFIG.legs.swayPeriodSeconds,
-            Math.PI / 4,
+            legs.noiseFrequencyHz,
+            LEG_MICRO_NOISE_CHANNEL,
+            2,
         );
+        const breathEase = breathWave * 0.35;
 
         this.getNode("leftUpperLeg")?.rotation.set(
-            MathUtils.degToRad(-3),
+            MathUtils.degToRad(-3) + (-sideWave * 0.4 + breathEase * 0.25) * legs.kneeSwayRad,
             MathUtils.degToRad(-5),
-            MathUtils.degToRad(-3),
+            MathUtils.degToRad(-3) + sideWave * legs.hipSwayRad,
         );
-        this.getNode("leftLowerLeg")?.rotation.set(MathUtils.degToRad(6), 0, MathUtils.degToRad(5));
+        this.getNode("leftLowerLeg")?.rotation.set(
+            MathUtils.degToRad(6) - (sideWave * 0.65 + kneeMicro * 0.35) * legs.kneeSwayRad,
+            0,
+            MathUtils.degToRad(5),
+        );
 
         this.getNode("rightUpperLeg")?.rotation.set(
-            MathUtils.degToRad(-4) + sway * CHARACTER_IDLE_MOTION_CONFIG.legs.kneeSwayRad * 0.5,
+            MathUtils.degToRad(-4) + (sideWave * 0.5 - breathEase * 0.25) * legs.kneeSwayRad,
             MathUtils.degToRad(5),
-            MathUtils.degToRad(2),
+            MathUtils.degToRad(2) + sideWave * legs.hipSwayRad,
         );
         this.getNode("rightLowerLeg")?.rotation.set(
-            MathUtils.degToRad(20) + sway * CHARACTER_IDLE_MOTION_CONFIG.legs.kneeSwayRad,
+            MathUtils.degToRad(20) + (sideWave + kneeMicro * 0.45) * legs.kneeSwayRad,
             MathUtils.degToRad(5),
             MathUtils.degToRad(-3),
         );
 
-        // つま先を内側に向け、右足だけ小さく追従させて重心移動の見え方を弱く補強する。
-        this.getNode("leftFoot")?.rotation.set(MathUtils.degToRad(-3), MathUtils.degToRad(-10), 0);
+        // つま先を内側に向けたまま、重心移動の向きに合わせて左右の足首で逆相の微調整を行う。
+        this.getNode("leftFoot")?.rotation.set(
+            MathUtils.degToRad(-3) + sideWave * legs.footSwayRad * 0.55,
+            MathUtils.degToRad(-10),
+            0,
+        );
         this.getNode("rightFoot")?.rotation.set(
-            MathUtils.degToRad(-8) - sway * CHARACTER_IDLE_MOTION_CONFIG.legs.footSwayRad,
+            MathUtils.degToRad(-8) - sideWave * legs.footSwayRad,
             MathUtils.degToRad(3),
             0,
         );

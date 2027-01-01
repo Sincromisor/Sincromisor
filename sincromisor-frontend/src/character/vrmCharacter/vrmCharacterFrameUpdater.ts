@@ -26,6 +26,7 @@ import {
     DEFAULT_CHARACTER_MOTION_TUNING,
 } from "./characterMotionConfig";
 import type { CharacterRootStabilizer } from "./characterRootStabilizer";
+import { computeChatHipsBounceY } from "./chatTorsoIdleMotion";
 import type { LegBoneController } from "./legBoneController";
 import {
     applyFullNormalizedPoseApplication,
@@ -114,7 +115,7 @@ export class VrmCharacterFrameUpdater {
         applyControllersAndPose(ctx, snapshot, sincroFace, composerResult);
         ctx.legBoneController?.update(this.motionElapsedSeconds);
         ctx.vrm?.update(timing.deltaSeconds);
-        this.applyRootPosition(ctx);
+        this.applyRootPosition(ctx, snapshot);
     }
 
     private advanceTiming(ctx: VrmCharacterFrameContext, nowMs: number): FrameTiming {
@@ -169,13 +170,34 @@ export class VrmCharacterFrameUpdater {
         return this.lastDisabledPoseFallback;
     }
 
-    private applyRootPosition(ctx: VrmCharacterFrameContext): void {
+    private applyRootPosition(
+        ctx: VrmCharacterFrameContext,
+        snapshot: CharacterBehaviorSnapshot,
+    ): void {
         if (!ctx.rootBone) return;
         const hipsBase = ctx.hipsBasePosition ?? this.fallbackHipsBasePosition;
         hipsBase.copy(ctx.defaultPosition).add(ctx.characterPosition);
         ctx.rootBone.position.copy(hipsBase);
-        ctx.rootStabilizer?.update(hipsBase);
+        const offsetY =
+            snapshot.talkMode === "chat"
+                ? computeChatHipsBounceY(
+                      this.motionElapsedSeconds,
+                      resolveChatMotionScale(ctx, snapshot),
+                      ctx.poseComposer.getChatPosture()?.nod ?? 0,
+                  )
+                : 0;
+        ctx.rootStabilizer?.update(hipsBase, offsetY);
     }
+}
+
+function resolveChatMotionScale(
+    ctx: VrmCharacterFrameContext,
+    snapshot: CharacterBehaviorSnapshot,
+): number {
+    return (
+        (ctx.motionTuning?.motionScale ?? DEFAULT_CHARACTER_MOTION_TUNING.motionScale) *
+        snapshot.motionPolicy.idleMotionScale
+    );
 }
 
 function composePoseForFrame(
@@ -192,10 +214,7 @@ function composePoseForFrame(
             ? {
                   elapsedSeconds: timing.elapsedSeconds,
                   behavior: { vad: snapshot.vad, gaze: snapshot.gaze, state: snapshot.state },
-                  motionScale:
-                      (ctx.motionTuning?.motionScale ??
-                          DEFAULT_CHARACTER_MOTION_TUNING.motionScale) *
-                      snapshot.motionPolicy.idleMotionScale,
+                  motionScale: resolveChatMotionScale(ctx, snapshot),
               }
             : undefined,
         profile: ctx.avatarMotionProfile,
