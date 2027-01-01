@@ -98,7 +98,7 @@ RUN node prepare.mjs
 FROM synthesis-base AS chibi
 COPY --from=chibi-assets /usr/local/bin/node /usr/local/bin/node
 COPY --from=chibi-assets /opt/chibi /opt/chibi
-COPY Docker/voice-synthesizer/chibi/load.mjs /opt/chibi/
+COPY Docker/voice-synthesizer/chibi/load.mjs Docker/voice-synthesizer/chibi/worker.mjs /opt/chibi/
 
 # ターゲットを指定しない従来のビルドは追加のエンジンを含めない。
 FROM synthesis-base AS voicevox

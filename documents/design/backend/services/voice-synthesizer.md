@@ -201,3 +201,7 @@ Linux x64向けのビルドターゲット `irodori` は[公式リリース v0.2
 ## Irodoriの合成条件
 
 `SINCRO_IRODORI_MODEL` は準備済みの `irodori-tts-v5-mf` に限定する。INT8、参照音声なし、乱数シード3で発話し、`SINCRO_IRODORI_THREADS`（既定2）、`SINCRO_IRODORI_LOW_MEMORY`（既定true）、`SINCRO_IRODORI_CODEC_DECODER`（既定 `fast-24k`、標準版は `original`）を起動時に指定する。どちらのデコーダーでもworkerの出力は48kHzなので再変換しない。モーラ列は空にする。
+
+## chibi-ttsの合成条件
+
+`SINCRO_CHIBI_PRECISION` で `int8`（既定）または `int4`、`SINCRO_CHIBI_VOICE` で `mio`（既定）または `yamato` を選ぶ。対応しない値は起動時に拒否する。Node.jsの子プロセスが読みと合成を担当し、24kHzの出力を線形補間で48kHzの符号付き16ビットPCMに変換する。モーラ列は空にする。

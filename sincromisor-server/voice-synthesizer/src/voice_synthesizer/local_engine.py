@@ -65,3 +65,30 @@ class IrodoriOptions(BaseModel):
             command.append("--low-memory")
         identity = "irodori-cpu-0.2.1/q8_0/int8/none/seed3/" + self.model_dump_json()
         return LocalEngine("irodori", LocalWorker(command, "none"), identity, seed=3)
+
+
+class ChibiOptions(BaseModel):
+    """選択した精度の読み・合成モデルだけを同一のNode.jsプロセスに常駐させる。"""
+
+    chibi_precision: Literal["int4", "int8"] = "int8"
+    chibi_voice: Literal["mio", "yamato"] = "mio"
+
+    @classmethod
+    def add_args(cls, parser: ArgumentParser) -> None:
+        """起動時の選択に備えて精度と話者を受け取る。"""
+        for key, field in cls.model_fields.items():
+            SincromisorArgumentParser.add_argument(
+                parser,
+                "--" + key.replace("_", "-"),
+                "SINCRO_" + key.upper(),
+                key,
+                str(field.default),
+            )
+
+    def engine(self) -> LocalEngine:
+        """ランタイムの固定カタログは読み・辞書・合成の全資材の版を一意に定める。"""
+        command = ["node", "/opt/chibi/worker.mjs", self.chibi_precision]
+        identity = (
+            "chibi-runtime-0.6.0/yomi+tts/linear2x-v1/speed1/" + self.model_dump_json()
+        )
+        return LocalEngine("chibi", LocalWorker(command, self.chibi_voice), identity)
