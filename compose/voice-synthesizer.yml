@@ -94,6 +94,7 @@ services:
             - sincromisor-net
         environment:
             - SINCRO_VOICEVOX_HOST=${SINCRO_VOICEVOX_HOST:-0.0.0.0}
+            - SINCRO_VOICEVOX_CPU_THREADS=${SINCRO_VOICEVOX_CPU_THREADS-4}
             - SINCRO_VOICEVOX_PORT=${SINCRO_VOICEVOX_PORT:-50021}
             - SINCRO_CONSUL_AGENT_HOST=consul-agent
             - SINCRO_CONSUL_AGENT_PORT=8500

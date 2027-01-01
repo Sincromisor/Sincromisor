@@ -2,6 +2,12 @@
 
 # Engineと再登録ループを所有し、終了時に両方を回収してConsulから解除する。
 set -eu
+# 誤った指定はサービス登録前に検出し、起動に失敗したエンジンを公開しない。
+threads=${SINCRO_VOICEVOX_CPU_THREADS-4}
+if [[ ! $threads =~ ^[1-9][0-9]*$ ]]; then
+    echo "SINCRO_VOICEVOX_CPU_THREADS には正の整数を指定してください。" >&2
+    exit 2
+fi
 . /service-register.sh
 
 SERVICE_NAME="SincroVoiceVox"
@@ -42,7 +48,7 @@ register_service "$TEMPLATE_JSON"
 /opt/voicevox_engine/.venv/bin/python /opt/voicevox_engine/run.py \
     --host "${SINCRO_VOICEVOX_HOST}" --port "${SINCRO_VOICEVOX_PORT}" \
     --voicelib_dir /opt/voicevox --runtime_dir /opt/voicevox/onnxruntime/lib \
-    --cpu_num_threads 4 --cors_policy_mode all &
+    --cpu_num_threads "$threads" --cors_policy_mode all &
 VOICEVOX_PID=$!
 
 # コンテナのIPは再作成まで固定。Consul再起動後も30秒間隔で登録を復元する。

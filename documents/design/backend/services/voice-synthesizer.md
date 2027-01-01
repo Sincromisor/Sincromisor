@@ -8,6 +8,8 @@
 
 ## 合成エンジン
 
+`SINCRO_VOICEVOX_CPU_THREADS` でVOICEVOXのCPUスレッド数を指定する。未指定時は4とし、空欄や正の整数以外の値はConsulへの登録前に拒否する。
+
 Composeは公式 [VOICEVOX ENGINE 0.26.2](https://github.com/VOICEVOX/voicevox_engine/releases/tag/0.26.2) をリリースタグ（`ENGINE_VERSION=0.26.2`）で取得し、Linux CPU/x64用にビルドする。
 公式版にない段階拡大は `Docker/voicevox/streaming-ramp.patch`で追加し、適用不整合はビルド時に拒否する。
 2026-12-20に公式リリース・ソースを確認し、既存の逐次合成契約を維持する範囲で採用した。

@@ -4,9 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 18 件 / blocked 0 件）
+## 進行中タスク（open 17 件 / blocked 0 件）
 
-### open（未完） — 18 件
+### open（未完） — 17 件
 
 | カテゴリ                                    | タスク                                                                                                          | タイトル                                               | 依存状況                                                                                                                                                                                                                        |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,6 @@
 | [backend](./backend/index.md)               | [task-270102025521-chibi-worker](./backend/task-270102025521-chibi-worker/task.md)                              | chibi-ttsとchibi-yomiで日本語音声を合成する            | `task-270102025520-tts-worker-lifecycle` (open), `task-270102025520-tts-engine-boundary` (open), `task-270102025521-chibi-assets` (open)                                                                                        |
 | [backend](./backend/index.md)               | [task-270102025521-irodori-worker](./backend/task-270102025521-irodori-worker/task.md)                          | Irodoriの省メモリ合成を常駐ワーカーへ接続する          | `task-270102025520-tts-worker-lifecycle` (open), `task-270102025520-tts-engine-boundary` (open), `task-270102025521-irodori-assets` (open)                                                                                      |
 | [backend](./backend/index.md)               | [task-270102025521-tts-engine-selection](./backend/task-270102025521-tts-engine-selection/task.md)              | 配備時に合成エンジンを選び音声合成サービスへ接続する   | `task-270102025521-irodori-worker` (open), `task-270102025521-chibi-worker` (open), `task-270102025520-tts-engine-cache` (open), `task-270102025519-tts-lipsync-selection` (open), `task-270102025519-tts-segment-telop` (open) |
-| [infrastructure](./infrastructure/index.md) | [task-270102025520-voicevox-cpu-threads](./infrastructure/task-270102025520-voicevox-cpu-threads/task.md)       | VOICEVOXのCPUスレッド数を設定可能にする                | なし（着手可）                                                                                                                                                                                                                  |
 | [infrastructure](./infrastructure/index.md) | [task-270102025521-chibi-assets](./infrastructure/task-270102025521-chibi-assets/task.md)                       | chibi-ttsの実行環境と量子化モデルを配布用に準備する    | なし（着手可）                                                                                                                                                                                                                  |
 | [infrastructure](./infrastructure/index.md) | [task-270102025521-irodori-assets](./infrastructure/task-270102025521-irodori-assets/task.md)                   | IrodoriのCPU実行環境とモデルの準備手順を用意する       | なし（着手可）                                                                                                                                                                                                                  |
 | [infrastructure](./infrastructure/index.md) | [task-270102025521-optional-speech-storage](./infrastructure/task-270102025521-optional-speech-storage/task.md) | 認識保存と合成キャッシュを使わない構成の起動依存を外す | `task-270102025519-tts-cache-policy` (open), `task-270102025520-recognition-storage-policy` (open)                                                                                                                              |
@@ -47,7 +46,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 7    | 7    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 6    | 0      | 79   | 86   |
+| [infrastructure](./infrastructure/index.md)                                 | 5    | 0      | 80   | 86   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 1    | 0      | 13   | 17   |
