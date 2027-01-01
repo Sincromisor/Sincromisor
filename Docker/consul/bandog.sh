@@ -26,6 +26,13 @@ if [ "${SINCRO_RECOGNIZER_LAYOUT:-current}" = cpu-sincro ]; then
     chat_services=""
 fi
 
+# 常駐子は音声合成サービスの死活確認に含まれる。
+case "${SINCRO_SYNTHESIZER_ENGINE:-voicevox}" in
+    voicevox) synthesis_services="SincroVoiceVox" ;;
+    irodori|chibi) synthesis_services="" ;;
+    *) echo 1 > /services.status; echo "unknown synthesizer engine" >&2; exit 1 ;;
+esac
+
 # 保存を使う側があるときだけ、その保存先の登録を待つ。
 storage_services="SincroRedis SincroS3"
 if [ "${SINCRO_SYNTHESIZER_CACHE_POLICY:-all}" = off ]; then
@@ -42,7 +49,7 @@ trap 'rm -rf "$state_dir"' EXIT
 while true; do
     SERVICE_FAILURE=0
     for service in consul RTCSignalingServer SincroFrontend $storage_services \
-        SincroVoiceVox SpeechExtractor $recognizers TextProcessor VoiceSynthesizer \
+        $synthesis_services SpeechExtractor $recognizers TextProcessor VoiceSynthesizer \
         $chat_services SincroLogCollector SincroLogRouter SincroLogs SincroLogObserver; do
         status=passing
         if ! consul_dns_check "$service"; then

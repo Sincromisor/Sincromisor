@@ -27,11 +27,13 @@ include:
           - compose/s3.yml
           - compose/redis.yml
           - compose/voice-synthesizer.yml
+          - compose/japanese-analyzer.yml
           - compose/speech-recognizer.yml
           - compose/speech-recognizer-cpu.yml
           # 認識と合成のどちらかが使う保存先だけを有効にする。
           - compose/storage/cache-${SINCRO_SYNTHESIZER_CACHE_POLICY:-all}.yml
           - compose/storage/recognition-${SINCRO_RECOGNIZER_STORAGE:-default}.yml
+          - compose/synthesizers/${SINCRO_SYNTHESIZER_ENGINE:-voicevox}.yml
           - compose/recognizer-layouts/${SINCRO_RECOGNIZER_LAYOUT:-current}.yml
       env_file: *env-files
     - path: compose/text-processor.yml
@@ -39,8 +41,6 @@ include:
     - path: compose/llama-server.yml
       env_file: *env-files
     - path: compose/agent-server.yml
-      env_file: *env-files
-    - path: compose/japanese-analyzer.yml
       env_file: *env-files
     - path: compose/speech-translator.yml
       env_file: *env-files

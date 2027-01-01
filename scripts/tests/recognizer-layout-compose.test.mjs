@@ -245,3 +245,53 @@ test("保存先を必要とするサービスだけに認証と初期化を配�
 		);
 	}
 });
+
+test("RTC、合成サービス、監視、配布イメージが同じ合成方式を使う", () => {
+	for (const engine of ["voicevox", "irodori", "chibi"]) {
+		const { services: s } = JSON.parse(
+			execFileSync(
+				"docker",
+				[
+					"compose",
+					"--env-file",
+					"examples/compose.env",
+					"-f",
+					"compose.yml",
+					"config",
+					"--format",
+					"json",
+				],
+				{
+					encoding: "utf8",
+					env: {
+						...cleanEnv,
+						SINCRO_ENV_DIR: "examples/env",
+						COMPOSE_PROFILES: "full",
+						SINCRO_SYNTHESIZER_CACHE_POLICY: "off",
+						SINCRO_SYNTHESIZER_ENGINE: engine,
+					},
+				},
+			),
+		);
+		const vv = engine === "voicevox";
+		const v = s["voice-synthesizer"];
+		assert.equal(Boolean(s["sincro-voicevox"]), vv);
+		assert.equal(Boolean(s["japanese-analyzer"]), vv);
+		assert.equal(Boolean(v.depends_on["sincro-voicevox"]), vv);
+		assert.equal(v.environment.SINCRO_SYNTHESIZER_ENGINE, engine);
+		assert.equal(s.bandog.environment.SINCRO_SYNTHESIZER_ENGINE, engine);
+		const command = s["sincro-rtc"].command;
+		assert.equal(command[command.indexOf("--synthesizer-engine") + 1], engine);
+		assert.equal(v.build.target ?? "voicevox", engine);
+		assert.equal(
+			v.image,
+			`ghcr.io/sincromisor/voice-synthesizer${vv ? "" : "-" + engine}:latest`,
+		);
+		assert.equal(
+			(v.volumes ?? []).some(
+				(m) => m.target === "/opt/irodori-cache" && m.read_only,
+			),
+			engine === "irodori",
+		);
+	}
+});

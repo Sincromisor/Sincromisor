@@ -67,6 +67,7 @@ function buildImages(images, release) {
         `org.opencontainers.image.created=${release.created}`,
         "-f",
         build.dockerfile,
+        ...(build.target ? ["--target", build.target] : []),
         "-t",
         `${image}:${release.tag}`,
         ...args,

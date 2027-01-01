@@ -102,3 +102,4 @@ COPY Docker/voice-synthesizer/chibi/load.mjs Docker/voice-synthesizer/chibi/work
 
 # ターゲットを指定しない従来のビルドは追加のエンジンを含めない。
 FROM synthesis-base AS voicevox
+LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor

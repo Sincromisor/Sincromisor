@@ -59,6 +59,11 @@ test("コミット済み実Composeの全プロファイルから得た対象とp
         `${name}: ${service.image.includes(":") ? service.image : `${service.image}:latest`}`,
     )
     .sort();
+  for (const engine of ["chibi", "irodori"]) {
+    const name = `voice-synthesizer-${engine}`;
+    expected.push(`${name}: ghcr.io/sincromisor/${name}:latest`);
+  }
+  expected.sort();
   const result = spawnSync(process.execPath, [script, "plan"], {
     env: {
       ...env,

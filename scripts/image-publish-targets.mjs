@@ -32,10 +32,18 @@ function target(source, name, service) {
     typeof build !== "object" ||
     Array.isArray(build) ||
     Object.keys(build).some(
-      (key) => !["context", "dockerfile", "args"].includes(key),
+      (key) => !["context", "dockerfile", "args", "target"].includes(key),
     )
   )
     throw new Error(`未対応のビルド構成: ${name}`);
+  // 合成器の配布タグとビルド段階を必ず対応させ、中間段階の誤公開を防ぐ。
+  if (
+    build.target !== undefined &&
+    (!["chibi", "irodori"].includes(build.target) ||
+      name !== `voice-synthesizer-${build.target}` ||
+      ref[1] !== name)
+  )
+    throw new Error(`未対応のビルド対象: ${name}`);
   const context = sourcePath(source, resolve(source, build.context ?? "."));
   // Dockerfileはコンテキスト基準。AgentServerのようにコンテキスト外でも展開元内なら許可する。
   const dockerfile = sourcePath(
@@ -70,26 +78,38 @@ export function targets(source, run) {
     ),
     SINCRO_ENV_DIR: "examples/env",
   };
-  const config = JSON.parse(
-    run(
-      "docker",
-      [
-        "compose",
-        "--project-directory",
-        source,
-        "--env-file",
-        join(source, "examples/compose.env"),
-        "-f",
-        join(source, "compose.yml"),
-        "--profile",
-        "*",
-        "config",
-        "--format",
-        "json",
-      ],
-      { env },
-    ),
-  );
+  const readConfig = (env) =>
+    JSON.parse(
+      run(
+        "docker",
+        [
+          "compose",
+          "--project-directory",
+          source,
+          "--env-file",
+          join(source, "examples/compose.env"),
+          "-f",
+          join(source, "compose.yml"),
+          "--profile",
+          "*",
+          "config",
+          "--format",
+          "json",
+        ],
+        { env },
+      ),
+    );
+  const config = readConfig(env);
+  // 同じサービス名で切り替える合成器は、公開時だけ別々のイメージ名で列挙する。
+  if (config.services["voice-synthesizer"]?.build) {
+    for (const engine of ["irodori", "chibi"]) {
+      const service = readConfig({ ...env, SINCRO_SYNTHESIZER_ENGINE: engine })
+        .services["voice-synthesizer"];
+      if (service?.build?.target !== engine)
+        throw new Error("合成器のビルド対象が一致しません");
+      config.services[`voice-synthesizer-${engine}`] = service;
+    }
+  }
   const result = Object.entries(config.services)
     .filter(([, service]) => service.build)
     .map(([name, service]) => target(source, name, service));

@@ -61,6 +61,7 @@ services:
                 [
                     "CMD",
                     "curl",
+                    "--fail",
                     "http://localhost:8005/api/v1/VoiceSynthesizer/statuses",
                 ]
             interval: 10s

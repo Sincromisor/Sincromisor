@@ -2,6 +2,8 @@
 
 ## 要約
 
+音声合成サービスは既定の `voice-synthesizer` に加え、`voice-synthesizer-irodori` と `voice-synthesizer-chibi` を個別に公開する。配布設定で方式を切り替えて対象を列挙し、同じ Dockerfile の `irodori` と `chibi` をそれぞれ指定してビルドする。棚卸しでも全方式のタグを保護する。
+
 月1回および起動障害修正の公開時に、リポジトリのルートから `node scripts/publish-images.mjs publish`を実行する。
 スクリプトはGitの現在のコミットを一時展開し、Composeの自作イメージを `ghcr.io/sincromisor`へ公開する。
 対象は `linux/amd64`。公開元は `compose.yml`、`examples/compose.env`、および `examples/env/` で決まり、運用中の `.env`、`env/`、未追跡ファイル、辞書、キャッシュは含めない。

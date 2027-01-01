@@ -379,6 +379,13 @@ function collectComposeReferences(projectRoot, execFn = run) {
 			SINCRO_RECOGNIZER_LAYOUT: layout,
 		});
 	}
+	// 通常構成で使わない合成器の配布タグも削除対象から除く。
+	for (const engine of ["chibi", "irodori"]) {
+		loadCompose(sampleEnv, [rootCompose], {
+			...sampleExtraEnv,
+			SINCRO_SYNTHESIZER_ENGINE: engine,
+		});
+	}
 	if (existsSync(mediamtxCompose)) {
 		loadCompose(sampleEnv, [rootCompose, mediamtxCompose], sampleExtraEnv);
 	}

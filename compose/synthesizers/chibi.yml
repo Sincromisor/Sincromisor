@@ -1,0 +1,16 @@
+services:
+    # 解析サービス単独の明示起動は維持する。
+    sincro-voicevox:
+        profiles: !override [analyzer]
+    japanese-analyzer:
+        profiles: !override [analyzer]
+    voice-synthesizer:
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/voice-synthesizer-chibi:latest
+        build:
+            target: chibi
+        depends_on:
+            sincro-voicevox: !reset null
+        environment:
+            SINCRO_SYNTHESIZER_ENGINE: chibi
+            SINCRO_CHIBI_PRECISION: ${SINCRO_CHIBI_PRECISION-int8}
+            SINCRO_CHIBI_VOICE: ${SINCRO_CHIBI_VOICE-mio}

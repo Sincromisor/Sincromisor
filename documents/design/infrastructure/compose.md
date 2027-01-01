@@ -8,6 +8,12 @@
 
 利用者向けの接続・配置は[別端末・WSL2利用](../../guides/remote-access.md)および[複数ホスト分散配置](../../guides/distributed-deployment.md)を参照する。
 
+## 合成エンジンを選ぶ
+
+ルートの `.env` にある `SINCRO_SYNTHESIZER_ENGINE` を変更する。既定の `voicevox` は VOICEVOX と日本語解析を起動する。`chibi` は読みと合成のモデルを専用イメージに含む。`irodori` は [事前に準備したモデル](storage.md#irodoriのモデル) を読み取り専用で使う。追加方式ではどちらも合成サービス内の子プロセスで読み上げる。独立した解析サービスが必要な場合だけ `analyzer` プロファイルを指定する。
+
+[合成条件](../backend/services/voice-synthesizer.md) は `env/speech.env` で調整する。変更前に不要になるサービスを停止し、変更後に `docker compose up -d` で再作成してから、ブラウザーで接続を開始し直す。ソースから作成する場合は、選択後に `docker compose build voice-synthesizer` を実行する。
+
 ## 録音と合成音声の保存先を選ぶ
 
 起動するサービスが変わるため、`SINCRO_RECOGNIZER_STORAGE` と `SINCRO_SYNTHESIZER_CACHE_POLICY` はルートの `.env` で指定する。以前の機能別設定から値を移す場合も同じ場所を使う。合成キャッシュを `off` にすると Redis を省き、認識保存も `off` または `local` にすると SeaweedFS とその初期化・登録を省く。明示的な `s3` プロファイルでは単独起動できる。保存を無効にしたサービスには S3 の認証情報を渡さない。切替前のコンテナは自動停止しないため、不要な保存サービスは切替前の設定で停止しておく。既存データは削除しない。

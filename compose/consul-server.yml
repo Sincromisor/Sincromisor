@@ -70,6 +70,7 @@ services:
         command: ["/bin/sh", "/bandog.sh"]
         environment:
             - SINCRO_RECOGNIZER_STORAGE=${SINCRO_RECOGNIZER_STORAGE-}
+            - SINCRO_SYNTHESIZER_ENGINE=${SINCRO_SYNTHESIZER_ENGINE:-voicevox}
             - SINCRO_SYNTHESIZER_CACHE_POLICY=${SINCRO_SYNTHESIZER_CACHE_POLICY:-all}
             - SINCRO_RECOGNIZER_LAYOUT=${SINCRO_RECOGNIZER_LAYOUT:-current}
             - SINCRO_CHAT_BACKEND=${SINCRO_CHAT_BACKEND:-specialist}

@@ -1,0 +1,27 @@
+services:
+    # 解析サービス単独の明示起動は維持する。
+    sincro-voicevox:
+        profiles: !override [analyzer]
+    japanese-analyzer:
+        profiles: !override [analyzer]
+    voice-synthesizer:
+        image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/voice-synthesizer-irodori:latest
+        build:
+            target: irodori
+        depends_on:
+            sincro-voicevox: !reset null
+        environment:
+            # 読み取り専用モデルと uv の書き込み先を分離する。
+            UV_CACHE_DIR: /opt/sincromisor/.cache/uv
+            SINCRO_SYNTHESIZER_ENGINE: irodori
+            SINCRO_IRODORI_MODEL: ${SINCRO_IRODORI_MODEL-irodori-tts-v5-mf}
+            SINCRO_IRODORI_THREADS: ${SINCRO_IRODORI_THREADS-2}
+            SINCRO_IRODORI_LOW_MEMORY: ${SINCRO_IRODORI_LOW_MEMORY-true}
+            SINCRO_IRODORI_CODEC_DECODER: ${SINCRO_IRODORI_CODEC_DECODER-fast-24k}
+        volumes:
+            - type: bind
+              source: ${SINCRO_IRODORI_CACHE_DIR:-../volumes/irodori-cache}
+              target: /opt/irodori-cache
+              read_only: true
+              bind:
+                  create_host_path: false

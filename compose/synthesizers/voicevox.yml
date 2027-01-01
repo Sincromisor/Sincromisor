@@ -1,0 +1,4 @@
+services:
+    voice-synthesizer:
+        environment:
+            SINCRO_SYNTHESIZER_ENGINE: voicevox
