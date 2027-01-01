@@ -1,0 +1,14 @@
+id: task-270102025520-tts-engine-boundary
+title: 逐次音声合成の共通処理をVOICEVOXから分離する
+category: backend
+status: open
+depends_on:
+  - task-270102025519-tts-cache-policy
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []

@@ -1,0 +1,13 @@
+id: task-270102025519-sincro-only-selection
+title: シンクロ専用配置で利用可能なモードを初期選択する
+category: frontend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []

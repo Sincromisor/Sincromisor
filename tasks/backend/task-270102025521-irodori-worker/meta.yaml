@@ -1,0 +1,16 @@
+id: task-270102025521-irodori-worker
+title: Irodoriの省メモリ合成を常駐ワーカーへ接続する
+category: backend
+status: open
+depends_on:
+  - task-270102025520-tts-worker-lifecycle
+  - task-270102025520-tts-engine-boundary
+  - task-270102025521-irodori-assets
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []

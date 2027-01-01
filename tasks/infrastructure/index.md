@@ -2,7 +2,19 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 79 件）
+## タスク一覧（自動生成 / 全 86 件）
+
+### open（未完） — 7 件
+
+| タスク                                                                                           | タイトル                                               | 判定 | 依存                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [task-270102025520-cpu-sincro-compose](./task-270102025520-cpu-sincro-compose/task.md)           | CPU認識器だけを起動するシンクロ専用配置を追加する      | —    | `task-270102025519-cpu-sincro-layout`                                                                                                                                                                             |
+| [task-270102025520-voicevox-cpu-threads](./task-270102025520-voicevox-cpu-threads/task.md)       | VOICEVOXのCPUスレッド数を設定可能にする                | —    | —                                                                                                                                                                                                                 |
+| [task-270102025521-chibi-assets](./task-270102025521-chibi-assets/task.md)                       | chibi-ttsの実行環境と量子化モデルを配布用に準備する    | —    | —                                                                                                                                                                                                                 |
+| [task-270102025521-irodori-assets](./task-270102025521-irodori-assets/task.md)                   | IrodoriのCPU実行環境とモデルの準備手順を用意する       | —    | —                                                                                                                                                                                                                 |
+| [task-270102025521-optional-speech-storage](./task-270102025521-optional-speech-storage/task.md) | 認識保存と合成キャッシュを使わない構成の起動依存を外す | —    | `task-270102025519-tts-cache-policy`, `task-270102025520-recognition-storage-policy`                                                                                                                              |
+| [task-270102025521-tts-compose-selection](./task-270102025521-tts-compose-selection/task.md)     | 選択した合成エンジンだけをComposeで起動する            | —    | `task-270102025521-tts-engine-selection`                                                                                                                                                                          |
+| [task-270102025522-sincro-lite-profile](./task-270102025522-sincro-lite-profile/task.md)         | 単一ホスト向けの軽量シンクロ構成を提供する             | —    | `task-270102025520-cpu-sincro-compose`, `task-270102025521-optional-speech-storage`, `task-270102025521-tts-compose-selection`, `task-270102025520-sincro-punctuation`, `task-270102025519-sincro-only-selection` |
 
 ### done（完了） — 78 件
 
