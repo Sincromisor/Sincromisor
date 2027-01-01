@@ -83,12 +83,13 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 
 `SINCRO_RECOGNIZER_LAYOUT`を起動対象、Goの新規・再接続先、提供する会話モード、bandogの監視対象に共通で使う。未指定時は`current`とする。
 
-| 配置       | 起動する認識器 | chat | sincro     |
-| ---------- | -------------- | ---- | ---------- |
-| `current`  | NeMo           | NeMo | NeMo       |
-| `cpu-chat` | CPU            | CPU  | 提供しない |
+| 配置         | 起動する認識器 | chat       | sincro     |
+| ------------ | -------------- | ---------- | ---------- |
+| `current`    | NeMo           | NeMo       | NeMo       |
+| `cpu-chat`   | CPU            | CPU        | 提供しない |
+| `cpu-sincro` | CPU            | 提供しない | CPU        |
 
-GPU負荷を抑える構成の選び方として、GPU認識器を使う `current` では `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、CPU余力があれば `cpu`、最大追従は `gpu`）とアイドル時CPU退避でGPU負荷を調整する。`chat` のみでGPU認識器を起動しない場合は `cpu-chat` を選ぶ。
+GPU負荷を抑える構成の選び方として、GPU認識器を使う `current` では `SINCRO_RECOGNIZER_PARTIAL_MODE`（既定 `throttled`、CPU余力があれば `cpu`、最大追従は `gpu`）とアイドル時CPU退避でGPU負荷を調整する。`chat` のみでGPU認識器を起動しない場合は `cpu-chat` を選ぶ。 シンクロ専用の単一ホストでは `cpu-sincro` と `COMPOSE_PROFILES=full` を組み合わせ、チャット用のAgentServerとLLMを起動しない。
 
 ルートの`include.path`が各サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
 配置ファイルは`!override`で認識器のプロファイルを置換する。

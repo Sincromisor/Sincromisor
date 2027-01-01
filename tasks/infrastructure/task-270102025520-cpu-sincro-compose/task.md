@@ -6,8 +6,8 @@
 
 ## 完了条件
 
-- [ ] `SINCRO_RECOGNIZER_LAYOUT=cpu-sincro` で `full` / `backend` の認識器はCPU版だけとなる。RTCに同じ値を渡し、GPU版や同梱LLMの起動を必要としない。
-- [ ] [bandog](../../../Docker/consul/bandog.sh)はCPU認識器を監視し、専用配置で提供しないチャット基盤の不在を失敗に数えない。既存配置の監視とイメージ棚卸しも維持する。
+- [x] `SINCRO_RECOGNIZER_LAYOUT=cpu-sincro` で `full` / `backend` の認識器はCPU版だけとなる。RTCに同じ値を渡し、GPU版や同梱LLMの起動を必要としない。
+- [x] [bandog](../../../Docker/consul/bandog.sh)はCPU認識器を監視し、専用配置で提供しないチャット基盤の不在を失敗に数えない。既存配置の監視とイメージ棚卸しも維持する。
 
 ## 変更範囲
 
@@ -16,3 +16,7 @@
 ## 確認方法
 
 `scripts/tests/recognizer-layout-compose.test.mjs` と `bandog-consul.test.mjs` に新配置を加え、`full` 単独と分散時の割当・監視名を確認する。
+
+## 確認結果
+
+配布設定で3配置・7プロファイルの単一ホストと分散設定を検査した。隔離したConsulで3配置とも認識器の登録、欠落、復旧を検出し、シンクロ専用ではチャット基盤の不在を許容した。

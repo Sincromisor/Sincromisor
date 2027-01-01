@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const DEFAULT_REGISTRY = "ghcr.io/sincromisor";
 const EPHEMERAL_PREFIX = "local.sincromisor.test/";
-const RECOGNIZER_LAYOUTS = ["current", "cpu-chat"];
+const RECOGNIZER_LAYOUTS = ["current", "cpu-chat", "cpu-sincro"];
 
 // 過去の検証作業で使われた非標準のリポジトリ名パターン。正規レジストリ配下には適用しない。
 const LEGACY_EPHEMERAL_PATTERNS = [

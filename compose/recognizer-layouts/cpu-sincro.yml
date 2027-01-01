@@ -1,0 +1,6 @@
+# 通常のホスト役割は維持し、起動する認識器だけを切り替える。
+services:
+    speech-recognizer:
+        profiles: !override [recognizer-disabled]
+    speech-recognizer-cpu:
+        profiles: !override [full, backend]

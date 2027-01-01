@@ -8,10 +8,11 @@ const cleanEnv = Object.fromEntries(
 		([key]) => !/^(COMPOSE_|SINCRO_)/.test(key),
 	),
 );
-for (const layout of ["current", "cpu-chat"]) {
+for (const layout of ["current", "cpu-chat", "cpu-sincro"]) {
 	test(`認識器配置 ${layout} の選択を各ホスト役割で維持する`, () => {
 		for (const profile of [
 			"full,chat",
+			"full",
 			"backend",
 			"frontend",
 			"rtc",
@@ -47,9 +48,13 @@ for (const layout of ["current", "cpu-chat"]) {
 				);
 				const s = result.services;
 				const backend = profile.startsWith("full") || profile === "backend";
+				if (profile === "full" || profile === "backend") {
+					assert(!s["agent-server"]);
+					assert(!s["llama-server"]);
+				}
 				for (const [name, enabled] of [
 					["speech-recognizer", layout === "current"],
-					["speech-recognizer-cpu", layout === "cpu-chat"],
+					["speech-recognizer-cpu", layout !== "current"],
 				]) {
 					assert.equal(
 						Boolean(s[name]),

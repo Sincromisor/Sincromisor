@@ -10,7 +10,7 @@ consul_dns_check(){
 # 配置はRTCと同じ値を使い、未対応値では正常な監視結果を出さない。
 case "${SINCRO_RECOGNIZER_LAYOUT:-current}" in
     current) recognizers="SpeechRecognizer" ;;
-    cpu-chat) recognizers="SpeechRecognizerCPU" ;;
+    cpu-chat|cpu-sincro) recognizers="SpeechRecognizerCPU" ;;
     *) echo 1 > /services.status; echo "unknown recognizer layout" >&2; exit 1 ;;
 esac
 
@@ -20,6 +20,11 @@ case "${SINCRO_CHAT_BACKEND:-specialist}" in
     worker) chat_services="" ;;
     *) echo 1 > /services.status; echo "unknown chat backend" >&2; exit 1 ;;
 esac
+
+# シンクロ専用構成ではチャット用サービスの登録を待たない。
+if [ "${SINCRO_RECOGNIZER_LAYOUT:-current}" = cpu-sincro ]; then
+    chat_services=""
+fi
 
 # 固定サービス名だけをJSONへ埋め、配置ホストは収集側が付ける。
 # 前回値は一時ファイルに保持し、再起動後は全対象を初回として記録する。
