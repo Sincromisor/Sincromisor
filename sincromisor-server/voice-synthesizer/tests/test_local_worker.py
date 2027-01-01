@@ -32,6 +32,11 @@ def test_serial_cancel_and_reuse():
     service.start()
     try:
         assert service.ready
+        before = Event()
+        before.set()
+        with pytest.raises(InterruptedError):
+            next(service.synthesize("idle", before))
+        assert service.ready
         assert list(service.synthesize("first", Event())) == [b"\x01\x00"]
         stop = Event()
         stream = service.synthesize("second", stop)

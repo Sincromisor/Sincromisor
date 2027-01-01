@@ -176,6 +176,13 @@ class LocalWorker:
             self._check(cancelled, deadline)
         try:
             self._check(cancelled, deadline)
+            yield from self._run(text, cancelled, seed)
+        finally:
+            self._slot.release()
+
+    def _run(self, text: str, cancelled: Event, seed: int | None) -> Generator[bytes]:
+        """受付済みの要求だけが子の入出力と異常時の回収を所有する。"""
+        try:
             child = self._start(cancelled)
             self._serial += 1
             key = str(self._serial)
@@ -194,8 +201,6 @@ class LocalWorker:
             # GeneratorExit、取消、期限切れも含め、未読応答が残り得る子を次の要求から隔離する。
             self._discard()
             raise
-        finally:
-            self._slot.release()
 
     def _chunks(
         self,
