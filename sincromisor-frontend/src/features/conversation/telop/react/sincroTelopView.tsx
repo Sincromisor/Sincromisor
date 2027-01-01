@@ -29,7 +29,7 @@ function useSincroTelopSegments() {
                 setSegments(controller.state.getTelopTextSegmentsSnapshot());
             },
             onEvent: (event, controller) => {
-                if (event.type !== "telop_message" || !event.message.new_text) {
+                if (event.type !== "telop_message" || (!("type" in event.message) && !event.message.new_text)) {
                     return;
                 }
                 setSegments(controller.state.getTelopTextSegmentsSnapshot());

@@ -1,6 +1,6 @@
 import { frontendLogger } from "../../shared/logging/appLogger";
 import { createRtcDataChannels, type RtcDataChannels } from "./rtcDataChannels";
-import type { ChatMessage, SpeechCancelledMessage, TelopChannelMessage } from "./rtcMessage";
+import type { ChatMessage, SpeechCancelledMessage, TelopPayload } from "./rtcMessage";
 import { setupRtcPeerConnectionEvents } from "./rtcPeerConnectionEvents";
 import { setupRtcRemoteTrackHandlers } from "./rtcRemoteTrackHandlers";
 import type { SincroRTCConfig } from "./sincroRtcConfigManager";
@@ -13,7 +13,7 @@ type RtcPeerConnectionFactoryParams = {
         Parameters<typeof createRtcDataChannels>[0]["logger"];
     onConnectionStateChange: (state: RTCPeerConnectionState) => void;
     onIceConnectionStateChange: (state: RTCIceConnectionState) => void;
-    onTelopMessage: (msg: TelopChannelMessage) => void;
+    onTelopMessage: (msg: TelopPayload) => void;
     onTranslateEvent?: Parameters<typeof createRtcDataChannels>[0]["onTranslateEvent"];
     onTextMessage: (msg: ChatMessage) => void;
     onSpeechCancelled?: (msg: SpeechCancelledMessage) => void;

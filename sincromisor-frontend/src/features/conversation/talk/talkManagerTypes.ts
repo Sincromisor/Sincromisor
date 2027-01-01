@@ -2,6 +2,7 @@ import type {
     ChatMessage,
     SpeechCancelledMessage,
     TelopChannelMessage,
+    TelopPayload,
 } from "../../rtc/rtcMessage";
 
 export type CurrentMora = {
@@ -14,7 +15,7 @@ export type CurrentMora = {
 export type TalkManagerEvent =
     | { type: "session_started"; generation: number }
     | { type: "text_channel_message"; message: ChatMessage }
-    | { type: "telop_channel_message"; message: TelopChannelMessage }
+    | { type: "telop_channel_message"; message: TelopPayload }
     | {
           type: "speech_cancelled";
           speechId: number;

@@ -1,6 +1,7 @@
 package output
 
 import (
+	"encoding/json"
 	"time"
 
 	pionmedia "github.com/pion/webrtc/v4/pkg/media"
@@ -11,6 +12,7 @@ import (
 // Timestampは発話開始からのframe開始秒、Lengthはactive moraの秒数である。VowelとTextは
 // producerのnilを境界でempty stringへ変換済みで、NewTextは同じmoraの最初のframeだけtrueになる。
 type TelopPayload struct {
+	Segment  bool  `json:"-"`         // モーラ列が空の要求では先頭の音声枠だけに区間本文を載せる。
 	SpeechID int64 `json:"speech_id"` // SpeechIDは発話を識別する。
 	// Timestampは発話先頭から現在の音声枠までの秒数である。
 	Timestamp float64 `json:"timestamp"`
@@ -19,6 +21,20 @@ type TelopPayload struct {
 	Text      string  `json:"text"`     // Textは現在のモーラの表示文字列である。
 	Length    float64 `json:"length"`   // Lengthは現在のモーラの秒数である。
 	NewText   bool    `json:"new_text"` // NewTextはモーラ先頭の音声枠だけ真になる。
+}
+
+// MarshalJSON は区間通知からモーラ専用項目を除き、従来のモーラ通知の形式は維持する。
+func (p TelopPayload) MarshalJSON() ([]byte, error) {
+	if !p.Segment {
+		type mora TelopPayload
+		return json.Marshal(mora(p))
+	}
+	return json.Marshal(struct {
+		Type      string  `json:"type"`
+		SpeechID  int64   `json:"speech_id"`
+		Timestamp float64 `json:"timestamp"`
+		Message   string  `json:"message"`
+	}{"segment", p.SpeechID, p.Timestamp, p.Message})
 }
 
 // SampleWriter はOpus packetとRTP clock durationをPion outbound trackへ渡す境界である。

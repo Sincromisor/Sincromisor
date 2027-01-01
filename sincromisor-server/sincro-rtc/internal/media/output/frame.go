@@ -139,6 +139,10 @@ func stringValue(value *string) string {
 
 // speechTelop は受信区間と独立した要求内のサンプル位置から、現在のモーラと先頭表示を求める。
 func speechTelop(item *queuedSpeech, position int) *TelopPayload {
+	// 再バッファでリセットされる配列位置ではなく、要求の累積消費数で一度だけ通知する。
+	if item.stream != nil && position == 0 && len(item.speech.Mora) == 0 && item.message != "" {
+		return &TelopPayload{Segment: true, SpeechID: item.speech.SpeechID, Message: item.message}
+	}
 	var payload *TelopPayload
 	for item.mora < len(item.speech.Mora) && item.speech.Mora[item.mora].EndSample <= uint64(position) {
 		item.mora++

@@ -10,7 +10,7 @@ import type { DialogPopEvent } from "../../features/dialog/model/popMessageServi
 import type { CameraQualityScore } from "../../features/gaze/trackingRuntime/cameraQualityScore";
 import type { MediaPipeDelegatePreference } from "../../features/gaze/trackingRuntime/mediaPipeDelegate";
 import type { MediaUsageState } from "../../features/media/userMedia/userMediaAcquisition";
-import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
+import type { ChatMessage, TelopPayload } from "../../features/rtc/rtcMessage";
 import type {
     TranslateDirection,
     TranslateVoicePreset,
@@ -195,7 +195,7 @@ export type SincroAppEvent =
       }
     | {
           type: "telop_message";
-          message: TelopChannelMessage;
+          message: TelopPayload;
       }
     | {
           type: "settings_snapshot";

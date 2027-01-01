@@ -4,6 +4,7 @@ import type {
     ChatMessage,
     SpeechCancelledMessage,
     TelopChannelMessage,
+    TelopPayload,
 } from "../../rtc/rtcMessage";
 import type { TranslateEvent } from "../../translate/translateTypes";
 import { ChatMessageService } from "../chat/model/chatMessageService";
@@ -22,6 +23,8 @@ export class TalkManager {
     private readonly chatMessageService: ChatMessageService;
     private readonly debugConsoleManager: DebugConsoleManager;
     private readonly telopSegmentBuffer = new TalkTelopSegmentBuffer();
+    // 非順序の区間通知は最後に表示した位置だけで重複と遅着を除く。
+    private lastSegment?: { speechId: number; timestamp: number };
     private currentTelopChannelMessage: CurrentMora | undefined;
     // Barge-in等で中断された発話IDをセッション内で記憶し、非順序telop_chの遅着で口形・テロップが復活するのを防ぐ。
     private cancelledSpeechIds: number[] = [];
@@ -88,6 +91,7 @@ export class TalkManager {
     /** 新規接続・セッション置換で口形を終了し、吹き出しとテロップの発話番号を新しい世代で扱う。 */
     beginSession(): void {
         this.sessionGeneration += 1;
+        this.lastSegment = undefined;
         this.translateState.reset();
         this.currentTelopChannelMessage = undefined;
         this.cancelledSpeechIds = [];
@@ -130,11 +134,21 @@ export class TalkManager {
     }
 
     /** telop_chの受信から口形同期と件数制限付き文字列を更新し、全文保持せず購読者へ通知する。 */
-    addTelopChannelMessage(msg: TelopChannelMessage): void {
+    addTelopChannelMessage(msg: TelopPayload): void {
         if (this.isSpeechCancelled(msg.speech_id)) {
             return;
         }
-        if (msg.new_text) {
+        if ("type" in msg) {
+            const last = this.lastSegment;
+            if (
+                last &&
+                (msg.speech_id < last.speechId ||
+                    (msg.speech_id === last.speechId && msg.timestamp <= last.timestamp))
+            )
+                return;
+            this.lastSegment = { speechId: msg.speech_id, timestamp: msg.timestamp };
+            this.addTelopChar(msg.speech_id, msg.message);
+        } else if (msg.new_text) {
             frontendLogger.debug("Telop channel segment received.", {
                 speechId: msg.speech_id,
                 textLength: msg.text.length,

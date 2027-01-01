@@ -3,6 +3,7 @@ package output
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -222,4 +223,30 @@ func TestCancelBufferedStreamAllowsSkippedRequestIDs(t *testing.T) {
 	}
 	enqueueChunk(t, p, streamChunk(3, 8, 0, 0, make([]int16, 960)))
 	enqueueChunk(t, p, streamEnd(3, 8, 1, 960))
+}
+
+func TestSegmentTelopAtFirstPlayedSample(t *testing.T) {
+	p := newOutputWithFakes(t, &fakeOutputEncoder{}, newFakeOutputTrack(), newFakeOutputClock(), 0)
+	for id := int64(1); id <= 2; id++ {
+		ch := streamChunk(id, 7, 0, 0, make([]int16, 1920))
+		ch.Message = "こんにちは。"
+		enqueueChunk(t, p, ch)
+		if _, got, _, _, _ := p.nextFrame(); got != nil {
+			t.Fatal("early segment")
+		}
+		enqueueChunk(t, p, streamEnd(id, 7, 1, 1920))
+		_, got, _, _, _ := p.nextFrame()
+		if got == nil || !got.Segment || got.Timestamp != float64(id-1)*.04 {
+			t.Fatalf("segment %d: %+v", id, got)
+		}
+		if id == 2 {
+			data, err := json.Marshal(got)
+			if err != nil || string(data) != `{"type":"segment","speech_id":7,"timestamp":0.04,"message":"こんにちは。"}` {
+				t.Fatalf("payload %s: %v", data, err)
+			}
+		}
+		if _, got, _, _, _ := p.nextFrame(); got != nil {
+			t.Fatal("duplicate segment")
+		}
+	}
 }

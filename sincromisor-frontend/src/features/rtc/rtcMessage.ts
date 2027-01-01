@@ -5,6 +5,7 @@ export type {
     ChatMessage,
     SpeechCancelledMessage,
     TelopChannelMessage,
+    TelopPayload,
     TextChannelPayload,
 } from "./rtcBoundarySchema";
 export {

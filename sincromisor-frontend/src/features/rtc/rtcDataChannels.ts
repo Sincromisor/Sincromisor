@@ -6,7 +6,7 @@ import {
     parseTelopChannelPayload,
     parseTextChannelPayload,
     type SpeechCancelledMessage,
-    type TelopChannelMessage,
+    type TelopPayload,
 } from "./rtcMessage";
 
 type RtcDataChannelParams = {
@@ -14,7 +14,7 @@ type RtcDataChannelParams = {
         DebugConsoleManager,
         "addRtcEventLog" | "addTelopChannelLog" | "addTextChannelLog"
     >;
-    onTelopMessage: (msg: TelopChannelMessage) => void;
+    onTelopMessage: (msg: TelopPayload) => void;
     onTranslateEvent?: (event: TranslateEvent) => void;
     onTextMessage: (msg: ChatMessage) => void;
     onSpeechCancelled?: (msg: SpeechCancelledMessage) => void;

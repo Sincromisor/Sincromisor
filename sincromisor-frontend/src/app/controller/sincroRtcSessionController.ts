@@ -4,7 +4,7 @@ import { attachRemoteAudioLipSync } from "../../features/audio/audioLipSync/remo
 import type { TalkManager } from "../../features/conversation/talk/talkManager";
 import type { DebugConsoleManager } from "../../features/debug/model/debugConsoleManager";
 import { usesAudioLipSync } from "../../features/rtc/rtcBoundarySchema";
-import type { ChatMessage, TelopChannelMessage } from "../../features/rtc/rtcMessage";
+import type { ChatMessage, TelopPayload } from "../../features/rtc/rtcMessage";
 import { RTCTalkClient } from "../../features/rtc/rtcTalkClient";
 import { buildRtcStopSystemMessage } from "../../features/rtc/rtcTalkModeMessages";
 import type {
@@ -278,8 +278,10 @@ export class SincroRtcSessionController {
         // telop_ch は非順序・非再送のため、順不同の遅延パケットで旧発話や過去時刻の口形へ戻さない。
         let speechID = -1;
         let timestamp = -1;
-        rtcc.telopChannelCallback = (vcMsg: TelopChannelMessage) => {
+        const receiveTelop = (vcMsg: TelopPayload) => {
             if (
+                this.rtcc !== rtcc ||
+                rtcc.telopChannelCallback !== receiveTelop ||
                 vcMsg.speech_id < speechID ||
                 (vcMsg.speech_id === speechID && vcMsg.timestamp < timestamp)
             ) {
@@ -289,5 +291,6 @@ export class SincroRtcSessionController {
             timestamp = vcMsg.timestamp;
             this.talkManager.addTelopChannelMessage(vcMsg);
         };
+        rtcc.telopChannelCallback = receiveTelop;
     }
 }

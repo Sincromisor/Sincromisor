@@ -55,6 +55,15 @@ const telopChannelPayloadSchema = z.object({
     new_text: z.boolean(),
 });
 
+// 区間本文にはモーラの期限・母音がなく、発話内の先頭サンプル時刻で区別する。
+const segmentPayloadSchema = z.strictObject({
+    type: z.literal("segment"),
+    speech_id: z.number().int().nonnegative(),
+    timestamp: z.number().nonnegative(),
+    message: z.string().min(1),
+});
+export type TelopPayload = TelopChannelMessage | z.infer<typeof segmentPayloadSchema>;
+
 const speechCancelledPayloadSchema = z.object({
     type: z.literal("speech_cancelled"),
     speech_id: z.number().int().nonnegative(),
@@ -121,9 +130,12 @@ export function parseTextChannelPayload(payload: string): TextChannelPayload {
     return { kind: "chat", message: chatMessagePayloadSchema.parse(parsed) };
 }
 
-/** telop_chのJSON文字列を口形同期segmentへ変換し、不正payloadをthrowする。 */
-export function parseTelopChannelPayload(payload: string): TelopChannelMessage {
-    return telopChannelPayloadSchema.parse(JSON.parse(payload));
+/** 区間通知をモーラとして誤って受理しないよう、種別のある通知は別に検証する。 */
+export function parseTelopChannelPayload(payload: string): TelopPayload {
+    const value: unknown = JSON.parse(payload);
+    return value && typeof value === "object" && "type" in value
+        ? segmentPayloadSchema.parse(value)
+        : telopChannelPayloadSchema.parse(value);
 }
 
 /** 新規接続を拒否した会話モードを、設定画面の操作名で案内する。 */

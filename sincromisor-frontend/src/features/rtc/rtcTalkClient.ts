@@ -9,7 +9,7 @@ import { RtcBundleDiagnostics } from "./rtcBundleDiagnostics";
 import { handleRtcConnectionState, handleRtcIceConnectionState } from "./rtcConnectionStateHandler";
 import { RtcDisconnectedGraceTimer } from "./rtcDisconnectedGraceTimer";
 import { RtcIceCandidateFlight } from "./rtcIceCandidateFlight";
-import type { ChatMessage, SpeechCancelledMessage, TelopChannelMessage } from "./rtcMessage";
+import type { ChatMessage, SpeechCancelledMessage, TelopPayload } from "./rtcMessage";
 import { negotiateRtcSession } from "./rtcNegotiation";
 import { RtcNegotiationStateMachine, type RtcOfferIdentity } from "./rtcNegotiationStateMachine";
 import {
@@ -71,7 +71,7 @@ export class RTCTalkClient {
     /** 翻訳イベントの追加購読窓口。 */
     translateEventCallback: (event: TranslateEvent) => void = () => {};
     /** telop_ch受信を上位conversation/character層へ通知する差し替え可能callback。 */
-    telopChannelCallback: (msg: TelopChannelMessage) => void = () => {};
+    telopChannelCallback: (msg: TelopPayload) => void = () => {};
     /** text_ch受信を上位conversation層へ通知する差し替え可能callback。 */
     textChannelCallback: (msg: ChatMessage) => void = () => {};
     /** text_chの発話取消通知を上位conversation層へ渡す差し替え可能callback。 */

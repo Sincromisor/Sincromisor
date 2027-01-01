@@ -372,10 +372,10 @@ export class CharacterBehaviorState {
                 nowMs,
             });
             this.recordLiveInput("text", nowMs);
-            return;
+        } else if (!("type" in event.message)) {
+            this.applyTelopChannelMessage(event.message, nowMs);
+            this.recordLiveInput("telop", nowMs);
         }
-        this.applyTelopChannelMessage(event.message, nowMs);
-        this.recordLiveInput("telop", nowMs);
     }
 
     private applyTelopChannelMessage(message: TelopChannelMessage, nowMs: number): void {
