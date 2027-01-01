@@ -26,6 +26,8 @@ services:
                 "0.0.0.0:8001",
                 "--frontend-dir",
                 "/opt/sincromisor/frontend",
+                "--custom-characters-dir",
+                "/opt/sincromisor/custom-characters",
                 "--ffmpeg",
                 "${SINCRO_PION_FFMPEG_PATH:-/usr/bin/ffmpeg}",
                 "--stun",
@@ -72,6 +74,7 @@ services:
         volumes:
             - sincro-auth-data:/var/lib/sincromisor/auth
             - service-auth:/run/sincromisor-auth:ro
+            - ../volumes/characters:/opt/sincromisor/custom-characters:ro
         ports:
             - ${SINCRO_PION_MEDIA_BIND_HOST:-127.0.0.1}:${SINCRO_PION_MEDIA_UDP_PORT:-3479}:${SINCRO_PION_MEDIA_UDP_PORT:-3479}/udp
         networks:

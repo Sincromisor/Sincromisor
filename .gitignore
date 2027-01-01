@@ -41,6 +41,8 @@ volumes/translator-models/
 volumes/mecari/
 volumes/proper-noun-dictionaries/*
 !/volumes/proper-noun-dictionaries/.gitkeep
+volumes/characters/*
+!/volumes/characters/.gitkeep
 # 廃止済みMinIOの保存データも誤って公開しない。
 volumes/minio
 sincromisor-server/log/*.log

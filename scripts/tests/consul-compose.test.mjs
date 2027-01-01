@@ -110,6 +110,17 @@ test("標準fullはWeb・RTCを含めループバックに限定し、明示設�
 	);
 	assert(full["consul-agent"].command.includes("-advertise="));
 	assert.equal(full["consul-agent"].environment.SINCRO_LOG_HOST, "local");
+	assert(
+		full["sincro-frontend"].volumes.some(
+			(v) => v.target === "/opt/sincromisor/custom-characters" && v.read_only,
+		),
+	);
+	assert(
+		full["sincro-rtc"].volumes.some(
+			(v) => v.target === "/opt/sincromisor/custom-characters" && v.read_only,
+		),
+	);
+	assert(full["sincro-rtc"].command.includes("--custom-characters-dir"));
 });
 
 test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管理IPへ追加する", () => {

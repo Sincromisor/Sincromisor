@@ -65,6 +65,7 @@ func newFlags(cfg *Config) *flag.FlagSet {
 	flags.StringVar(&cfg.Auth.AgentAdminTokenFile, "auth-agent-admin-token-file", DefaultAgentAdminTokenFile, "fallback file path for internal agent-server admin token")
 	flags.StringVar(&cfg.HTTPAddress, "http", "127.0.0.1:8080", "HTTP listen address")
 	flags.StringVar(&cfg.FrontendDir, "frontend-dir", "", "required: built frontend directory")
+	flags.StringVar(&cfg.CustomCharactersDir, "custom-characters-dir", "", "optional: directory containing runtime override default.vrm")
 	flags.StringVar(&cfg.STUNURL, "stun", "", "optional STUN URL")
 	flags.UintVar(&cfg.MediaUDPPort, "media-udp-port", 0, "required: UDP4 port for the shared ICE mux")
 	flags.StringVar(&cfg.PublicIPv4, "public-ipv4", "", "required: advertised IPv4 host candidate")

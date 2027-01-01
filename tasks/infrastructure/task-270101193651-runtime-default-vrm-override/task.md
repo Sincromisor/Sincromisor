@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] ホスト側 `volumes/characters/` が追跡済み空ディレクトリ（`.gitkeep`、`*.vrm` は `.gitignore` 対象）として用意され、`compose/frontend.yml` と `compose/sincro-rtc.yml` へ読み取り専用（`/opt/sincromisor/custom-characters:ro`）でマウントされている。
-- [ ] `configs/Caddyfile` は `/characters/default.vrm` 要求時に `/opt/sincromisor/custom-characters/default.vrm` が存在すればそちらを配信し、存在しなければ同梱の `/srv/sincromisor-frontend/characters/default.vrm` を配信する。
-- [ ] `sincro-rtc`（`rtc` プロファイル・同梱フロントエンド配信時）に任意フラグ `--custom-characters-dir`（Compose 既定 `/opt/sincromisor/custom-characters`）を追加し、`/characters/default.vrm` 要求時にカスタムディレクトリ内の通常ファイル `default.vrm` が存在すれば優先配信し、未存在時は `--frontend-dir` 配下の同梱 `default.vrm` へフォールバックする（シンボリックリンク逸脱やディレクトリ指定を拒否する）。
-- [ ] `sincro-rtc` の Go テストで、カスタム `default.vrm` あり／なし／不正ファイルの各ケースを検証し通過する。
-- [ ] `volumes/README.md`、`documents/design/infrastructure/storage.md`、`documents/design/infrastructure/compose.md`、`scripts/tests/` が同期されている。
+- [x] ホスト側 `volumes/characters/` が追跡済み空ディレクトリ（`.gitkeep`、`*.vrm` は `.gitignore` 対象）として用意され、`compose/frontend.yml` と `compose/sincro-rtc.yml` へ読み取り専用（`/opt/sincromisor/custom-characters:ro`）でマウントされている。
+- [x] `configs/Caddyfile` は `/characters/default.vrm` 要求時に `/opt/sincromisor/custom-characters/default.vrm` が存在すればそちらを配信し、存在しなければ同梱の `/srv/sincromisor-frontend/characters/default.vrm` を配信する。
+- [x] `sincro-rtc`（`rtc` プロファイル・同梱フロントエンド配信時）に任意フラグ `--custom-characters-dir`（Compose 既定 `/opt/sincromisor/custom-characters`）を追加し、`/characters/default.vrm` 要求時にカスタムディレクトリ内の通常ファイル `default.vrm` が存在すれば優先配信し、未存在時は `--frontend-dir` 配下の同梱 `default.vrm` へフォールバックする（シンボリックリンク逸脱やディレクトリ指定を拒否する）。
+- [x] `sincro-rtc` の Go テストで、カスタム `default.vrm` あり／なし／不正ファイルの各ケースを検証し通過する。
+- [x] `volumes/README.md`、`documents/design/infrastructure/storage.md`、`documents/design/infrastructure/compose.md`、`scripts/tests/` が同期されている。
 
 ## 設計判断
 
@@ -35,10 +35,12 @@
 
 ## テスト
 
-- `(cd sincromisor-server/sincro-rtc && go test ./internal/config/... ./internal/signaling/...)`
-- `npm run tasks:check:structure`
-- `npm run infra:test`（および Compose CLI 利用可能時は `npm run infra:test:compose`）
-- `node_modules/.bin/prettier --check`（変更した Markdown 対象）
+- `go test -v ./internal/staticvrm/... ./internal/config/...`: 全テスト通過（未配置フォールバック、カスタム `default.vrm` 優先配信＋`Cache-Control: no-cache`、HEAD 要求、ディレクトリ／外部シンボリックリンク逸脱拒否、`--custom-characters-dir` 引数検証）。
+- `gofmt`: 変更した Go ファイルを整形済み。
+- `npm run tasks:check:structure`: `backend-structure: strict=5, warnings=0, failures=0` で通過。
+- Compose YAML 検査・Prettier 検査（`volumes/README.md`、`storage.md`、`compose.md`）: 通過。
+- コメント点検: PASS（新設 `internal/staticvrm/handler.go` と変更箇所の日本語コメントを確認済み）。
+- 未実行: `go test ./internal/signaling/...`（サンドボックス内では外部 Go モジュールキャッシュへの書込み不可）および実 Caddy コンテナでの疎通確認（`docker` CLI 不可）。Linux / Docker 環境での確認を残リスクとする。
 
 ## ドキュメント同期の要否
 

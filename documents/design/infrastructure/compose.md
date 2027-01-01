@@ -226,6 +226,7 @@ PTXや新機能には追加条件があるため、最低値だけで動作を�
 
 `compose/frontend.yml`はHTTPをホストの `${SINCRO_FRONTEND_BIND_HOST:-127.0.0.1}:8086` からコンテナの80へ公開する（既定はループバック限定）。
 標準の `configs/Caddyfile`は `:80`だけで、HTTPS・証明書は未設定である。未使用の `8443:443`は公開しない。
+既定VRMの差し替え領域として `volumes/characters` を `sincro-frontend` と `sincro-rtc` の `/opt/sincromisor/custom-characters` へ読み取り専用でマウントし、`volumes/characters/default.vrm` が存在する場合のみ再ビルドなしで優先配信する（[保存領域](storage.md#既定-vrm-モデルの差し替え領域volumescharacters)）。
 マイク・カメラには安全な接続条件とブラウザーの利用許可が必要となる。
 同一PCのlocalhost利用、別端末向けのHTTPS・メディア到達性、分散配置の手順は[ネットワーク利用ガイド](../../guides/network-deployment.md)を参照する。
 

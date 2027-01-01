@@ -24,6 +24,7 @@ services:
             - ${SINCRO_FRONTEND_BIND_HOST:-127.0.0.1}:8086:80/tcp
         volumes:
             - ../configs/Caddyfile:/etc/caddy/Caddyfile:ro
+            - ../volumes/characters:/opt/sincromisor/custom-characters:ro
         networks:
             - sincromisor-net
         environment:

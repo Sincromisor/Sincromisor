@@ -22,6 +22,11 @@
 - SeaweedFS
     - 認識音声・認識結果と音声合成キャッシュを保存する。運用ログはVictoriaLogsへ保存する。
 
+## 既定 VRM モデルの差し替え領域（`volumes/characters`）
+
+サーバー既定のキャラクターモデル（`/characters/default.vrm`）をイメージ再ビルドなしで差し替えるため、`volumes/characters/` を `sincro-frontend` と `sincro-rtc` の `/opt/sincromisor/custom-characters` へ読み取り専用でマウントする。
+`volumes/characters/default.vrm` が配置されている場合のみ優先配信し（`Cache-Control: no-cache`）、未配置時はイメージ同梱の `/characters/default.vrm` を配信する。空ディレクトリは `.gitkeep` で追跡し、配置した `.vrm` ファイルは `.gitignore` で除外する。
+
 ## 日本語解析のモデルと辞書
 
 [日本語解析サービス](compose.md#日本語解析サービス)は、ビルド時にSHA-256検証済みモデルと静的リンク済みワーカーをイメージ内の `/opt/sincromisor/mecari/` へ同梱する（既定の `SINCRO_ANALYZER_MECARI_WORKER` は `/opt/sincromisor/mecari/mecari_worker`、`SINCRO_ANALYZER_MECARI_MODEL` は `/opt/sincromisor/mecari/mecari_prons_pitch.bin`）。

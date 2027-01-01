@@ -5,6 +5,22 @@
     }
 
     root * /srv/sincromisor-frontend
+
+    # ホスト側 volumes/characters/default.vrm が配置されている場合のみ、再ビルド不要で既定VRMを優先配信する。
+    @custom_default_vrm {
+        path /characters/default.vrm
+        file {
+            root /opt/sincromisor/custom-characters
+            try_files /default.vrm
+        }
+    }
+    handle @custom_default_vrm {
+        header Cache-Control "no-cache"
+        root * /opt/sincromisor/custom-characters
+        rewrite * /default.vrm
+        file_server
+    }
+
     file_server
 
     # RTCSignalingServer

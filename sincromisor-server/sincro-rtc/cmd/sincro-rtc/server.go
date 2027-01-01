@@ -68,14 +68,15 @@ func serve(
 		cfg.STUNURL,
 		logger,
 		signaling.Options{
-			Translator:       translatorResolver,
-			RecognizerLayout: cfg.RecognizerLayout,
-			GPUNotifier:      gpuCoordinator,
-			State:            processState,
-			Recorder:         recorder,
-			Metrics:          metricsHandler,
-			AuthHandler:      authHandler,
-			Authenticator:    authHandler,
+			Translator:          translatorResolver,
+			RecognizerLayout:    cfg.RecognizerLayout,
+			GPUNotifier:         gpuCoordinator,
+			State:               processState,
+			Recorder:            recorder,
+			Metrics:             metricsHandler,
+			AuthHandler:         authHandler,
+			Authenticator:       authHandler,
+			CustomCharactersDir: cfg.CustomCharactersDir,
 		},
 	).Handler()
 	server := &http.Server{

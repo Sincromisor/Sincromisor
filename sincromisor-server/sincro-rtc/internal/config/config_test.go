@@ -53,6 +53,33 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestLoadCustomCharactersDir(t *testing.T) {
+	customDir := t.TempDir()
+	cfg, err := Load(append([]string{
+		"--frontend-dir", t.TempDir(),
+		"--custom-characters-dir", customDir,
+	}, networkArgs(t)...))
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if !filepath.IsAbs(cfg.CustomCharactersDir) || cfg.CustomCharactersDir != customDir {
+		t.Fatalf("CustomCharactersDir = %q, want %q", cfg.CustomCharactersDir, customDir)
+	}
+
+	notDir := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(notDir, []byte("x"), 0o644); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+	_, err = Load(append([]string{
+		"--frontend-dir", t.TempDir(),
+		"--custom-characters-dir", notDir,
+	}, networkArgs(t)...))
+	var flagErr *FlagError
+	if !errors.As(err, &flagErr) || flagErr.Name != "custom-characters-dir" {
+		t.Fatalf("expected custom-characters-dir FlagError, got %v", err)
+	}
+}
+
 func TestLoadUsesProductionLimitDefaults(t *testing.T) {
 	cfg, err := Load(append([]string{"--frontend-dir", t.TempDir()}, networkArgs(t)...))
 	if err != nil {

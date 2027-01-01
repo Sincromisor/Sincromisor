@@ -29,23 +29,24 @@ const (
 // Load がdirectory、executable path、URLを検証するため、下流packageはfilesystem探索を行わない。
 // TURN URLは初期運用の対象外として起動前に拒否する。
 type Config struct {
-	Translate          TranslateConfig
-	ExtractorSilence   ExtractorSilenceConfig
-	BargeIn            BargeInConfig
-	PreemptiveLLM      PreemptiveLLMConfig
-	Auth               AuthConfig
-	HTTPAddress        string
-	FrontendDir        string
-	STUNURL            string
-	MediaUDPPort       uint
-	MediaIPv4          string
-	PublicIPv4         string
-	Interface          string
-	GatherTimeout      time.Duration
-	RecognizerLayout   RecognizerLayout
-	MaxSessions        int
-	OfferCacheCapacity int
-	OfferCacheTTL      time.Duration
+	Translate           TranslateConfig
+	ExtractorSilence    ExtractorSilenceConfig
+	BargeIn             BargeInConfig
+	PreemptiveLLM       PreemptiveLLMConfig
+	Auth                AuthConfig
+	HTTPAddress         string
+	FrontendDir         string
+	CustomCharactersDir string
+	STUNURL             string
+	MediaUDPPort        uint
+	MediaIPv4           string
+	PublicIPv4          string
+	Interface           string
+	GatherTimeout       time.Duration
+	RecognizerLayout    RecognizerLayout
+	MaxSessions         int
+	OfferCacheCapacity  int
+	OfferCacheTTL       time.Duration
 	// ConsulAgentHost と ConsulAgentPort は discovery と service registration を有効にする組である。
 	ConsulAgentHost string
 	ConsulAgentPort uint
@@ -133,6 +134,20 @@ func Load(args []string) (Config, error) {
 		return Config{}, &FlagError{"frontend-dir", errors.New("frontend-dir must be a directory")}
 	}
 	cfg.FrontendDir = absoluteDir
+	if cfg.CustomCharactersDir != "" {
+		customDir, err := filepath.Abs(cfg.CustomCharactersDir)
+		if err != nil {
+			return Config{}, &FlagError{"custom-characters-dir", fmt.Errorf("resolve custom-characters-dir: %w", err)}
+		}
+		customInfo, err := os.Stat(customDir)
+		if err != nil {
+			return Config{}, &FlagError{"custom-characters-dir", fmt.Errorf("inspect custom-characters-dir: %w", err)}
+		}
+		if !customInfo.IsDir() {
+			return Config{}, &FlagError{"custom-characters-dir", errors.New("custom-characters-dir must be a directory")}
+		}
+		cfg.CustomCharactersDir = customDir
+	}
 	if cfg.STUNURL != "" {
 		parsed, parseErr := url.Parse(cfg.STUNURL)
 		if parseErr != nil || parsed.Scheme != "stun" || (parsed.Host == "" && parsed.Opaque == "") {

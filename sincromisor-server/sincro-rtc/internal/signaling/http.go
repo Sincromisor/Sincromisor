@@ -11,6 +11,7 @@ import (
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/observability"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/rtc"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/signaling/offer"
+	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/staticvrm"
 	"github.com/Sincromisor/Sincromisor/sincromisor-server/sincro-rtc/internal/translate"
 )
 
@@ -48,21 +49,22 @@ type SessionService interface {
 // API prefix は static file より先に routing し、未知 API を Frontend asset として返さない。
 // Request body は有限長に制限し、JSON / SDP / candidate error を request 単位の 4xx に変換する。
 type Server struct {
-	sessions       SessionService
-	offers         *offer.Registry
-	frontendDir    string
-	translator     translate.Resolver
-	layout         config.RecognizerLayout
-	gpuNotifier    GPUActivityNotifier
-	iceServers     []iceServerResponse
-	logger         *slog.Logger
-	state          *ProcessState
-	recorder       observability.Recorder
-	metrics        http.Handler
-	authHandler    http.Handler
-	authenticator  SessionAuthenticator
-	diagnosticRate diagnosticRate
-	mutationHook   func()
+	sessions            SessionService
+	offers              *offer.Registry
+	frontendDir         string
+	customCharactersDir string
+	translator          translate.Resolver
+	layout              config.RecognizerLayout
+	gpuNotifier         GPUActivityNotifier
+	iceServers          []iceServerResponse
+	logger              *slog.Logger
+	state               *ProcessState
+	recorder            observability.Recorder
+	metrics             http.Handler
+	authHandler         http.Handler
+	authenticator       SessionAuthenticator
+	diagnosticRate      diagnosticRate
+	mutationHook        func()
 }
 
 func (s *Server) afterMutation() {
@@ -73,14 +75,15 @@ func (s *Server) afterMutation() {
 
 // Options は起動時の配置、状態確認、観測先、認証ハンドラを渡す。配置のゼロ値は現行の両モードを提供する。
 type Options struct {
-	Translator       translate.Resolver
-	RecognizerLayout config.RecognizerLayout
-	GPUNotifier      GPUActivityNotifier
-	State            *ProcessState
-	Recorder         observability.Recorder
-	Metrics          http.Handler
-	AuthHandler      http.Handler
-	Authenticator    SessionAuthenticator
+	Translator          translate.Resolver
+	RecognizerLayout    config.RecognizerLayout
+	GPUNotifier         GPUActivityNotifier
+	State               *ProcessState
+	Recorder            observability.Recorder
+	Metrics             http.Handler
+	AuthHandler         http.Handler
+	Authenticator       SessionAuthenticator
+	CustomCharactersDir string
 }
 
 // New は signaling handler、initial Offer registry、session dependencyを固定する。
@@ -109,6 +112,7 @@ func New(
 	var translator translate.Resolver
 	var layout config.RecognizerLayout
 	var gpuNotifier GPUActivityNotifier
+	var customCharactersDir string
 	if len(options) > 0 {
 		if options[0].State != nil {
 			state = options[0].State
@@ -120,21 +124,23 @@ func New(
 		metrics = options[0].Metrics
 		authHandler = options[0].AuthHandler
 		authenticator = options[0].Authenticator
+		customCharactersDir = options[0].CustomCharactersDir
 	}
 	return &Server{
-		sessions:      sessions,
-		offers:        offers,
-		frontendDir:   frontendDir,
-		iceServers:    iceServers,
-		layout:        layout,
-		translator:    translator,
-		gpuNotifier:   gpuNotifier,
-		logger:        logger,
-		state:         state,
-		recorder:      recorder,
-		metrics:       metrics,
-		authHandler:   authHandler,
-		authenticator: authenticator,
+		sessions:            sessions,
+		offers:              offers,
+		frontendDir:         frontendDir,
+		customCharactersDir: customCharactersDir,
+		iceServers:          iceServers,
+		layout:              layout,
+		translator:          translator,
+		gpuNotifier:         gpuNotifier,
+		logger:              logger,
+		state:               state,
+		recorder:            recorder,
+		metrics:             metrics,
+		authHandler:         authHandler,
+		authenticator:       authenticator,
 	}
 }
 
@@ -163,7 +169,11 @@ func (s *Server) Handler() http.Handler {
 	}
 	routes.Handle("/health/", s.recoverHTTP(mux))
 	routes.Handle(metricsPath, s.recoverHTTP(mux))
-	routes.Handle("/", http.FileServer(http.Dir(s.frontendDir)))
+	frontendFiles := http.FileServer(http.Dir(s.frontendDir))
+	if s.customCharactersDir != "" {
+		routes.Handle("/characters/default.vrm", staticvrm.NewDefaultVRMHandler(s.customCharactersDir, frontendFiles))
+	}
+	routes.Handle("/", frontendFiles)
 	// 観測処理を最外層の応答確定担当にする。recoverHTTPは正常応答またはpanic時の500を確定してから戻るため、
 	// 各シグナリング要求は最終状態と所要時間を必ず1回だけ記録する。
 	return s.observeHTTP(routes)
