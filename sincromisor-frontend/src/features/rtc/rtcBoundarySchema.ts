@@ -138,5 +138,8 @@ export function unavailableTalkModeReason(
     mode: string,
 ): string | undefined {
     if (mode !== "chat" && mode !== "sincro" && mode !== "translate") return undefined;
+    if (mode === "chat" && !modes.includes(mode) && modes.includes("sincro")) {
+        return "この構成では「キャラクターと話す」は利用できません。「キャラクターになる」を選んでください。";
+    }
     return modes.includes(mode) ? undefined : unavailableConversationModeReasons[mode];
 }

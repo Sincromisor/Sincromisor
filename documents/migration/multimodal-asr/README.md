@@ -45,6 +45,7 @@ CPU認識器・配置と、[CPU暫定字幕とGemma確定転写](../../../tasks/
 | ------------------------------ | ------------------ | -------------------------------------- |
 | `current`（現行）              | `chat`、`sincro`   | ともに `SpeechRecognizer`（NeMo）      |
 | `cpu-chat`（チャット専用試作） | `chat`             | `SpeechRecognizerCPU`                  |
+| `cpu-sincro`（シンクロ専用）   | `sincro`           | `SpeechRecognizerCPU`                  |
 
 比較用に導入していた `gemma-chat`（`SpeechRecognizerGemma` ＋ 転写専用 `llama-transcriber`）および `hybrid`（`chat` に CPU、`sincro` に GPU を同時常駐させる構成）は、後の構成整理で撤去済みである。
 

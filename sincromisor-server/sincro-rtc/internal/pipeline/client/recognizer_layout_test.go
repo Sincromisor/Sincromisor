@@ -21,6 +21,7 @@ func TestLayoutSelectsRecognizerOnEveryConnection(t *testing.T) {
 		cpu, rejected bool
 	}{
 		{"current", "chat", false, false}, {"current", "sincro", false, false},
+		{"cpu-sincro", "chat", false, true}, {"cpu-sincro", "sincro", true, false},
 		{"cpu-chat", "chat", true, false}, {"cpu-chat", "sincro", false, true},
 	} {
 		t.Run(row.layout+"/"+row.mode, func(t *testing.T) {

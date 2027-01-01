@@ -131,7 +131,7 @@
 }
 ```
 
-`authMode` は認証動作モード（`"disabled"` または `"passkey"`）を返す必須フィールドである。`conversationModes`はこの配置で受理する通常の会話モードを返す。現行と試作両モードは上例の両方、試作チャット専用は `["chat"]` である。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。リアルタイム音声翻訳が有効かつ提供可能な配置では、ここに `"translate"` を追加して返す（例: `["chat", "sincro", "translate"]` または `["chat", "translate"]`）。診断用の `echo` と `playback` はこの一覧に含めない。
+`authMode` は認証動作モード（`"disabled"` または `"passkey"`）を返す必須フィールドである。`conversationModes`はこの配置で受理する通常の会話モードを返す。`current` は上例の両方、`cpu-chat` は `["chat"]`、`cpu-sincro` は `["sincro"]` を返す。**破壊的変更**として、`chat` が含まれない配置も受け付ける。[配置の選択](../../migration/multimodal-asr/README.md#配置とモード選択)を参照する。リアルタイム音声翻訳が有効かつ提供可能な配置では、ここに `"translate"` を追加して返す（例: `["chat", "sincro", "translate"]` または `["chat", "translate"]`）。診断用の `echo` と `playback` はこの一覧に含めない。
 
 `authMode`・`conversationModes` および `"translate"` の追加は破壊的変更であり、Goとフロントを同時に更新する。設定応答は `Cache-Control: no-store` とし、新しい接続では配置を再確認する。保存したモードが利用できなければ、その理由を表示して利用者の選び直しを待つ。
 

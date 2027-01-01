@@ -13,5 +13,12 @@
 		"recognizers": {
 			"chat": "SpeechRecognizerCPU"
 		}
+	},
+	{
+		"layout": "cpu-sincro",
+		"conversationModes": ["sincro"],
+		"recognizers": {
+			"sincro": "SpeechRecognizerCPU"
+		}
 	}
 ]

@@ -42,6 +42,10 @@ func TestRecognizerLayoutHTTPContract(t *testing.T) {
 			if response.Code != http.StatusOK || !slices.Equal(got.ConversationModes, tc.ConversationModes) || response.Header().Get("Cache-Control") != "no-store" {
 				t.Fatalf("unexpected config %+v, headers %v", got, response.Header())
 			}
+			choice := "「キャラクターと話す」を選んでください"
+			if tc.Layout == "cpu-sincro" {
+				choice = "「キャラクターになる」を選んでください"
+			}
 			for _, mode := range []string{"chat", "sincro", "echo", "playback"} {
 				if name := layout.RecognizerFor(mode); name != tc.Recognizers[mode] {
 					t.Fatalf("recognizer for %s = %q, want %q", mode, name, tc.Recognizers[mode])
@@ -54,7 +58,7 @@ func TestRecognizerLayoutHTTPContract(t *testing.T) {
 					if reply.Code != http.StatusOK || session.lastOffer.TalkMode != mode {
 						t.Fatalf("offer %s: %d %s", mode, reply.Code, reply.Body)
 					}
-				} else if reply.Code != http.StatusUnprocessableEntity || !strings.Contains(reply.Body.String(), "「キャラクターと話す」") || session.resourceBuildCalls.Load() != before {
+				} else if reply.Code != http.StatusUnprocessableEntity || !strings.Contains(reply.Body.String(), choice) || session.resourceBuildCalls.Load() != before {
 					t.Fatalf("unavailable offer %s: %d %s, created %d", mode, reply.Code, reply.Body, session.resourceBuildCalls.Load()-before)
 				}
 			}

@@ -87,7 +87,11 @@ func (s *Server) validateInitialOffer(
 		}
 	}
 	if payload.TalkMode != "translate" && payload.TalkMode != "echo" && payload.TalkMode != "playback" && s.layout.RecognizerFor(payload.TalkMode) == "" {
-		writeError(writer, http.StatusUnprocessableEntity, "この配置では「キャラクターになる」を利用できません。「キャラクターと話す」を選んでください。")
+		reason := "この配置では「キャラクターになる」を利用できません。「キャラクターと話す」を選んでください。"
+		if payload.TalkMode == "chat" {
+			reason = "この構成では「キャラクターと話す」は利用できません。「キャラクターになる」を選んでください。"
+		}
+		writeError(writer, http.StatusUnprocessableEntity, reason)
 		return validatedInitialOffer{}, false
 	}
 	return validatedInitialOffer{

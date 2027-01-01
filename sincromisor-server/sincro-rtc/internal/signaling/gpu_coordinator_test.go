@@ -83,6 +83,12 @@ func TestGPUCoordinatorDispatchesModeSpecificHints(t *testing.T) {
 			},
 		},
 		{
+			name:      "sincro on cpu-sincro layout skips GPU recognizer prewarm",
+			layoutStr: "cpu-sincro",
+			talkMode:  "sincro",
+			wantPaths: []string{"translator:/api/v1/SpeechTranslator/offload"},
+		},
+		{
 			name:      "chat on cpu-chat layout skips GPU recognizer prewarm and offloads translator",
 			layoutStr: "cpu-chat",
 			talkMode:  "chat",
