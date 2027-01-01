@@ -57,23 +57,13 @@ docker compose ps
 - **設定の変更**: 各テンプレート（`examples/compose.env`・`examples/env/*.env`）の `#` を外して編集し、`restart` ではなく `docker compose up -d` で対象コンテナを再作成します。
 - **最新版への更新**: `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で設定差分を確認し、`docker compose pull && docker compose up -d` を実行します。
 
-## ソースを改変して再ビルドする
-
-ソースコードや Dockerfile を変更して手元でビルドしたい場合は、リポジトリルートで `docker compose build` を実行してから起動します。
-
-```sh
-docker compose build
-docker compose up -d
-```
-
-単一サービスだけのビルドやビルド時のディスク・メモリー目安は [ソースを改変してローカルで再ビルドする](documents/guides/local-build.md) を参照してください。
-
 ## 機能・運用ガイド
 
 - **環境・接続・配置**
     - [動作要件の補足と環境別チューニング](documents/guides/requirements-details.md) — 12 GB / BF16 非対応 GPU 調整、SSH トンネル、ポート・サブネット競合回避
     - [サーバー1台を別端末・WSL2から使う](documents/guides/remote-access.md) — LAN・スマホ向け HTTPS 終端、メディア UDP、WSL2 NAT モード対応
     - [処理を複数ホストへ分散する](documents/guides/distributed-deployment.md) — RTC ホストと GPU 下流ホストの分離配置
+    - [ソースを改変してローカルで再ビルドする](documents/guides/local-build.md) — `docker compose build` によるローカルビルドと反映手順
 - **キャラクター・会話・音声のカスタマイズ**
     - [キャラクター（VRM 1.0）を差し替える](documents/guides/custom-vrm.md) — ブラウザー登録と、再ビルド不要のサーバー既定モデル差し替え
     - [Mastra Studio で会話の設定を変える](documents/guides/mastra-studio.md) — キャラクターの話し方・指示の編集
