@@ -41,7 +41,8 @@
 - Compose YAML 検査・Prettier 検査（`volumes/README.md`、`storage.md`、`compose.md`）: 通過。
 - コメント点検: PASS（新設 `internal/staticvrm/handler.go` と変更箇所の日本語コメントを確認済み）。
 - `npm run infra:test:compose`: 21 件すべて通過（`sincro-frontend` / `sincro-rtc` の `/opt/sincromisor/custom-characters:ro` マウントおよび `--custom-characters-dir` 引数展開を確認）。
-- 未実行: `go test ./internal/signaling/...`（サンドボックス内では外部 Go モジュールキャッシュへの書込み不可）および実 Caddy コンテナでの疎通確認。Linux / Docker 環境での確認を残リスクとする。
+- `GOTOOLCHAIN=auto go test -v ./internal/signaling/...`: 通過。
+- 実環境での `volumes/characters/default.vrm` 差し替え動作確認: 問題なし。
 
 ## ドキュメント同期の要否
 
