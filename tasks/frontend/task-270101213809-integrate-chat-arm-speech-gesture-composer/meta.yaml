@@ -1,14 +1,14 @@
 id: task-270101213809-integrate-chat-arm-speech-gesture-composer
 title: chatモード腕待機揺れ・AI発話ジェスチャーの姿勢合成統合（弧の軌道・位相差）
 category: frontend
-status: open
+status: done
 depends_on:
   - task-270101213732-organic-idle-torso-leg-motion
 superseded_by: null
 review: null
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 1
 created_at: 2027-01-01
-closed_at: null
+closed_at: 2027-01-01
 legacy_ids: []

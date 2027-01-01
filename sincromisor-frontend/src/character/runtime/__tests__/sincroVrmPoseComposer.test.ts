@@ -71,7 +71,7 @@ describe("SincroVrmPoseComposerService", () => {
         });
     });
 
-    it("通常会話では胸と肩だけに呼吸を重ね、動作強度ゼロで基準姿勢へ戻す", () => {
+    it("通常会話では胸・肩と左右腕に待機揺れを重ね、動作強度ゼロで基準姿勢へ戻す", () => {
         const pose = (elapsedSeconds: number, motionScale?: number) =>
             new SincroVrmPoseComposerService().compose({
                 profile: COMPLETE_PROFILE,
@@ -87,11 +87,86 @@ describe("SincroVrmPoseComposerService", () => {
         expect(inhale.result?.finalPose.leftShoulder).not.toEqual(
             exhale.result?.finalPose.leftShoulder,
         );
-        expect(pose(1, 0).result?.finalPose).toEqual(baseline.result?.finalPose);
-        expect(inhale.result?.finalPose.leftUpperArm).toEqual(
+        expect(inhale.result?.finalPose.leftUpperArm).not.toEqual(
             baseline.result?.finalPose.leftUpperArm,
         );
+        expect(inhale.result?.finalPose.leftLowerArm).not.toEqual(
+            exhale.result?.finalPose.leftLowerArm,
+        );
+        expect(pose(1, 0).result?.finalPose).toEqual(baseline.result?.finalPose);
         expect(inhale.warnings).toEqual(baseline.warnings);
+    });
+
+    it("通常会話の AI 発話入力で体幹・肩と腕が連動し、追跡有効時は追跡層が腕を優先所有する", () => {
+        const chatService = new SincroVrmPoseComposerService();
+        const idleService = new SincroVrmPoseComposerService();
+        const aiSpeech = {
+            isSpeaking: true,
+            expressionCode: 4,
+            beatId: 5,
+            beatKind: "speech_start" as const,
+            beatIntensity: 1,
+            allowAiSpeechGesture: true,
+        };
+        let chatSpeaking = chatService.compose({
+            profile: COMPLETE_PROFILE,
+            frame: NEUTRAL_POSE_FRAME,
+            deltaSeconds: 0.05,
+            chatTorso: { elapsedSeconds: 1.0, motionScale: 1, aiSpeech },
+        });
+        let chatIdle = idleService.compose({
+            profile: COMPLETE_PROFILE,
+            frame: NEUTRAL_POSE_FRAME,
+            deltaSeconds: 0.05,
+            chatTorso: { elapsedSeconds: 1.0, motionScale: 1 },
+        });
+        // ビート開始からピーク付近まで進める。
+        for (let i = 1; i <= 5; i += 1) {
+            chatSpeaking = chatService.compose({
+                profile: COMPLETE_PROFILE,
+                frame: NEUTRAL_POSE_FRAME,
+                deltaSeconds: 0.05,
+                chatTorso: { elapsedSeconds: 1.0 + i * 0.05, motionScale: 1, aiSpeech },
+            });
+            chatIdle = idleService.compose({
+                profile: COMPLETE_PROFILE,
+                frame: NEUTRAL_POSE_FRAME,
+                deltaSeconds: 0.05,
+                chatTorso: { elapsedSeconds: 1.0 + i * 0.05, motionScale: 1 },
+            });
+        }
+
+        expect(chatSpeaking.result?.finalPose.chest).not.toEqual(chatIdle.result?.finalPose.chest);
+        expect(chatSpeaking.result?.finalPose.leftUpperArm).not.toEqual(
+            chatIdle.result?.finalPose.leftUpperArm,
+        );
+        expect(chatSpeaking.result?.finalPose.rightUpperArm).not.toEqual(
+            chatIdle.result?.finalPose.rightUpperArm,
+        );
+
+        // sincro 追跡有効時は、chatTorso が併存しても追跡層が腕を上書きし chat 腕動作が漏れない。
+        const tracked = new SincroVrmPoseComposerService().compose({
+            profile: COMPLETE_PROFILE,
+            frame: createActiveFrame(0.45),
+            deltaSeconds: 1 / 60,
+        });
+        expectNormalizedQuaternion(
+            tracked.result?.finalPose.leftUpperArm,
+            eulerQuaternion(0.45, 0, 0),
+        );
+        const trackedWithChat = new SincroVrmPoseComposerService().compose({
+            profile: COMPLETE_PROFILE,
+            frame: createActiveFrame(0.45),
+            deltaSeconds: 1 / 60,
+            chatTorso: { elapsedSeconds: 1.2, motionScale: 1, aiSpeech },
+        });
+        expectNormalizedQuaternion(
+            trackedWithChat.result?.finalPose.leftUpperArm,
+            eulerQuaternion(0.45, 0, 0),
+        );
+        expect(trackedWithChat.result?.finalPose.leftUpperArm).toEqual(
+            tracked.result?.finalPose.leftUpperArm,
+        );
     });
 
     it("uses the lowered arm rest pose when tracking is inactive", () => {

@@ -8,6 +8,7 @@
 import type { MinimalAvatarMotionProfile } from "../avatarProfile/minimalAvatarMotionProfile";
 import type { ListeningPosture } from "../behavior/chatListeningPosture";
 import { CHARACTER_IDLE_MOTION_CONFIG, sineWave } from "./characterMotionConfig";
+import type { ChatSpeechMotionSample } from "./chatSpeechMotionState";
 import { sampleMotionNoise } from "./organicMotionNoise";
 
 type TorsoDistribution = MinimalAvatarMotionProfile["torso"]["distribution"];
@@ -84,6 +85,7 @@ export function chatTorsoOffsets(
     motionScale: number,
     distribution: TorsoDistribution,
     posture?: ListeningPosture,
+    speech?: ChatSpeechMotionSample,
 ): ChatTorsoOffsets {
     const breath = CHARACTER_IDLE_MOTION_CONFIG.breath;
     const listening = posture?.listening ?? 0;
@@ -108,6 +110,7 @@ export function chatTorsoOffsets(
             listening,
             nod,
             listeningYaw,
+            speech,
         ),
         chest: distributeTorsoOffset(
             chestSample,
@@ -116,6 +119,7 @@ export function chatTorsoOffsets(
             listening,
             nod,
             listeningYaw,
+            speech,
         ),
         upperChest: distributeTorsoOffset(
             upperChestSample,
@@ -124,9 +128,10 @@ export function chatTorsoOffsets(
             listening,
             nod,
             listeningYaw,
+            speech,
         ),
-        leftShoulder: shoulderOffset("left", shoulderSample, motionScale, listening),
-        rightShoulder: shoulderOffset("right", shoulderSample, motionScale, listening),
+        leftShoulder: shoulderOffset("left", shoulderSample, motionScale, listening, speech),
+        rightShoulder: shoulderOffset("right", shoulderSample, motionScale, listening, speech),
     };
 }
 
@@ -162,10 +167,16 @@ function distributeTorsoOffset(
     listening: number,
     nod: number,
     listeningYaw: number,
+    speech?: ChatSpeechMotionSample,
 ): EulerOffset {
     const breath = CHARACTER_IDLE_MOTION_CONFIG.breath;
     const balance = CHARACTER_IDLE_MOTION_CONFIG.balance;
     const listen = CHARACTER_IDLE_MOTION_CONFIG.listening;
+    const aiSpeakingConfig = CHARACTER_IDLE_MOTION_CONFIG.aiSpeaking;
+    const aiSpeaking = speech?.aiSpeaking ?? 0;
+    const aiGesture = speech?.aiGesture ?? 0;
+    const beatDirection = speech?.aiSpeechBeatDirection ?? 1;
+    const expr = speech?.torsoExpression;
 
     // 正規化した体幹の正の X 回転で上体を正面の相手側へ傾ける。
     const totalBreathPitch =
@@ -173,14 +184,25 @@ function distributeTorsoOffset(
     const totalListenPitch =
         listening * (listen.spineLeanRad + listen.chestLeanRad + listen.upperChestLeanRad);
     const totalNodPitch = nod * (listen.nodSpinePitchRad + listen.nodChestPitchRad * 1.55);
+    const totalSpeechPitch = expr
+        ? aiSpeaking * (expr.spinePitchRad + expr.chestPitchRad + expr.upperChestPitchRad) -
+          aiGesture * aiSpeakingConfig.chestBeatPitchRad * 1.65
+        : 0;
     const pitch =
-        (-sample.breathWave * totalBreathPitch + totalListenPitch + totalNodPitch) * motionScale;
+        (-sample.breathWave * totalBreathPitch +
+            totalListenPitch +
+            totalNodPitch +
+            totalSpeechPitch) *
+        motionScale;
 
-    const yaw = (listeningYaw + sample.sideWave * balance.spineYawRad) * motionScale;
-    // 胸と上部胸の既存ロール差（1 - 0.65 = 0.35）を残しつつ、重心ノイズによる横揺れを重ねる。
+    const speechYaw = aiGesture * beatDirection * aiSpeakingConfig.spineBeatYawRad;
+    const yaw = (listeningYaw + sample.sideWave * balance.spineYawRad + speechYaw) * motionScale;
+    const speechRoll = expr ? aiSpeaking * expr.upperChestRollRad : 0;
+    // 胸と上部胸の既存ロール差（1 - 0.65 = 0.35）を残しつつ、重心ノイズと発話姿勢のロールを重ねる。
     const roll =
         (sample.secondaryWave * breath.chestRollRad * 0.35 +
-            sample.sideWave * balance.sideRollRad) *
+            sample.sideWave * balance.sideRollRad +
+            speechRoll) *
         motionScale;
 
     return {
@@ -195,16 +217,26 @@ function shoulderOffset(
     sample: OrganicBreathSample,
     motionScale: number,
     listening: number,
+    speech?: ChatSpeechMotionSample,
 ): EulerOffset {
     const breath = CHARACTER_IDLE_MOTION_CONFIG.breath;
+    const aiSpeakingConfig = CHARACTER_IDLE_MOTION_CONFIG.aiSpeaking;
+    const aiSpeaking = speech?.aiSpeaking ?? 0;
+    const aiGesture = speech?.aiGesture ?? 0;
+    const expr = speech?.torsoExpression;
     const shoulderQuieting = 1 - listening * 0.35;
+    const speechQuieting = expr ? 1 - aiSpeaking * expr.idleQuieting : 1;
     const liftSign = side === "left" ? -1 : 1;
+    const speechOpen = expr ? aiSpeaking * expr.shoulderOpenRad : 0;
+    const speechBeat = aiGesture * aiSpeakingConfig.shoulderBeatRad;
     return {
         x: 0,
         y: 0,
         z: normalizeZero(
-            liftSign * sample.breathWave * breath.shoulderLiftRad * shoulderQuieting * motionScale +
-                sample.secondaryWave * breath.shoulderRollRad * shoulderQuieting * motionScale,
+            (liftSign * sample.breathWave * breath.shoulderLiftRad * shoulderQuieting +
+                sample.secondaryWave * breath.shoulderRollRad * shoulderQuieting * speechQuieting +
+                liftSign * (speechOpen + speechBeat)) *
+                motionScale,
         ),
     };
 }

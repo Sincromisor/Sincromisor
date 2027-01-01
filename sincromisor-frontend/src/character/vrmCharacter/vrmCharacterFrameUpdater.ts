@@ -215,6 +215,14 @@ function composePoseForFrame(
                   elapsedSeconds: timing.elapsedSeconds,
                   behavior: { vad: snapshot.vad, gaze: snapshot.gaze, state: snapshot.state },
                   motionScale: resolveChatMotionScale(ctx, snapshot),
+                  aiSpeech: {
+                      isSpeaking: snapshot.aiSpeech.isSpeaking,
+                      expressionCode: snapshot.aiSpeech.expressionCode,
+                      beatId: snapshot.aiSpeech.beatId,
+                      beatKind: snapshot.aiSpeech.beatKind,
+                      beatIntensity: snapshot.aiSpeech.beatIntensity,
+                      allowAiSpeechGesture: snapshot.motionPolicy.allowAiSpeechGesture,
+                  },
               }
             : undefined,
         profile: ctx.avatarMotionProfile,

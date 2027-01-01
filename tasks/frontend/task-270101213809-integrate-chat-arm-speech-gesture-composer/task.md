@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `SincroVrmPoseComposerService` / `sincroVrmPoseComposerLayers.ts` が `chat` モード時に AI 発話状態（`isSpeaking`, `expressionCode`, `beatId`, `beatKind`, `beatIntensity`）を受け取り、体幹・肩の AI 発話連動（`aiSpeaking`, `aiGesture`, `aiSpeechBeatDirection`, `expression`）を有効化する。
-- [ ] `chat` モードの左右腕（`upperArm`, `lowerArm`, `hand`）に対し、ノイズ・呼吸に連動した待機揺れと、AI発話時の控えめなジェスチャーを姿勢合成レイヤー（`fallback` または `idle` / `style` 層）として適用する。
-- [ ] 腕の待機揺れ・発話ジェスチャーに、上腕→前腕→手首の位相差伝播、肘を軸にした弧の軌道（Arc）を意識した回転配分、発話ビート時の小さな予備動作とフォロースルー（余韻）を持たせる。
-- [ ] `sincro` / `translate` モードで腕追跡が有効な場合は従来どおり追跡層が優先され（`tracking_owns_bone`）、`chat` モード以外へ意図しない腕動作が漏れない。
-- [ ] 既存および新規の Vitest 単体テスト（姿勢合成・腕揺れ・発話ビート・モード境界）、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
+- [x] `SincroVrmPoseComposerService` / `sincroVrmPoseComposerLayers.ts` が `chat` モード時に AI 発話状態（`isSpeaking`, `expressionCode`, `beatId`, `beatKind`, `beatIntensity`）を受け取り、体幹・肩の AI 発話連動（`aiSpeaking`, `aiGesture`, `aiSpeechBeatDirection`, `expression`）を有効化する。
+- [x] `chat` モードの左右腕（`upperArm`, `lowerArm`, `hand`）に対し、ノイズ・呼吸に連動した待機揺れと、AI発話時の控えめなジェスチャーを姿勢合成レイヤー（`fallback` または `idle` / `style` 層）として適用する。
+- [x] 腕の待機揺れ・発話ジェスチャーに、上腕→前腕→手首の位相差伝播、肘を軸にした弧の軌道（Arc）を意識した回転配分、発話ビート時の小さな予備動作とフォロースルー（余韻）を持たせる。
+- [x] `sincro` / `translate` モードで腕追跡が有効な場合は従来どおり追跡層が優先され（`tracking_owns_bone`）、`chat` モード以外へ意図しない腕動作が漏れない。
+- [x] 既存および新規の Vitest 単体テスト（姿勢合成・腕揺れ・発話ビート・モード境界）、Biome 検査、型チェック、`npm run tasks:check:structure` が通過する。
 
 ## 設計判断
 
@@ -34,7 +34,11 @@
 
 ## テスト
 
-（実装後に記録）
+- 対象 Vitest（`src/character/vrmCharacter/__tests__/`、`src/character/runtime/__tests__/`、`src/character/vrmPose/__tests__/`）: 24 ファイル 100 テスト通過。
+- Biome 検査（変更・新規 11 ファイル）: 通過。
+- `npm run typecheck`: 変更・新規ファイルはエラー 0 件（既存の `src/features/auth/*` 4 件のみ）。
+- `npm run tasks:check:structure`: `frontend-structure: inventory=30, strict=8, warnings=0, failures=0` で通過。
+- コメント点検: PASS（発話ビート波形・左右選択・腕位相差と弧の軌道・モード境界のコメントを日本語で整備）。
 
 ## ドキュメント同期の要否
 

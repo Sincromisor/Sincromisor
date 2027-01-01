@@ -4,6 +4,11 @@ import type { MinimalAvatarMotionProfile } from "../avatarProfile/minimalAvatarM
 import type { CharacterBehaviorSnapshot } from "../behavior/characterBehaviorTypes";
 import { ChatListeningPosture, type ListeningPosture } from "../behavior/chatListeningPosture";
 import type { SincroPoseRetargetFrame } from "../retargeting/sincroPoseRetargeter";
+import {
+    type ChatAiSpeechInput,
+    type ChatSpeechMotionSample,
+    ChatSpeechMotionState,
+} from "../vrmCharacter/chatSpeechMotionState";
 import { composeVrmPose } from "../vrmPose/vrmPoseComposer";
 import type { VrmNormalizedLocalPose, VrmPoseComposerResult } from "../vrmPose/vrmPoseTypes";
 import { createComposerLayers } from "./sincroVrmPoseComposerLayers";
@@ -35,6 +40,7 @@ export type SincroVrmPoseComposerInput = {
         elapsedSeconds: number;
         motionScale: number;
         behavior?: Pick<CharacterBehaviorSnapshot, "vad" | "gaze" | "state">;
+        aiSpeech?: ChatAiSpeechInput;
     };
     previousFinalPose?: VrmNormalizedLocalPose;
     deltaSeconds?: number;
@@ -71,6 +77,7 @@ export type SincroVrmPoseComposerResult = {
 export class SincroVrmPoseComposerService {
     private listeningPosture?: ChatListeningPosture;
     private latestChatPosture?: ListeningPosture;
+    private speechMotionState?: ChatSpeechMotionState;
     private lastMediaTimeMs?: number;
     private lastResult?: SincroVrmPoseComposerResult;
     private previousFinalPose: VrmNormalizedLocalPose | undefined;
@@ -84,6 +91,7 @@ export class SincroVrmPoseComposerService {
     reset(): void {
         this.listeningPosture = undefined;
         this.latestChatPosture = undefined;
+        this.speechMotionState = undefined;
         this.lastMediaTimeMs = undefined;
         this.lastResult = undefined;
         this.previousFinalPose = undefined;
@@ -119,18 +127,26 @@ export class SincroVrmPoseComposerService {
         )
             this.reset();
         const chat = input.chatTorso;
+        const deltaSeconds = input.deltaSeconds ?? 1 / 60;
         let posture: ListeningPosture | undefined;
         if (chat?.behavior) {
             this.listeningPosture ??= new ChatListeningPosture();
             posture = this.listeningPosture.update(
                 chat.behavior,
                 chat.elapsedSeconds * 1000,
-                input.deltaSeconds ?? 1 / 60,
+                deltaSeconds,
             );
             this.latestChatPosture = posture;
         } else {
             this.listeningPosture = undefined;
             this.latestChatPosture = undefined;
+        }
+        let speech: ChatSpeechMotionSample | undefined;
+        if (chat?.aiSpeech) {
+            this.speechMotionState ??= new ChatSpeechMotionState();
+            speech = this.speechMotionState.update(chat.aiSpeech, deltaSeconds);
+        } else {
+            this.speechMotionState = undefined;
         }
         const profile = normalizeProfile(input.profile);
         const layerResult = createComposerLayers(
@@ -140,7 +156,7 @@ export class SincroVrmPoseComposerService {
             {
                 previousFinger: this.previousFinger,
             },
-            chat && { ...chat, posture },
+            chat && { ...chat, posture, speech },
         );
         const previousFinalPose = input.previousFinalPose ?? this.previousFinalPose;
         const result = composeVrmPose({

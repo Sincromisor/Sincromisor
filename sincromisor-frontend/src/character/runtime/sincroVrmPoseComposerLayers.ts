@@ -9,6 +9,8 @@ import type {
 } from "../retargeting/sincroPoseRetargeter";
 import { CHARACTER_ARM_REST_POSE } from "../vrmCharacter/characterMotionConfig";
 import { chatTorsoOffsets } from "../vrmCharacter/characterMotionTorsoComposerLayer";
+import { computeChatArmPose } from "../vrmCharacter/chatArmIdleSpeechMotion";
+import type { ChatSpeechMotionSample } from "../vrmCharacter/chatSpeechMotionState";
 import { createTorsoFallbackLayer } from "../vrmPose/vrmPoseTorsoFallback";
 import type {
     VrmNormalizedLocalPose,
@@ -21,7 +23,12 @@ import {
     type SincroVrmPoseComposerSemanticFingerState,
 } from "./sincroVrmPoseComposerSemanticFingerLayers";
 
-type ChatTorso = { elapsedSeconds: number; motionScale: number; posture?: ListeningPosture };
+type ChatTorso = {
+    elapsedSeconds: number;
+    motionScale: number;
+    posture?: ListeningPosture;
+    speech?: ChatSpeechMotionSample;
+};
 
 /** 追跡が無効なフレームでも代替姿勢で埋める上半身のボーン。 */
 const FALLBACK_BONES: VRMHumanBoneName[] = [
@@ -156,17 +163,32 @@ function createFallbackPose(
     for (const bone of FALLBACK_BONES) {
         pose[bone] = identityQuaternion();
     }
-    // 通常会話の胸と肩は同じ代替層が所有し、腕の休止姿勢と別の層を競合させない。
+    // 通常会話では体幹・肩と左右腕を同じ代替層が所有し、追跡層があるモードでは追跡を優先させる。
     if (chatTorso) {
         const offsets = chatTorsoOffsets(
             chatTorso.elapsedSeconds,
             chatTorso.motionScale,
             distribution,
             chatTorso.posture,
+            chatTorso.speech,
         );
-        for (const bone of Object.keys(offsets) as (keyof typeof offsets)[]) {
-            pose[bone] = eulerQuaternion(offsets[bone]);
-        }
+        pose.spine = eulerQuaternion(offsets.spine);
+        pose.chest = eulerQuaternion(offsets.chest);
+        pose.upperChest = eulerQuaternion(offsets.upperChest);
+        pose.leftShoulder = eulerQuaternion(offsets.leftShoulder);
+        pose.rightShoulder = eulerQuaternion(offsets.rightShoulder);
+        const armPose = computeChatArmPose(
+            chatTorso.elapsedSeconds,
+            chatTorso.motionScale,
+            chatTorso.speech,
+        );
+        pose.leftUpperArm = eulerQuaternion(armPose.leftUpperArm);
+        pose.leftLowerArm = eulerQuaternion(armPose.leftLowerArm);
+        pose.leftHand = eulerQuaternion(armPose.leftHand);
+        pose.rightUpperArm = eulerQuaternion(armPose.rightUpperArm);
+        pose.rightLowerArm = eulerQuaternion(armPose.rightLowerArm);
+        pose.rightHand = eulerQuaternion(armPose.rightHand);
+        return pose;
     }
     pose.leftUpperArm = eulerQuaternion(CHARACTER_ARM_REST_POSE.left.upperArm);
     pose.leftLowerArm = eulerQuaternion(CHARACTER_ARM_REST_POSE.left.lowerArm);
