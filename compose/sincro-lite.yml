@@ -1,0 +1,16 @@
+# 単一ホストでのシンクロに必要なサービスだけを追加し、転送先を持たないログに置き換える。
+# 設定例は examples/sincro-lite.env。通常のホスト役割には重ねない。
+x-lite: &lite
+    profiles: [sincro-lite]
+    logging: !override
+        driver: local
+services:
+    service-initializer: *lite
+    sincro-consul-server: *lite
+    consul-agent: *lite
+    sincro-frontend: *lite
+    sincro-rtc: *lite
+    speech-extractor: *lite
+    speech-recognizer-cpu: *lite
+    text-processor: *lite
+    voice-synthesizer: *lite

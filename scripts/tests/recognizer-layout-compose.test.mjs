@@ -285,13 +285,77 @@ test("RTC、合成サービス、監視、配布イメージが同じ合成方�
 		assert.equal(v.build.target ?? "voicevox", engine);
 		assert.equal(
 			v.image,
-			`ghcr.io/sincromisor/voice-synthesizer${vv ? "" : "-" + engine}:latest`,
+			`ghcr.io/sincromisor/voice-synthesizer${vv ? "" : `-${engine}`}:latest`,
 		);
 		assert.equal(
 			(v.volumes ?? []).some(
 				(m) => m.target === "/opt/irodori-cache" && m.read_only,
 			),
 			engine === "irodori",
+		);
+	}
+});
+
+test("軽量構成の配布例だけでシンクロの音声経路を起動できる", () => {
+	for (const engine of ["chibi", "irodori"]) {
+		const { services } = JSON.parse(
+			execFileSync(
+				"docker",
+				[
+					"compose",
+					"--env-file",
+					"examples/sincro-lite.env",
+					"config",
+					"--format",
+					"json",
+				],
+				{
+					encoding: "utf8",
+					env: {
+						...cleanEnv,
+						SINCRO_ENV_DIR: "examples/env",
+						...(engine === "irodori"
+							? { SINCRO_SYNTHESIZER_ENGINE: engine }
+							: {}),
+					},
+				},
+			),
+		);
+		assert.deepEqual(Object.keys(services).sort(), [
+			"consul-agent",
+			"service-initializer",
+			"sincro-consul-server",
+			"sincro-frontend",
+			"sincro-rtc",
+			"speech-extractor",
+			"speech-recognizer-cpu",
+			"text-processor",
+			"voice-synthesizer",
+		]);
+		for (const service of Object.values(services)) {
+			assert.equal(service.logging.driver, "local");
+			assert(!service.logging.options?.["fluentd-address"]);
+			assert(!service.deploy?.resources?.reservations?.devices);
+		}
+		const command = services["sincro-rtc"].command;
+		for (const [opt, value] of [
+			["--recognizer-layout", "cpu-sincro"],
+			["--translate-mode", "off"],
+			["--max-sessions", "1"],
+			["--synthesizer-engine", engine],
+		])
+			assert.equal(command[command.indexOf(opt) + 1], value);
+		const cpu = services["speech-recognizer-cpu"].environment;
+		assert.equal(cpu.SINCRO_CPU_RECOGNIZER_BEAM_SIZE, "1");
+		assert.equal(cpu.SINCRO_CPU_RECOGNIZER_THREADS, "1");
+		assert.equal(cpu.SINCRO_RECOGNIZER_STORAGE, "off");
+		assert.equal(
+			services["voice-synthesizer"].environment.SINCRO_SYNTHESIZER_CACHE_POLICY,
+			"off",
+		);
+		assert.equal(
+			services["text-processor"].environment.SINCRO_PROCESSOR_SEGMENTATION,
+			"punctuation",
 		);
 	}
 });

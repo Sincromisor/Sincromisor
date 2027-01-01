@@ -8,6 +8,12 @@
 
 利用者向けの接続・配置は[別端末・WSL2利用](../../guides/remote-access.md)および[複数ホスト分散配置](../../guides/distributed-deployment.md)を参照する。
 
+## 単一ホストでの軽量シンクロ
+
+[軽量構成の設定例](../../../examples/sincro-lite.env) は `compose.yml` に [軽量構成](../../../compose/sincro-lite.yml) を重ね、`sincro-lite` だけを指定する。通常のホスト役割とは併用しない。公開ポートと認証用の初期化は標準構成と共通で、Consul のサーバーとエージェントも同じホストに置く。サービスごとの死活確認と [ローカルログ](logging.md) を使い、中央ログ基盤や bandog は起動しない。
+
+`cpu-sincro` で同時接続数を 1 にし、Silero と Smart Turn で発話を区切り、TinyASR を 1 スレッド・ビーム幅 1 で動かす。句読点分割とローカル合成を組み合わせ、認識保存・合成キャッシュ・翻訳を無効にする。モデル選択は `chibi` または `irodori` とする。設定例と起動方法は [利用者向け案内](../../../README.md#gpu-を使わずにキャラクターになる) を参照する。
+
 ## 合成エンジンを選ぶ
 
 ルートの `.env` にある `SINCRO_SYNTHESIZER_ENGINE` を変更する。既定の `voicevox` は VOICEVOX と日本語解析を起動する。`chibi` は読みと合成のモデルを専用イメージに含む。`irodori` は [事前に準備したモデル](storage.md#irodoriのモデル) を読み取り専用で使う。追加方式ではどちらも合成サービス内の子プロセスで読み上げる。独立した解析サービスが必要な場合だけ `analyzer` プロファイルを指定する。

@@ -7,6 +7,8 @@ Webブラウザーで、かわいいキャラクターになっておしゃべ�
 
 ## 動作要件
 
+以下は標準構成の要件です。「キャラクターになる」だけを使う場合は、[GPU を使わない軽量構成](#gpu-を使わずにキャラクターになる)も選べます。
+
 ### ハードウェア・ソフトウェア（サーバー側）
 
 | 項目             | 要件・目安                                                                                                                                                                                                                                                                                                                                                  |
@@ -56,6 +58,36 @@ docker compose ps
 
 - **設定の変更**: 各テンプレート（`examples/compose.env`・`examples/env/*.env`）の `#` を外して編集し、`restart` ではなく `docker compose up -d` で対象コンテナを再作成します。
 - **最新版への更新**: `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で設定差分を確認し、`docker compose pull && docker compose up -d` を実行します。
+
+## GPU を使わずに「キャラクターになる」
+
+GPU のない x86_64 Linux サーバーで、1人で「キャラクターになる」を使うための構成です。音声認識には TinyASR を使います。チャットと翻訳は使えません。録音・認識結果の保存と合成音声のキャッシュは無効です。
+
+新しくセットアップする場合は、リポジトリのルートで以下を実行してください。既に `.env` がある場合は、上書きせずに [軽量構成の設定例](examples/sincro-lite.env) と見比べて変更してください。
+
+配布イメージがまだ公開されていないバージョンを使う場合は、設定ファイルをコピーした後、起動前に `docker compose build` でイメージを作成してください。ビルドには実行時より多くのメモリとディスク容量が必要です。
+
+```sh
+cp examples/sincro-lite.env .env
+mkdir -p env && cp -n examples/env/*.env env/
+docker compose up -d
+docker compose ps
+```
+
+初期設定はメモリ消費を抑えた **chibi-tts** です。モデルはイメージに含まれています。各サービスが `healthy` になったら、同じ PC で [画面](http://localhost:8086/) を開き、「キャラクターになる」を選んで「開始」を押します。初期化用の `service-initializer` は正常に完了すると終了します。ログは `docker compose logs` で確認できます。VPS など別の端末で動かす場合は、[HTTPS と音声通信用の設定](documents/guides/remote-access.md)も確認してください。
+
+### Irodori に切り替える
+
+音質を優先する場合は、`.env` の `SINCRO_SYNTHESIZER_ENGINE` を `irodori` に変更します。配布前のバージョンでは、次の手順に進む前に `docker compose build voice-synthesizer` を実行してください。[モデルの利用条件](documents/design/infrastructure/storage.md#irodoriのモデル)を確認し、モデル用に約 1.7 GB の空き容量を確保してください。初回だけ、次のコマンドでモデルを準備します。
+
+```sh
+mkdir -p volumes/irodori-cache
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
+  -v "$PWD/volumes/irodori-cache:/opt/irodori-cache:rw" \
+  voice-synthesizer /opt/irodori/irodori-cpu pull irodori-tts-v5-mf:q8_0 fast-24k
+```
+
+`docker compose up -d` で変更を反映し、ブラウザーで接続し直してください。
 
 ## 機能・運用ガイド
 
