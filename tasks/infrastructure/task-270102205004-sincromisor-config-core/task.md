@@ -8,15 +8,15 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `sincromisor-config/` に Go モジュール（`go.mod`、`cmd/sincromisor-config/`、`internal/schema/`、`internal/model/`、`internal/render/`、`internal/validate/`）を新設し、`render` と `validate` サブコマンドが動作する。
-- [ ] `internal/schema/` が `examples/compose.env` および `examples/env/*.env`（`chat.env`・`speech.env`・`auth-logging.env`・`secrets.env`・`distributed.env`・`advanced.env`）の全設定項目について配置先ファイル・既定値・型・制約の定義を持ち、テンプレートとの項目漏れ・配置ズレを検出する自動テストがある。
-- [ ] `internal/model/` がノード種別（`standalone` / `primary` / `member`）、プリセット（`standard` / `chat-lite` / `sincro-lite`）、ノードごとの機能選択（`rtc`・`backend`・`extractor`・`recognizer`・`processor`・`synthesizer`・`chat`・`translate`・`analyzer`・`s3`・`logs`・`frontend`）、第 2 層オプション（`features`）、第 3 層詳細・パススルー（`overrides`）を `sincromisor.yaml` として読み書きできる。
-- [ ] `internal/render/` が `sincromisor.yaml` から `.env` と `env/*.env` を生成し、以下を満たす。
+- [x] `sincromisor-config/` に Go モジュール（`go.mod`、`cmd/sincromisor-config/`、`internal/schema/`、`internal/model/`、`internal/render/`、`internal/validate/`）を新設し、`render` と `validate` サブコマンドが動作する。
+- [x] `internal/schema/` が `examples/compose.env` および `examples/env/*.env`（`chat.env`・`speech.env`・`auth-logging.env`・`secrets.env`・`distributed.env`・`advanced.env`）の全設定項目について配置先ファイル・既定値・型・制約の定義を持ち、テンプレートとの項目漏れ・配置ズレを検出する自動テストがある。
+- [x] `internal/model/` がノード種別（`standalone` / `primary` / `member`）、プリセット（`standard` / `chat-lite` / `sincro-lite`）、ノードごとの機能選択（`rtc`・`backend`・`extractor`・`recognizer`・`processor`・`synthesizer`・`chat`・`translate`・`analyzer`・`s3`・`logs`・`frontend`）、第 2 層オプション（`features`）、第 3 層詳細・パススルー（`overrides`）を `sincromisor.yaml` として読み書きできる。
+- [x] `internal/render/` が `sincromisor.yaml` から `.env` と `env/*.env` を生成し、以下を満たす。
     - 秘密情報は `sincromisor.yaml` に書かず `env/secrets.env` へ分離出力し、パーミッションを `0600` に設定する（分散親ノードで未指定の共有トークン・S3 鍵は安全に自動生成できる）。
     - `--diff` / `--dry-run` で既存ファイルとの差分を確認でき、構成切替時（LLM エンジン・認識器配置・合成エンジン・保存方式の変更）に不要コンテナの停止、Consul 登録解除、モデル事前取得、再作成対象コマンドを自動案内する。
     - 子ノード（`member`）では [task-270102204943-compose-distributed-service-profiles](../task-270102204943-compose-distributed-service-profiles/task.md) の `compose/distributed-member.yml`（および必要時の別ホスト S3 オーバーレイ）と担当機能に応じた `SINCRO_*_PUBLIC_BIND_HOST/PORT` を自動展開する。
-- [ ] `internal/validate/` がマニフェスト有無にかかわらず静的整合性（同梱 LLM モデル本体と API 別名の組一致、外部 LLM / worker の必須 URL、Flash Attention と KV キャッシュ型、Passkey の `RP_ID` / `ORIGINS`、`SINCRO_PION_PUBLIC_IPV4` と `MEDIA_BIND_HOST` の矛盾、分散必須項目とマニフェスト・実ファイルのドリフト）および `docker compose config --quiet` を検証できる。
-- [ ] `.gitignore` に `sincromisor.yaml` 等のローカル運用マニフェスト除外を追記し、単体テストと生成結果の `docker compose config` 統合テストが通過する。
+- [x] `internal/validate/` がマニフェスト有無にかかわらず静的整合性（同梱 LLM モデル本体と API 別名の組一致、外部 LLM / worker の必須 URL、Flash Attention と KV キャッシュ型、Passkey の `RP_ID` / `ORIGINS`、`SINCRO_PION_PUBLIC_IPV4` と `MEDIA_BIND_HOST` の矛盾、分散必須項目とマニフェスト・実ファイルのドリフト）および `docker compose config --quiet` を検証できる。
+- [x] `.gitignore` に `sincromisor.yaml` 等のローカル運用マニフェスト除外を追記し、単体テストと生成結果の `docker compose config` 統合テストが通過する。
 
 ## 設計判断
 
@@ -50,3 +50,7 @@ npm run test:infra:compose
 ## ドキュメント同期の要否
 
 不要（全体設計・利用者向けドキュメントと設計索引の同期はリリース統合タスクでまとめて実施する）。
+
+## 確認結果
+
+`go test ./...`、`go vet ./...`、`go mod tidy -diff`、構造検査、Compose テスト39件と全体ゲートが通過した。標準・軽量2種・親・子3種の構成を実際の Compose で解決した。独立評価で判明した分散設定の上書き、秘密項目の誤判定、KV 型などの検査漏れを修正し再評価に合格した。
