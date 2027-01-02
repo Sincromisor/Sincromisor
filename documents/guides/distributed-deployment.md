@@ -6,6 +6,33 @@ WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生�
 
 単一ホストで別端末から使うだけなら分散構成は不要であり、[サーバー1台を別端末・WSL2から使う](remote-access.md) を参照する。公開ポートの全体定義は [Compose 設計](../design/infrastructure/compose.md#公開ポートの選択)、Consul のポート要件は [Consul 設計](../design/infrastructure/consul.md#複数ホストの接続設定) に従う。
 
+## 設定ツールで親を作成して子を参加させる
+
+各ホストで同じ公開版を用意し、リポジトリのルートで [設定ツール](../design/infrastructure/config-tool.md) を実行する。既存設定は最初に `import` で移行できる。手書きで進める場合は次節から始める。
+
+1. 親で管理 IPv4 とノード名を選ぶ。以下の例では `logs,s3,chat,processor` を担当させる。AgentServer と処理サービスを同居させて管理経路を追加せずに接続する。
+
+    ```sh
+    ./scripts/sincromisor-config init --preset primary
+    ./scripts/sincromisor-config doctor --preflight
+    docker compose up -d
+    ./scripts/sincromisor-config join-info --out cluster.join
+    ```
+
+2. `cluster.join` を安全な経路で各子へ渡す。ファイルは `0600` で生成される。参加情報は暗号化されておらず、管理トークンと S3 の両方の鍵を含む。チャットや公開ログに貼らず、取り込み後に安全に破棄する。鍵を別送する場合は `join-info --without-secrets --out cluster.join` を使い、必要な共有値を各子の `env/secrets.env` にあらかじめ設定する。外部 API キーは参加情報に含まれない。
+3. 子で管理 IPv4、固有の名前と担当機能を選ぶ。例として `frontend,rtc`、`extractor`、`recognizer`、`synthesizer` をそれぞれ選ぶ。必要なら翻訳用の子を追加する。親の TCP 8301 を事前確認するには `--check` を指定する。
+
+    ```sh
+    ./scripts/sincromisor-config join --in cluster.join --check
+    ./scripts/sincromisor-config doctor --preflight
+    docker compose up -d
+    ```
+
+    `join` 単独では一行の参加情報を貼り付けられる。`--in -` は標準入力の先頭行から読み、`--manual` は共通設定を対話で指定する。RTC の別端末利用は [HTTPS と UDP の設定](remote-access.md) も参照する。
+
+4. 全ノードが揃ってから各ホストで `./scripts/sincromisor-config doctor --distributed` を実行する。親の bandog は担当サービスが揃うまで異常を示すことがある。
+5. 共通設定の変更後は親で新しいファイル名の参加情報を発行し、各子で `./scripts/sincromisor-config sync --in updated.join` を実行する。共有鍵を含めない同期では既存の鍵が残る。手書きの変更があるときは差分を確認してマニフェストへ取り込む。停止・登録解除が必要なら旧設定のうちに行い、保存後に案内に従って再作成する。
+
 ## 1. ホストごとの役割を決める
 
 | 配置先                                   | `.env` の `COMPOSE_PROFILES` | `COMPOSE_FILE`（Linux は `:` 区切り）                                                                                                               |

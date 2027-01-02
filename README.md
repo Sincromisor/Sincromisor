@@ -46,6 +46,21 @@ mkdir -p env && cp -n examples/env/*.env env/
 docker compose up -d
 ```
 
+### 対話形式で設定する場合
+
+Linux x86_64 では、上の `cp` から後の手順を次のコマンドに置き換えられます。`curl` と `sha256sum` を用意してください。[設定ツール](documents/design/infrastructure/config-tool.md) が初回に GitHub Releases からバイナリを取得して照合します。対象の配布版がまだない場合は、上の手動手順を使えます。
+
+```sh
+./scripts/sincromisor-config init --preset standard
+./scripts/sincromisor-config doctor --preflight
+docker compose up -d
+./scripts/sincromisor-config doctor
+```
+
+既存の設定がある場合は `init` の代わりに `./scripts/sincromisor-config import` を実行し、`./scripts/sincromisor-config render --diff` で差分を確認します。移行後は `sincromisor.yaml` を正本とし、例えば `./scripts/sincromisor-config edit speech` で設定を変更します。秘密情報は `env/secrets.env` に設定してください。複数ホストで使う場合は [親の作成と子の参加](documents/guides/distributed-deployment.md#設定ツールで親を作成して子を参加させる) を参照してください。
+
+### 起動を確認する
+
 初回は配布イメージの取得と会話・音声認識用モデルの自動ダウンロードに数分〜十数分かかります。次のコマンドで `bandog` や主要サービスが `healthy` になったことを確認してからブラウザーを開いてください。
 
 ```sh
@@ -56,9 +71,9 @@ docker compose ps
 2. 会話を楽しむときは「キャラクターと話す」、自分の発話をキャラクターの声で読み上げるときは「キャラクターになる」を選びます。
 3. マイク（必要に応じてカメラ）の利用を許可し、「開始」を押して話しかけてください。
 
-- **設定の変更**: 各テンプレート（`examples/compose.env`・`examples/env/*.env`）の `#` を外して編集し、`restart` ではなく `docker compose up -d` で対象コンテナを再作成します。
+- **手動設定の変更**: 各テンプレート（`examples/compose.env`・`examples/env/*.env`）の `#` を外して編集し、`restart` ではなく `docker compose up -d` で対象コンテナを再作成します。
 - **外部の推論サーバーや OpenAI 互換 API を使う場合**: `.env` で `SINCRO_LLM_ENGINE=external` を選び、`env/chat.env` で接続先 URL とモデル名（必要なら `env/secrets.env` で API キー）を設定します。
-- **最新版への更新**: `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で設定差分を確認し、`docker compose pull && docker compose up -d` を実行します。
+- **最新版への更新**: `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru --exclude=secrets.env examples/env env` で設定差分を確認し、`docker compose pull && docker compose up -d` を実行します。
 
 ## GPU を使わずに会話とシンクロを使う
 

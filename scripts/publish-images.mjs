@@ -23,6 +23,11 @@ import {
   withStorage,
 } from "./docker-capacity.mjs";
 import { collectExpired, maintain } from "./docker-storage.mjs";
+import {
+  buildConfig,
+  preflightConfig,
+  publishConfig,
+} from "./config-release.mjs";
 import { registry, targets } from "./image-publish-targets.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -114,6 +119,8 @@ function publishImages(images, tag, storage) {
   const ids = {};
   // buildで作った全対象が揃うまで送信しない。別コミットや別アーキテクチャの混在も拒否する。
   const sha = run("git", ["rev-parse", "HEAD"]).trim();
+  const release = { root, repository, tag, sha };
+  preflightConfig(release, run);
   for (const { image } of images) {
     const [local] = JSON.parse(
       run("docker", ["image", "inspect", `${image}:${tag}`]),
@@ -164,6 +171,7 @@ function publishImages(images, tag, storage) {
     );
   }
   verifyAnonymous(images);
+  publishConfig(release, run);
   // 公開結果と後片付けを分け、途中で止まっても残ったタグだけ再判定できるようにする。
   record.phase = keepLocal ? "kept" : "published";
   // 同じコミットの再試行が公開まで完了した場合だけ、未完成だった試行を猶予付きで整理する。
@@ -296,6 +304,10 @@ function main(storage) {
     mkdirSync(source);
     run("tar", ["-xf", join(temp, "source.tar"), "-C", source]);
     const images = targets(source, run);
+    if (command === "plan")
+      console.error(
+        "設定ツール: sincromisor-config-linux-amd64, checksums.txt",
+      );
     console.log(
       `ソース: ${sha}\n履歴タグ: ${tag}\n${images.map(({ name, image, tag }) => `${name}: ${image}:${tag}`).join("\n")}`,
     );
@@ -304,6 +316,7 @@ function main(storage) {
     if (builds) {
       if (storage.state.enabled) maintain(storage, true);
       try {
+        buildConfig({ root, sha, tag }, source, run);
         buildImages(images, { sha, tag, created }, storage);
       } finally {
         recover(storage.root, storage.state.enabled);

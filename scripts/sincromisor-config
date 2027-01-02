@@ -1,0 +1,60 @@
+#!/bin/sh
+# 配備先で検証済みの版だけを実行する。失敗時に古い版へ暗黙に戻さない。
+set -eu
+umask 077
+root=$(CDPATH='' cd -P "$(dirname "$0")/.." && pwd)
+cd "$root"
+cache="$root/.cache/sincromisor-config"
+mkdir -p "$cache"
+
+if [ "${1-}" = --local ]; then
+    shift
+    tmp=$(mktemp -d "$cache/local.XXXXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    (cd sincromisor-config && CGO_ENABLED=0 go build -o "$tmp/config" ./cmd/sincromisor-config)
+    "$tmp/config" "$@"
+    exit $?
+fi
+
+version=${SINCROMISOR_CONFIG_VERSION:-latest}
+case "$version" in
+    *[!A-Za-z0-9._-]*|.*|-*) echo 'バージョン指定が不正です' >&2; exit 2 ;;
+esac
+case "$(uname -s)/$(uname -m)" in
+    Linux/x86_64) name=sincromisor-config-linux-amd64 ;;
+    *) echo 'この環境では --local を使ってください' >&2; exit 2 ;;
+esac
+
+binary="$cache/$version-$name"
+if [ ! -x "$binary" ] || [ "${SINCROMISOR_CONFIG_UPDATE:-0}" = 1 ]; then
+    base=https://github.com/Sincromisor/Sincromisor/releases
+    if [ "$version" = latest ]; then
+        url="$base/latest/download"
+    else
+        url="$base/download/$version"
+    fi
+    tmp=$(mktemp -d "$cache/download.XXXXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    (
+        cd "$tmp"
+        for file in checksums.txt "$name"; do
+            curl -q -fsSL --proto '=https' --proto-redir '=https' -o "$file" "$url/$file"
+        done
+        # チェックサム一覧をコマンドへ直接渡さず対象ファイルだけを照合する。
+        hash=''
+        while read -r digest file || [ -n "$file" ]; do
+            if [ "$file" = "$name" ]; then
+                [ -z "$hash" ] || exit 1
+                hash=$digest
+            fi
+        done < checksums.txt
+        case "$hash" in ''|*[!0-9a-fA-F]*) echo 'SHA-256 がありません' >&2; exit 1 ;; esac
+        [ "${#hash}" -eq 64 ] || exit 1
+        printf '%s  %s\n' "$hash" "$name" | sha256sum -c - >&2
+        chmod 700 "$name"
+        mv -f "$name" "$binary"
+    )
+    rm -rf "$tmp"
+    trap - EXIT
+fi
+exec "$binary" "$@"

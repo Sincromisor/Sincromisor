@@ -13,7 +13,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-const historyTag = "20261018t010203-aaaaaaaaaaaa";
+const builtTag = (calls) =>
+  calls
+    .find((c) => c[1] === "buildx" && c[2] === "build")
+    .find((arg) => arg.includes("sincro-rtc:"))
+    .split(":")
+    .at(-1);
 const expectedRefs = [
   "sincro-rtc:latest",
   "sincro-frontend:latest",
@@ -55,17 +60,22 @@ function mockCli(t) {
   for (const file of [
     "package.json",
     "scripts/publish-images.mjs",
+    "scripts/config-release.mjs",
     "scripts/docker-storage.mjs",
     "scripts/docker-capacity.mjs",
     "scripts/docker-images-audit.mjs",
     "scripts/image-publish-targets.mjs",
   ])
     copyFileSync(resolve(file), join(project, file));
-  for (const tool of ["git", "docker", "gh", "tar", "df"])
+  for (const tool of ["git", "docker", "gh", "tar", "df", "curl", "go"])
     copyFileSync(
       resolve("scripts/tests/fixtures/publish-command.cjs"),
       join(dir, tool),
     );
+  copyFileSync(
+    resolve("scripts/tests/fixtures/mock-release.cjs"),
+    join(dir, "mock-release.cjs"),
+  );
   const callsFile = join(dir, "calls");
   return (args, mode = "") => {
     writeFileSync(callsFile, "");
@@ -137,7 +147,9 @@ test("npmのビルドと公開で同じ履歴タグを使い、再送時にも�
 
 test("再ビルド失敗後に前の履歴タグを自動公開しない", (t) => {
   const invoke = mockCli(t);
-  assert.equal(invoke(["build"]).result.status, 0);
+  const build = invoke(["build"]);
+  assert.equal(build.result.status, 0);
+  const historyTag = builtTag(build.calls);
   assert.equal(invoke(["build"], "fail-build").result.status, 1);
   const failed = invoke(["release"]);
   assert.equal(failed.result.status, 1);
@@ -177,8 +189,10 @@ test("サブディレクトリとDockerfile省略・相対指定を解決して�
     calls.indexOf(builds.at(-1)) < calls.findIndex((c) => c[1] === "push"),
   );
   assert.deepEqual(
-    writes(calls).map((c) => (c[1] === "push" ? "push" : "tag")),
-    [...Array(5).fill("push"), ...Array(5).fill("tag")],
+    writes(calls).map((c) =>
+      c[1] === "push" ? "push" : c[0] === "gh" ? "release" : "tag",
+    ),
+    [...Array(5).fill("push"), ...Array(5).fill("tag"), "release"],
   );
   assert.deepEqual(
     calls.filter((c) => c[3] === "create").map((c) => c[c.indexOf("-t") + 1]),
@@ -207,6 +221,7 @@ test("公開失敗時に停止し、全件送信前には配布タグを変え�
     assert.equal(result.status, 1, mode);
     assert.deepEqual(writes(calls), [], mode);
   }
+  const historyTag = builtTag(invoke(["build"]).calls);
   const failedPush = invoke(["push", historyTag], "fail-push");
   assert.equal(failedPush.result.status, 1);
   assert(!failedPush.calls.some((c) => c.includes("create")));
@@ -384,4 +399,39 @@ test("日次回収は許可制で、Composeの取得・ビルドにも容量検�
     assert(calls.slice(0, index).some((c) => c[0] === "df"));
     assert(calls.slice(index + 1).some((c) => c[0] === "df"));
   }
+});
+
+test("設定ツールの公開失敗を同じタグから再開し、既存の異なる資産を上書きしない", (t) => {
+  const invoke = mockCli(t);
+  const build = invoke(["build"]);
+  assert.equal(build.result.status, 0, build.result.stderr);
+  const tag = builtTag(build.calls);
+  assert(build.calls.some((c) => c[0] === "go" && c.includes("build")));
+  for (const mode of [
+    "missing-sha",
+    "fail-gh",
+    "partial",
+    "broken-download",
+    "other-tag",
+    "other-binary",
+  ]) {
+    const { result, calls } = invoke(["release"], mode);
+    assert.equal(result.status, 1, mode);
+    assert(!calls.some((c) => c[2] === "rm" || c.includes("--clobber")));
+    if (["missing-sha", "other-tag", "other-binary"].includes(mode))
+      assert.deepEqual(writes(calls), []);
+    if (mode === "broken-download")
+      assert(
+        calls.some((c) => c[0] === "gh" && c[2] === "upload" && c[3] === tag),
+      );
+  }
+  const { result, calls } = invoke(["release"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert(
+    !calls.some((c) => c[0] === "go" || (c[0] === "gh" && c[2] === "create")),
+  );
+  assert.equal(
+    calls.filter((c) => c[0] === "curl" && c.at(-1).includes(tag)).length,
+    2,
+  );
 });

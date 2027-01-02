@@ -12,6 +12,7 @@ if (tool === "git" && args[0] === "rev-parse") console.log(sha);
 if (tool === "tar") {
   const source = args[args.indexOf("-C") + 1];
   for (const file of [
+    "sincromisor-config/go.mod",
     "Docker/rtc/Dockerfile",
     "Docker/frontend/Dockerfile",
     "Docker/agent-server/Dockerfile",
@@ -164,7 +165,31 @@ if (tool === "docker" && args[2] === "inspect")
         : "sha256:abc",
     ),
   );
-if (tool === "gh" && !args.includes("DELETE"))
+if (tool === "go") {
+  if (
+    process.env.CGO_ENABLED !== "0" ||
+    process.env.GOOS !== "linux" ||
+    process.env.GOARCH !== "amd64" ||
+    !process.cwd().endsWith("/source/sincromisor-config")
+  )
+    process.exit(1);
+  fs.writeFileSync(args[args.indexOf("-o") + 1], "static binary");
+}
+if (
+  tool === "gh" &&
+  (args[0] === "release" ||
+    args.at(-1).startsWith("repos/") ||
+    args.includes("Accept: application/octet-stream"))
+) {
+  require("./mock-release.cjs")(args, sha, mode);
+} else if (tool === "curl") {
+  const url = args.at(-1).split("/");
+  const file = path.join("work", "config-releases", url.at(-2), url.at(-1));
+  fs.writeFileSync(
+    args[args.indexOf("-o") + 1],
+    mode === "broken-download" ? "invalid" : fs.readFileSync(file),
+  );
+} else if (tool === "gh" && !args.includes("DELETE"))
   console.log(
     JSON.stringify([
       [

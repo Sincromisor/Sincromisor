@@ -71,3 +71,5 @@ sincromisor-server/assets/3rd_party/turn/*.onnx
 /sincromisor-config/sincromisor-config
 secrets.env
 !/examples/env/secrets.env
+
+/.cache/sincromisor-config/

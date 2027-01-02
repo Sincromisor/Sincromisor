@@ -23,8 +23,8 @@ AgentServerのようにDockerfileがコンテキスト外でも、同じ展開�
 
 ## 初回の認証
 
-Node.js、npm、Git、tar、Docker Engine、Compose、Buildx、GitHub CLIを用意する。ビルドと公開は[容量検査と自動回収](../../guides/local-build.md#容量検査と自動回収)と同じローカル環境で行う。
-GitHub Packagesの操作権限があるアカウントで認証する。月次公開はDockerの認証だけを使う。
+Node.js、npm、Git、tar、curl、[設定ツールの go.mod](../../../sincromisor-config/go.mod) に対応する Go、Docker Engine、Compose、Buildx、GitHub CLIを用意する。ビルドと公開は[容量検査と自動回収](../../guides/local-build.md#容量検査と自動回収)と同じローカル環境で行う。
+GitHub Packagesの操作権限があるアカウントで認証する。月次公開には Docker の認証に加え、対象リポジトリのコミット・タグ・リリースを読み書きできる GitHub CLI の認証（Contents の読み書き権限）が必要である。
 一覧取得・旧パッケージ削除には別途 `gh`の認証が必要である。
 
 ```sh
@@ -44,6 +44,14 @@ node scripts/publish-images.mjs inventory
 スクリプトは送信後に空のDocker認証設定でマニフェストを取得する。非公開ならこの確認が失敗するため、公開設定を変更して `npm run images:release` を再実行する。
 [GitHubの認証と権限](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)と
 [削除の制約](https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package)を参照する（2026-09-07確認）。
+
+## 設定ツールの同時公開
+
+`images:build` は同じ `git archive` 展開先の Go モジュールから `CGO_ENABLED=0` で Linux amd64 用の [設定ツール](config-tool.md) を作る。`work/config-releases/<履歴タグ>/` に `sincromisor-config-linux-amd64` と `checksums.txt`、コミット・タグ・ハッシュを記した `source.json` を保持する。別ホストでの再ビルドは行わない。
+
+`images:release` の前に対象コミットを GitHub に反映する。送信前にローカルの配布物とコミット、既存の Git タグおよび同名の添付ファイルを照合する。イメージの公開・匿名確認後にもう一度照合し、同じタグの GitHub Release を `gh release create --draft --target <コミット>` で作り、バイナリとチェックサムを添付して公開する。内部の `source.json` は添付しない。
+
+イメージと GitHub Release の変更は一括で取り消せない。失敗時は履歴タグと配布物を残し、同じコミットで `npm run images:release` を再実行する。すでにある下書き・公開済みリリースには不足する資産だけを補う。同名で内容が異なる場合は停止する。両ファイルを匿名取得してローカル版と照合できた後に公開完了とする。明示タグによる再送にも対応するローカル配布物が必要である。
 
 ## 月次更新
 

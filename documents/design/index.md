@@ -79,6 +79,7 @@
     - VictoriaLogsと共通ログ項目、保持期間、[ログを検索する](../guides/logging-search.md) / [ログ記録のプライバシー設定](../guides/logging-privacy.md) / [障害切り分け](../guides/logging-troubleshooting.md) / [回収とバックアップ](../guides/logging-backup.md)
 
 - [Docker Compose](infrastructure/compose.md)
+- [配備設定ツール sincromisor-config](infrastructure/config-tool.md)
     - Docker Composeプロファイル、環境変数受け渡し、[別端末・WSL2利用](../guides/remote-access.md) / [複数ホスト分散配置](../guides/distributed-deployment.md)
 - [コンテナイメージの公開](infrastructure/image-publishing.md)
     - GHCRへの月次更新、認証、旧構成の整理、失敗時の再開

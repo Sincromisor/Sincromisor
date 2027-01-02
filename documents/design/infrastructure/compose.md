@@ -6,6 +6,8 @@
 - `.env`・`env/*.env`、Docker Composeサービス、Pion / フロントエンド設定の3点を常に整合させる。
 - `full` / `rtc`プロファイルはPion版 `sincro-rtc`を起動する。
 
+[配備設定ツール](config-tool.md) の `./scripts/sincromisor-config init` で初期設定を作成できる。分散親は `init --preset primary`、子は `join` を使う。生成した設定で `doctor --preflight` を実行し、起動後は `doctor`（分散時は `doctor --distributed`）で確認する。手書き設定のままでも診断できる。
+
 利用者向けの接続・配置は[別端末・WSL2利用](../../guides/remote-access.md)および[複数ホスト分散配置](../../guides/distributed-deployment.md)を参照する。
 
 ## 単一ホストでの軽量シンクロ
