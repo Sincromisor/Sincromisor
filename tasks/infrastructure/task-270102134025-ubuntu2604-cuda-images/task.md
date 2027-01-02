@@ -9,9 +9,9 @@
 
 ## 変更範囲と完了条件
 
-- [ ] 両 Dockerfile の `builder` と `runner` の計4か所を `nvidia/cuda:13.5.1-cudnn-runtime-ubuntu26.04` にそろえる。NeMo は `uv.lock` に CPython 3.14・Linux x86_64 用の `llvmlite` 0.50.0 の wheel があるため、まず `llvm-14-dev` を外して検証し、必要な場合だけ対応する開発パッケージを選ぶ。旧 Ubuntu のパッケージを混在させない。
-- [ ] 両サービスとも `uv sync --locked` を通し、UID 1001 でコピー後の仮想環境と Triton 用の C コンパイラー・Python ヘッダーを利用できる。NeMo の CPU 暫定認識用 TinyASR、翻訳の `SINCRO_TRANSLATOR_UV_GROUP` による依存選択を維持する。
-- [ ] [Compose 設計](../../../documents/design/infrastructure/compose.md#nemoのgpu基盤)に採用タグを反映する。[導入ガイド](../../../documents/guides/requirements-details.md)と[開発環境導入スクリプト](../../../utils/setup-devenv/setup.sh)の `nvidia-smi` 用イメージは `nvidia/cuda:13.5.1-base-ubuntu26.04` にそろえる。
+- [x] 両 Dockerfile の `builder` と `runner` の計4か所を `nvidia/cuda:13.5.1-cudnn-runtime-ubuntu26.04` にそろえる。NeMo は `uv.lock` に CPython 3.14・Linux x86_64 用の `llvmlite` 0.50.0 の wheel があるため、まず `llvm-14-dev` を外して検証し、必要な場合だけ対応する開発パッケージを選ぶ。旧 Ubuntu のパッケージを混在させない。
+- [x] 両サービスとも `uv sync --locked` を通し、UID 1001 でコピー後の仮想環境と Triton 用の C コンパイラー・Python ヘッダーを利用できる。NeMo の CPU 暫定認識用 TinyASR、翻訳の `SINCRO_TRANSLATOR_UV_GROUP` による依存選択を維持する。
+- [x] [Compose 設計](../../../documents/design/infrastructure/compose.md#nemoのgpu基盤)に採用タグを反映する。[導入ガイド](../../../documents/guides/requirements-details.md)と[開発環境導入スクリプト](../../../utils/setup-devenv/setup.sh)の `nvidia-smi` 用イメージは `nvidia/cuda:13.5.1-base-ubuntu26.04` にそろえる。
 
 ホストの OS・ドライバー要件、推論モデル、外部の llama.cpp イメージ、配布名や GPU 予約は変更しない。
 
@@ -20,3 +20,9 @@
 1. [Docker Compose 管理ルール](../../../documents/rules/docker-compose.md)に従い、リポジトリルートで `SINCRO_RECOGNIZER_LAYOUT=current docker compose --profile backend --profile translate build --pull speech-recognizer speech-translator` を実行する。翻訳は既定の `speech-translator-cuda` を使う。
 2. 両実行イメージで `/etc/os-release` の `VERSION_ID` が `26.04` であることを確認する。`uv run --no-sync python` で Python 3.14、`torch` と各サービスの主要モジュールの読み込み、`sysconfig` が指す `Python.h` と `gcc` の存在を確認する。NeMo では `numba`、`llvmlite.binding`、`nemo.collections.asr` も読み込む。
 3. `bash -n utils/setup-devenv/setup.sh`、`bash utils/setup-devenv/test.sh` を実行する。GPU が使える場合は更新後のガイドの `nvidia-smi` と両実行イメージで PyTorch の小さな CUDA 演算を確認する。GPU が使えない場合は未確認範囲を明記する。
+
+## 確認結果
+
+- CUDA 13.5.1 の Ubuntu 26.04 版で両サービスの Compose ビルドと `uv sync --locked` が成功した。NeMo は `llvm-14-dev` を外し、代替の LLVM 開発パッケージを追加せずに `numba`、`llvmlite.binding`、`nemo.collections.asr` を読み込めた。TinyASR のモデル生成と解放も確認した。
+- 両イメージとも UID 1001、Python 3.14.4 で起動スクリプトの読み込み、`gcc` と `Python.h` の存在を確認した。PyTorch 2.15.0 の CUDA テンソルで乗算と合計が期待値どおりになった。モデルを使った GPU 推論は実施していない。
+- 導入用スクリプトの構文検査・ShellCheck・条件判定テストと、新しい確認用イメージでの `nvidia-smi` が成功した。検証専用イメージと確認用イメージを削除した。

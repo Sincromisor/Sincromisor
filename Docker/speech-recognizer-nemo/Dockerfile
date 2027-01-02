@@ -12,7 +12,7 @@ RUN sh /tmp/build-tinyasr.sh /opt/tinyasr
 COPY ./sincromisor-server/speech-recognizer-cpu/src/speech_recognizer_cpu/tinyasr_assets.py /tmp/tinyasr_assets.py
 RUN python3 /tmp/tinyasr_assets.py /opt/tinyasr
 
-FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS builder
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu26.04 AS builder
 
 ARG SINCRO_USER_ID=sincromisor
 ARG SINCRO_USER_DIR=/opt/${SINCRO_USER_ID}
@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates curl \
-    llvm-14-dev libsentencepiece-dev libprotobuf-dev python3-dev build-essential
+    libsentencepiece-dev libprotobuf-dev python3-dev build-essential
 
 USER ${SINCRO_USER_ID}
 # ビルドツールの更新で依存導入が変わらないよう、公式バイナリの版を固定する。
@@ -56,7 +56,7 @@ RUN --mount=type=cache,id=sincro-uv-nemo,target=${SINCRO_USER_DIR}/.cache/uv,uid
     uv sync --locked --no-install-workspace --group speech-recognizer-nemo
 
 #------------------------------------------------------------
-FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu24.04 AS runner
+FROM nvidia/cuda:13.5.1-cudnn-runtime-ubuntu26.04 AS runner
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 

@@ -20,7 +20,7 @@ NVIDIA Container Toolkit を導入した直後は Docker ランタイム設定�
 ```sh
 sudo nvidia-ctk runtime configure --runtime=docker
 sudo systemctl restart docker
-docker run --rm --gpus all nvidia/cuda:13.5.1-base-ubuntu24.04 nvidia-smi
+docker run --rm --gpus all nvidia/cuda:13.5.1-base-ubuntu26.04 nvidia-smi
 ```
 
 ## ヘッドレス Linux サーバーから管理画面を開く
