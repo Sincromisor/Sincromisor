@@ -31,6 +31,11 @@ func Static(v schema.Values) error {
 			return errors.New("COMPOSE_PROFILES を確認してください")
 		}
 	}
+	if v.Has("s3") || render.NeedsS3(v) {
+		if err := s3Keys(v); err != nil {
+			return err
+		}
+	}
 	if v.Has("chat") {
 		if v.Get("SINCRO_LLM_ENGINE") == "external" {
 			if !schema.HTTPURL(v["SINCRO_AGENT_LLM_URL"]) || v["SINCRO_AGENT_LLM_MODEL"] == "" || v["SINCRO_AGENT_LLM_URL"] == schema.Fields["SINCRO_AGENT_LLM_URL"].Default {
@@ -60,6 +65,9 @@ func Static(v schema.Values) error {
 }
 
 func llama(v schema.Values) error {
+	if err := llamaLimits(v); err != nil {
+		return err
+	}
 	pairs := map[string]string{"gemma-4-E2B-it-Q4_0.gguf": "gemma-4-E2B-it", "gemma-4-E4B-it-Q4_0.gguf": "gemma-4-E4B-it", "Qwen3-14B-Q4_K_M.gguf": "Qwen3-14B"}
 	name, ok := pairs[v.Get("SINCRO_LLAMA_MODEL_FILE")]
 	if !ok || name != v.Get("SINCRO_AGENT_LLM_MODEL") {

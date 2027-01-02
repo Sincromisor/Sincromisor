@@ -55,7 +55,7 @@ func TestGenerated(t *testing.T) {
 				t.Fatal(err)
 			}
 			secret := "fixture $x #a' \" !"
-			keys := schema.Values{"SINCRO_AGENT_ADMIN_TOKEN": secret, "SINCRO_S3_ACCESS_KEY": "fixture-access", "SINCRO_S3_SECRET_KEY": secret}
+			keys := schema.Values{"SINCRO_AGENT_ADMIN_TOKEN": secret, "SINCRO_S3_ACCESS_KEY": "fixture-access", "SINCRO_S3_SECRET_KEY": "fixture-secret"}
 			if name == "primary" {
 				keys = nil
 			}
