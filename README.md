@@ -7,7 +7,7 @@ Webブラウザーで、かわいいキャラクターになっておしゃべ�
 
 ## 動作要件
 
-以下は標準構成の要件です。「キャラクターになる」だけを使う場合は、[GPU を使わない軽量構成](#gpu-を使わずにキャラクターになる)も選べます。
+以下は標準構成の要件です。GPU のないサーバーで会話も楽しむ場合は [外部 LLM を使う軽量構成](#gpu-を使わずに会話とシンクロを使う)を選べます。「キャラクターになる」だけを使う場合は、[GPU を使わない軽量構成](#gpu-を使わずにキャラクターになる)も選べます。
 
 ### ハードウェア・ソフトウェア（サーバー側）
 
@@ -58,6 +58,24 @@ docker compose ps
 
 - **設定の変更**: 各テンプレート（`examples/compose.env`・`examples/env/*.env`）の `#` を外して編集し、`restart` ではなく `docker compose up -d` で対象コンテナを再作成します。
 - **最新版への更新**: `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で設定差分を確認し、`docker compose pull && docker compose up -d` を実行します。
+
+## GPU を使わずに会話とシンクロを使う
+
+`chat-lite` は x86_64 Linux 上で 1 人が「キャラクターと話す」と「キャラクターになる」を切り替える構成です。音声認識は TinyASR、読み上げは **chibi-tts** を使います。会話には別途、OpenAI 互換の Chat Completions とストリーミングに対応した推論サーバーが必要です。
+
+2 GB 級の VPS では公開イメージを取得して使ってください。ビルドにはさらにメモリが必要です。新規導入時はリポジトリのルートで設定例をコピーします。既に設定がある場合は [設定例](examples/chat-lite.env) と比較し、必要な項目だけ変更してください。
+
+```sh
+cp examples/chat-lite.env .env
+mkdir -p env && cp -n examples/env/*.env env/
+chmod 600 env/secrets.env
+```
+
+1. `env/chat.env` で `SINCRO_AGENT_LLM_URL` をベース URL（例 `https://llm.example.org/v1`）、`SINCRO_AGENT_LLM_MODEL` を接続先のモデル名に設定します。各行の先頭の `#` を外してください。
+2. Bearer 認証が必要なら `env/secrets.env` の `SINCRO_AGENT_LLM_API_KEY` を設定します。会話や家族記憶の送信先と利用料金を確認してください。投機的生成・記憶整理・MCP ツールの利用で要求数が増え、思考過程を生成するモデルでは返答が遅くなる場合があります。
+3. `docker compose pull && docker compose up -d` で起動し、`docker compose ps` で常駐 9 サービスの準備完了を確認します。[画面](http://localhost:8086/) で体験を選び、「開始」を押してください。別端末からは [HTTPS と音声通信用の設定](documents/guides/remote-access.md)が必要です。管理用の Mastra Studio は `127.0.0.1:4111` 限定のまま使ってください。
+
+翻訳・録音保存・合成キャッシュ・会話本文ログは無効です。AgentServer の会話履歴は保存されます。中央ログ基盤は起動しません。ログは `docker compose logs` で確認できます。
 
 ## GPU を使わずに「キャラクターになる」
 

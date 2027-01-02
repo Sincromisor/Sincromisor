@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `compose/chat-lite.yml`（プロファイル `chat-lite`）と `examples/chat-lite.env` を追加し、初期化 1 件（`service-initializer`）と常駐 9 サービス（`sincro-consul-server`・`consul-agent`・`sincro-frontend`・`sincro-rtc`・`speech-extractor`・`speech-recognizer-cpu`・`text-processor`・`voice-synthesizer`・`agent-server`）だけで構成解決・起動できる。
-- [ ] `examples/chat-lite.env` が `SINCRO_RECOGNIZER_LAYOUT=cpu-all`、`SINCRO_SYNTHESIZER_ENGINE=chibi`、`SINCRO_LLM_ENGINE=external`、認識 1 スレッド・ビーム幅 1、句読点分割、同時 1 接続、録音保存・合成キャッシュ・翻訳・会話本文ログ無効を初期値とし、利用者が `env/chat.env` と `env/secrets.env` に外部 OpenAI 互換 API の URL・モデル名・（任意）API キーを設定すれば `sincro` と `chat` の両方を使える。
-- [ ] `compose/chat-lite.yml` が対象全サービスのログドライバーを `local` へ上書きし、`agent-server` の `depends_on` から `consul-chat-registrar` を除外するとともに、2GB 環境でのメモリ安全策として `NODE_OPTIONS`（既定 `--max-old-space-size=256`、環境変数で上書き可）を与える。
-- [ ] 既存の `compose/sincro-lite.yml`・`examples/sincro-lite.env` および標準構成（`full,chat`）の既定動作・サービス一覧を変更しない。
-- [ ] Compose テストで `examples/chat-lite.env` のサービス構成・依存・ログ設定・環境変数反映を確認し、[compose.md](../../../documents/design/infrastructure/compose.md)・[logging.md](../../../documents/design/infrastructure/logging.md)・[README.md](../../../README.md) に利用手順と制約（公開イメージ取得前提、`chibi-tts` 推奨、Mastra Studio の `127.0.0.1:4111` 限定維持）を反映する。
+- [x] `compose/chat-lite.yml`（プロファイル `chat-lite`）と `examples/chat-lite.env` を追加し、初期化 1 件（`service-initializer`）と常駐 9 サービス（`sincro-consul-server`・`consul-agent`・`sincro-frontend`・`sincro-rtc`・`speech-extractor`・`speech-recognizer-cpu`・`text-processor`・`voice-synthesizer`・`agent-server`）だけで構成解決・起動できる。
+- [x] `examples/chat-lite.env` が `SINCRO_RECOGNIZER_LAYOUT=cpu-all`、`SINCRO_SYNTHESIZER_ENGINE=chibi`、`SINCRO_LLM_ENGINE=external`、認識 1 スレッド・ビーム幅 1、句読点分割、同時 1 接続、録音保存・合成キャッシュ・翻訳・会話本文ログ無効を初期値とし、利用者が `env/chat.env` と `env/secrets.env` に外部 OpenAI 互換 API の URL・モデル名・（任意）API キーを設定すれば `sincro` と `chat` の両方を使える。
+- [x] `compose/chat-lite.yml` が対象全サービスのログドライバーを `local` へ上書きし、`agent-server` の `depends_on` から `consul-chat-registrar` を除外するとともに、2GB 環境でのメモリ安全策として `NODE_OPTIONS`（既定 `--max-old-space-size=256`、環境変数で上書き可）を与える。
+- [x] 既存の `compose/sincro-lite.yml`・`examples/sincro-lite.env` および標準構成（`full,chat`）の既定動作・サービス一覧を変更しない。
+- [x] Compose テストで `examples/chat-lite.env` のサービス構成・依存・ログ設定・環境変数反映を確認し、[compose.md](../../../documents/design/infrastructure/compose.md)・[logging.md](../../../documents/design/infrastructure/logging.md)・[README.md](../../../README.md) に利用手順と制約（公開イメージ取得前提、`chibi-tts` 推奨、Mastra Studio の `127.0.0.1:4111` 限定維持）を反映する。
 
 ## 設計判断
 
@@ -55,3 +55,8 @@ node_modules/.bin/prettier --check documents/design/infrastructure/compose.md do
 ## ドキュメント同期の要否
 
 要。新しい配布構成と設定例を追加するため、[compose.md](../../../documents/design/infrastructure/compose.md)・[logging.md](../../../documents/design/infrastructure/logging.md)・[README.md](../../../README.md) へ `chat-lite` の案内と制約を追記する。
+
+## 確認結果
+
+- 配布例による構成解決、Compose テスト全 29 件、構造と文書整形の検査を通過した。標準構成と軽量シンクロの起動対象は維持し、軽量チャットでは 10 件すべてがローカルログを使う。
+- 隔離したプロジェクトで検証用ビルドとローカルの OpenAI 互換モックを使用した。初期化の正常終了と常駐 9 件の健全性、RTC の `/health/ready` の HTTP 200、既存の `/api/v1/RTCSignalingServer/config.json` の `["chat", "sincro"]` を確認した。AgentServer は認証付きでモックから日本語の応答を受信した。実測タスクへ同じ制限付き構成を引き継ぐ。

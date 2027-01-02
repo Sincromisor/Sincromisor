@@ -14,6 +14,12 @@
 
 `cpu-sincro` で同時接続数を 1 にし、Silero と Smart Turn で発話を区切り、TinyASR を 1 スレッド・ビーム幅 1 で動かす。句読点分割とローカル合成を組み合わせ、認識保存・合成キャッシュ・翻訳を無効にする。モデル選択は `chibi` または `irodori` とする。設定例と起動方法は [利用者向け案内](../../../README.md#gpu-を使わずにキャラクターになる) を参照する。
 
+## 単一ホストでの軽量チャット
+
+[設定例](../../../examples/chat-lite.env) で [追加ファイル](../../../compose/chat-lite.yml) と `chat-lite` プロファイルを選ぶ。軽量シンクロと同じ初期化 1 件、常駐 8 件に AgentServer を追加し、`cpu-all` と `external` を使う。認識は 1 スレッド・ビーム幅 1、句読点分割、同時 1 接続、翻訳・録音保存・合成キャッシュは無効とする。2 GB 級では公開イメージの取得を前提に chibi-tts を推奨する。[接続設定と起動手順](../../../README.md#gpu-を使わずに会話とシンクロを使う)を参照する。
+
+TextProcessor は `http://agent-server:4111` に直接接続する。中央ログ基盤・bandog・Consul のチャット登録は起動しない。Studio は `127.0.0.1:4111` 限定とする。`SINCRO_AGENT_NODE_OPTIONS` で Node.js の設定を変更できる。既定の `--max-old-space-size=256` は V8 の旧世代ヒープを制限し、プロセス全体のメモリ使用量はこれを超え得る。
+
 ## 合成エンジンを選ぶ
 
 ルートの `.env` にある `SINCRO_SYNTHESIZER_ENGINE` を変更する。既定の `voicevox` は VOICEVOX と日本語解析を起動する。`chibi` は読みと合成のモデルを専用イメージに含む。`irodori` は [事前に準備したモデル](storage.md#irodoriのモデル) を読み取り専用で使う。追加方式ではどちらも合成サービス内の子プロセスで読み上げる。独立した解析サービスが必要な場合だけ `analyzer` プロファイルを指定する。

@@ -1,0 +1,23 @@
+# 単一ホストでの会話とシンクロに必要なサービスだけを追加し、転送先を持たないログに置き換える。
+# 設定例は examples/chat-lite.env。通常のホスト役割には重ねない。
+x-lite: &lite
+    profiles: [chat-lite]
+    logging: !override
+        driver: local
+services:
+    service-initializer: *lite
+    sincro-consul-server: *lite
+    consul-agent: *lite
+    sincro-frontend: *lite
+    sincro-rtc: *lite
+    speech-extractor: *lite
+    speech-recognizer-cpu: *lite
+    text-processor: *lite
+    voice-synthesizer: *lite
+    agent-server:
+        <<: *lite
+        # TextProcessor は内部 DNS で直接接続し、中央監視への登録を待たない。
+        depends_on:
+            consul-chat-registrar: !reset null
+        environment:
+            NODE_OPTIONS: ${SINCRO_AGENT_NODE_OPTIONS:---max-old-space-size=256}
