@@ -52,8 +52,12 @@ export function slugifyHeading(headingText) {
         .replace(/\s+#+\s*$/, "")
         .toLowerCase()
         .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-        .replace(/[`*_~]/g, "")
-        .replace(/[^\p{L}\p{N}\s-]/gu, "")
+        // コード内と単語中の下線は識別子の一部として残し、強調の対だけを外す。
+        .replace(
+            /`[^`]*`|(?<![\p{L}\p{N}_])(_{1,2})(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}_])/gu,
+            (match, _delimiter, content) => content ?? match,
+        )
+        .replace(/[^\p{L}\p{N}_\s-]/gu, "")
         .replace(/\s/g, "-");
 }
 

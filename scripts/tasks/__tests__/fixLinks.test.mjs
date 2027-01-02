@@ -10,6 +10,14 @@ import { extractHeadingAnchors, slugifyHeading } from "../fixLinks.mjs";
 const FIX_LINKS_SCRIPT = fileURLToPath(new URL("../fixLinks.mjs", import.meta.url));
 
 describe("extractHeadingAnchors / slugifyHeading", () => {
+    test("識別子の下線は保持し、強調の下線は除く", () => {
+        assert.equal(
+            slugifyHeading("認証済み `user_id` / `role` の伝播と契約変更点"),
+            "認証済み-user_id--role-の伝播と契約変更点",
+        );
+        assert.equal(slugifyHeading("user_id _確認_ __必須__ `__name__`"), "user_id-確認-必須-__name__");
+    });
+
     test("日本語の句読点・中黒・空白・コード装飾を GitHub 互換スラッグへ変換し重複連番を付与する", () => {
         assert.equal(slugifyHeading("調査・比較・評価タスクの完了判断"), "調査比較評価タスクの完了判断");
         assert.equal(slugifyHeading("旧形式の ID"), "旧形式の-id");

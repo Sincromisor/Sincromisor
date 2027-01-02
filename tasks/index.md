@@ -8,7 +8,7 @@
 
 _(進行中タスクなし)_
 
-## カテゴリ別集計（全 26 カテゴリ / 全 1046 件）
+## カテゴリ別集計（全 26 カテゴリ / 全 1047 件）
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
@@ -37,6 +37,6 @@ _(進行中タスクなし)_
 | [rtc-maintenance](./rtc-maintenance/index.md)                               | 0    | 0      | 10   | 10   |
 | [server](./server/index.md)                                                 | 0    | 0      | 2    | 2    |
 | [sincro-rtc](./sincro-rtc/index.md)                                         | 0    | 0      | 89   | 95   |
-| [task-management](./task-management/index.md)                               | 0    | 0      | 49   | 49   |
+| [task-management](./task-management/index.md)                               | 0    | 0      | 50   | 50   |
 
 <!-- AUTOGEN:tasks END -->
