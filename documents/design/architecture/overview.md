@@ -29,7 +29,7 @@ Sincromisorは、ブラウザー上の3Dキャラクターと音声対話する�
 | 音声パイプライン | 音声フレームからテキスト / テロップ / 音声フレームへの変換      | `backend/services/sincro-rtc.md`        |
 | 音声翻訳         | `translate` モードのリアルタイム音声対音声翻訳                  | `backend/services/speech-translator.md` |
 | 契約             | WebRTC、DataChannel、WebSocket、辞書仕様                        | `contracts/`                            |
-| インフラ         | Docker Compose、Consul、Redis、SeaweedFS                        | `infrastructure/`                       |
+| インフラ         | Docker Compose、配備設定ツール、Consul、Redis、SeaweedFS        | `infrastructure/`                       |
 
 ## システムの処理の流れ
 
@@ -53,7 +53,7 @@ flowchart LR
 - フロント/サーバー間のエンドポイント、JSON、DataChannel を変える場合は `contracts/frontend-rtc.md` を先に更新する。
 - Goパイプライン調停器と下流サービスの msgpack モデルやパスを変える場合は `contracts/audio-pipeline-websocket.md` を先に更新する。
 - `sincro-rtc` と `speech-translator` 間の契約を変える場合は `contracts/speech-translator-websocket.md` を先に更新する。
-- Docker Compose / 環境変数 / サービス発見を変える場合は `infrastructure/compose.md` と `infrastructure/consul.md` を同時に確認する。
+- Docker Compose / 環境変数 / サービス発見を変える場合は `infrastructure/compose.md`・`infrastructure/config-tool.md`・`infrastructure/consul.md` を同時に確認する。
 - UI や 3D 表示の変更は `frontend/app-shell.md` と `frontend/character/*` の該当文書を確認する。
 
 ## 参照

@@ -48,7 +48,7 @@ docker compose up -d
 
 ### 対話形式で設定する場合
 
-Linux x86_64 では、上の `cp` から後の手順を次のコマンドに置き換えられます。`curl` と `sha256sum` を用意してください。[設定ツール](documents/design/infrastructure/config-tool.md) が初回に GitHub Releases からバイナリを取得して照合します。対象の配布版がまだない場合は、上の手動手順を使えます。
+Linux x86_64 環境では、`cd Sincromisor` 以降の手順を次のコマンドに置き換えられます（`curl` と `sha256sum` が必要です）。[設定ツール](documents/design/infrastructure/config-tool.md) が初回に GitHub Releases からバイナリを取得し、チェックサムを照合して実行します。対象の配布版がまだ公開されていない場合は、上の手動手順を使ってください。
 
 ```sh
 ./scripts/sincromisor-config init --preset standard
@@ -57,7 +57,7 @@ docker compose up -d
 ./scripts/sincromisor-config doctor
 ```
 
-既存の設定がある場合は `init` の代わりに `./scripts/sincromisor-config import` を実行し、`./scripts/sincromisor-config render --diff` で差分を確認します。移行後は `sincromisor.yaml` を正本とし、例えば `./scripts/sincromisor-config edit speech` で設定を変更します。秘密情報は `env/secrets.env` に設定してください。複数ホストで使う場合は [親の作成と子の参加](documents/guides/distributed-deployment.md#設定ツールで親を作成して子を参加させる) を参照してください。
+既存の設定がある場合は `init` の代わりに `./scripts/sincromisor-config import` を実行し、`./scripts/sincromisor-config render --diff` で差分を確認します。移行後は `sincromisor.yaml` をもとに設定を管理し、たとえば `./scripts/sincromisor-config edit speech` で機能別に変更できます。API キーや共有トークンは `env/secrets.env` に記載してください。複数ホストで使う場合は [設定ツールで親を作成して子を参加させる](documents/guides/distributed-deployment.md#設定ツールで親を作成して子を参加させる) を参照してください。
 
 ### 起動を確認する
 
@@ -79,7 +79,7 @@ docker compose ps
 
 GPU のない x86_64 Linux サーバーで、1 人が「キャラクターと話す」と「キャラクターになる」の両方を使える軽量構成（`chat-lite`）です。音声認識には TinyASR、読み上げには **chibi-tts** を使います。会話には別途、OpenAI 互換の Chat Completions とストリーミングに対応した推論サーバーまたは API が必要です。
 
-2 GB 級の VPS では公開イメージを取得して使ってください。ローカルビルドには実行時より多くのメモリが必要です。新規導入時はリポジトリのルートで設定例をコピーします。既に `.env` がある場合は上書きせず、[設定例](examples/chat-lite.env)と比較して必要な項目だけ変更してください。
+2 GB 級の VPS では公開イメージを取得して使ってください。ローカルビルドには実行時より多くのメモリが必要です。新規導入時はリポジトリのルートで設定例をコピーします（対話設定ツールを使う場合は `./scripts/sincromisor-config init --preset chat-lite` でも作成できます）。既に `.env` がある場合は上書きせず、[設定例](examples/chat-lite.env)と比較して必要な項目だけ変更してください。
 
 ```sh
 cp examples/chat-lite.env .env
@@ -108,7 +108,7 @@ chmod 600 env/secrets.env
 
 GPU のない x86_64 Linux サーバーで、1人で「キャラクターになる」を使うための構成です。音声認識には TinyASR を使います。チャットと翻訳は使えません。録音・認識結果の保存と合成音声のキャッシュは無効です。
 
-新しくセットアップする場合は、リポジトリのルートで以下を実行してください。既に `.env` がある場合は、上書きせずに [軽量構成の設定例](examples/sincro-lite.env) と見比べて変更してください。
+新しくセットアップする場合は、リポジトリのルートで以下を実行してください（対話設定ツールを使う場合は `./scripts/sincromisor-config init --preset sincro-lite` でも作成できます）。既に `.env` がある場合は、上書きせずに [軽量構成の設定例](examples/sincro-lite.env) と見比べて変更してください。
 
 配布イメージがまだ公開されていないバージョンを使う場合は、設定ファイルをコピーした後、起動前に `docker compose build` でイメージを作成してください。ビルドには実行時より多くのメモリとディスク容量が必要です。
 
@@ -151,7 +151,7 @@ docker compose run --rm --no-deps --user "$(id -u):$(id -g)" \
 - **環境・接続・配置**
     - [動作要件の補足と環境別チューニング](documents/guides/requirements-details.md) — 12 GB / BF16 非対応 GPU 調整、SSH トンネル、ポート・サブネット競合回避
     - [サーバー1台を別端末・WSL2から使う](documents/guides/remote-access.md) — LAN・スマホ向け HTTPS 終端、メディア UDP、WSL2 NAT モード対応
-    - [処理を複数ホストへ分散する](documents/guides/distributed-deployment.md) — RTC ホストと GPU 下流ホストの分離配置
+    - [処理を複数ホストへ分散する](documents/guides/distributed-deployment.md) — RTC・音声認識・音声合成・LLM などの複数ホスト分離配置と設定ツールによる参加手順
     - [ソースを改変してローカルで再ビルドする](documents/guides/local-build.md) — `docker compose build` によるローカルビルドと反映手順
 - **キャラクター・会話・音声のカスタマイズ**
     - [キャラクター（VRM 1.0）を差し替える](documents/guides/custom-vrm.md) — ブラウザー登録と、再ビルド不要のサーバー既定モデル差し替え

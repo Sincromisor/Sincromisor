@@ -114,7 +114,7 @@ AgentServerと同様に登録を維持し、復旧後はpassingへ戻す。`exte
 Consul DNS応答を10秒ごとに確認する。未登録・critical・DNS到達不能を失敗として数え、
 `/services.status` が0の場合だけDockerの死活確認が成功する。
 これは各サービスのConsul死活確認に基づく判定であり、会話生成そのものの成功を保証しない。
-配置ホストのプロファイルによる監視の省略はしない。`full` / `backend` / `external` 単独でbandogを起動した場合も、
+配置ホストのプロファイルによる監視の省略はしない。`full` / `backend` / `external` / `primary` で bandog を起動した場合も、
 `SINCRO_CHAT_BACKEND=specialist` / `family` では別配置を含めて `AgentServer` を必須とし、同梱時だけ `LlamaServer` も監視する。`worker` では両サービスを必須監視から外す。未知のバックエンドまたは推論基盤の設定は異常状態を残して監視を終了する。
 
 認識器の監視名は `SINCRO_RECOGNIZER_LAYOUT` に従う。`current` はNeMo、`cpu-chat`、`cpu-sincro`、`cpu-all` はCPUを必須とする。`cpu-sincro` ではAgentServerとLlamaServerを監視しない。
@@ -132,7 +132,7 @@ docker compose restart bandog
 全メンバーは `SINCRO_CONSUL_ADVERTISE_ADDR` に相互到達可能な管理IPv4を指定する。空欄では従来どおりConsulが広告先を自動選択する。
 標準構成はConsulをホストへ公開しない。分散配置では `compose/distributed.yml` を重ね、
 `SINCRO_CONSUL_PUBLISH_HOST` に管理IPv4を指定してサーバーRPCとLAN gossipだけを公開する。
-この変数は同じ追加ファイル内のRTC・下流APIの公開先にも使う。
+この変数は同じ追加ファイル内のRTC・下流API・分散 S3（TCP 8333）の公開先にも使う。
 管理UI/APIが必要なら `compose/management.yml` でサーバーHTTP 8500をループバックへ追加する。
 選択方法と既存環境の移行は[Compose設計](compose.md#公開ポートの選択)を参照する。
 

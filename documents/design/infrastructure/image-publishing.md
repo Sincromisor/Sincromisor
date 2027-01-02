@@ -24,14 +24,13 @@ AgentServerのようにDockerfileがコンテキスト外でも、同じ展開�
 ## 初回の認証
 
 Node.js、npm、Git、tar、curl、[設定ツールの go.mod](../../../sincromisor-config/go.mod) に対応する Go、Docker Engine、Compose、Buildx、GitHub CLIを用意する。ビルドと公開は[容量検査と自動回収](../../guides/local-build.md#容量検査と自動回収)と同じローカル環境で行う。
-GitHub Packagesの操作権限があるアカウントで認証する。月次公開には Docker の認証に加え、対象リポジトリのコミット・タグ・リリースを読み書きできる GitHub CLI の認証（Contents の読み書き権限）が必要である。
-一覧取得・旧パッケージ削除には別途 `gh`の認証が必要である。
+GitHub Packages の操作権限があるアカウントで認証する。月次公開には Docker の認証に加え、対象リポジトリのコミット・タグ・リリースを読み書きできる GitHub CLI（`gh`）の認証（Contents の読み書き権限）が必要である。パッケージの一覧取得や旧パッケージ削除を行う場合は、さらに `read:packages` / `write:packages` / `delete:packages` スコープを付与する。
 
 ```sh
 gh auth refresh -h github.com -s read:packages,write:packages,delete:packages
 ```
 
-個人用アクセストークンを使う場合はclassic形式に `read:packages`、`write:packages`、削除する場合は `delete:packages`を付ける。
+個人用アクセストークンを使う場合は、classic 形式に `repo`（リリース公開用）と `read:packages`、`write:packages` を付け、旧パッケージを削除する場合は `delete:packages` も付ける。
 トークンを安全な方法で `GH_TOKEN`環境変数に設定し、同じアカウントでDockerへログインする。
 トークンをコマンド引数、文書、リポジトリ内のファイルへ保存しない。
 
@@ -47,11 +46,11 @@ node scripts/publish-images.mjs inventory
 
 ## 設定ツールの同時公開
 
-`images:build` は同じ `git archive` 展開先の Go モジュールから `CGO_ENABLED=0` で Linux amd64 用の [設定ツール](config-tool.md) を作る。`work/config-releases/<履歴タグ>/` に `sincromisor-config-linux-amd64` と `checksums.txt`、コミット・タグ・ハッシュを記した `source.json` を保持する。別ホストでの再ビルドは行わない。
+`images:build` は同じ `git archive` 展開先の Go モジュール（`sincromisor-config/`）から `CGO_ENABLED=0` で Linux amd64 用の [設定ツール](config-tool.md) をビルドする。成果物は `work/config-releases/<履歴タグ>/` に `sincromisor-config-linux-amd64`、`checksums.txt`、およびコミット・タグ・ハッシュを記録した `source.json` として保持し、別ホストでの再ビルドは行わない。
 
-`images:release` の前に対象コミットを GitHub に反映する。送信前にローカルの配布物とコミット、既存の Git タグおよび同名の添付ファイルを照合する。イメージの公開・匿名確認後にもう一度照合し、同じタグの GitHub Release を `gh release create --draft --target <コミット>` で作り、バイナリとチェックサムを添付して公開する。内部の `source.json` は添付しない。
+`images:release` の実行前に、対象コミットを GitHub へ push しておく。送信前にローカル配布物とコミット、既存の Git タグ、同名の添付ファイルを照合し、イメージの公開・匿名確認後にもう一度照合したうえで、同じ履歴タグの GitHub Release を `gh release create --draft --target <コミット>` で作成してバイナリとチェックサムを添付・公開する。内部管理用の `source.json` は添付しない。
 
-イメージと GitHub Release の変更は一括で取り消せない。失敗時は履歴タグと配布物を残し、同じコミットで `npm run images:release` を再実行する。すでにある下書き・公開済みリリースには不足する資産だけを補う。同名で内容が異なる場合は停止する。両ファイルを匿名取得してローカル版と照合できた後に公開完了とする。明示タグによる再送にも対応するローカル配布物が必要である。
+イメージと GitHub Release の公開は一括では取り消せない。途中で失敗した場合は履歴タグと配布物を残し、同じコミットで `npm run images:release` を再実行する。既に作成済みの下書きまたは公開済みリリースには不足する資産だけを補い、同名で内容が異なる場合は処理を停止する。両ファイルを匿名取得してローカル版と照合できた時点で公開完了とする。明示タグを指定して再送する場合も、対応するローカル配布物（`work/config-releases/<履歴タグ>/`）が必要である。
 
 ## 月次更新
 
@@ -140,7 +139,7 @@ node scripts/publish-images.mjs delete-retired retired-image
 ## 確認方法
 
 ```sh
-node --test scripts/tests/unit/publish-images.test.mjs scripts/tests/compose/publish-images-compose.test.mjs
+node --test scripts/tests/unit/publish-images.test.mjs scripts/tests/unit/config-wrapper.test.mjs scripts/tests/compose/publish-images-compose.test.mjs
 node scripts/publish-images.mjs plan
 ```
 

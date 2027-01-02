@@ -120,7 +120,7 @@ GPU負荷を抑える構成の選び方として、GPU認識器を使う `curren
 
 ルートの`include.path`が各サービス定義と`compose/recognizer-layouts/<配置>.yml`を順に結合する。
 配置ファイルは`!override`で認識器のプロファイルを置換する。
-非選択のサービスは内部用`recognizer-disabled`だけに属し、`full`や`backend`から起動・ビルドされない。
+非選択のサービスは内部用`recognizer-disabled`だけに属し、`full`・`backend`・`recognizer` から起動・ビルドされない。
 各定義を保持するため、`compose/distributed.yml`の公開ポート設定を重ねてもサービス定義が欠けない。
 未知の配置は対応するファイルがなく構成解決に失敗する。
 この結合には`!override`対応のDocker Compose 2.24.4以降を使う（[公式の結合仕様](https://docs.docker.com/reference/compose-file/merge/)）。
@@ -214,7 +214,7 @@ docker compose up -d --no-deps --force-recreate bandog
 プロジェクトの自作サービスは `pull_policy: missing` を既定とし、ローカルにイメージがなければ `ghcr.io/sincromisor` の公開イメージを取得して起動する。全件ビルドは `npm run images:build` で履歴タグを作成する。作業中の変更を起動用タグに反映する場合は[指定サービスのビルドと反映](../../guides/local-build.md#指定サービスのビルドと反映)を参照する。
 
 `sincro-voicevox`はリポジトリ内の `Docker/voicevox/Dockerfile`から固定した公式Engineソースと段階拡大パッチを取得してビルドできる。
-サービス名、内部ポート50021、`full` / `backend`、`pull_policy: missing`を維持し、ホストへは公開しない。
+サービス名、内部ポート50021、`full` / `backend` / `analyzer` / `synthesizer`、`pull_policy: missing`を維持し、ホストへは公開しない。
 死活確認は同梱PythonのHTTPクライアントで `/version`の成功を判定する。
 起動環境変数とConsul接続先は従来どおり `.env` / `env/*.env` と Compose 既定値から供給する。
 取得版と提供APIは [VoiceSynthesizer設計](../backend/services/voice-synthesizer.md#合成エンジン) を参照する。
@@ -280,10 +280,12 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 
 追加ファイルはルートの `compose.yml`に重ねる。各サービスの既存プロファイルと依存関係を引き継ぐ。
 
-| 追加ファイル              | ホストへの公開                                                             | 用途                                                                   |
-| ------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8008・8009・8300・8333・9428、TCP/UDP 8301・8311 | 別ホストのRTC・音声合成から下流APIへ接続し、Consulメンバー間で通信する |
-| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                                 | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API                     |
+| 追加ファイル                        | ホストへの公開 / 変更                                                      | 用途                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `compose/distributed.yml`           | 管理IPv4のTCP 8001〜8006・8008・8009・8300・8333・9428、TCP/UDP 8301・8311 | 別ホストのRTC・音声合成から下流API・S3へ接続し、Consulメンバー間で通信する |
+| `compose/distributed-member.yml`    | 公開追加なし（`sincro-consul-server` と `bandog` を無効化）                | 分散子ノードで親の役割が重複起動することを防ぐ                             |
+| `compose/distributed-remote-s3.yml` | 公開追加なし（認識・合成のローカル S3 起動依存を解除）                     | 別ホストの S3 を参照する子ノードで S3 が同居起動することを防ぐ             |
+| `compose/management.yml`            | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                                 | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API                         |
 
 追加ファイルは選択されたサービスの公開先を変更し、起動範囲自体は増やさない。
 `compose/distributed.yml` は `include:` 経由で `compose/distributed-ports.yml` と `${SINCRO_ENV_DIR:-env}/{distributed,advanced}.env` を読み込むため、`SINCRO_CONSUL_PUBLISH_HOST` を `env/distributed.env` へ集約したまま `-f compose.yml -f compose/distributed.yml` または `COMPOSE_FILE=compose.yml:compose/distributed.yml` で適用できる。
@@ -294,10 +296,10 @@ Consul広告先とサービス登録先も管理ネットワークで到達で�
 
 ### ノード別の配置
 
-親は `primary` で Consul サーバーと bandog を起動できる。子は `compose/distributed.yml` の後に `compose/distributed-member.yml` を重ねて両サービスのプロファイルを置換する。全プロファイルの一括有効化は使わない。
-`backend` の各機能を `extractor`、`recognizer`、`processor`、`synthesizer` で個別に選べる。認識器は配置設定に従い、VOICEVOX 合成時は日本語解析も起動する。合成キャッシュ有効時は同居する Redis を内部だけで使う。
+親ノードは `primary` プロファイルで Consul サーバーと `bandog` を起動できる。子ノードは `compose/distributed.yml` の後に `compose/distributed-member.yml` を重ねて両サービスのプロファイルを無効化用へ置換する。Compose の全プロファイル一括指定（`*`）は使わない（無効化用プロファイルまで有効になるため）。
+`backend` の各機能は `extractor`、`recognizer`、`processor`、`synthesizer` で個別に選択できる。認識器は配置設定に従い、VOICEVOX 合成時は日本語解析も起動する。合成キャッシュ有効時は同居する Redis を内部ネットワークだけで使う。
 
-認識保存・合成キャッシュが要求する S3 は既定で同居する。別ホストへ集約する利用側では `compose/distributed-remote-s3.yml` でローカルの起動依存を解除し、提供側は `s3` を選ぶ。分散時はゲートウェイの TCP 8333 を管理 IPv4 に公開し、登録先 `SINCRO_S3_PUBLIC_BIND_HOST`（既定 `sincro-s3`）も同じ IPv4 にする。内部の master、volume、filer は公開しない。
+認識保存・合成キャッシュが要求する S3 は既定で同居する。別ホストへ集約する利用側では `compose/distributed-remote-s3.yml` でローカルの起動依存を解除し、提供側ノードで `s3` プロファイルを選ぶ。分散時はゲートウェイの TCP 8333 を管理 IPv4 に公開し、登録先 `SINCRO_S3_PUBLIC_BIND_HOST`（既定 `sincro-s3`）も同じ IPv4 に設定する。内部の master、volume、filer は公開しない。
 
 ### 既存環境の移行
 
@@ -363,7 +365,7 @@ Passkey 認証設定（`SINCRO_AUTH_MODE`・`SINCRO_AUTH_RP_ID`・`SINCRO_AUTH_R
 
 ## 変更時の確認
 
-- 新しい環境変数を追加したら `examples/compose.env` または該当する `examples/env/*.env`、Docker Composeの環境変数設定（既定値含む）、設定クラスを同時更新する。コンテナ内待受・固定パスなど配布 Compose で変更しない内部項目は `compose/*.yml` の既定値に留め、テンプレートへは載せない。
+- 新しい環境変数を追加したら `examples/compose.env` または該当する `examples/env/*.env`、Docker Composeの環境変数設定（既定値含む）、設定クラス、`sincromisor-config/internal/schema/fields.go` を同時更新する。コンテナ内待受・固定パスなど配布 Compose で変更しない内部項目は `compose/*.yml` の既定値に留め、テンプレートへは載せない。
 - PionサービスはコンテナIPv4を固定せず、Dockerの動的割当とインターフェース選択を使う。
 - サービス名やポートを変える場合はConsul、代替処理設定、契約を確認する。
 - 下流サービスを追加/削除する場合はWebSocket契約を確認する。

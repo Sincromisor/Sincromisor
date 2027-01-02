@@ -10,7 +10,7 @@ WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生�
 
 各ホストで同じ公開版を用意し、リポジトリのルートで [設定ツール](../design/infrastructure/config-tool.md) を実行する。既存設定は最初に `import` で移行できる。手書きで進める場合は次節から始める。
 
-1. 親で管理 IPv4 とノード名を選ぶ。以下の例では `logs,s3,chat,processor` を担当させる。AgentServer と処理サービスを同居させて管理経路を追加せずに接続する。
+1. 親ノードで管理 IPv4・ノード名・担当機能を選ぶ。以下の例では `logs,s3,chat,processor` を担当させ、AgentServer と処理サービスを同居させて管理経路の追加を省く。
 
     ```sh
     ./scripts/sincromisor-config init --preset primary
@@ -19,8 +19,8 @@ WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生�
     ./scripts/sincromisor-config join-info --out cluster.join
     ```
 
-2. `cluster.join` を安全な経路で各子へ渡す。ファイルは `0600` で生成される。参加情報は暗号化されておらず、管理トークンと S3 の両方の鍵を含む。チャットや公開ログに貼らず、取り込み後に安全に破棄する。鍵を別送する場合は `join-info --without-secrets --out cluster.join` を使い、必要な共有値を各子の `env/secrets.env` にあらかじめ設定する。外部 API キーは参加情報に含まれない。
-3. 子で管理 IPv4、固有の名前と担当機能を選ぶ。例として `frontend,rtc`、`extractor`、`recognizer`、`synthesizer` をそれぞれ選ぶ。必要なら翻訳用の子を追加する。親の TCP 8301 を事前確認するには `--check` を指定する。
+2. `cluster.join` を安全な経路で各子ノードへ渡す。ファイルは権限 `0600` で生成される。参加情報は暗号化されておらず、管理トークンと S3 鍵の両方を含むため、チャットや公開ログへ貼らず、取り込み後に安全に破棄する。共有鍵を別経路で配布する場合は `join-info --without-secrets --out cluster.join` を使い、必要な共有値を各子ノードの `env/secrets.env` にあらかじめ設定する。外部 API キーは参加情報に含まれない。
+3. 各子ノードで管理 IPv4、固有のノード名、担当機能を選ぶ。例として `rtc`（Caddy のフロントエンド配信や `bandog` の `SincroFrontend` 監視も含める場合は `frontend,rtc`）、`extractor`、`recognizer`、`synthesizer` をそれぞれ割り当てる。必要であれば音声翻訳用の子ノードを追加する。親ノードの TCP 8301 への到達性を事前確認するには `--check` を付ける。
 
     ```sh
     ./scripts/sincromisor-config join --in cluster.join --check
@@ -28,10 +28,10 @@ WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生�
     docker compose up -d
     ```
 
-    `join` 単独では一行の参加情報を貼り付けられる。`--in -` は標準入力の先頭行から読み、`--manual` は共通設定を対話で指定する。RTC の別端末利用は [HTTPS と UDP の設定](remote-access.md) も参照する。
+    `join` を引数なしで実行すると、1 行の参加情報を対話で貼り付けられる。`--in -` は標準入力の先頭行から読み込み、`--manual` は共通設定を対話で手入力する。RTC ノードを別端末から利用する場合は [HTTPS と UDP の設定](remote-access.md) も参照する。
 
-4. 全ノードが揃ってから各ホストで `./scripts/sincromisor-config doctor --distributed` を実行する。親の bandog は担当サービスが揃うまで異常を示すことがある。
-5. 共通設定の変更後は親で新しいファイル名の参加情報を発行し、各子で `./scripts/sincromisor-config sync --in updated.join` を実行する。共有鍵を含めない同期では既存の鍵が残る。手書きの変更があるときは差分を確認してマニフェストへ取り込む。停止・登録解除が必要なら旧設定のうちに行い、保存後に案内に従って再作成する。
+4. 全ノードを起動した後に各ホストで `./scripts/sincromisor-config doctor --distributed` を実行する。親ノードの `bandog` は、すべての担当サービスが揃うまで異常を示すことがある。
+5. 共通設定を変更した後は、親ノードで新しいファイル名の参加情報を発行し、各子ノードで `./scripts/sincromisor-config sync --in updated.join` を実行する。共有鍵を含めない同期では既存の鍵を保持する。手書き変更がある場合は差分を確認してマニフェストへ取り込む。不要サービスの停止や Consul 登録解除が必要な場合は旧設定のまま実行し、保存後に案内に従って対象コンテナを再作成する。
 
 ## 1. ホストごとの役割を決める
 
@@ -41,13 +41,13 @@ WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生�
 | 下流・中央ログのホスト                   | `backend,chat,logs`          | `compose.yml:compose/distributed.yml`（Consul・音声処理・AgentServer・LLM・中央ログ。管理 API 併用時は `management.yml` 追加）                      |
 | 下流とローカルの画面・RTC を兼ねるホスト | `full,chat`                  | 下流と同じ。ローカル RTC を使う場合はメディア IPv4 とバインド先も設定する。                                                                         |
 
-中央ログは 1 台だけに置く。RTC 専用ホストへ `frontend` や `logs` は追加しない。
+中央ログ（`logs`）はクラスター全体で 1 台だけに置く。RTC 専用ホストは同梱フロントエンドを 8001 番ポートで配信するため通常 `frontend` は不要だが、親側で `full` を起動せず `bandog` の `SincroFrontend` 監視や 8086 番の Caddy を使う場合はいずれか 1 台へ `frontend` を配置する。
 
 ### 音声認識と合成を分ける場合
 
-親で `primary,logs,s3,chat,processor` を選び、子ごとに `rtc`、`extractor`、`recognizer`、`synthesizer`、`translate` などを選ぶ。複数担当はカンマで区切る。AgentServer はループバック限定のため、別ホストの処理サービスから使う場合は管理経路を用意し `SINCRO_PROCESSOR_MASTRA_URL` を指定する。
+手動設定では、親ノードの `COMPOSE_PROFILES` に `primary,logs,s3,chat,processor` を指定し、子ノードごとに `rtc`、`extractor`、`recognizer`、`synthesizer`、`translate` などを割り当てる（複数担当はカンマ区切り）。AgentServer はループバック限定のため、別ホストの `processor` から接続する場合は管理経路を用意し `SINCRO_PROCESSOR_MASTRA_URL` を指定する。
 
-子の `COMPOSE_FILE` は `compose.yml:compose/distributed.yml:compose/distributed-member.yml` とし、別ホストの S3 を使う認識・合成・`backend` の子は末尾に `:compose/distributed-remote-s3.yml` を追加する。共有鍵を設定し、S3 側でバケット作成が完了してから利用側を起動する。S3 ホストでは `SINCRO_S3_PUBLIC_BIND_HOST` に管理 IPv4 を指定し、参加ホストからだけ TCP 8333 を許可する。Redis は合成と同居し、外部へ公開しない。
+子ノードの `COMPOSE_FILE` は `compose.yml:compose/distributed.yml:compose/distributed-member.yml` とし、別ホストの S3 を参照する認識・合成・`backend` の子ノードでは末尾に `:compose/distributed-remote-s3.yml` を追加する。共有鍵を揃え、S3 ホスト側でバケット作成が完了してから利用側を起動する。S3 ホストでは `SINCRO_S3_PUBLIC_BIND_HOST` に管理 IPv4 を指定し、参加ホストからだけ TCP 8333 を許可する。Redis は合成ノードと同居し、外部へ公開しない。
 
 ## 2. 各ホストの設定を揃える
 
@@ -63,9 +63,9 @@ WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生�
 | `SINCRO_PION_MEDIA_BIND_HOST`   | `.env`                | メディア受信用 NIC IPv4/`0.0.0.0` | ローカル RTC 併用時は受信用 NIC IPv4/`0.0.0.0` |
 | `SINCRO_LOG_HOST`               | `env/distributed.env` | 一意名（例: `rtc01`）             | 一意名（例: `backend01`）                      |
 
-下流ホストでは `env/distributed.env` の `SINCRO_EXTRACTOR_PUBLIC_BIND_HOST`、`SINCRO_RECOGNIZER_PUBLIC_BIND_HOST`、`SINCRO_PROCESSOR_PUBLIC_BIND_HOST`、`SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST`（日本語解析を別ホストから呼ぶ場合は `SINCRO_ANALYZER_PUBLIC_BIND_HOST`）も下流ホストの管理 IPv4 へ揃える。各ホストの時刻は同期する。
+下流ホストでは `env/distributed.env` の担当サービス登録先（`SINCRO_EXTRACTOR_PUBLIC_BIND_HOST`、`SINCRO_RECOGNIZER_PUBLIC_BIND_HOST`、CPU 認識器使用時は `SINCRO_CPU_RECOGNIZER_PUBLIC_BIND_HOST` と `PORT=8006`、`SINCRO_PROCESSOR_PUBLIC_BIND_HOST`、`SINCRO_SYNTHESIZER_PUBLIC_BIND_HOST`、日本語解析を別ホストから呼ぶ場合は `SINCRO_ANALYZER_PUBLIC_BIND_HOST`、S3 を別ホストへ分離する場合は `SINCRO_S3_PUBLIC_BIND_HOST`）を各担当ホストの管理 IPv4 へ揃える。各ホストの時刻は同期する。
 
-管理ネットワークでは、RTC から下流 API の TCP `8002`〜`8005`（必要に応じ `8006`/`8008`/`8009`）と中央ログ TCP `9428` へ到達でき、Consul サーバー TCP `8300`・TCP/UDP `8301` および各ホスト `consul-agent` の TCP/UDP `8311` が相互到達できることを確認する。管理ポートは参加ホストに限定し、インターネットへ公開しない。
+管理ネットワークでは、RTC から下流 API の TCP `8002`〜`8005`（必要に応じ `8006` / `8008` / `8009`）、別ホスト S3 を使う場合の TCP `8333`、中央ログ TCP `9428` へ到達でき、Consul サーバー TCP `8300`・TCP/UDP `8301` および各ホスト `consul-agent` の TCP/UDP `8311` が相互到達できることを確認する。管理ポートは参加ホストに限定し、インターネットへ公開しない。
 
 ## 3. 下流ホストから順に起動する
 
