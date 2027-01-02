@@ -2,7 +2,16 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 87 件）
+## タスク一覧（自動生成 / 全 91 件）
+
+### open（未完） — 4 件
+
+| タスク                                                                                             | タイトル                                                                        | 判定 | 依存 |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---- | ---- |
+| [task-270102134024-ubuntu2604-mecari](./task-270102134024-ubuntu2604-mecari/task.md)               | 日本語解析とMecari単体ビルダーをUbuntu 26.04へ移行する                          | —    | —    |
+| [task-270102134024-ubuntu2604-python-images](./task-270102134024-ubuntu2604-python-images/task.md) | 音声区間抽出・CPU音声認識・テキスト処理・音声合成の基底をUbuntu 26.04へ移行する | —    | —    |
+| [task-270102134024-ubuntu2604-rtc-runtime](./task-270102134024-ubuntu2604-rtc-runtime/task.md)     | sincro-rtcの実行イメージをUbuntu 26.04へ移行する                                | —    | —    |
+| [task-270102134025-ubuntu2604-cuda-images](./task-270102134025-ubuntu2604-cuda-images/task.md)     | NeMo・音声翻訳とGPU確認用のCUDAイメージをUbuntu 26.04へ移行する                 | —    | —    |
 
 ### done（完了） — 86 件
 
