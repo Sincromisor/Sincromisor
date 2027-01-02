@@ -14,6 +14,12 @@ const exceptionTypes = new Set([
 	"MastraError",
 	"McpError",
 ]);
+const httpReasons = new Map<number, string>([
+	[401, "permission_denied"],
+	[403, "permission_denied"],
+	[429, "rate_limited"],
+	[503, "http_503"],
+]);
 const codeReasons = new Map<string | number, string>([
 	["EACCES", "permission_denied"],
 	["EPERM", "permission_denied"],
@@ -64,8 +70,7 @@ export function failureFields(error: unknown): Record<string, string | number> {
 			safeFailureField("exception_type", error.name) ?? "unknown";
 		const code = "code" in error ? error.code : undefined;
 		if (code !== undefined)
-			fields.error_code =
-				safeFailureField("error_code", code) ?? "unknown";
+			fields.error_code = safeFailureField("error_code", code) ?? "unknown";
 		const status = safeFailureField(
 			"http_status",
 			"statusCode" in error ? error.statusCode : undefined,
@@ -76,8 +81,8 @@ export function failureFields(error: unknown): Record<string, string | number> {
 		else if (error.name === "TimeoutError") reason = "timeout";
 		else if (typeof code === "string" || typeof code === "number")
 			reason = codeReasons.get(code);
-		if (!reason && status !== undefined)
-			reason = status === 503 ? "http_503" : "http_failure";
+		if (!reason && typeof status === "number")
+			reason = httpReasons.get(status) ?? "http_failure";
 		if (reason) return { ...fields, reason };
 		error = error.cause;
 	}

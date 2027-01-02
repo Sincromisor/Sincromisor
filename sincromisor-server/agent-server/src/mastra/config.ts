@@ -28,26 +28,24 @@ const idleSecondsSchema = z
 			Number.isFinite(value) && value > 0 && value <= MAX_MEMORY_IDLE_SECONDS,
 	);
 
-const optionalHttpUrlSchema = z
-	.string()
-	.optional()
-	.transform((value) =>
-		value === undefined || value === "" ? undefined : value,
-	)
-	.refine((value) => {
-		if (value === undefined) return true;
-		try {
-			const parsed = new URL(value);
-			return (
-				["http:", "https:"].includes(parsed.protocol) &&
-				!parsed.username &&
-				!parsed.password &&
-				!parsed.hash
-			);
-		} catch {
-			return false;
-		}
-	});
+const httpUrlSchema = z.string().refine((value) => {
+	try {
+		const parsed = new URL(value);
+		return (
+			["http:", "https:"].includes(parsed.protocol) &&
+			!parsed.username &&
+			!parsed.password &&
+			!value.includes("#")
+		);
+	} catch {
+		return false;
+	}
+});
+
+const optionalHttpUrlSchema = z.preprocess(
+	(value) => (value === "" ? undefined : value),
+	httpUrlSchema.optional(),
+);
 
 const optionalModelNameSchema = z
 	.string()
@@ -80,9 +78,9 @@ const schema = z.object({
 		.default("true")
 		.transform((value) => value === "true"),
 	SINCRO_AGENT_ADMIN_TOKEN: z.string().min(32),
-	SINCRO_AGENT_LLM_URL: z
-		.url()
-		.refine((value) => ["http:", "https:"].includes(new URL(value).protocol)),
+	SINCRO_LLM_ENGINE: z.enum(["llama", "external"]).default("llama"),
+	SINCRO_AGENT_LLM_URL: httpUrlSchema,
+	SINCRO_AGENT_LLM_API_KEY: optionalApiKeySchema,
 	SINCRO_AGENT_LLM_MODEL: z.string().min(1),
 	SINCRO_AGENT_DB_URL: z
 		.string()
@@ -114,6 +112,14 @@ export function readConfig(env: NodeJS.ProcessEnv): AgentConfig {
 			`Invalid agent configuration: ${result.error.issues.map((issue) => issue.path.join(".")).join(", ")}`,
 		);
 	}
+	// URL の構文検証後にホストを比較し、未変更の内部宛先に外部用キーを送らない。
+	if (
+		result.data.SINCRO_LLM_ENGINE === "external" &&
+		new URL(result.data.SINCRO_AGENT_LLM_URL).hostname.replace(/\.$/, "") ===
+			"llama-server"
+	) {
+		throw new Error("Invalid agent configuration: SINCRO_AGENT_LLM_URL");
+	}
 	return result.data;
 }
 
@@ -132,7 +138,12 @@ export function resolveMemoryLlmConfig(config: AgentConfig): MemoryLlmConfig {
 	return {
 		url,
 		model,
-		apiKey: config.SINCRO_AGENT_MEMORY_LLM_API_KEY,
+		// 同一資源の競合判定とは分け、専用 URL が明示されたら別の認証境界として扱う。
+		apiKey:
+			config.SINCRO_AGENT_MEMORY_LLM_API_KEY ??
+			(config.SINCRO_AGENT_MEMORY_LLM_URL === undefined
+				? config.SINCRO_AGENT_LLM_API_KEY
+				: undefined),
 		usesConversationLlm,
 	};
 }

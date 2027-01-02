@@ -3,7 +3,7 @@
 ## 要約
 
 `agent-server`はMastra APIとStudio Editorを同じコンテナで提供する。
-内部のllama-serverへ直接接続し、指示と会話履歴を単一のローカルlibSQLへ保存する。
+同梱 llama-server または指定の OpenAI 互換 API へ接続し、指示と会話履歴を単一のローカルlibSQLへ保存する。
 TextProcessorのchat入口はこのサービスへ接続し、Mastraのストリームを既存の音声処理契約へ変換する。
 
 ## 構成と起動
@@ -14,19 +14,21 @@ Mastra CLI 1.43.0、core 1.89.0、Editor 0.18.1、Memory 1.44.0、libSQL 1.34.0�
 StudioのAPI接続先は `MASTRA_AUTO_DETECT_URL=true`によりページと同一オリジンにする。
 待受アドレス `0.0.0.0`をブラウザー向けURLとして使わない。
 
-`chat`プロファイルで起動し、llama-serverの死活確認成功を待つ。
+`chat` プロファイルでは既定で llama-server の死活確認成功を待つ。
 AgentServer・llama-server・ホスト共有の `consul-agent` は `restart: unless-stopped`でホスト再起動後も復帰する。
 手動停止したコンテナは自動復帰しない。Docker再起動時はComposeの依存待機を実行しないため、LLMのロード完了までは生成が失敗し得る。
 内部は `0.0.0.0:4111`、ホスト公開は `127.0.0.1:4111`のみ。
-公開フロントから管理画面へ転送しない。設定サンプルの正本は `examples/env/chat.env`（`SINCRO_AGENT_ADMIN_TOKEN`・`SINCRO_AGENT_MEMORY_LLM_API_KEY` は `examples/env/secrets.env`、`llama-server` 詳細は `examples/env/advanced.env`）。
+公開フロントから管理画面へ転送しない。設定サンプルの正本は `examples/env/chat.env`（`SINCRO_AGENT_ADMIN_TOKEN`・`SINCRO_AGENT_LLM_API_KEY`・`SINCRO_AGENT_MEMORY_LLM_API_KEY` は `examples/env/secrets.env`、`llama-server` 詳細は `examples/env/advanced.env`）。
 
 - `SINCRO_AGENT_ADMIN_TOKEN`: 管理者トークン。未指定なら初期化コンテナが生成・保存した値を使う。明示する場合は32文字以上を必須とする。
-- `SINCRO_AGENT_LLM_URL`: `http://llama-server:8080/v1`。
+- `SINCRO_LLM_ENGINE` は `llama`（既定）または `external`。未知の値や設定不備ではキー名だけを示して起動を拒否する。
+- `SINCRO_AGENT_LLM_URL` は HTTP(S) のベース URL（既定 `http://llama-server:8080/v1`）。認証情報とフラグメントは禁止し、`external` ではホスト `llama-server` を拒否する。会話は `api: "chat"` で `/chat/completions` を使う。
+- `SINCRO_AGENT_LLM_API_KEY` は任意の Bearer 認証キー。空欄なら Authorization ヘッダーを省略し、改行を含む値や空白だけの値は拒否する。
 - `SINCRO_AGENT_LLM_MODEL`: 既定は`gemma-4-E2B-it`。配布構成でE4B/Q14へ変更する際は[本体とAPI別名の対応](../../infrastructure/compose.md#チャット用llm)に従う。接続先 `llama-server` の省VRAM推論設定（Flash Attention・KVキャッシュ `q8_0`・バッチ `512/256`）、アイドル時VRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS`、既定 `300` 秒・`0` で無効。スリープ明け初回はモデル再読込みで遅延が生じるが、E2B実測では約1.4秒で `MastraClient` の無受信30秒上限内に自動復帰する。大きいモデルや低速ストレージで遅延を避けたい場合は `0` で常駐維持する）およびCPUオフロード（`SINCRO_LLAMA_GPU_LAYERS` / `SINCRO_LLAMA_NO_KV_OFFLOAD`）は [チャット用LLM](../../infrastructure/compose.md#チャット用llm) で調整する。
 - `SINCRO_AGENT_DB_URL`: Compose内で `file:/data/mastra.db`に固定する。
 - `SINCRO_AGENT_MEMORY_LLM_URL`: 家族キャラクター（`sincromisor-family`）の記憶統合専用 OpenAI 互換 LLM のベース URL（任意。未指定・空欄時は会話用 `SINCRO_AGENT_LLM_URL` を共用）。
 - `SINCRO_AGENT_MEMORY_LLM_MODEL`: 記憶統合専用のモデル名（任意。未指定・空欄時は会話用 `SINCRO_AGENT_LLM_MODEL` を共用）。
-- `SINCRO_AGENT_MEMORY_LLM_API_KEY`: 記憶統合専用 LLM の Bearer 認証キー（任意。ログ・エラーメッセージ・モデル指示へ出力しない）。
+- `SINCRO_AGENT_MEMORY_LLM_API_KEY`: 記憶統合専用 LLM の Bearer 認証キー。専用キーを優先し、専用 URL と専用キーがともに未指定のときだけ会話用キーを引き継ぐ。
 - `SINCRO_AGENT_MEMORY_IDLE_SECONDS`: 確定発話から非同期記憶統合を開始する無発話待機秒数（正の数、上限 `86400`、既定 `45` 秒。`SINCRO_LLAMA_SLEEP_IDLE_SECONDS` より短く保つ）。
 - `SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET`: 家族キャラクター（`sincromisor-family`）の長期記憶スナップショット注入上限トークン目安。既定は `512`（正の整数のみ受理）。
 
@@ -268,7 +270,7 @@ curl -sS -X PATCH -H "Authorization: Bearer <管理者トークン>" -H "Content
 PinoのJSONLを使い、認証済みstream要求のmemory.threadからsession_idを対応付ける。本文はTextProcessorを主記録元とし、任意の要求・例外全文は記録しない。MCPはサーバーID・ツール名・開始・結果・所要時間を残し、未設定も明示する。配布起動はstart.mjsを経由する。
 内容切替と互換性は[ログ基盤](../../infrastructure/logging.md#rtcagentserverllm)を参照する。
 
-モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。503、接続失敗、時間切れは既知の型・コードで分類する。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。家族キャラクターの同期記憶注入では `family_memory_inject`（検証済み `speaker_id`・`injected_count`・`estimated_tokens`・`duration_ms`・成否）と確定キュー追記の `family_memory_queue`、非同期記憶統合では `family_memory_consolidate`（`processed_count`・`added_count`・`updated_count`・`deleted_count`・`retry_count`・`uses_dedicated_llm`・`outcome`・`reason`・`duration_ms`）、管理者メンテナンス API では `family_memory_admin`（`actor_user_id`・`action`・`target_kind`・検証済み `target_id`・`outcome`・`status_code`・`duration_ms`）を記録する。いずれも記憶本文・会話本文・メンバー表示名・検索語・認証トークン・記憶用 LLM の API キーや URL は出力しない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
+モデルの製品フックで `llm_request`の開始・成功・失敗・取消を記録する。既存の検索条件を保つため接続先によらず `peer=llama_server` とする。HTTP 401・403 は `permission_denied`、429 は `rate_limited`、503 は `http_503` とする。接続失敗や時間切れも既知の型・コードで分類し、モデルの例外とエラー通知から URL・認証情報・応答の自由文を除く。実際の履歴ストアの読取・書込入口には `memory_operation`を付け、処理の再試行やDB接続は増やさない。家族キャラクターの同期記憶注入では `family_memory_inject`（検証済み `speaker_id`・`injected_count`・`estimated_tokens`・`duration_ms`・成否）と確定キュー追記の `family_memory_queue`、非同期記憶統合では `family_memory_consolidate`（`processed_count`・`added_count`・`updated_count`・`deleted_count`・`retry_count`・`uses_dedicated_llm`・`outcome`・`reason`・`duration_ms`）、管理者メンテナンス API では `family_memory_admin`（`actor_user_id`・`action`・`target_kind`・検証済み `target_id`・`outcome`・`status_code`・`duration_ms`）を記録する。いずれも記憶本文・会話本文・メンバー表示名・検索語・認証トークン・記憶用 LLM の API キーや URL は出力しない。Python由来のthreadだけ会話IDと対応付け、Studioの任意名称は転用しない。MCP発見・実行も固定の原因分類を加え、入力や外部応答を記録しない。
 
 AgentServerの失敗は最大4段の`cause`から既知原因を選び、認識した`exception_type`、既知の`error_code`、整数100〜599の`http_status`を添える。未知の型・コードは`unknown`とし、親・子ロガーとlibSQL内部ログでも同じ値の選別を行う。要求を終えるLLM・MCPツール・保存の失敗はerror、会話を継続できるMCP発見失敗はwarn、取消と成功はinfoとする。再試行と外部へ返す例外の契約は変えない。
 

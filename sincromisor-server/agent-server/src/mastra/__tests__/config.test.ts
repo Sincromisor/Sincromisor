@@ -54,10 +54,7 @@ test("家族記憶プロンプト予算は既定512、正の整数のみを受�
 		SINCRO_AGENT_LLM_URL: "http://llama:8080/v1",
 		SINCRO_AGENT_LLM_MODEL: "test",
 	};
-	assert.equal(
-		readConfig(env).SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET,
-		512,
-	);
+	assert.equal(readConfig(env).SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET, 512);
 	assert.equal(
 		readConfig({
 			...env,
@@ -107,7 +104,10 @@ test("記憶統合用LLM設定は未指定時に会話用へフォールバッ�
 		...baseEnv,
 		SINCRO_AGENT_MEMORY_LLM_URL: "http://llama-server:8080",
 	});
-	assert.equal(resolveMemoryLlmConfig(sameEndpointConfig).usesConversationLlm, true);
+	assert.equal(
+		resolveMemoryLlmConfig(sameEndpointConfig).usesConversationLlm,
+		true,
+	);
 
 	// 専用の接続先・モデル・APIキー・アイドル秒数を独立設定できる。
 	const dedicatedConfig = readConfig({
@@ -151,6 +151,29 @@ test("記憶統合用LLM設定は未指定時に会話用へフォールバッ�
 				error instanceof Error &&
 				error.message.includes(key) &&
 				(secretFragment === "" || !error.message.includes(secretFragment)),
+		);
+	}
+});
+
+test("外部LLMの設定漏れと不正な値をキー名だけで拒否する", () => {
+	const env = {
+		SINCRO_AGENT_ADMIN_TOKEN: "test-only-token-with-at-least-32-characters",
+		SINCRO_AGENT_LLM_MODEL: "test",
+		SINCRO_AGENT_LLM_URL: "https://example.test/v1",
+	};
+	assert.equal(readConfig(env).SINCRO_LLM_ENGINE, "llama");
+	for (const [key, value] of [
+		["SINCRO_LLM_ENGINE", "unknown"],
+		["SINCRO_AGENT_LLM_API_KEY", "  "],
+		["SINCRO_AGENT_LLM_API_KEY", "private\nvalue"],
+		["SINCRO_AGENT_LLM_URL", "http://LLAMA-SERVER:8080/v1"],
+		["SINCRO_AGENT_LLM_URL", "https://user:private@example.test/v1"],
+		["SINCRO_AGENT_LLM_URL", "https://example.test/v1#private"],
+		["SINCRO_AGENT_LLM_URL", "invalid"],
+	]) {
+		assert.throws(
+			() => readConfig({ ...env, SINCRO_LLM_ENGINE: "external", [key]: value }),
+			{ message: `Invalid agent configuration: ${key}` },
 		);
 	}
 });

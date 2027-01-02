@@ -13,6 +13,7 @@ test("同じthreadだけに過去の発話を投入し、別会話とStudioに�
 	const server = createServer(async (request, response) => {
 		let body = "";
 		for await (const chunk of request) body += chunk;
+		assert.equal(request.headers.authorization, undefined);
 		requests.push(body);
 		response.writeHead(200, { "Content-Type": "text/event-stream" });
 		for (const choice of [
@@ -35,6 +36,7 @@ test("同じthreadだけに過去の発話を投入し、別会話とStudioに�
 		"test-only-token-with-at-least-32-characters";
 	process.env.SINCRO_AGENT_LLM_URL = `http://127.0.0.1:${address.port}/v1`;
 	process.env.SINCRO_AGENT_LLM_MODEL = "test";
+	process.env.SINCRO_AGENT_LLM_API_KEY = "";
 	process.env.SINCRO_AGENT_DB_URL = `file:${join(directory, "memory.db")}`;
 	const { mastra } = await import("../application.js");
 	try {

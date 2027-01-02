@@ -19,7 +19,13 @@ test("HTTP状態・DBコード・接続原因と認識した型を保持する",
 		assert.equal(fields.error_code, code);
 		assert.equal(fields.exception_type, "LibsqlError");
 	}
-	for (const statusCode of [503, 429, 500]) {
+	for (const [statusCode, expected] of [
+		[401, "permission_denied"],
+		[403, "permission_denied"],
+		[429, "rate_limited"],
+		[503, "http_503"],
+		[500, "http_failure"],
+	] as const) {
 		const fields = failureFields(
 			Object.assign(new Error("private-response"), {
 				statusCode,
@@ -27,10 +33,7 @@ test("HTTP状態・DBコード・接続原因と認識した型を保持する",
 			}),
 		);
 		assert.equal(fields.http_status, statusCode);
-		assert.equal(
-			fields.reason,
-			statusCode === 503 ? "http_503" : "http_failure",
-		);
+		assert.equal(fields.reason, expected);
 	}
 });
 
@@ -49,8 +52,7 @@ test("未知値・無効HTTP状態と4段を超えるcauseは公開しない", (
 		code: "ECONNREFUSED",
 	});
 	let nested: Error = cause;
-	for (let n = 0; n < 3; n++)
-		nested = new Error("wrapper", { cause: nested });
+	for (let n = 0; n < 3; n++) nested = new Error("wrapper", { cause: nested });
 	assert.equal(failureFields(nested).reason, "connection_failed");
 	assert.equal(
 		failureFields(new Error("wrapper", { cause: nested })).reason,

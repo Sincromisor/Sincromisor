@@ -1,5 +1,5 @@
 /**
- * 内部LLM、Editor、会話履歴、家族長期記憶リポジトリ、および HTTP ミドルウェアを組み立てる。
+ * 会話用LLM、Editor、会話履歴、家族長期記憶リポジトリ、および HTTP ミドルウェアを組み立てる。
  *
  * 管理者認証は Studio と API で共通にし、既存の `sincromisor-character` と
  * 家族キャラクター `sincromisor-family` を独立した設定・プロセッサで共存させる。
@@ -12,6 +12,7 @@ import { LibSQLStore } from "@mastra/libsql";
 import { createCharacterAgent } from "./agents/character.js";
 import { createFamilyAgent, FAMILY_AGENT_ID } from "./agents/family.js";
 import { readConfig, resolveMemoryLlmConfig } from "./config.js";
+import { ConversationModel } from "./conversationModel.js";
 import { failureFields } from "./failureDiagnostics.js";
 import { createSimpleAuthAdminAuthorizer } from "./familyMemory/adminAuth.js";
 import { createFamilyMemoryAdminMiddleware } from "./familyMemory/adminRoutes.js";
@@ -113,11 +114,18 @@ const storage = new MastraCompositeStore({
 	domains: { observability: false },
 });
 
-const llmModel = {
-	providerId: "llama-server",
+const llmModel = new ConversationModel({
+	providerId:
+		config.SINCRO_LLM_ENGINE === "external"
+			? "openai-compatible"
+			: "llama-server",
+	api: "chat",
+	...(config.SINCRO_AGENT_LLM_API_KEY
+		? { apiKey: config.SINCRO_AGENT_LLM_API_KEY }
+		: {}),
 	modelId: config.SINCRO_AGENT_LLM_MODEL,
 	url: config.SINCRO_AGENT_LLM_URL,
-} as const;
+});
 
 const character = createCharacterAgent({
 	model: llmModel,
