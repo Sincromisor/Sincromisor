@@ -24,10 +24,12 @@ func main() {
 }
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "help" {
-		fmt.Println("sincromisor-config render [--diff | --dry-run] | validate")
+		fmt.Println("sincromisor-config render [--diff | --dry-run] | validate | doctor")
 		return nil
 	}
 	switch args[0] {
+	case "doctor":
+		return diagnose(ctx, args[1:])
 	case "render":
 		return generate(ctx, args[1:])
 	case "validate":
