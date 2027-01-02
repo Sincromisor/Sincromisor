@@ -2,8 +2,8 @@
 
 ## 要約
 
-リポジトリのルートで `npm run re:build-container` を実行すると、Git の現在のコミットから全自作イメージをローカルにビルドする。
-続けて `npm run re:release-container` を実行すると、そのイメージを再ビルドせずに `ghcr.io/sincromisor` へ公開する。事前の `docker compose build` や起動用設定の変更は不要である。
+リポジトリのルートで `npm run images:build` を実行すると、Git の現在のコミットから全自作イメージをローカルにビルドする。
+続けて `npm run images:release` を実行すると、そのイメージを再ビルドせずに `ghcr.io/sincromisor` へ公開する。事前の `docker compose build` や起動用設定の変更は不要である。
 
 - 音声認識は全プロファイルを読み込み、GPU 用の `speech-recognizer-parakeet` と CPU 用の `speech-recognizer-cpu` を両方含める。
 - 音声合成は VOICEVOX 用の `voice-synthesizer` と `voicevox` に加え、`voice-synthesizer-irodori` と `voice-synthesizer-chibi` を個別に公開する。配布設定で方式を切り替え、同じ Dockerfile の `irodori` と `chibi` をそれぞれ指定してビルドする。棚卸しでも全方式のタグを保護する。
@@ -41,7 +41,7 @@ node scripts/publish-images.mjs inventory
 ```
 
 パッケージ削除には対象の管理権限も必要である。新規パッケージはGitHubのパッケージ設定で公開範囲を `public`にする。
-スクリプトは送信後に空のDocker認証設定でマニフェストを取得する。非公開ならこの確認が失敗するため、公開設定を変更して `npm run re:release-container` を再実行する。
+スクリプトは送信後に空のDocker認証設定でマニフェストを取得する。非公開ならこの確認が失敗するため、公開設定を変更して `npm run images:release` を再実行する。
 [GitHubの認証と権限](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)と
 [削除の制約](https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package)を参照する（2026-09-07確認）。
 
@@ -52,8 +52,8 @@ node scripts/publish-images.mjs inventory
 3. 同じ作業ツリーと Docker の接続先で、次の順に実行する。
 
 ```sh
-npm run re:build-container
-npm run re:release-container
+npm run images:build
+npm run images:release
 ```
 
 各イメージのビルド前に容量を検査し、`--pull`で基底イメージを確認してビルドキャッシュを再利用する。自動回収の許可はビルド時と日次処理に適用し、公開成功後のローカル履歴保持は `--keep-local` で個別に選ぶ。
@@ -63,7 +63,7 @@ npm run re:release-container
 
 全イメージのビルドが成功した後、UTC日時とソースコミットを含む履歴タグを全件送信し、その後Composeの `image`が指定するタグを順次更新する。
 タグ省略時だけ `latest`とし、Vectorの `0.63.0`やVictoriaLogsの `v1.56.0`もその指定タグへ公開する。固定タグの対象へ追加の `latest`は作らない。
-各イメージの履歴タグとCompose指定タグのダイジェスト一致、および指定タグの匿名取得を確認する。GHCR上の履歴タグは自動削除しない。全件の公開・匿名取得確認後、既定で今回のローカル履歴タグと対応する引継ぎファイルを整理する。参照中のイメージは保護し、後日の自動回収で再判定する。保持する場合は `npm run re:release-container -- --keep-local` を使う。従来の `--prune-local` 指定も受け付ける。公開が完了するまで履歴を保持し、送信失敗時には同じタグから再開できる。公開後の整理だけが失敗した場合は再送せず、容量管理の回収計画を確認する。ローカル全体の棚卸しは `npm run images:audit` で確認する。
+各イメージの履歴タグとCompose指定タグのダイジェスト一致、および指定タグの匿名取得を確認する。GHCR上の履歴タグは自動削除しない。全件の公開・匿名取得確認後、既定で今回のローカル履歴タグと対応する引継ぎファイルを整理する。参照中のイメージは保護し、後日の自動回収で再判定する。保持する場合は `npm run images:release -- --keep-local` を使う。従来の `--prune-local` 指定も受け付ける。公開が完了するまで履歴を保持し、送信失敗時には同じタグから再開できる。公開後の整理だけが失敗した場合は再送せず、容量管理の回収計画を確認する。ローカル全体の棚卸しは `npm run images:audit` で確認する。
 公開処理は稼働中のComposeを停止・再作成しない。配布物の公開と導入先への反映は別の操作であり、導入先の管理者が更新を行う場合は次の手順を使う。
 
 ## 各ホストへの反映と復旧
@@ -100,12 +100,12 @@ npm run re:release-container
 ビルド開始時に前回の記録を無効にし、全件成功したときだけ履歴タグを Git 管理外の `work/container-release-tag` に保存する。
 引数なしの公開は記録がない場合や現在のコミットに対応しない場合に停止する。
 送信前にはローカルに全対象の履歴タグがあること、各イメージのソースコミットとアーキテクチャが一致することを検証する。
-送信途中で失敗した場合は、同じコミットで `npm run re:release-container` を再実行する。
+送信途中で失敗した場合は、同じコミットで `npm run images:release` を再実行する。
 
 記録を失った場合も、ビルド完了時に表示された履歴タグと全イメージが手元にあれば、次の例のようにタグを指定できる。
 
 ```sh
-npm run re:release-container -- 20260907t010203-0123456789ab
+npm run images:release -- 20260907t010203-0123456789ab
 ```
 
 ビルドから公開までを一括で行う `node scripts/publish-images.mjs publish` も利用できる。一括実行の再開時は履歴タグを明示する。
@@ -132,11 +132,11 @@ node scripts/publish-images.mjs delete-retired retired-image
 ## 確認方法
 
 ```sh
-node --test scripts/tests/publish-images.test.mjs scripts/tests/publish-images-compose.test.mjs
+node --test scripts/tests/unit/publish-images.test.mjs scripts/tests/compose/publish-images-compose.test.mjs
 node scripts/publish-images.mjs plan
 ```
 
 外部コマンドの模擬実行でパス解決・逸脱拒否、固定タグを含む削除保護、失敗時の停止、送信前のソース・アーキテクチャ一致、公開順序を確認する。
-単体テストは `npm run infra:test`、Compose CLIが必要な構成検査は `npm run infra:test:compose` でも実行できる。
+単体テストは `npm run test:infra`、Compose CLIが必要な構成検査は `npm run test:infra:compose` でも実行できる。
 実Composeのコミット済みサンプルを読み取り、全プロファイルのビルド対象と `plan`を照合する。Docker・GitHubへの書込みは模擬し、実設定は表示しない。
 実公開時はスクリプトのダイジェスト確認と匿名取得確認を使う。

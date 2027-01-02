@@ -102,7 +102,7 @@ const writes = (calls) =>
 
 test("npmのビルドと公開で同じ履歴タグを使い、再送時にもビルドしない", (t) => {
   const invoke = mockCli(t);
-  const build = invoke(["re:build-container"]);
+  const build = invoke(["images:build"]);
   assert.equal(build.result.status, 0, build.result.stderr);
   assert.deepEqual(writes(build.calls), []);
   const refs = build.calls
@@ -115,7 +115,7 @@ test("npmのビルドと公開で同じ履歴タグを使い、再送時にも�
     expectedRefs.map((ref) => ref.replace(/:[^:]+$/, `:${tag}`)),
   );
 
-  const release = ["re:release-container"];
+  const release = ["images:release"];
   for (const mode of ["other-head", "bad-revision", "bad-arch"]) {
     const failed = invoke(release, mode);
     assert.equal(failed.result.status, 1, mode);
@@ -141,9 +141,9 @@ test("再ビルド失敗後に前の履歴タグを自動公開しない", (t) =
   assert.equal(invoke(["build"], "fail-build").result.status, 1);
   const failed = invoke(["release"]);
   assert.equal(failed.result.status, 1);
-  assert.match(failed.result.stderr, /re:build-container/);
+  assert.match(failed.result.stderr, /images:build/);
   assert.deepEqual(writes(failed.calls), []);
-  const explicit = invoke(["re:release-container", historyTag]);
+  const explicit = invoke(["images:release", historyTag]);
   assert.equal(explicit.result.status, 0, explicit.result.stderr);
   assert(
     explicit.calls.some(
@@ -337,16 +337,18 @@ test("保持指定、容量不足、稼働中マニフェストを保護する",
 
 test("サービス未指定のビルドはDockerに触れず全件ビルドの入口を案内する", (t) => {
   const invoke = mockCli(t);
-  const { result, calls } = invoke(["images:storage", "build"]);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /npm run re:build-container/);
-  assert.match(result.stderr, /images:storage -- build <サービス名/);
-  assert.deepEqual(calls, []);
+  for (const args of [["images:build:local"], ["images:storage", "build"]]) {
+    const { result, calls } = invoke(args);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /npm run images:build/);
+    assert.match(result.stderr, /npm run images:build:local -- <サービス名/);
+    assert.deepEqual(calls, []);
+  }
 });
 
 test("個別ビルドは明示したサービスだけを処理し、取得は対象を省略できる", (t) => {
   const invoke = mockCli(t);
-  const build = invoke(["images:storage", "build", "frontend", "rtc"]);
+  const build = invoke(["images:build:local", "frontend", "rtc"]);
   assert.equal(build.result.status, 0, build.result.stderr);
   assert.deepEqual(
     build.calls.filter((c) => c[2] === "build").map((c) => c.at(-1)),

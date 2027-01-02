@@ -101,3 +101,22 @@ test("vendor・tests・_test.go は除外され、新規禁止ファイル名は
     assert.equal(badGo.code, 1);
     assert.match(badGo.stderr, /forbidden catch-all name/);
 });
+
+test("--frontend 指定時はフロントエンドのみ検査し、不正引数は拒否する", async (t) => {
+    const repo = await createRepo(t);
+    // バックエンドに基準超過があっても --frontend では無視してフロントエンドだけ確認する。
+    await repo.write("sincromisor-server/svc/src/svc/too_big.py", pyCode(301));
+    assert.equal((await repo.check()).code, 1);
+
+    const feOnly = await repo.check(["--frontend"]);
+    assert.equal(feOnly.code, 0, feOnly.stderr);
+    assert.match(feOnly.stdout, /frontend-structure:/);
+    assert.doesNotMatch(feOnly.stdout, /backend-structure:/);
+
+    const feWithBase = await repo.check(["--frontend", "--base", "HEAD"]);
+    assert.equal(feWithBase.code, 0, feWithBase.stderr);
+
+    const badArg = await repo.check(["--unknown"]);
+    assert.equal(badArg.code, 1);
+    assert.match(badArg.stderr, /usage:/);
+});

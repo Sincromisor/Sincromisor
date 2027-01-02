@@ -75,7 +75,7 @@ OBS更新時は同梱CEFの版を確認し、CSS対象を引き上げる際は�
 
 ### 型検査だけを実行する
 
-リポジトリルートまたは `sincromisor-frontend/`で `npm run typecheck`を実行すると、素材準備やViteビルドを行わず型検査だけを実行する。開発サーバーと並べて監視する場合は別端末で `npm run typecheck:watch`を起動し、Ctrl+Cで終了する。`npm run build`も同じ検査を必須とし、成功後にViteビルドへ進む。
+リポジトリルートまたは `sincromisor-frontend/`で `npm run typecheck`を実行すると、素材準備やViteビルドを行わず型検査だけを実行する。開発サーバーと並べて監視する場合は別端末でルートなら `npm run typecheck -- --watch`（`sincromisor-frontend/`なら `npm run typecheck:watch`）を起動し、Ctrl+Cで終了する。`npm run build`も同じ検査を必須とし、成功後にViteビルドへ進む。
 
 ## 正式トップページ
 

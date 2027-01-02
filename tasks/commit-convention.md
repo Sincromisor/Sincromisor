@@ -50,7 +50,7 @@
 - `Agent: <ハーネス名> [<バージョン>] [(<モデル名>)]`（任意）
     - エージェントによるコミットで実行環境とモデルを1行で記録する（例: `Agent: Antigravity cli-2.35.1 (Gemini 4 Carbon)`、`Agent: Claude Code (Claude Opus 4.6)`）。
     - `.githooks/prepare-commit-msg` が有効な環境では、エージェントが `Agent: Antigravity (Gemini 4 Carbon)` のようにバージョンを省いて記載した場合や、スクリプトによる自動コミットで `Agent:` 行が未記載の場合に、環境変数から公開可能なハーネス名・バージョンを自動補完する。
-    - 手動コミットや別のエージェント環境を妨げないよう、`commit:check` では `Agent:` の有無を必須としない。また、[公開成果物と非公開検証原本](publication-boundary.md) に従い、トークン・会話ID・ホスト固有情報は含めない。
+    - 手動コミットや別のエージェント環境を妨げないよう、`git:commit:check` では `Agent:` の有無を必須としない。また、[公開成果物と非公開検証原本](publication-boundary.md) に従い、トークン・会話ID・ホスト固有情報は含めない。
 - `Refs: <task-id>`（関連タスクがある場合に指定）
     - 実在する正規タスク ID（`task-<id>-<slug>`）を指定する（複数ある場合はカンマ区切りまたは複数行、旧形式 `TASK-...` も互換許容）。
 

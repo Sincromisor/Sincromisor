@@ -270,7 +270,7 @@ function builtTag(sha) {
   const tag = existsSync(tagFile) ? readFileSync(tagFile, "utf8").trim() : "";
   if (!historyTag.test(tag) || !tag.endsWith(`-${sha.slice(0, 12)}`))
     throw new Error(
-      "現在のコミットのビルド記録がありません。先に npm run re:build-container を実行してください。",
+      "現在のコミットのビルド記録がありません。先に npm run images:build を実行してください。",
     );
   return tag;
 }
@@ -313,7 +313,7 @@ function main(storage) {
       mkdirSync(join(root, "work"), { recursive: true });
       writeFileSync(tagFile, `${tag}\n`, { flag: "wx" });
       console.log(
-        `ビルド完了: ${tag}\n公開するには npm run re:release-container を実行してください。`,
+        `ビルド完了: ${tag}\n公開するには npm run images:release を実行してください。`,
       );
     }
     if (publishes) publishImages(images, tag, storage);

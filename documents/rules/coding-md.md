@@ -44,7 +44,7 @@ Markdownは「次に読む人とLLMエージェントが短時間で判断でき
 - `.prettierrc.json`の `proseWrap: "preserve"`を前提に、本文の改行位置は書き手が意味単位で決める。
 - 箇条書きやネストのインデントはPrettierの出力に従う。手で揃えるためのスペース調整をしない。
 - 通常変更はリポジトリルートから `node_modules/.bin/prettier --write <変更したMarkdownファイル...>`で整形し、同じ対象を `--check`で確認する。
-- 通常の `npm run check:md` / `npm run format:md` の対象は[タスク管理の確認コマンド](../../tasks/README.md#確認コマンド)に従う。完了済みタスクの未変更文書も含む全量検査・整形には `npm run check:md:all` / `npm run format:md:all` を使う。
+- 通常の `npm run check:md` / `npm run format:md` の対象は[タスク管理の確認コマンド](../../tasks/README.md#確認コマンド)に従う。完了済みタスクの未変更文書も含む全量検査・整形には `npm run check:md -- --all` / `npm run format:md -- --all` を使う。
 - TypeScriptやMarkdownの横断検査は、[タスク管理の確認範囲](../../tasks/README.md#確認コマンド) に従って必要な場合に選ぶ。Markdownだけの変更にアプリのビルドやテストを追加しない。
 
 ## 3. 文書構成

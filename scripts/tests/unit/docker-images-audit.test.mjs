@@ -8,8 +8,8 @@ import {
 	GiB,
 	guardedBuild,
 	requiredSpace,
-} from "../docker-capacity.mjs";
-import { eligible } from "../docker-storage.mjs";
+} from "../../docker-capacity.mjs";
+import { eligible } from "../../docker-storage.mjs";
 import {
 	buildCachePruneArgs,
 	classifyImages,
@@ -21,7 +21,7 @@ import {
 	parseDockerfileBaseImages,
 	parseSizeBytes,
 	selectCleanTargets,
-} from "../docker-images-audit.mjs";
+} from "../../docker-images-audit.mjs";
 
 test("Dockerイメージ参照の暗黙接頭辞とタグを正規化できる", () => {
 	assert.equal(normalizeImageRef("ubuntu:24.04"), "ubuntu:24.04");
@@ -309,26 +309,43 @@ Last used:    1 day ago
 	);
 });
 
-test("インフラテストの全ファイルが実行入口に一度ずつ登録されている", () => {
+test("インフラテストは用途別ディレクトリに分類され実行入口と一致する", () => {
 	const { scripts } = JSON.parse(readFileSync(resolve("package.json"), "utf8"));
-	const actualFiles = readdirSync(resolve("scripts/tests"), {
+	const rootEntries = readdirSync(resolve("scripts/tests"), {
 		withFileTypes: true,
-	})
-		.filter((entry) => entry.isFile() && entry.name.endsWith(".test.mjs"))
-		.map((entry) => `scripts/tests/${entry.name}`);
-
-	// 各入口は node --test に明示的なファイル一覧を渡す。
-	// 重複数も比較するため、登録一覧は集合に変換せずに照合する。
-	const registeredFiles = [
-		"infra:test",
-		"infra:test:compose",
-		"infra:test:integration",
-	].flatMap((name) => {
-		const args = scripts[name].trim().split(/\s+/);
-		assert.deepEqual(args.slice(0, 2), ["node", "--test"], name);
-		return args.slice(2).filter((arg) => !arg.startsWith("--"));
 	});
-	assert.deepEqual(registeredFiles.sort(), actualFiles.sort());
+	// scripts/tests/ 直下に未分類のテストファイルを置かない。
+	const rootTests = rootEntries
+		.filter((entry) => entry.isFile() && entry.name.endsWith(".test.mjs"))
+		.map((entry) => entry.name);
+	assert.deepEqual(rootTests, []);
+
+	// 想定外のサブディレクトリ放置を防ぎ、各入口が対応する glob を実行することを確認する。
+	const expectedSuites = [
+		["test:infra", "unit"],
+		["test:infra:compose", "compose"],
+		["test:infra:integration", "integration"],
+	];
+	const actualDirs = rootEntries
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => entry.name)
+		.sort();
+	assert.deepEqual(actualDirs, ["compose", "fixtures", "integration", "unit"]);
+
+	for (const [scriptName, dir] of expectedSuites) {
+		const args = scripts[scriptName].trim().split(/\s+/);
+		assert.deepEqual(args.slice(0, 2), ["node", "--test"], scriptName);
+		const target = `scripts/tests/${dir}/*.test.mjs`;
+		assert.deepEqual(
+			args.slice(2).filter((arg) => !arg.startsWith("--")),
+			[target],
+			scriptName,
+		);
+		const testFiles = readdirSync(resolve(`scripts/tests/${dir}`), {
+			withFileTypes: true,
+		}).filter((entry) => entry.isFile() && entry.name.endsWith(".test.mjs"));
+		assert(testFiles.length > 0, `${dir} にテストファイルが1件以上必要`);
+	}
 });
 
 test("Python 7サービスのDockerfileがuv専用キャッシュマウントと最適化構造を満たす", () => {

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 // 起動元の作業ディレクトリにかかわらず、このテストと同じリポジトリのスクリプトを使う。
-const cwd = new URL("../../", import.meta.url);
+const cwd = new URL("../../../", import.meta.url);
 
 test("登録とS3署名確認の失敗を成功にせず秘密を出さない", () => {
 	const dir = mkdtempSync(join(tmpdir(), "runtime-shell-"));

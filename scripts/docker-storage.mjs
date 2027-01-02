@@ -239,7 +239,7 @@ function main([command = "maintain", ...args]) {
   // 全件ビルドはコミットから履歴タグを作る。起動用タグの更新へ暗黙に切り替えない。
   if (command === "build" && !args.length)
     throw new Error(
-      "全件ビルドは npm run re:build-container を実行してください。個別ビルドは npm run images:storage -- build <サービス名...> で対象を指定してください。",
+      "全件ビルドは npm run images:build を実行してください。個別ビルドは npm run images:build:local -- <サービス名...> で対象を指定してください。",
     );
   withStorage((storage) => {
     const { state, save } = storage;

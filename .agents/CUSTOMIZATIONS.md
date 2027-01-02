@@ -12,10 +12,10 @@
 
 ## 既存のタスク管理ツール
 
-- 対象ファイル: `scripts/tasks/checkTasks.mjs`、`scripts/tasks/newTask.mjs`、`scripts/eval/setupWorktree.mjs`、`scripts/*/__tests__/*.test.mjs`、`package.json`
-- 上流との差分: 上流にはSincromisorの `tasks:check` と `tasks:test` がないため、パッケージのスクリプトとして保持し、上流の `tasks:reindex` も公開する。役割を終えた旧移行スクリプト（`migrateLegacyTasks.mjs` / `migrateReviewedSha.mjs`）は廃止し、`newTask.mjs` の未登録カテゴリ保護（`--allow-new-category`）と `setupWorktree.mjs prune-branches` によるマージ済み `codex/*` ブランチ整理を備える。`scripts/*/__tests__/*.test.mjs` の単体テストは標準の Node.js テストランナー（`node:test`）へ統一する。
+- 対象ファイル: `scripts/tasks/checkTasks.mjs`、`scripts/tasks/newTask.mjs`、`scripts/eval/setupWorktree.mjs`、`scripts/__tests__/*.test.mjs`、`scripts/*/__tests__/*.test.mjs`、`package.json`
+- 上流との差分: 上流にはSincromisorの `tasks:check` と `test:scripts` がないため、パッケージのスクリプトとして保持し、上流の `tasks:reindex` も公開する。役割を終えた旧移行スクリプト（`migrateLegacyTasks.mjs` / `migrateReviewedSha.mjs`）は廃止し、`newTask.mjs` の未登録カテゴリ保護（`--allow-new-category`）と `setupWorktree.mjs prune-branches` によるマージ済み `codex/*` ブランチ整理を備える。スクリプトの単体テストは標準の Node.js テストランナー（`node:test`）へ統一する。
 - 理由: 移行完了後の不要スクリプトを残さず、カテゴリ表記ゆれや残存ブランチの蓄積を防ぎながら、標準の Node.js 環境だけで検証できるようにするため。
-- 更新時の確認: `npm run tasks:test`、`npm run tasks:check`、`npm run eval:worktree -- prune-branches` を実行する。
+- 更新時の確認: `npm run test:scripts`、`npm run tasks:check`、`npm run eval:worktree -- prune-branches` を実行する。
 
 ## 全体検査の構成
 
@@ -36,7 +36,7 @@
 - 対象ファイル: `package.json`、`scripts/tasks/lib.mjs`、`scripts/tasks/closeTask.mjs`、`scripts/tasks/reindex.mjs`、`scripts/git/checkCommitMessage.mjs`、`scripts/git/prepareCommitMessage.mjs`、`.githooks/commit-msg`、`.githooks/prepare-commit-msg`
 - 上流との差分: Sincromisorはコミットメッセージを日本語の件名・本文（段落分け・箇条書き可）とトレーラーで構成し、定型確認コマンドや「残リスクなし」の反復記載を求めない。`taskClose.commitTemplate` には判定・試行回数と実在成果物参照（`{artifacts}` は `task.md` と、存在する場合のみの `eval.md` / `impl.md`）および `Refs:` フッターを定義し、`closeTask.mjs` はコミット前に `checkTasks.mjs` を実行する。`.githooks/prepare-commit-msg` はエージェント実行環境の環境変数から任意の `Agent:` トレーラー（ハーネス名・公開可能なバージョン）を自動補完し（手動環境では無変更）、`checkCommitMessage.mjs` は `Agent:` の任意指定と `--file` 実行時の `Refs:` 正規タスクID実在確認に対応する。
 - 理由: 過去のモデル向け妥協であった一段落強制や定型句を廃止して履歴の可読性を高めつつ、他のエージェントや手動作業を妨げずに実行エージェントの版情報と実在する成果物・タスク参照を記録するため。
-- 更新時の確認: `npm run tasks:close -- <task-dir> verdict=PASS attempts=1 --dry-run` と `npm run tasks:test` を実行し、生成・補完される本文が `tasks/README.md` と `tasks/commit-convention.md` の規約を満たすことを確認する。
+- 更新時の確認: `npm run tasks:close -- <task-dir> verdict=PASS attempts=1 --dry-run` と `npm run test:scripts` を実行し、生成・補完される本文が `tasks/README.md` と `tasks/commit-convention.md` の規約を満たすことを確認する。
 
 ## タスク雛形の構成
 
@@ -112,4 +112,4 @@
 - 対象ファイル: `package.json`、`scripts/tasks/checkMarkdown.mjs`、`scripts/tasks/markdownFiles.mjs`、`scripts/tasks/newTask.mjs`
 - 上流との差分: 通常のMarkdown検査・整形は進行中タスク、変更されたタスク文書、索引とタスク外の従来対象に絞り、全量モードを別途提供する。旧17カテゴリへの新規起票を拒否し、標準カテゴリを案内する。
 - 理由: 完了済みタスクの参照を維持しながらMarkdown検査の所要時間と分類の重複を減らす。
-- 更新時の確認: `npm run tasks:test` と `npm run check:md` を実行し、対象選定と凍結カテゴリの拒否を確認する。
+- 更新時の確認: `npm run test:scripts` と `npm run check:md` を実行し、対象選定と凍結カテゴリの拒否を確認する。

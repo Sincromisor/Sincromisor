@@ -74,9 +74,9 @@
 リポジトリルートから次を実行する。既定では `HEAD` に対するステージ済み・未ステージ・未追跡（Git 除外を除く）の変更ファイルを厳格検査し、コミット済み変更を含める場合は `--base <commit>` を指定する。
 
 ```sh
-npm run tasks:check:structure
-npm run tasks:check:structure -- --base HEAD~1
-npm run tasks:check:frontend-structure
+npm run check:structure
+npm run check:structure -- --base HEAD~1
+npm run check:structure -- --frontend
 ```
 
 | 対象                                                   | 計測基準                                          | ハード上限 | 許容される例外コメント                            |

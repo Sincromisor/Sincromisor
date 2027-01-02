@@ -12,7 +12,6 @@ import { runFrontendStructureCheck } from "./checkFrontendStructure.mjs";
 import {
     countBackendCodeLines,
     isForbiddenCatchAllFilename,
-    readBaseRevision,
     readChangedFiles,
     readFileAtRevision,
     resolveCommit,
@@ -129,10 +128,38 @@ export async function runBackendStructureCheck(revision) {
     return { ok: true, strict: changed.length, warnings: warnings.length, failures: 0 };
 }
 
+/** 構造検査のCLI引数を解釈する。未知の引数や重複指定は検査成功にせず失敗させる。 */
+export function parseStructureArgs(argv = process.argv.slice(2)) {
+    let base = "HEAD";
+    let baseSpecified = false;
+    let frontendOnly = false;
+
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (arg === "--frontend") {
+            if (frontendOnly) throw new Error("usage: [--frontend] [--base <commit>]");
+            frontendOnly = true;
+            continue;
+        }
+        if (arg === "--base") {
+            const value = argv[i + 1];
+            if (baseSpecified || !value) throw new Error("usage: [--frontend] [--base <commit>]");
+            base = value;
+            baseSpecified = true;
+            i += 1;
+            continue;
+        }
+        throw new Error("usage: [--frontend] [--base <commit>]");
+    }
+    return { base, frontendOnly };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    let options;
     let revision;
     try {
-        revision = await resolveCommit(readBaseRevision());
+        options = parseStructureArgs();
+        revision = await resolveCommit(options.base);
     } catch (error) {
         console.error(`structure: target selection failed: ${error.message}`);
         process.exit(1);
@@ -143,7 +170,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         if (existsSync("sincromisor-frontend/src")) {
             frontendOk = (await runFrontendStructureCheck(revision)).ok;
         }
-        backendOk = (await runBackendStructureCheck(revision)).ok;
+        if (!options.frontendOnly) {
+            backendOk = (await runBackendStructureCheck(revision)).ok;
+        }
     } catch (error) {
         console.error(`structure: target selection failed: ${error.message}`);
         process.exit(1);
