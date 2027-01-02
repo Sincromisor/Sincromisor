@@ -7,7 +7,7 @@ Webブラウザーで、かわいいキャラクターになっておしゃべ�
 
 ## 動作要件
 
-以下は標準構成の要件です。GPU のないサーバーで会話も楽しむ場合は [外部 LLM を使う軽量構成](#gpu-を使わずに会話とシンクロを使う)を選べます。「キャラクターになる」だけを使う場合は、[GPU を使わない軽量構成](#gpu-を使わずにキャラクターになる)も選べます。
+以下は標準構成の要件です。GPU のないサーバーでは、外部の OpenAI 互換 API を使って会話とシンクロの両方を利用できる[軽量チャット構成](#gpu-を使わずに会話とシンクロを使う)や、「キャラクターになる」だけを使う[軽量シンクロ構成](#gpu-を使わずにキャラクターになる)も選べます。
 
 ### ハードウェア・ソフトウェア（サーバー側）
 
@@ -57,13 +57,14 @@ docker compose ps
 3. マイク（必要に応じてカメラ）の利用を許可し、「開始」を押して話しかけてください。
 
 - **設定の変更**: 各テンプレート（`examples/compose.env`・`examples/env/*.env`）の `#` を外して編集し、`restart` ではなく `docker compose up -d` で対象コンテナを再作成します。
+- **外部の推論サーバーや OpenAI 互換 API を使う場合**: `.env` で `SINCRO_LLM_ENGINE=external` を選び、`env/chat.env` で接続先 URL とモデル名（必要なら `env/secrets.env` で API キー）を設定します。
 - **最新版への更新**: `git pull` 後に `diff -u examples/compose.env .env` と `diff -ru examples/env env` で設定差分を確認し、`docker compose pull && docker compose up -d` を実行します。
 
 ## GPU を使わずに会話とシンクロを使う
 
-`chat-lite` は x86_64 Linux 上で 1 人が「キャラクターと話す」と「キャラクターになる」を切り替える構成です。音声認識は TinyASR、読み上げは **chibi-tts** を使います。会話には別途、OpenAI 互換の Chat Completions とストリーミングに対応した推論サーバーが必要です。
+GPU のない x86_64 Linux サーバーで、1 人が「キャラクターと話す」と「キャラクターになる」の両方を使える軽量構成（`chat-lite`）です。音声認識には TinyASR、読み上げには **chibi-tts** を使います。会話には別途、OpenAI 互換の Chat Completions とストリーミングに対応した推論サーバーまたは API が必要です。
 
-2 GB 級の VPS では公開イメージを取得して使ってください。ビルドにはさらにメモリが必要です。新規導入時はリポジトリのルートで設定例をコピーします。既に設定がある場合は [設定例](examples/chat-lite.env) と比較し、必要な項目だけ変更してください。
+2 GB 級の VPS では公開イメージを取得して使ってください。ローカルビルドには実行時より多くのメモリが必要です。新規導入時はリポジトリのルートで設定例をコピーします。既に `.env` がある場合は上書きせず、[設定例](examples/chat-lite.env)と比較して必要な項目だけ変更してください。
 
 ```sh
 cp examples/chat-lite.env .env
@@ -71,9 +72,9 @@ mkdir -p env && cp -n examples/env/*.env env/
 chmod 600 env/secrets.env
 ```
 
-1. `env/chat.env` で `SINCRO_AGENT_LLM_URL` をベース URL（例 `https://llm.example.org/v1`）、`SINCRO_AGENT_LLM_MODEL` を接続先のモデル名に設定します。各行の先頭の `#` を外してください。
+1. `env/chat.env` で `SINCRO_AGENT_LLM_URL` をベース URL（例 `https://llm.example.org/v1`。同じホストの推論サーバーなら `http://host.docker.internal:<ポート>/v1`）、`SINCRO_AGENT_LLM_MODEL` を接続先のモデル名に設定します。各行の先頭の `#` を外してください。
 2. Bearer 認証が必要なら `env/secrets.env` の `SINCRO_AGENT_LLM_API_KEY` を設定します。会話や家族記憶の送信先と利用料金を確認してください。投機的生成・記憶整理・MCP ツールの利用で要求数が増え、思考過程を生成するモデルでは返答が遅くなる場合があります。
-3. `docker compose pull && docker compose up -d` で起動し、`docker compose ps` で常駐 9 サービスの準備完了を確認します。[画面](http://localhost:8086/) で体験を選び、「開始」を押してください。別端末からは [HTTPS と音声通信用の設定](documents/guides/remote-access.md)が必要です。管理用の Mastra Studio は `127.0.0.1:4111` 限定のまま使ってください。
+3. `docker compose pull && docker compose up -d` で起動し、`docker compose ps` で常駐 9 サービスが `healthy` になったことを確認します（初期化用の `service-initializer` は正常に完了すると終了します）。[画面](http://localhost:8086/) でモードを選び、「開始」を押してください。別端末からは [HTTPS と音声通信用の設定](documents/guides/remote-access.md)が必要です。管理用の Mastra Studio は `127.0.0.1:4111` 限定のまま使ってください。
 
 翻訳・録音保存・合成キャッシュ・会話本文ログは無効です。AgentServer の会話履歴は保存されます。中央ログ基盤は起動しません。ログは `docker compose logs` で確認できます。
 
@@ -81,10 +82,10 @@ chmod 600 env/secrets.env
 
 ### 軽量チャットの応答時間とメモリの目安
 
-| 体験               | 短い挨拶 | 同じ挨拶の 2 回目 | 約 5 秒の発話 | 常駐 9 サービスの最大メモリ |
+| モード             | 短い挨拶 | 同じ挨拶の 2 回目 | 約 5 秒の発話 | 常駐 9 サービスの最大メモリ |
 | ------------------ | -------: | ----------------: | ------------: | --------------------------: |
-| キャラクターと話す |   2.2 秒 |            2.0 秒 |        2.3 秒 |                     962 MiB |
-| キャラクターになる |   1.5 秒 |            1.4 秒 |        1.9 秒 |                     984 MiB |
+| キャラクターと話す |   2.2 秒 |            2.0 秒 |        2.3 秒 |         0.94 GiB（962 MiB） |
+| キャラクターになる |   1.5 秒 |            1.4 秒 |        1.9 秒 |         0.96 GiB（984 MiB） |
 
 論理 CPU 2 基、コンテナのメモリ上限合計 1,872 MiB、スワップ無効の[ローカル試験](tasks/performance/task-270102182941-chat-lite-validation/task.md)で、発話終了からブラウザーが返却音声を受け取り始めるまでを測りました。チャットは 0.2 秒後に固定応答を返す模擬 API を使いました。実際の待ち時間は通信やモデルの生成速度で変わります。メモリは会話中の測定値で、ホスト OS・ブラウザー・推論先は含みません。VPS 実機や長時間運転での余裕は未測定です。
 

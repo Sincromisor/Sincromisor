@@ -16,7 +16,7 @@
 
 ## 単一ホストでの軽量チャット
 
-[設定例](../../../examples/chat-lite.env) で [追加ファイル](../../../compose/chat-lite.yml) と `chat-lite` プロファイルを選ぶ。軽量シンクロと同じ初期化 1 件、常駐 8 件に AgentServer を追加し、`cpu-all` と `external` を使う。認識は 1 スレッド・ビーム幅 1、句読点分割、同時 1 接続、翻訳・録音保存・合成キャッシュは無効とする。2 GB 級では公開イメージの取得を前提に chibi-tts を推奨する。[接続設定と起動手順](../../../README.md#gpu-を使わずに会話とシンクロを使う)を参照する。
+[設定例](../../../examples/chat-lite.env) で [追加ファイル](../../../compose/chat-lite.yml) と `chat-lite` プロファイルを選ぶ。軽量シンクロと同じ初期化 1 件、常駐 8 件に AgentServer を追加し、認識器配置 `SINCRO_RECOGNIZER_LAYOUT=cpu-all` と外部推論基盤 `SINCRO_LLM_ENGINE=external` を使う。認識は 1 スレッド・ビーム幅 1、句読点分割、同時 1 接続、翻訳・録音保存・合成キャッシュは無効とする。2 GB 級では公開イメージの取得を前提に chibi-tts を推奨する。[接続設定と起動手順](../../../README.md#gpu-を使わずに会話とシンクロを使う)を参照する。
 
 TextProcessor は `http://agent-server:4111` に直接接続する。中央ログ基盤・bandog・Consul のチャット登録は起動しない。Studio は `127.0.0.1:4111` 限定とする。`SINCRO_AGENT_NODE_OPTIONS` で Node.js の設定を変更できる。既定の `--max-old-space-size=256` は V8 の旧世代ヒープを制限し、プロセス全体のメモリ使用量はこれを超え得る。
 
@@ -154,7 +154,7 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 NVIDIA GPUを1台予約し、`SINCRO_LLAMA_GPU_LAYERS`（既定 `99` で全層GPU配置、`0` でCPU実行、中間値で部分オフロード）で層配置を制御する（ComposeのGPU予約自体は維持する）。既定ではFlash Attention（`SINCRO_LLAMA_FLASH_ATTN=on`）、KVキャッシュ量子化（`SINCRO_LLAMA_CACHE_TYPE_K=q8_0` / `SINCRO_LLAMA_CACHE_TYPE_V=q8_0`）、音声対話向けのバッチ設定（`SINCRO_LLAMA_BATCH_SIZE=512` / `SINCRO_LLAMA_UBATCH_SIZE=256`）、アイドル時のVRAM解放（`SINCRO_LLAMA_SLEEP_IDLE_SECONDS=300`、0で常駐維持・上限86400秒）を有効にし、極小VRAM環境向けには `SINCRO_LLAMA_NO_KV_OFFLOAD=true`（既定 `false`）でKVキャッシュをCPUへ逃がせる。アイドルスリープ中はモデル重みとKVキャッシュのVRAMを解放しつつ `/health` はHTTP 200を返し続け（ヘルスチェックの定期実行では起床しない）、次の推論要求で自動復帰する（復帰時はモデル再読込みのためE2Bで約1〜2秒程度の初回遅延が生じる）。Flash Attentionを `off` にする場合は `SINCRO_LLAMA_CACHE_TYPE_V` を `f16` 等の非量子化型へ合わせる必要がある。不正値および非互換な組み合わせは `Docker/logging/start-llama.sh` が起動前に明示エラーで拒否する。CPU側は6スレッド、4096トークン・1スロットとする。音声認識とGPUメモリーを共有するため、同時稼働時の容量を確保する。ツール呼出しにはGGUF内のJinjaテンプレートを使い、
 `--reasoning off`で思考生成を無効にする。`SINCRO_LLAMA_*`は `env/chat.env`（モデル・スリープ）および `env/advanced.env`（詳細推論設定）からコマンドとマウントへ渡す。
 イメージ内の `curl --fail`が `/health`を確認し、ロード中の503とロード済みの200を区別する。
-同じHTTP確認を `consul-chat-registrar` 経由の共有 `consul-agent` からも行い、bandogは `specialist` / `family` 利用時にAgentServerとLLMの両方を必須監視する。
+同じHTTP確認を `consul-chat-registrar` 経由の共有 `consul-agent` からも行い、同梱時（`SINCRO_LLM_ENGINE=llama`）の bandog は `specialist` / `family` 利用時に AgentServer と LLM の両方を必須監視する。
 登録と配置プロファイルに依存しない監視の詳細は[Consul設計](consul.md#bandogによる全体監視)を参照する。
 
 `llama-model-initializer`が保存先を自動作成し、欠損モデルを取得し、既存モデルも固定ハッシュで検証する。
@@ -177,7 +177,7 @@ llama-serverはその正常終了を待つ。固定リビジョンと保存条�
 AgentServer・llama-server・`consul-agent`・`consul-chat-registrar`は `restart: unless-stopped`で再起動する。
 登録と死活確認は[Consul設計](consul.md#複数ホストのエージェント)を参照する。
 Mastra APIとStudio Editorを同じ本番コンテナに置き、内部4111をホストの `127.0.0.1:4111`だけへ公開する。
-LLM設定は `env/chat.env`、管理者が指定したトークン・APIキーは `env/secrets.env` から渡す。トークン未指定時は
+推論基盤の選択（`SINCRO_LLM_ENGINE`）はルート `.env`、LLM 接続先とモデル設定は `env/chat.env`、管理者が指定したトークン・API キーは `env/secrets.env` から渡す。トークン未指定時は
 `service-initializer`が生成・保存したものをAgentServerとTextProcessorで共有する。
 `compose/agent-server.yml` は家族キャラクター（`sincromisor-family`）向けの記憶統合用 LLM 設定（`SINCRO_AGENT_MEMORY_LLM_URL`・`SINCRO_AGENT_MEMORY_LLM_MODEL` は `env/chat.env`、`SINCRO_AGENT_MEMORY_LLM_API_KEY` は `env/secrets.env`、未指定時は会話用 LLM を共用）、無発話待機秒数（`SINCRO_AGENT_MEMORY_IDLE_SECONDS`、既定 `45` 秒。`SINCRO_LLAMA_SLEEP_IDLE_SECONDS` より短く保ち VRAM 解放前に統合を完了させる）、および注入トークン予算（`SINCRO_AGENT_MEMORY_PROMPT_TOKEN_BUDGET`、既定 `512`）も受け渡す。
 `with-token.sh`が読込み後に既存のサービスコマンドを `exec`し、死活確認も同じ読込みを使う。

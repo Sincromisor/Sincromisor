@@ -6,12 +6,13 @@
 
 ## GPU・VRAM に合わせた調整
 
-| 環境                                      | 調整内容                                                                                                                                                   |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 12 GB 級 GPU でシンクロモードのみ使う     | `.env` を `COMPOSE_PROFILES=full`（`chat` を外す）に変更して LLM と AgentServer を起動しない。                                                             |
-| 12 GB 級 GPU でチャットも試す             | `env/speech.env` で `SINCRO_RECOGNIZER_PRECISION=int8`（約 0.7 GiB）または `.env` で `SINCRO_RECOGNIZER_LAYOUT=cpu-chat`（チャットのみ CPU 認識）を選ぶ。  |
-| RTX 20 系など BF16 非対応 GPU             | 既定の `bf16` は Ampere（RTX 30 系）以降必須のため、`env/speech.env` で `SINCRO_RECOGNIZER_PRECISION=fp32` を明示する。                                    |
-| 待機中の VRAM を節約したい / 常駐させたい | `env/chat.env` の `SINCRO_LLAMA_SLEEP_IDLE_SECONDS` と `env/speech.env` の `SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS`（既定 300 秒、`0` で常駐）を調整する。 |
+| 環境                                          | 調整内容                                                                                                                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12 GB 級 GPU でシンクロモードのみ使う         | `.env` を `COMPOSE_PROFILES=full`（`chat` を外す）に変更して LLM と AgentServer を起動しない。                                                                                              |
+| 12 GB 級 GPU でチャットも試す                 | `env/speech.env` で `SINCRO_RECOGNIZER_PRECISION=int8`（約 0.7 GiB）、または `.env` で CPU 認識（`SINCRO_RECOGNIZER_LAYOUT=cpu-chat` / `cpu-all`）を選ぶ。                                  |
+| 別の推論サーバーや外部 OpenAI 互換 API を使う | `.env` で `SINCRO_LLM_ENGINE=external` を選び、`env/chat.env` で `SINCRO_AGENT_LLM_URL` と `SINCRO_AGENT_LLM_MODEL`（必要なら `env/secrets.env` で `SINCRO_AGENT_LLM_API_KEY`）を設定する。 |
+| RTX 20 系など BF16 非対応 GPU                 | 既定の `bf16` は Ampere（RTX 30 系）以降必須のため、`env/speech.env` で `SINCRO_RECOGNIZER_PRECISION=fp32` を明示する。                                                                     |
+| 待機中の VRAM を節約したい / 常駐させたい     | `env/chat.env` の `SINCRO_LLAMA_SLEEP_IDLE_SECONDS` と `env/speech.env` の `SINCRO_RECOGNIZER_IDLE_OFFLOAD_SECONDS`（既定 300 秒、`0` で常駐）を調整する。                                  |
 
 ## NVIDIA Container Toolkit の事前確認
 

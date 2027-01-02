@@ -8,7 +8,7 @@
 
 ## 軽量構成のログ
 
-`sincro-lite` と [chat-lite](compose.md#単一ホストでの軽量チャット) は初期化と AgentServer を含む起動対象の各サービスで Docker の `local` ログドライバーを使う。転送用の設定は残さず、`docker compose logs` で確認する。配布例では会話本文と合成の詳細ログを無効にする。録音・認識結果と合成キャッシュの保存条件は [保存領域](storage.md) で別に管理する。
+`sincro-lite` と [chat-lite](compose.md#単一ホストでの軽量チャット) は、初期化コンテナ（`chat-lite` では AgentServer も含む）を含め起動対象の各サービスで Docker の `local` ログドライバーを使う。転送用の設定は残さず、`docker compose logs` で確認する。配布例では会話本文と合成の詳細ログを無効にする。録音・認識結果と合成キャッシュの保存条件は [保存領域](storage.md) で別に管理する。
 
 ## 起動と配置
 

@@ -3,8 +3,8 @@
 ## 要約
 
 - 本書は [ADR-270102](../../decisions/ADR-270102-external-llm-separation-and-lite-chat.md) に基づく現在の構成を示す。個別の接続・監視条件は [AgentServer](agent-server.md)・[Docker Compose](../../infrastructure/compose.md)・[Consul](../../infrastructure/consul.md)・[全体構成](../../architecture/overview.md) を参照する。
-- `SINCRO_LLM_ENGINE`（`llama` 既定 / `external`）を導入し、`agent-server` から同梱 `llama-server` への Compose 依存・認証・監視の密結合を解くことで、ローカルの多様な推論エンジンおよび汎用 OpenAI 互換 API へ接続可能にする。
-- TinyASR で `chat` と `sincro` の両モードを提供する認識器レイアウト `cpu-all` と、メモリ 2GB 級 VPS で `sincro` と `chat` を併用できる軽量構成 `chat-lite` を定義する。
+- `SINCRO_LLM_ENGINE`（`llama` 既定 / `external`）で `agent-server` と同梱 `llama-server` の Compose 依存・認証・監視を分離し、ローカルの多様な推論エンジンや汎用 OpenAI 互換 API へ接続する。
+- TinyASR で `chat` と `sincro` の両モードを提供する認識器レイアウト `cpu-all` と、メモリ 2GB 級 VPS で `sincro` と `chat` を併用できる軽量構成 `chat-lite` を提供する。
 
 ## 対象範囲
 
@@ -40,7 +40,7 @@ flowchart LR
 
 ### 環境変数の配置（1 変数 1 ファイル原則）
 
-| 環境変数                   | 既定値                        | 配置テンプレート（正本）                                         | 消費先                                                           | 役割                                                                               |
+| 環境変数                   | 既定値                        | 設定例                                                           | 消費先                                                           | 役割                                                                               |
 | -------------------------- | ----------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | `SINCRO_LLM_ENGINE`        | `llama`                       | [examples/compose.env](../../../../examples/compose.env)         | [compose.yml](../../../../compose.yml)・`agent-server`・`bandog` | LLM 配備方式（`llama` / `external`）。起動サービスが変わるためルート `.env` に置く |
 | `SINCRO_AGENT_LLM_URL`     | `http://llama-server:8080/v1` | [examples/env/chat.env](../../../../examples/env/chat.env)       | `agent-server`                                                   | OpenAI 互換 API のベース URL（`external` 時は明示設定を必須とする）                |
@@ -49,15 +49,15 @@ flowchart LR
 
 ### Compose モジュール構成
 
-ルート [compose.yml](../../../../compose.yml) の `include.path` へ `compose/llm/${SINCRO_LLM_ENGINE:-llama}.yml` を追加し、既存の `compose/synthesizers/` や `compose/recognizer-layouts/` と同じ `!override` / `!reset` 方式で切り替える。
+ルート [compose.yml](../../../../compose.yml) の `include.path` で `compose/llm/${SINCRO_LLM_ENGINE:-llama}.yml` を読み込み、既存の `compose/synthesizers/` や `compose/recognizer-layouts/` と同じ `!override` / `!reset` 方式で切り替える。
 
 - [compose/agent-server.yml](../../../../compose/agent-server.yml):
-    - `agent-server` から `llama-server` への `depends_on` を外し、`SINCRO_LLM_ENGINE` と `SINCRO_AGENT_LLM_API_KEY` を環境変数へ追加する。
+    - `agent-server` は `llama-server` へ依存せず、環境変数として `SINCRO_LLM_ENGINE` と `SINCRO_AGENT_LLM_API_KEY` を受け取る。
     - `consul-chat-registrar` の基本コマンドは `/consul/config/agent-server.json` のみとする。
-- `compose/llm/llama.yml`（既定）:
+- [compose/llm/llama.yml](../../../../compose/llm/llama.yml)（既定）:
     - `agent-server` へ `depends_on: { llama-server: { condition: service_healthy } }` を付与する。
     - `consul-chat-registrar` のコマンドを `/consul/config/agent-server.json` と `/consul/config/llama-server.json` の 2 件に設定する。
-- `compose/llm/external.yml`:
+- [compose/llm/external.yml](../../../../compose/llm/external.yml):
     - `llama-server` と `llama-model-initializer` の `profiles` を `!override [llm-disabled]` とし、`chat` プロファイルでの起動・GPU 予約・GGUF ダウンロードを完全に除外する。
     - 同一ホスト上で動作する推論サーバーへ Linux コンテナから到達できるよう、`agent-server` に `extra_hosts: ["host.docker.internal:host-gateway"]` を設定する。
 
@@ -65,13 +65,13 @@ flowchart LR
 
 接続と失敗処理の実装は [config.ts](../../../../sincromisor-server/agent-server/src/mastra/config.ts)・[application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts)・[conversationModel.ts](../../../../sincromisor-server/agent-server/src/mastra/conversationModel.ts)・[failureDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/failureDiagnostics.ts)・[runtimeDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/runtimeDiagnostics.ts) を参照する。
 
-- **モデル定義**: `OpenAICompatibleConfig` に `providerId`、`modelId`、`url`、`api: "chat"` を設定し、`SINCRO_AGENT_LLM_API_KEY` 指定時のみ `apiKey` を渡す。`/v1/responses` 未対応のローカル互換サーバーや外部 API でも確実に `/v1/chat/completions` を使用する。
+- **モデル定義**: `ConversationModel`（`ModelRouterLanguageModel` を継承した秘密保護ラッパー）へ `OpenAICompatibleConfig`（`providerId`・`modelId`・`url`・`api: "chat"`、および `SINCRO_AGENT_LLM_API_KEY` 指定時のみ `apiKey`）を渡す。`/v1/responses` 未対応のローカル互換サーバーや外部 API でも確実に `/v1/chat/completions` を使用する。
 - **起動時検証**:
     - `SINCRO_LLM_ENGINE` は `llama` / `external` のみを受理し、未知の値を拒否する。
     - `SINCRO_LLM_ENGINE=external` のとき、`SINCRO_AGENT_LLM_URL` が既定内部先（`http://llama-server:8080/v1`、ホスト `llama-server`）のままの場合は設定漏れとして起動を拒否する。URL に認証情報（`user:pass@`）やフラグメントを含む場合も拒否する。
     - `SINCRO_AGENT_LLM_API_KEY` に改行や空白のみの値が含まれる場合は拒否し、エラーメッセージにはキー名のみを示す。
 - **家族長期記憶統合へのキー継承**: `resolveMemoryLlmConfig` は記憶統合専用 URL 未指定（会話用 LLM 共用）時、専用キー（`SINCRO_AGENT_MEMORY_LLM_API_KEY`）が空であれば `SINCRO_AGENT_LLM_API_KEY` を引き継ぐ。専用 URL を明示した場合は、同じ接続先でも会話用キーを引き継がない。
-- **失敗分類と秘密保護**: HTTP 401 / 403（認証・権限エラー）、429（レート制限）、503（ロード中・過負荷）およびタイムアウト・接続失敗を固定語彙の診断コードへ分類し、API キー・接続先 URL・外部エラー自由文をログおよびクライアント応答へ露出させない。
+- **失敗分類と秘密保護**: HTTP 401 / 403（`permission_denied`）、429（`rate_limited`）、503（`http_503`）およびタイムアウト・接続失敗を固定語彙の診断コードへ分類し、`ConversationModel` で開始前例外・受信途中エラー・Studio 一括生成の失敗から API キー・接続先 URL・外部エラー自由文を除去する。`llm_request` ログの `peer` は既存検索との互換を保つため接続先によらず `llama_server` とする。
 
 ## Consul と bandog の監視境界
 
@@ -84,7 +84,7 @@ flowchart LR
 
 ### `SINCRO_RECOGNIZER_LAYOUT=cpu-all`
 
-GPU を持たない単一ホストで「キャラクターになる（`sincro`）」と「キャラクターと話す（`chat`）」を併用するため、認識器レイアウトへ `cpu-all` を追加する。
+GPU を持たない単一ホストで「キャラクターになる（`sincro`）」と「キャラクターと話す（`chat`）」を併用するための認識器レイアウトが `cpu-all` である。
 
 | 配置         | 起動する認識器 | `chat`  | `sincro` | `bandog` のチャット監視 |
 | ------------ | -------------- | ------- | -------- | ----------------------- |
@@ -98,7 +98,7 @@ GPU を持たない単一ホストで「キャラクターになる（`sincro`�
 
 ### 2GB VPS 向け軽量構成（`chat-lite`）
 
-[sincro-lite](../../infrastructure/compose.md#単一ホストでの軽量シンクロ) の設計を拡張し、`compose/chat-lite.yml`（プロファイル `chat-lite`）と `examples/chat-lite.env` を提供する。
+[sincro-lite](../../infrastructure/compose.md#単一ホストでの軽量シンクロ) の構成に AgentServer を加えたものが [compose/chat-lite.yml](../../../../compose/chat-lite.yml)（プロファイル `chat-lite`）と [examples/chat-lite.env](../../../../examples/chat-lite.env) である。
 
 - **起動サービス**: `sincro-lite` の常駐 8 サービス（Consul サーバー・エージェント、フロント、RTC、音声抽出、CPU 認識、テキスト処理、音声合成）＋ `agent-server` の **常駐 9 サービス＋初期化 1 件（`service-initializer`）**。中央ログ基盤・`bandog`・`consul-chat-registrar`・`llama-server`・Redis・SeaweedFS・独立日本語解析は起動しない。
     - `compose/chat-lite.yml` では `agent-server` の `depends_on` から `consul-chat-registrar` を `!reset null` で除外し、ログドライバーを全対象サービスで `local` へ上書きする。
@@ -112,7 +112,7 @@ GPU を持たない単一ホストで「キャラクターになる（`sincro`�
 
 ## 変更時チェックリスト
 
-- **同時確認ファイル**: `compose.yml`、`compose/llm/{llama,external}.yml`、`compose/agent-server.yml`、`compose/chat-lite.yml`、`compose/recognizer-layouts/cpu-all.yml`、`Docker/consul/bandog.sh`、`examples/compose.env`、`examples/chat-lite.env`、`examples/env/{chat,secrets}.env`、`sincromisor-server/agent-server/src/mastra/{config,application,failureDiagnostics,runtimeDiagnostics}.ts`、`sincromisor-server/sincro-rtc/internal/config/{recognizer_layout,flags}.go`、`scripts/docker-images-audit.mjs`
+- **同時確認ファイル**: `compose.yml`、`compose/llm/{llama,external}.yml`、`compose/agent-server.yml`、`compose/chat-lite.yml`、`compose/recognizer-layouts/cpu-all.yml`、`Docker/consul/bandog.sh`、`examples/compose.env`、`examples/chat-lite.env`、`examples/env/{chat,secrets}.env`、`sincromisor-server/agent-server/src/mastra/{config,application,conversationModel,failureDiagnostics,runtimeDiagnostics}.ts`、`sincromisor-server/sincro-rtc/internal/config/{recognizer_layout,flags}.go`、`scripts/docker-images-audit.mjs`
 - **主な確認コマンド**:
     - `agent-server`: `npm test` / `npm run check`（`sincromisor-server/agent-server`）
     - `sincro-rtc`: `go test ./internal/config/... ./internal/signaling/... ./internal/pipeline/client/...`（`sincromisor-server/sincro-rtc`）

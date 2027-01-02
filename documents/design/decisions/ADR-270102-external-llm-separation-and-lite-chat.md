@@ -6,7 +6,7 @@
 
 ## 背景
 
-変更前の `chat` モードは [AgentServer](../backend/services/agent-server.md)（Mastra + LibSQL）から OpenAI 互換 HTTP で内部の `llama-server` に接続しているが、Docker Compose の起動依存、API 認証キーの有無、および Consul / `bandog` の死活監視が同梱 `llama-server` と密結合していた。
+変更前の `chat` モードは [AgentServer](../backend/services/agent-server.md)（Mastra + LibSQL）から OpenAI 互換 HTTP で内部の `llama-server` に接続していたが、Docker Compose の起動依存、API 認証キーの有無、および Consul / `bandog` の死活監視が同梱 `llama-server` と密結合していた。
 
 これに対し、実運用では次の課題と要求が生じている。
 
@@ -41,7 +41,7 @@
 
 ## 見直し条件
 
-- 2vCPU・2GB 制限下の実測（[chat-lite 検証タスク](../../../tasks/performance/task-270102182941-chat-lite-validation/task.md)）で `agent-server` 同居がメモリ上限・OOM 回避の要件を満たせないと判明した場合、`agent-server` の軽量化または `text-processor` 側の軽量履歴バックエンドを再検討する。
+- ローカルの制限付き試験（[chat-lite 検証タスク](../../../tasks/performance/task-270102182941-chat-lite-validation/task.md)）では常駐 9 サービス合計が最大 984 MiB に収まったが、VPS 実機・長時間運転や今後の機能追加によって 2GB 環境でのメモリ余裕が不足した場合は、`agent-server` の軽量化または `text-processor` 側の軽量履歴バックエンドを再検討する。
 - 外部 OpenAI 互換 API において、推論トークン抑止や追加 HTTP ヘッダーの指定が実運用上の強い制約となった場合、任意のモデル設定・ヘッダー拡張を後続タスクで追加する。
 - 主要なローカル推論エンジンが OpenAI Responses API のみへ移行し `/v1/chat/completions` が非推奨となった場合、`api: "chat"` 固定を見直す。
 
