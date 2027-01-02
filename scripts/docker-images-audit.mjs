@@ -25,7 +25,7 @@ export { parseSizeBytes };
 const root = process.cwd();
 const DEFAULT_REGISTRY = "ghcr.io/sincromisor";
 const EPHEMERAL_PREFIX = "local.sincromisor.test/";
-const RECOGNIZER_LAYOUTS = ["current", "cpu-chat", "cpu-sincro"];
+const RECOGNIZER_LAYOUTS = ["current", "cpu-chat", "cpu-sincro", "cpu-all"];
 
 // 過去の検証作業で使われた非標準のリポジトリ名パターン。正規レジストリ配下には適用しない。
 const LEGACY_EPHEMERAL_PATTERNS = [

@@ -10,7 +10,7 @@ consul_dns_check(){
 # 配置はRTCと同じ値を使い、未対応値では正常な監視結果を出さない。
 case "${SINCRO_RECOGNIZER_LAYOUT:-current}" in
     current) recognizers="SpeechRecognizer" ;;
-    cpu-chat|cpu-sincro) recognizers="SpeechRecognizerCPU" ;;
+    cpu-chat|cpu-sincro|cpu-all) recognizers="SpeechRecognizerCPU" ;;
     *) echo 1 > /services.status; echo "unknown recognizer layout" >&2; exit 1 ;;
 esac
 

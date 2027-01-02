@@ -12,7 +12,7 @@ func ParseRecognizerLayout(value string) (RecognizerLayout, error) {
 	switch value {
 	case "current":
 		return RecognizerLayout{}, nil
-	case "cpu-chat", "cpu-sincro":
+	case "cpu-chat", "cpu-sincro", "cpu-all":
 		return RecognizerLayout{cpuMode: value[len("cpu-"):]}, nil
 	default:
 		return RecognizerLayout{}, fmt.Errorf("unknown recognizer layout %q", value)
@@ -28,7 +28,7 @@ func (layout RecognizerLayout) RecognizerFor(mode string) string {
 	if layout.cpuMode == "" {
 		return "SpeechRecognizer"
 	}
-	if layout.cpuMode == mode {
+	if layout.cpuMode == "all" || layout.cpuMode == mode {
 		return "SpeechRecognizerCPU"
 	}
 	return ""

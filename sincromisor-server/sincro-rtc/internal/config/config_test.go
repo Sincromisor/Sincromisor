@@ -313,3 +313,15 @@ func TestSynthesizerEngine(t *testing.T) {
 		t.Fatal("invalid engine accepted")
 	}
 }
+
+func TestLoadCPUAll(t *testing.T) {
+	cfg, err := Load(append(networkArgs(t), "--recognizer-layout", "cpu-all", "--frontend-dir", t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"chat", "sincro"} {
+		if got := cfg.RecognizerLayout.RecognizerFor(mode); got != "SpeechRecognizerCPU" {
+			t.Fatalf("%s: got %q", mode, got)
+		}
+	}
+}

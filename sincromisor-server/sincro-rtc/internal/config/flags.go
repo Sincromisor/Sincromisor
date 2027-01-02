@@ -84,7 +84,7 @@ func newFlags(cfg *Config) *flag.FlagSet {
 		return nil
 	})
 	// 省略時はゼロ値の現行配置を使う。明示した値は待受開始前に検証する。
-	flags.Func("recognizer-layout", "recognizer layout: current (default), cpu-chat or cpu-sincro", func(value string) error {
+	flags.Func("recognizer-layout", "recognizer layout: current (default), cpu-chat, cpu-sincro or cpu-all", func(value string) error {
 		layout, err := ParseRecognizerLayout(value)
 		if err == nil {
 			cfg.RecognizerLayout = layout

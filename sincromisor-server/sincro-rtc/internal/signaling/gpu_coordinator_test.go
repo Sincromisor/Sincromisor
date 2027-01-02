@@ -114,6 +114,24 @@ func TestGPUCoordinatorDispatchesModeSpecificHints(t *testing.T) {
 			},
 		},
 		{
+			name:      "cpu-all では chat の GPU 認識器を操作しない",
+			layoutStr: "cpu-all",
+			talkMode:  "chat",
+			wantPaths: []string{"translator:/api/v1/SpeechTranslator/offload"},
+		},
+		{
+			name:      "cpu-all では sincro の GPU 認識器を操作しない",
+			layoutStr: "cpu-all",
+			talkMode:  "sincro",
+			wantPaths: []string{"translator:/api/v1/SpeechTranslator/offload"},
+		},
+		{
+			name:      "cpu-all では translate の GPU 認識器を操作しない",
+			layoutStr: "cpu-all",
+			talkMode:  "translate",
+			wantPaths: []string{"translator:/api/v1/SpeechTranslator/prewarm"},
+		},
+		{
 			name:      "echo sends no downstream GPU hints",
 			layoutStr: "current",
 			talkMode:  "echo",

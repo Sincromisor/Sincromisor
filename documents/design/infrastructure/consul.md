@@ -117,7 +117,7 @@ Consul DNS応答を10秒ごとに確認する。未登録・critical・DNS到達
 配置ホストのプロファイルによる監視の省略はしない。`full` / `backend` / `external` 単独でbandogを起動した場合も、
 `SINCRO_CHAT_BACKEND=specialist` / `family` では別配置を含めて `AgentServer` / `LlamaServer` がConsulへ登録されていなければunhealthyとなる。`worker` では両サービスを必須監視から外す。未知のバックエンド設定は異常状態を残して監視を終了する。
 
-認識器の監視名は `SINCRO_RECOGNIZER_LAYOUT` に従う。`current` はNeMo、`cpu-chat` と `cpu-sincro` はCPUを必須とする。`cpu-sincro` ではAgentServerとLlamaServerを監視しない。
+認識器の監視名は `SINCRO_RECOGNIZER_LAYOUT` に従う。`current` はNeMo、`cpu-chat`、`cpu-sincro`、`cpu-all` はCPUを必須とする。`cpu-sincro` ではAgentServerとLlamaServerを監視しない。
 CPU専用ではNeMoの不在を異常に数えず、CPUの不在は異常となる。未知の配置値は異常状態を残して監視を終了する。
 
 登録設定の追加・変更を既存環境へ反映するときは、リポジトリのルートで次を実行する。

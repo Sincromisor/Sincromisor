@@ -8,7 +8,7 @@ const cleanEnv = Object.fromEntries(
 		([key]) => !/^(COMPOSE_|SINCRO_)/.test(key),
 	),
 );
-for (const layout of ["current", "cpu-chat", "cpu-sincro"]) {
+for (const layout of ["current", "cpu-chat", "cpu-sincro", "cpu-all"]) {
 	test(`認識器配置 ${layout} の選択を各ホスト役割で維持する`, () => {
 		for (const profile of [
 			"full,chat",

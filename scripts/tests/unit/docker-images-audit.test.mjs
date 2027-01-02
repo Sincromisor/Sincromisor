@@ -13,6 +13,7 @@ import { eligible } from "../../docker-storage.mjs";
 import {
 	buildCachePruneArgs,
 	classifyImages,
+	collectComposeReferences,
 	collectDockerfileBaseImages,
 	collectLocalImages,
 	normalizeImageRef,
@@ -585,4 +586,12 @@ test("公開完了の記録とIDが一致した履歴または確認済みで猶
 	assert(eligible(old, state, 7 * 86400000));
 	state.tags[nextRef] = "another";
 	assert(!eligible(old, state));
+});
+
+test("棚卸しはCPUで両モードを提供する配置のイメージも保護する", () => {
+	const refs = collectComposeReferences(".", (_cmd, _args, options) => {
+		const layout = options?.env.SINCRO_RECOGNIZER_LAYOUT;
+		return JSON.stringify({ services: { recognizer: { image: `recognizer:${layout}` } } });
+	});
+	assert(refs.has("recognizer:cpu-all"));
 });
