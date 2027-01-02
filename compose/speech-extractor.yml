@@ -15,6 +15,7 @@ services:
         profiles:
             - full
             - backend
+            - extractor
         build:
             context: ..
             dockerfile: ./Docker/speech-extractor/Dockerfile

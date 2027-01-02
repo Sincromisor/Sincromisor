@@ -33,6 +33,9 @@ services:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/tcp
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8311:8311/udp
+    sincro-s3:
+        ports:
+            - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:8333:8333/tcp
     victoria-logs:
         ports:
             - ${SINCRO_CONSUL_PUBLISH_HOST:?管理IPv4を指定してください}:9428:9428/tcp

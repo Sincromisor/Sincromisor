@@ -174,7 +174,7 @@ services:
             - CONSUL_HTTP_ADDR=http://consul-agent:8500
             - SERVICE_NAME=SincroS3
             - SERVICE_ID=seaweed-s3_${SINCRO_LOG_HOST:-local}
-            - SERVICE_ADDRESS=sincro-s3
+            - SERVICE_ADDRESS=${SINCRO_S3_PUBLIC_BIND_HOST:-sincro-s3}
             - SERVICE_PORT=${SINCRO_S3_PUBLIC_BIND_PORT:-8333}
             - SERVICE_TAGS=s3,seaweedfs,tts-cache
             - PERIOD_SECONDS=15

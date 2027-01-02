@@ -15,6 +15,7 @@ services:
         profiles:
             - full
             - backend
+            - processor
         build:
             context: ..
             dockerfile: ./Docker/text-processor/Dockerfile

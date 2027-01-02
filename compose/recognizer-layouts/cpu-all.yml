@@ -3,4 +3,4 @@ services:
     speech-recognizer:
         profiles: !override [recognizer-disabled]
     speech-recognizer-cpu:
-        profiles: !override [full, backend]
+        profiles: !override [full, backend, recognizer]

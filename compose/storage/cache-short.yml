@@ -1,5 +1,5 @@
 x-storage: &storage
-    profiles: [full, backend, external]
+    profiles: [full, backend, external, synthesizer]
 services:
     voice-synthesizer:
         environment:

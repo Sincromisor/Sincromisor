@@ -8,13 +8,19 @@ WebRTC の入口（RTC ホスト）と、GPU を使う音声処理・会話生�
 
 ## 1. ホストごとの役割を決める
 
-| 配置先                                   | `.env` の `COMPOSE_PROFILES` | `COMPOSE_FILE`（Linux は `:` 区切り）                                                                                          |
-| ---------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| RTC 専用ホスト                           | `rtc`                        | `compose.yml:compose/distributed.yml:compose/management.yml`（同梱フロント＋ログ収集を起動し `127.0.0.1:8001` 公開）           |
-| 下流・中央ログのホスト                   | `backend,chat,logs`          | `compose.yml:compose/distributed.yml`（Consul・音声処理・AgentServer・LLM・中央ログ。管理 API 併用時は `management.yml` 追加） |
-| 下流とローカルの画面・RTC を兼ねるホスト | `full,chat`                  | 下流と同じ。ローカル RTC を使う場合はメディア IPv4 とバインド先も設定する。                                                    |
+| 配置先                                   | `.env` の `COMPOSE_PROFILES` | `COMPOSE_FILE`（Linux は `:` 区切り）                                                                                                               |
+| ---------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RTC 専用ホスト                           | `rtc`                        | `compose.yml:compose/distributed.yml:compose/distributed-member.yml:compose/management.yml`（同梱フロント＋ログ収集を起動し `127.0.0.1:8001` 公開） |
+| 下流・中央ログのホスト                   | `backend,chat,logs`          | `compose.yml:compose/distributed.yml`（Consul・音声処理・AgentServer・LLM・中央ログ。管理 API 併用時は `management.yml` 追加）                      |
+| 下流とローカルの画面・RTC を兼ねるホスト | `full,chat`                  | 下流と同じ。ローカル RTC を使う場合はメディア IPv4 とバインド先も設定する。                                                                         |
 
 中央ログは 1 台だけに置く。RTC 専用ホストへ `frontend` や `logs` は追加しない。
+
+### 音声認識と合成を分ける場合
+
+親で `primary,logs,s3,chat,processor` を選び、子ごとに `rtc`、`extractor`、`recognizer`、`synthesizer`、`translate` などを選ぶ。複数担当はカンマで区切る。AgentServer はループバック限定のため、別ホストの処理サービスから使う場合は管理経路を用意し `SINCRO_PROCESSOR_MASTRA_URL` を指定する。
+
+子の `COMPOSE_FILE` は `compose.yml:compose/distributed.yml:compose/distributed-member.yml` とし、別ホストの S3 を使う認識・合成・`backend` の子は末尾に `:compose/distributed-remote-s3.yml` を追加する。共有鍵を設定し、S3 側でバケット作成が完了してから利用側を起動する。S3 ホストでは `SINCRO_S3_PUBLIC_BIND_HOST` に管理 IPv4 を指定し、参加ホストからだけ TCP 8333 を許可する。Redis は合成と同居し、外部へ公開しない。
 
 ## 2. 各ホストの設定を揃える
 

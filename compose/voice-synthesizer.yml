@@ -15,6 +15,7 @@ services:
         profiles:
             - full
             - backend
+            - synthesizer
         build:
             context: ..
             dockerfile: ./Docker/voice-synthesizer/Dockerfile
@@ -85,6 +86,7 @@ services:
             - full
             - analyzer
             - backend
+            - synthesizer
         image: ${SINCRO_REGISTRY_NAME:-ghcr.io/sincromisor}/voicevox:latest
         pull_policy: missing
         build:

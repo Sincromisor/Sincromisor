@@ -1,0 +1,6 @@
+# 子ノードでは、単一ホスト兼用のプロファイルを選んでも親の役割を起動しない。
+services:
+    sincro-consul-server:
+        profiles: !override [primary-disabled]
+    bandog:
+        profiles: !override [primary-disabled]

@@ -15,6 +15,7 @@ services:
         profiles:
             - full
             - backend
+            - synthesizer
             - analyzer
         build:
             context: ..

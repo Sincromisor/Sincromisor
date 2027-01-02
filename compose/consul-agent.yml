@@ -16,6 +16,11 @@ services:
         profiles:
             - full
             - backend
+            - primary
+            - extractor
+            - recognizer
+            - processor
+            - synthesizer
             - external
             - rtc
             - frontend

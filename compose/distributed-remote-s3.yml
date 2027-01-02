@@ -1,0 +1,21 @@
+# S3 とバケットの準備は別ホストが担う。利用側には共通の明示鍵を設定する。
+x-remote: &remote
+    profiles: !override [s3]
+services:
+    s3-credential-initializer: *remote
+    seaweed-master: *remote
+    seaweed-volume: *remote
+    seaweed-filer: *remote
+    sincro-s3: *remote
+    consul-s3-registrar: *remote
+    s3-bootstrap: *remote
+    speech-recognizer:
+        depends_on:
+            s3-bootstrap: !reset null
+    speech-recognizer-cpu:
+        depends_on:
+            s3-bootstrap: !reset null
+    voice-synthesizer:
+        depends_on:
+            s3-bootstrap: !reset null
+            sincro-s3: !reset null

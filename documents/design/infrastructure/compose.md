@@ -99,7 +99,7 @@ docker compose --profile translate exec speech-translator curl -fsS http://127.0
 
 疑似エンジンでの軽量検証は `SINCRO_TRANSLATOR_ENGINE=fake` とビルド引数 `SINCRO_TRANSLATOR_UV_GROUP=speech-translator` を使用する。モデルは不要だが、配布ComposeはGPUを予約するためGPU対応の実行環境を使う。実推論へ切り替えるときは両設定を既定値へ戻して再ビルド・再作成する。
 
-分散配置では `compose/distributed.yml` を重ねる。`compose/consul-server.yml` の `translate` プロファイルは単一ホスト向けのため、既存のConsulサーバーがある翻訳専用ホストではサーバーを重複起動しない。接続先を設定し、`docker compose --profile translate up -d --wait speech-translator consul-agent vector log-observer log-router consul-logging-registrar` と対象を明示する。翻訳サービスの登録先をホストの管理IPv4（`SINCRO_TRANSLATOR_PUBLIC_BIND_HOST`）と公開ポート8009に設定する。共有 `consul-agent` は [8311のLAN gossip](consul.md#複数ホストの接続設定) を利用する。
+分散した翻訳専用ホストは `translate` を選択して子ノード用の追加ファイルを重ねる。翻訳サービスの登録先をホストの管理IPv4（`SINCRO_TRANSLATOR_PUBLIC_BIND_HOST`）と公開ポート8009に設定する。共有 `consul-agent` は [8311のLAN gossip](consul.md#複数ホストの接続設定) を利用する。
 
 ## 認識器の配置
 
@@ -278,17 +278,24 @@ Redis、S3、VOICEVOX、下流4サービス、ConsulはCompose内部で通信し
 
 追加ファイルはルートの `compose.yml`に重ねる。各サービスの既存プロファイルと依存関係を引き継ぐ。
 
-| 追加ファイル              | ホストへの公開                                                       | 用途                                                                   |
-| ------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8008・8009・8300・9428、TCP/UDP 8301・8311 | 別ホストのRTC・音声合成から下流APIへ接続し、Consulメンバー間で通信する |
-| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                           | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API                     |
+| 追加ファイル              | ホストへの公開                                                             | 用途                                                                   |
+| ------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `compose/distributed.yml` | 管理IPv4のTCP 8001〜8006・8008・8009・8300・8333・9428、TCP/UDP 8301・8311 | 別ホストのRTC・音声合成から下流APIへ接続し、Consulメンバー間で通信する |
+| `compose/management.yml`  | `127.0.0.1:8001/TCP`、`127.0.0.1:8500/TCP`                                 | ホスト上のHTTPS終端・RTC保守確認・Consul管理UI/API                     |
 
 追加ファイルは選択されたサービスの公開先を変更し、起動範囲自体は増やさない。
 `compose/distributed.yml` は `include:` 経由で `compose/distributed-ports.yml` と `${SINCRO_ENV_DIR:-env}/{distributed,advanced}.env` を読み込むため、`SINCRO_CONSUL_PUBLISH_HOST` を `env/distributed.env` へ集約したまま `-f compose.yml -f compose/distributed.yml` または `COMPOSE_FILE=compose.yml:compose/distributed.yml` で適用できる。
 `SINCRO_CONSUL_PUBLISH_HOST`は管理IPv4として必須で、未設定・空欄を拒否する。
 Consul広告先とサービス登録先も管理ネットワークで到達できるアドレスとし、ブラウザー用の `SINCRO_PION_PUBLIC_IPV4`と区別する。
-音声合成と同居するRedis・S3・VOICEVOX、ConsulのWAN federation、HTTPS/gRPC、ホスト向けDNSとS3メトリクスは公開しない。
+音声合成と同居するRedis・VOICEVOX、ConsulのWAN federation、HTTPS/gRPC、ホスト向けDNSとS3メトリクスは公開しない。
 ホスト別の設定と反映・確認は[分散配置のガイド](../../guides/distributed-deployment.md)を参照する。
+
+### ノード別の配置
+
+親は `primary` で Consul サーバーと bandog を起動できる。子は `compose/distributed.yml` の後に `compose/distributed-member.yml` を重ねて両サービスのプロファイルを置換する。全プロファイルの一括有効化は使わない。
+`backend` の各機能を `extractor`、`recognizer`、`processor`、`synthesizer` で個別に選べる。認識器は配置設定に従い、VOICEVOX 合成時は日本語解析も起動する。合成キャッシュ有効時は同居する Redis を内部だけで使う。
+
+認識保存・合成キャッシュが要求する S3 は既定で同居する。別ホストへ集約する利用側では `compose/distributed-remote-s3.yml` でローカルの起動依存を解除し、提供側は `s3` を選ぶ。分散時はゲートウェイの TCP 8333 を管理 IPv4 に公開し、登録先 `SINCRO_S3_PUBLIC_BIND_HOST`（既定 `sincro-s3`）も同じ IPv4 にする。内部の master、volume、filer は公開しない。
 
 ### 既存環境の移行
 

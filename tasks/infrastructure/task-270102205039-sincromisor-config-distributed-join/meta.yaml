@@ -1,0 +1,14 @@
+id: task-270102205039-sincromisor-config-distributed-join
+title: sincromisor-configの分散参加フロー（親出力・子参加・共通設定同期）を実装する
+category: infrastructure
+status: open
+depends_on:
+  - task-270102205019-sincromisor-config-wizard
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []

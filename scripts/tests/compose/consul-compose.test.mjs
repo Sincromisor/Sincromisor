@@ -135,6 +135,7 @@ test("分散fullはRTC・下流API・ログとConsulのホスト間通信を管�
 		["japanese-analyzer", 8008],
 		["sincro-consul-server", 8300],
 		["victoria-logs", 9428],
+		["sincro-s3", 8333],
 	])
 		expected.push(`${name} ${managementHost}:${port}:${port}/tcp`);
 	for (const [name, port] of [
