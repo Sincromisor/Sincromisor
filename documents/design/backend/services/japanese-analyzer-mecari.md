@@ -4,7 +4,7 @@
 
 - [google/mecari](https://github.com/google/mecari) の発音・アクセント予測モデル（`mecari_prons_pitch.bin`）をローカルで再利用実行するための取得・ビルド・呼出し境界を定める（公式説明・配布物は2026-12-13参照）。
 - Python 3.14からの呼出しには、モデルを常駐保持するC++20ワーカーバイナリ（`mecari_worker`）との標準入出力プロトコル（`subprocess.Popen` + `threading.Lock`）を採用し、C++内部の `-fno-exceptions` や境界異常からHTTPプロセスを隔離する。
-- ビルド依存（Clang 22 / libc++ 22 / Bazel 9）は専用ビルダーに閉じ込め、`mecari_worker` は組込みICUデータと静的リンクした `libc++` により標準のUbuntu 24.04環境で追加ランタイムなしに動作する。
+- ビルド依存（Clang 22 / libc++ 22 / Bazel 9）は専用ビルダーに閉じ込め、`mecari_worker` は組込みICUデータと静的リンクした `libc++` により Ubuntu 26.04 の標準環境で追加ランタイムなしに動作する。
 
 ## 対象範囲
 
@@ -49,13 +49,15 @@
 
 ## 取得・ビルド・単体実行手順
 
+Ubuntu 26.04 の標準パッケージから Clang 22、libc++ 22、libc++abi 22、LLD 22 を導入する。生成した単体バイナリが要求する glibc のシンボル版は最大で `GLIBC_2.38` である。別環境で実行する場合は `readelf --version-info` と `ldd` で実際のバイナリと実行先の依存関係を確認する。
+
 通常のDocker Compose利用では `Docker/japanese-analyzer/Dockerfile` のマルチステージビルドがワーカーのビルド、モデルのSHA-256検証付き取得、帰属資料の同梱を自動で行うため、以下の手動手順は不要である。ローカル単体開発・回帰試験で個別に資材を用意する場合のみ、リポジトリルートで一時先（例: `work.agents/`）へ配置する。
 
 ```sh
 # 1. モデル取得とSHA-256検証・XZ展開
 uv run --no-config --group japanese-analyzer python -m japanese_analyzer.mecari.assets work.agents/mecari-models
 
-# 2. Ubuntu 24.04 + Clang 22 + Bazel 9ビルダーで単一バイナリをビルド
+# 2. Ubuntu 26.04 + Clang 22 + Bazel 9ビルダーで単一バイナリをビルド
 bash sincromisor-server/japanese-analyzer/native/mecari_worker/build_worker.sh work.agents/mecari-build
 
 # 3. HTTPサービスとは独立した単体実行（オフライン、モデル再利用）
@@ -74,7 +76,7 @@ uv run --no-config --offline --group japanese-analyzer python -m japanese_analyz
 - **休止・無音・未知の区別**: `kind` が `"speech"` / `"silence"` / `"empty"` / `"unknown"` を区別する。休止は `silence_level`（`sil-s`→`short`、`sil-m`→`medium`、`sil-l`→`long`、`sil`→`generic`）、発音なし記号は `empty`（`∅`）、未知発音は `unknown`（`*`）となる。
 - **関連タスクとの接続点**
     - クエリ変換（[JapaneseAnalyzer設計](japanese-analyzer.md)）: 実モデルで「ケーキを3/4食べた」の `3/4` が「さんがつよっか」と誤読され、「気温は-3℃です。」で負号が `∅` に落ちる事象を前処理規則と辞書優先で扱い、調整規則の有効/無効でMecari単独予測と切り分けられる。キャッシュ版識別子（`X-Analyzer-Version`）には方式・変換版・モデル版/SHA-256・調整規則・辞書フィンガープリントを含める。
-    - Compose配備（[Compose設計](../../infrastructure/compose.md#日本語解析サービス)）: 現行ビルダーは `linux-amd64` 向けBazeliskを使い、マルチステージビルドで実行イメージ（glibc 2.39以上・UID 1001・`/opt/sincromisor/mecari/`）へワーカー・検証済みモデル・帰属資料を同梱する。バイナリ再配布時は `THIRD_PARTY_NOTICES` の依存ライブラリ個別ライセンス本文の要否も確認する。
+    - Compose配備（[Compose設計](../../infrastructure/compose.md#日本語解析サービス)）: 現行ビルダーは `linux-amd64` 向けBazeliskを使い、マルチステージビルドで実行イメージ（Ubuntu 26.04・UID 1001・`/opt/sincromisor/mecari/`）へワーカー・検証済みモデル・帰属資料を同梱する。バイナリ再配布時は `THIRD_PARTY_NOTICES` の依存ライブラリ個別ライセンス本文の要否も確認する。
 
 ### 実モデル出力例（`mecari_prons_pitch.bin` / `models-20261212`）
 

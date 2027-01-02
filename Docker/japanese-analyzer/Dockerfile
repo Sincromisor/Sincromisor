@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
-# Mecari常駐ワーカーバイナリをUbuntu 24.04 (glibc 2.39)向けにビルドし、
+# Mecari常駐ワーカーバイナリをUbuntu 26.04向けにビルドし、
 # ビルド依存（Clang 22 / libc++ 22 / Bazel 9）を実行イメージへ残さない。
 
-FROM ubuntu:24.04 AS mecari-builder
+FROM ubuntu:26.04 AS mecari-builder
 
 ARG MECARI_REPO=https://github.com/google/mecari.git
 ARG MECARI_COMMIT=5faf9a60aa70ca7433ed476d7a0a80c22f476b5a
@@ -23,16 +23,10 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
       ca-certificates \
       curl \
       git \
-      gnupg \
       patch \
       python3 \
       unzip \
-      zip && \
-    curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg && \
-    printf 'deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main\n' \
-      > /etc/apt/sources.list.d/llvm-22.list && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends \
+      zip \
       clang-22 \
       libc++-22-dev \
       libc++abi-22-dev \
@@ -81,7 +75,7 @@ RUN --mount=type=cache,id=sincro-mecari-bazel,target=/root/.cache/bazel \
     chmod 0755 /opt/out/mecari_worker && \
     ldd /opt/out/mecari_worker
 
-FROM ubuntu:24.04 AS runtime
+FROM ubuntu:26.04 AS runtime
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 

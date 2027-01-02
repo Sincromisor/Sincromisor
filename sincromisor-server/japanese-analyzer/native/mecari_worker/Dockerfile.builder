@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
-# Mecari常駐ワーカーバイナリをUbuntu 24.04 (glibc 2.39)向けに再現ビルドするビルダー定義。
-# Gloop要件のClang 22 / libc++ 22とBazel 9をビルダー内に閉じ込め、単一バイナリだけを出力する。
+# Mecari常駐ワーカーバイナリをUbuntu 26.04向けに再現ビルドするビルダー定義。
+# Clang 22 / libc++ 22とBazel 9をビルダー内に閉じ込め、単一バイナリだけを出力する。
 
-FROM ubuntu:24.04 AS builder
+FROM ubuntu:26.04 AS builder
 
 ARG MECARI_REPO=https://github.com/google/mecari.git
 ARG MECARI_COMMIT=5faf9a60aa70ca7433ed476d7a0a80c22f476b5a
@@ -23,16 +23,10 @@ RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
       ca-certificates \
       curl \
       git \
-      gnupg \
       patch \
       python3 \
       unzip \
-      zip && \
-    curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | gpg --dearmor -o /usr/share/keyrings/llvm.gpg && \
-    printf 'deb [signed-by=/usr/share/keyrings/llvm.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main\n' \
-      > /etc/apt/sources.list.d/llvm-22.list && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends \
+      zip \
       clang-22 \
       libc++-22-dev \
       libc++abi-22-dev \

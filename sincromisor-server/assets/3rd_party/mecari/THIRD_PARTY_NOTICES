@@ -43,5 +43,5 @@ statically linked C++ dependencies declared in upstream `MODULE.bazel`
 12. XZ Utils / liblzma (`xz` 5.4.5.bcr.9)
     License: 0BSD / Public Domain.
 
-13. LLVM libc++ / libc++abi (statically linked on Ubuntu 24.04 builder)
+13. LLVM libc++ / libc++abi (statically linked on Ubuntu 26.04 builder)
     License: Apache License 2.0 with LLVM Exceptions.

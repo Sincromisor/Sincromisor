@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu 24.04ビルダーでMecari常駐ワーカーをビルドし、出力先ディレクトリへ単一バイナリを配置する。
+# Ubuntu 26.04ビルダーでMecari常駐ワーカーをビルドし、出力先ディレクトリへ単一バイナリを配置する。
 
 set -euo pipefail
 
