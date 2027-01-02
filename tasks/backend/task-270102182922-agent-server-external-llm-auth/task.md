@@ -8,11 +8,11 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `config.ts` が `SINCRO_LLM_ENGINE`（`llama` 既定 / `external`）と任意の `SINCRO_AGENT_LLM_API_KEY` を検証し、未知エンジン・改行や空白のみのキー・認証情報やフラグメントを含む `SINCRO_AGENT_LLM_URL`・`external` 時にホスト `llama-server` のまま残る URL を、秘密値を含めずキー名のみで起動拒否する。
-- [ ] `application.ts` が `OpenAICompatibleConfig` に `api: "chat"` を明示し、`SINCRO_AGENT_LLM_API_KEY` 指定時のみ `apiKey` を渡す。既定の `SINCRO_LLM_ENGINE=llama`（キー未指定）の動作と既存テストを維持する。
-- [ ] `resolveMemoryLlmConfig` が、記憶統合専用 URL 未指定（会話用 LLM 共用）かつ専用キー未指定の場合に `SINCRO_AGENT_LLM_API_KEY` を引き継ぎ、専用 URL を別指定した場合は会話用キーを引き継がない。
-- [ ] [failureDiagnostics.ts](../../../sincromisor-server/agent-server/src/mastra/failureDiagnostics.ts) が HTTP `401` / `403`（`permission_denied`）、`429`（`rate_limited`）、`503`（`http_503`）などの外部 API 失敗を固定語彙で分類し、API キー・接続先 URL・外部エラー自由文をログおよび例外へ露出しない。
-- [ ] 単体テストとローカルモック OpenAI 互換サーバーを用いた結合確認で、Bearer 認証ヘッダー付与・未設定時省略・記憶統合キー継承・失敗分類を検証し、[AgentServer設計](../../../documents/design/backend/services/agent-server.md) を同期する。
+- [x] `config.ts` が `SINCRO_LLM_ENGINE`（`llama` 既定 / `external`）と任意の `SINCRO_AGENT_LLM_API_KEY` を検証し、未知エンジン・改行や空白のみのキー・認証情報やフラグメントを含む `SINCRO_AGENT_LLM_URL`・`external` 時にホスト `llama-server` のまま残る URL を、秘密値を含めずキー名のみで起動拒否する。
+- [x] `application.ts` が `OpenAICompatibleConfig` に `api: "chat"` を明示し、`SINCRO_AGENT_LLM_API_KEY` 指定時のみ `apiKey` を渡す。既定の `SINCRO_LLM_ENGINE=llama`（キー未指定）の動作と既存テストを維持する。
+- [x] `resolveMemoryLlmConfig` が、記憶統合専用 URL 未指定（会話用 LLM 共用）かつ専用キー未指定の場合に `SINCRO_AGENT_LLM_API_KEY` を引き継ぎ、専用 URL を別指定した場合は会話用キーを引き継がない。
+- [x] [failureDiagnostics.ts](../../../sincromisor-server/agent-server/src/mastra/failureDiagnostics.ts) が HTTP `401` / `403`（`permission_denied`）、`429`（`rate_limited`）、`503`（`http_503`）などの外部 API 失敗を固定語彙で分類し、API キー・接続先 URL・外部エラー自由文をログおよび例外へ露出しない。
+- [x] 単体テストとローカルモック OpenAI 互換サーバーを用いた結合確認で、Bearer 認証ヘッダー付与・未設定時省略・記憶統合キー継承・失敗分類を検証し、[AgentServer設計](../../../documents/design/backend/services/agent-server.md) を同期する。
 
 ## 設計判断
 
@@ -61,3 +61,9 @@ node_modules/.bin/prettier --check documents/design/backend/services/agent-serve
 ## ドキュメント同期の要否
 
 要。`SINCRO_LLM_ENGINE` と `SINCRO_AGENT_LLM_API_KEY` の受理・検証条件、記憶統合 LLM へのキー継承、失敗分類の追加を [agent-server.md](../../../documents/design/backend/services/agent-server.md)（`peer` 名を変える場合は [logging.md](../../../documents/design/infrastructure/logging.md) も）へ反映する。
+
+## 確認結果
+
+- AgentServer の型検査と全 50 テストが通過した。実 HTTP モックで会話キーの付与と省略、記憶統合の専用キー優先と専用 URL 指定時の継承抑止を確認した。
+- 401・403・429・503 では診断を分類し、外部のエラー本文・キー・接続先をストリーム応答と診断へ出さない。既存検索のため `peer=llama_server` を維持した。
+- 構造検査、設計文書の整形検査、全体ゲートと独立評価を通過した。
