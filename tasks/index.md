@@ -4,14 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 2 件 / blocked 0 件）
+## 進行中タスク（open 1 件 / blocked 0 件）
 
-### open（未完） — 2 件
+### open（未完） — 1 件
 
-| カテゴリ                                    | タスク                                                                                                            | タイトル                                                                        | 依存状況       |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------- |
-| [infrastructure](./infrastructure/index.md) | [task-270102134024-ubuntu2604-python-images](./infrastructure/task-270102134024-ubuntu2604-python-images/task.md) | 音声区間抽出・CPU音声認識・テキスト処理・音声合成の基底をUbuntu 26.04へ移行する | なし（着手可） |
-| [infrastructure](./infrastructure/index.md) | [task-270102134025-ubuntu2604-cuda-images](./infrastructure/task-270102134025-ubuntu2604-cuda-images/task.md)     | NeMo・音声翻訳とGPU確認用のCUDAイメージをUbuntu 26.04へ移行する                 | なし（着手可） |
+| カテゴリ                                    | タスク                                                                                                        | タイトル                                                        | 依存状況       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------- |
+| [infrastructure](./infrastructure/index.md) | [task-270102134025-ubuntu2604-cuda-images](./infrastructure/task-270102134025-ubuntu2604-cuda-images/task.md) | NeMo・音声翻訳とGPU確認用のCUDAイメージをUbuntu 26.04へ移行する | なし（着手可） |
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 1039 件）
 
@@ -31,7 +30,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 7    | 7    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 2    | 0      | 88   | 91   |
+| [infrastructure](./infrastructure/index.md)                                 | 1    | 0      | 89   | 91   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 0      | 14   | 17   |

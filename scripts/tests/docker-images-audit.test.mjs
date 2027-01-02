@@ -45,7 +45,7 @@ test("Dockerfileからマルチステージエイリアスを除いた基底イ�
 
 test("実リポジトリのDockerfileに@sha256:ダイジェスト固定が残っていない", () => {
 	const refs = [...collectDockerfileBaseImages(resolve("."))];
-	assert(refs.includes("ubuntu:24.04"));
+	assert(refs.includes("ubuntu:26.04"));
 	assert(refs.includes("golang:1.27.5-bookworm"));
 	assert(refs.includes("victoriametrics/victoria-logs:v1.56.0"));
 	assert(refs.includes("hashicorp/consul:2.1.1"));

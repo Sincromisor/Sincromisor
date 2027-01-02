@@ -12,7 +12,7 @@ RUN sh /tmp/build-tinyasr.sh /opt/tinyasr
 COPY ./sincromisor-server/speech-recognizer-cpu/src/speech_recognizer_cpu/tinyasr_assets.py /tmp/tinyasr_assets.py
 RUN python3 /tmp/tinyasr_assets.py /opt/tinyasr
 
-FROM ubuntu:24.04 AS runtime
+FROM ubuntu:26.04 AS runtime
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM ubuntu:24.04 AS synthesis-base
+FROM ubuntu:26.04 AS synthesis-base
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 
