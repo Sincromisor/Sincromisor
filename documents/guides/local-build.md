@@ -1,42 +1,38 @@
 # ソースを改変してローカルで再ビルドする
 
-## 目的と前提
+## ビルドの選び方
 
-既定では `ghcr.io/sincromisor` の配布イメージを使うため、通常デプロイにローカルビルドは不要である。ソースコードや Dockerfile を改変して手元でビルド・反映したい場合だけ、この手順を使う。
+通常の起動には `ghcr.io/sincromisor` の配布イメージを使える。自作イメージをビルドするときはリポジトリのルートで目的に応じて次のコマンドを使う。
 
-GHCR への配布用には、リポジトリルートで `npm run re:build-container`、`npm run re:release-container` の順に実行する。起動設定にかかわらず、コミット済みのソースから音声認識・音声合成の全方式を含む自作イメージを作る。認証と再開方法は[コンテナイメージの公開](../design/infrastructure/image-publishing.md)を参照する。
+| 目的                   | コマンド                                          | ソースと出力先                                                                        |
+| ---------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 全件ビルド             | `npm run re:build-container`                      | 現在のコミットから全方式を作成し、ローカルの履歴タグに保存する                        |
+| 指定サービスの動作確認 | `npm run images:storage -- build <サービス名...>` | 未コミットの変更を含む作業ツリーから指定分だけを作成し、Composeの起動用タグを更新する |
 
-## ビルドと反映
+全件ビルドは起動設定にかかわらず、音声認識・音声合成の全方式を含む。起動用タグは変わらず、外部への送信も行わない。GHCRに公開するときだけ、続けて `npm run re:release-container` を実行する。詳細は[コンテナイメージの公開](../design/infrastructure/image-publishing.md)を参照する。
 
-リポジトリルートで `npm run images:storage -- build` を実行してから `docker compose up -d` で反映する。全自作サービスは `pull_policy: missing` のため、ローカルでビルドしたタグは次回の `up -d` で上書き pull されない。
+## 指定サービスのビルドと反映
 
-変更したサービスだけ再ビルドする例:
+`images:storage -- build` にはサービス名を1つ以上指定する。省略すると処理を開始せず、全件ビルドのコマンドを案内する。たとえばフロントエンドだけを変更した場合は次のように反映する。
 
 ```sh
 npm run images:storage -- build sincro-frontend
 docker compose up -d sincro-frontend
 ```
 
-選択プロファイルの自作サービスをすべて再ビルドする例:
-
-```sh
-npm run images:storage -- build
-docker compose up -d
-```
-
-配布イメージへ戻す場合は `npm run images:storage -- pull && docker compose up -d` を実行する。
+配布イメージへ戻す場合は `npm run images:storage -- pull && docker compose up -d` を実行する。`pull` ではサービス名を省略すると、現在の起動構成に含まれるイメージを取得する。
 
 ## ローカルビルド時の前提と注意点
 
 - Docker BuildKit / Buildx が有効な Docker Engine を使用する（各 Dockerfile が `COPY --parents` やキャッシュマウントを使用する）。
-- 全サービスの一括ビルドでは C++（Mecari / Bazel）・Node.js・Go・Python（CUDA 含む）をビルドするため、[容量検査](#容量検査と自動回収)を通る空きディスク容量とメモリー（並列ビルド時の負荷に注意）を確保する。メモリーに余裕がない場合は対象サービスを 1 つずつ指定してビルドする。
+- 全件ビルドでは C++（Mecari / Bazel）・Node.js・Go・Python（CUDA 含む）をビルドするため、[容量検査](#容量検査と自動回収)を通る空きディスク容量とメモリーを確保する。
 - ローカルイメージやビルドキャッシュの棚卸しには `npm run images:audit` を利用できる。
 
 ## 容量検査と自動回収
 
 Linux 上のローカル Docker Engine、`default` コンテキストと同名の `docker` ドライバー、Buildx（`history ls` と容量指定付きの `prune`）、Node.js、GNU `df` と `flock` を使う。Docker の保存先とイメージストアが同じファイルシステムにある構成を想定する。直接の `docker compose build` や `docker compose pull` も使えるが、実行前の容量検査と排他制御は通らない。
 
-`images:storage` の `build` と `pull` は選択したサービスを順に処理し、各回の前後で Docker 保存先の空きを計測する。空きが20 GiB未満、複数サービス・GPU系など大型の処理では50 GiB未満なら停止する。前回の増加分に20 GiBを加えた値がそれを上回る場合は大きい方を使う。途中で失敗した場合も増加量を保存する。別の Docker 接続先やビルダーは拒否する。
+`re:build-container` と `images:storage` の `build`・`pull` は対象を順に処理し、各回の前後で Docker 保存先の空きを計測する。空きが20 GiB未満、全件ビルドや複数サービス・GPU系など大型の処理では50 GiB未満なら停止する。前回の増加分に20 GiBを加えた値がそれを上回る場合は大きい方を使う。途中で失敗した場合も増加量を保存する。別の Docker 接続先やビルダーは拒否する。
 
 ### 自動回収の許可と停止
 

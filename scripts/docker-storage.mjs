@@ -193,11 +193,11 @@ function compose(storage, operation, names) {
   const { services } = JSON.parse(
     docker("compose", "config", "--format", "json"),
   );
-  const targets = names.length
-    ? names
-    : Object.keys(services).filter((key) =>
-        operation === "build" ? services[key].build : services[key].image,
-      );
+  // 配布イメージに戻す場合だけ、対象を省略して起動構成全体を取得できる。
+  const targets =
+    operation === "pull" && !names.length
+      ? Object.keys(services).filter((key) => services[key].image)
+      : names;
   if (
     !targets.length ||
     targets.some(
@@ -236,6 +236,11 @@ function compose(storage, operation, names) {
 
 /** enableとdisableで接続先別の自動回収の許可を明示する。 */
 function main([command = "maintain", ...args]) {
+  // 全件ビルドはコミットから履歴タグを作る。起動用タグの更新へ暗黙に切り替えない。
+  if (command === "build" && !args.length)
+    throw new Error(
+      "全件ビルドは npm run re:build-container を実行してください。個別ビルドは npm run images:storage -- build <サービス名...> で対象を指定してください。",
+    );
   withStorage((storage) => {
     const { state, save } = storage;
     if (command === "build" || command === "pull")
@@ -260,7 +265,7 @@ function main([command = "maintain", ...args]) {
       (args.length && (args.length !== 1 || args[0] !== "--apply"))
     )
       throw new Error(
-        "images:storage maintain [--apply] | build|pull [サービス...] | confirm 旧ID | enable|disable",
+        "images:storage maintain [--apply] | build <サービス名...> | pull [サービス名...] | confirm 旧ID | enable|disable",
       );
     const stats = maintain(storage, args.length === 1);
     if (args.length && stats.free < 80 * GiB) process.exitCode = 1;

@@ -63,7 +63,8 @@ Compose経由だけでなく、直接の `docker build`、Buildx、公式スキ�
 
 以下の記録は[成果物の公開範囲](../../tasks/README.md#公開成果物と非公開検証原本)に従う。開発用デプロイ環境の情報は非公開領域へ保存し、タスクへの記録指示を公開許可と解釈しない。
 
-- 通常の開発・検証ビルドは[容量検査と自動回収](../guides/local-build.md#容量検査と自動回収)に対応する環境では `npm run images:storage -- build <対象サービス>`、それ以外は `docker compose build <対象サービス>` を使い、`${SINCRO_REGISTRY_NAME}/<サービス>:<タグ>` の正規名前空間を維持する。稼働中の正規タグを上書きできない並行比較などに限り、直接 `docker build` / `docker buildx build` で一時イメージを作成してよい。
+- 全自作イメージのビルドには `npm run re:build-container` を使う。コミット済みのソースから全方式の履歴タグを作成する。公開は別の操作として扱う。
+- 指定サービスの開発・検証ビルドは[容量検査と自動回収](../guides/local-build.md#容量検査と自動回収)に対応する環境では `npm run images:storage -- build <対象サービス>`、それ以外は `docker compose build <対象サービス>` を使い、`${SINCRO_REGISTRY_NAME}/<サービス>:<タグ>` の正規名前空間を維持する。稼働中の正規タグを上書きできない並行比較などに限り、直接 `docker build` / `docker buildx build` で一時イメージを作成してよい。
 - 一時イメージを作る場合は、単一のローカル専用名前空間と必須ラベルを統一して使う。`sincro-task:*` や `sincromisor-*` のような自由なリポジトリ名を作らない。
     - タグ形式: `local.sincromisor.test/<サービス>:<タスクID>`（同一タスクの複数試行で日時タグを増やさず同じタグを上書きする）
     - 必須ラベル: `--label dev.sincromisor.ephemeral=true --label dev.sincromisor.task=<タスクID>`

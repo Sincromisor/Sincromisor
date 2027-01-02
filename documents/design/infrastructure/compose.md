@@ -194,7 +194,7 @@ docker compose up -d --no-deps --force-recreate bandog
 
 ## コンテナの依存導入
 
-プロジェクトの自作サービスは `pull_policy: missing` を既定とし、ローカルにイメージがなければ `ghcr.io/sincromisor` の公開イメージを取得して起動する。ソースを改変してローカルで再ビルドしたい場合は、リポジトリルートで `docker compose build`（単体なら `docker compose build <サービス名>`）を実行してから `docker compose up -d` で反映する。
+プロジェクトの自作サービスは `pull_policy: missing` を既定とし、ローカルにイメージがなければ `ghcr.io/sincromisor` の公開イメージを取得して起動する。全件ビルドは `npm run re:build-container` で履歴タグを作成する。作業中の変更を起動用タグに反映する場合は[指定サービスのビルドと反映](../../guides/local-build.md#指定サービスのビルドと反映)を参照する。
 
 `sincro-voicevox`はリポジトリ内の `Docker/voicevox/Dockerfile`から固定した公式Engineソースと段階拡大パッチを取得してビルドできる。
 サービス名、内部ポート50021、`full` / `backend`、`pull_policy: missing`を維持し、ホストへは公開しない。

@@ -335,6 +335,31 @@ test("保持指定、容量不足、稼働中マニフェストを保護する",
   assert(!busy.calls.some((c) => c[2] === "rm" && c[3].includes("vector:")));
 });
 
+test("サービス未指定のビルドはDockerに触れず全件ビルドの入口を案内する", (t) => {
+  const invoke = mockCli(t);
+  const { result, calls } = invoke(["images:storage", "build"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /npm run re:build-container/);
+  assert.match(result.stderr, /images:storage -- build <サービス名/);
+  assert.deepEqual(calls, []);
+});
+
+test("個別ビルドは明示したサービスだけを処理し、取得は対象を省略できる", (t) => {
+  const invoke = mockCli(t);
+  const build = invoke(["images:storage", "build", "frontend", "rtc"]);
+  assert.equal(build.result.status, 0, build.result.stderr);
+  assert.deepEqual(
+    build.calls.filter((c) => c[2] === "build").map((c) => c.at(-1)),
+    ["frontend", "rtc"],
+  );
+  const pull = invoke(["images:storage", "pull"]);
+  assert.equal(pull.result.status, 0, pull.result.stderr);
+  assert.deepEqual(
+    pull.calls.filter((c) => c[2] === "pull").map((c) => c.at(-1)),
+    ["rtc", "frontend", "vector", "logs", "consul"],
+  );
+});
+
 test("日次回収は許可制で、Composeの取得・ビルドにも容量検査を適用する", (t) => {
   const invoke = mockCli(t);
   const denied = invoke(["images:storage", "maintain", "--apply"]);
