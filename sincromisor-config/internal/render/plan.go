@@ -11,9 +11,6 @@ import (
 	"strings"
 )
 
-// SharedSecrets は親で発行し、再生成しても変えない認証情報。
-var SharedSecrets = []string{"SINCRO_AGENT_ADMIN_TOKEN", "SINCRO_S3_ACCESS_KEY", "SINCRO_S3_SECRET_KEY"}
-
 // Plan はファイルを変更せず、既存の秘密値と明示された更新だけを反映する。
 func (s Snapshot) Plan(m model.Manifest, updates schema.Values) (Snapshot, error) {
 	if err := m.Check(); err != nil {
@@ -59,7 +56,7 @@ func (s Snapshot) Plan(m model.Manifest, updates schema.Values) (Snapshot, error
 	}
 	maps.Copy(v, secrets)
 	if m.Mode == "primary" {
-		for _, k := range SharedSecrets {
+		for _, k := range model.Keys {
 			if v[k] == "" {
 				var buf [24]byte
 				rand.Read(buf[:])

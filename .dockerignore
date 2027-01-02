@@ -26,6 +26,10 @@ sincromisor-frontend/public/.mediapipe-wasm-*
 **/.env
 **/.env.*
 /env
+sincromisor.yaml
+**/*.join
+**/secrets.env
+!examples/env/secrets.env
 **/.aws
 **/.ssh
 **/.netrc

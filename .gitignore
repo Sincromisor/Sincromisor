@@ -67,7 +67,7 @@ sincromisor-server/assets/3rd_party/turn/*.onnx
 
 # 配備先固有の設定と参加情報
 /sincromisor.yaml
-/*.join
+*.join
 /sincromisor-config/sincromisor-config
 secrets.env
 !/examples/env/secrets.env

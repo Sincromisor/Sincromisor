@@ -116,7 +116,7 @@ func distributed(v schema.Values) error {
 		return errors.New("共有の SINCRO_AGENT_ADMIN_TOKEN を secrets.env に指定してください")
 	}
 	if v.Has("s3") || render.NeedsS3(v) {
-		if v.Get("SINCRO_S3_ACCESS_KEY") == "" || v["SINCRO_S3_SECRET_KEY"] == "" {
+		if v["SINCRO_S3_ACCESS_KEY"] == "" || v["SINCRO_S3_SECRET_KEY"] == "" {
 			return errors.New("共通の S3 鍵を secrets.env に指定してください")
 		}
 		if !strings.Contains(v.Get("COMPOSE_FILE"), "distributed-remote-s3") && v["SINCRO_S3_PUBLIC_BIND_HOST"] != ip {

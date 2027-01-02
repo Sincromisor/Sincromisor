@@ -25,10 +25,12 @@ func main() {
 }
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "help" {
-		fmt.Println("sincromisor-config render [--diff | --dry-run] | validate | doctor | init | edit [section] | import")
+		fmt.Println("sincromisor-config render [--diff | --dry-run] | validate | doctor | init | edit [section] | import | join-info | join | sync")
 		return nil
 	}
 	switch args[0] {
+	case "join-info", "join", "sync":
+		return participate(ctx, args)
 	case "init", "edit":
 		return configure(ctx, args)
 	case "import":
