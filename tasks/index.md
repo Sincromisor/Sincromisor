@@ -4,13 +4,9 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 1 件 / blocked 0 件）
+## 進行中タスク（open 0 件 / blocked 0 件）
 
-### open（未完） — 1 件
-
-| カテゴリ                              | タスク                                                                                                 | タイトル                                                            | 依存状況           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | ------------------ |
-| [performance](./performance/index.md) | [task-270102182941-chat-lite-validation](./performance/task-270102182941-chat-lite-validation/task.md) | 2vCPU・2GB相当でchat-liteの会話とシンクロの往復・資源消費を確認する | 解決済み（着手可） |
+_(進行中タスクなし)_
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 1046 件）
 
@@ -33,7 +29,7 @@
 | [infrastructure](./infrastructure/index.md)                                 | 0    | 0      | 94   | 95   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
-| [performance](./performance/index.md)                                       | 1    | 0      | 14   | 18   |
+| [performance](./performance/index.md)                                       | 0    | 0      | 15   | 18   |
 | [proper-noun-biasing](./proper-noun-biasing/index.md)                       | 0    | 0      | 10   | 10   |
 | [python-tooling](./python-tooling/index.md)                                 | 0    | 0      | 2    | 2    |
 | [realtime-translate](./realtime-translate/index.md)                         | 0    | 0      | 13   | 13   |

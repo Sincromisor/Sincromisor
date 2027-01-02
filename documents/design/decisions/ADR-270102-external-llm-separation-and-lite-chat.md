@@ -2,11 +2,11 @@
 
 ## 状態
 
-採用（実装待ち）。既定構成（`SINCRO_LLM_ENGINE=llama`、同梱 `llama-server`、`COMPOSE_PROFILES=full,chat`）の互換性は維持する。実装完了後に各現在設計文書と状態を同期する。
+採用（実装・ローカル検証済み）。既定構成（`SINCRO_LLM_ENGINE=llama`、同梱 `llama-server`、`COMPOSE_PROFILES=full,chat`）の互換性は維持する。[制限付き試験](../../../tasks/performance/task-270102182941-chat-lite-validation/task.md)で両モードの音声往復と会話履歴を確認した。外部推論にはローカルモックを使い、VPS 実機や各社 API の性能は評価していない。
 
 ## 背景
 
-現行の `chat` モードは [AgentServer](../backend/services/agent-server.md)（Mastra + LibSQL）から OpenAI 互換 HTTP で内部の `llama-server` に接続しているが、Docker Compose の起動依存、API 認証キーの有無、および Consul / `bandog` の死活監視が同梱 `llama-server` と密結合している。
+変更前の `chat` モードは [AgentServer](../backend/services/agent-server.md)（Mastra + LibSQL）から OpenAI 互換 HTTP で内部の `llama-server` に接続しているが、Docker Compose の起動依存、API 認証キーの有無、および Consul / `bandog` の死活監視が同梱 `llama-server` と密結合していた。
 
 これに対し、実運用では次の課題と要求が生じている。
 

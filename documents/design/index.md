@@ -64,7 +64,7 @@
 - [家族長期記憶と3種のチャットバックエンド](backend/services/family-memory-and-chat-backends.md)
     - `specialist` / `family` / `worker` のデプロイ時切替、家族向け4層記憶モデルと非同期統合、管理者メンテナンスおよび Passkey ロール連携境界（実装済み）
 - [LLM推論エンジンの分離と軽量チャット構成](backend/services/external-llm-and-lite-chat.md)
-    - `SINCRO_LLM_ENGINE` による同梱 `llama-server` と外部 OpenAI 互換 API の分離、`cpu-all` レイアウト、2GB VPS 向け `chat-lite` 構成（計画中）
+    - `SINCRO_LLM_ENGINE` による同梱 `llama-server` と外部 OpenAI 互換 API の分離、`cpu-all` レイアウト、2GB VPS 向け `chat-lite` 構成（実装・ローカル検証済み）
 - [VoiceSynthesizer](backend/services/voice-synthesizer.md)
     - 応答テキストから音声フレームへの変換
 - [JapaneseAnalyzer](backend/services/japanese-analyzer.md)
@@ -90,7 +90,7 @@
 ## 設計判断
 
 - [ADR-270102 LLM推論エンジンの分離と2GB VPS向け軽量チャット構成](decisions/ADR-270102-external-llm-separation-and-lite-chat.md)
-    - `SINCRO_LLM_ENGINE` で推論基盤を分離し、`agent-server` の汎用 OpenAI 互換接続と 2GB VPS 向け `cpu-all` / `chat-lite` を提供する判断（実装待ち）
+    - `SINCRO_LLM_ENGINE` で推論基盤を分離し、`agent-server` の汎用 OpenAI 互換接続と 2GB VPS 向け `cpu-all` / `chat-lite` を提供する判断（実装・ローカル検証済み）
 
 - [ADR-261228 Passkey認証とユーザー・ロール管理の統合方式](decisions/ADR-261228-passkey-auth-and-role-management.md)
     - 標準 WebAuthn ライブラリによる `sincro-rtc` 統合認証・サーバー側セッション・既定認証無効との両立・MPA 管理画面配置の判断

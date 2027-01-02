@@ -2,7 +2,7 @@
 
 ## 要約
 
-- 本書は [ADR-270102](../../decisions/ADR-270102-external-llm-separation-and-lite-chat.md) に基づく**実装計画中の目標設計**である。各タスクの実装完了に合わせて [AgentServer](agent-server.md)・[Docker Compose](../../infrastructure/compose.md)・[Consul](../../infrastructure/consul.md)・[全体構成](../../architecture/overview.md) へ反映する。
+- 本書は [ADR-270102](../../decisions/ADR-270102-external-llm-separation-and-lite-chat.md) に基づく現在の構成を示す。個別の接続・監視条件は [AgentServer](agent-server.md)・[Docker Compose](../../infrastructure/compose.md)・[Consul](../../infrastructure/consul.md)・[全体構成](../../architecture/overview.md) を参照する。
 - `SINCRO_LLM_ENGINE`（`llama` 既定 / `external`）を導入し、`agent-server` から同梱 `llama-server` への Compose 依存・認証・監視の密結合を解くことで、ローカルの多様な推論エンジンおよび汎用 OpenAI 互換 API へ接続可能にする。
 - TinyASR で `chat` と `sincro` の両モードを提供する認識器レイアウト `cpu-all` と、メモリ 2GB 級 VPS で `sincro` と `chat` を併用できる軽量構成 `chat-lite` を定義する。
 
@@ -63,14 +63,14 @@ flowchart LR
 
 ## AgentServer の OpenAI 互換接続契約
 
-実装対象は [config.ts](../../../../sincromisor-server/agent-server/src/mastra/config.ts)・[application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts)・[failureDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/failureDiagnostics.ts)・[runtimeDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/runtimeDiagnostics.ts)。
+接続と失敗処理の実装は [config.ts](../../../../sincromisor-server/agent-server/src/mastra/config.ts)・[application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts)・[conversationModel.ts](../../../../sincromisor-server/agent-server/src/mastra/conversationModel.ts)・[failureDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/failureDiagnostics.ts)・[runtimeDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/runtimeDiagnostics.ts) を参照する。
 
 - **モデル定義**: `OpenAICompatibleConfig` に `providerId`、`modelId`、`url`、`api: "chat"` を設定し、`SINCRO_AGENT_LLM_API_KEY` 指定時のみ `apiKey` を渡す。`/v1/responses` 未対応のローカル互換サーバーや外部 API でも確実に `/v1/chat/completions` を使用する。
 - **起動時検証**:
     - `SINCRO_LLM_ENGINE` は `llama` / `external` のみを受理し、未知の値を拒否する。
     - `SINCRO_LLM_ENGINE=external` のとき、`SINCRO_AGENT_LLM_URL` が既定内部先（`http://llama-server:8080/v1`、ホスト `llama-server`）のままの場合は設定漏れとして起動を拒否する。URL に認証情報（`user:pass@`）やフラグメントを含む場合も拒否する。
     - `SINCRO_AGENT_LLM_API_KEY` に改行や空白のみの値が含まれる場合は拒否し、エラーメッセージにはキー名のみを示す。
-- **家族長期記憶統合へのキー継承**: `resolveMemoryLlmConfig` は記憶統合専用 URL 未指定（会話用 LLM 共用）時、専用キー（`SINCRO_AGENT_MEMORY_LLM_API_KEY`）が空であれば `SINCRO_AGENT_LLM_API_KEY` を引き継ぐ。専用 URL を別指定した場合は会話用キーを誤転送しない。
+- **家族長期記憶統合へのキー継承**: `resolveMemoryLlmConfig` は記憶統合専用 URL 未指定（会話用 LLM 共用）時、専用キー（`SINCRO_AGENT_MEMORY_LLM_API_KEY`）が空であれば `SINCRO_AGENT_LLM_API_KEY` を引き継ぐ。専用 URL を明示した場合は、同じ接続先でも会話用キーを引き継がない。
 - **失敗分類と秘密保護**: HTTP 401 / 403（認証・権限エラー）、429（レート制限）、503（ロード中・過負荷）およびタイムアウト・接続失敗を固定語彙の診断コードへ分類し、API キー・接続先 URL・外部エラー自由文をログおよびクライアント応答へ露出させない。
 
 ## Consul と bandog の監視境界
@@ -93,7 +93,7 @@ GPU を持たない単一ホストで「キャラクターになる（`sincro`�
 | `cpu-sincro` | TinyASR（CPU） | 非提供  | TinyASR  | 対象外                  |
 | `cpu-all`    | TinyASR（CPU） | TinyASR | TinyASR  | 対象（`worker` 除く）   |
 
-- Go 側（[recognizer_layout.go](../../../../sincromisor-server/sincro-rtc/internal/config/recognizer_layout.go)）は `cpu-all` で `chat`・`sincro` ともに `SpeechRecognizerCPU` を返し、`/config.json` に両モードを公開する。
+- Go 側（[recognizer_layout.go](../../../../sincromisor-server/sincro-rtc/internal/config/recognizer_layout.go)）は `cpu-all` で `chat`・`sincro` ともに `SpeechRecognizerCPU` を返し、`/api/v1/RTCSignalingServer/config.json` に両モードを公開する。
 - `compose/recognizer-layouts/cpu-all.yml` は `speech-recognizer` を `recognizer-disabled`、`speech-recognizer-cpu` を `[full, backend]` とする。
 
 ### 2GB VPS 向け軽量構成（`chat-lite`）
@@ -102,13 +102,13 @@ GPU を持たない単一ホストで「キャラクターになる（`sincro`�
 
 - **起動サービス**: `sincro-lite` の常駐 8 サービス（Consul サーバー・エージェント、フロント、RTC、音声抽出、CPU 認識、テキスト処理、音声合成）＋ `agent-server` の **常駐 9 サービス＋初期化 1 件（`service-initializer`）**。中央ログ基盤・`bandog`・`consul-chat-registrar`・`llama-server`・Redis・SeaweedFS・独立日本語解析は起動しない。
     - `compose/chat-lite.yml` では `agent-server` の `depends_on` から `consul-chat-registrar` を `!reset null` で除外し、ログドライバーを全対象サービスで `local` へ上書きする。
-    - `agent-server` へ `NODE_OPTIONS=--max-old-space-size=256`（環境変数で上書き可）を与え、2GB 環境でのヒープ肥大による OOM を防ぐ。
+    - `agent-server` へ `NODE_OPTIONS=--max-old-space-size=256`（`SINCRO_AGENT_NODE_OPTIONS` で変更可）を与え、V8 の旧世代ヒープの増加を抑える。
 - **初期設定の目安（`examples/chat-lite.env`）**:
     - `COMPOSE_PROFILES=chat-lite`、`COMPOSE_FILE=compose.yml:compose/chat-lite.yml`
     - `SINCRO_RECOGNIZER_LAYOUT=cpu-all`、`SINCRO_CPU_RECOGNIZER_THREADS=1`、`SINCRO_CPU_RECOGNIZER_BEAM_SIZE=1`
     - `SINCRO_SYNTHESIZER_ENGINE=chibi`（2GB VPS の推奨）、`SINCRO_PROCESSOR_SEGMENTATION=punctuation`、`SINCRO_RTC_MAX_SESSIONS=1`、`SINCRO_TRANSLATE_MODE=off`
     - `SINCRO_LLM_ENGINE=external`、`SINCRO_RECOGNIZER_STORAGE=off`、`SINCRO_SYNTHESIZER_CACHE_POLICY=off`、`SINCRO_LOG_CONVERSATION_ENABLED=false`、`SINCRO_LOG_SYNTHESIS_ENABLED=false`
-- **メモリ予算の見積り**: 既存 `sincro-lite`（`chibi-tts`）の実測最大 785 MiB に対し、`agent-server`（約 200〜300 MiB 見込み）を加えて **合計約 1.0〜1.1 GiB** を想定する。実測検証は [chat-lite 検証タスク](../../../../tasks/performance/task-270102182941-chat-lite-validation/task.md) で行い、制約と目安を [README.md](../../../../README.md) へ反映する。
+- **実装・確認済みの範囲**は、論理 CPU 2 基を共有し、コンテナのメモリ上限合計を 1,872 MiB に制限した環境での 1 接続である。ローカルモックを使い、会話とシンクロでそれぞれ 3 発話の往復を確認した。[実測条件と結果](../../../../tasks/performance/task-270102182941-chat-lite-validation/task.md)と[利用手順](../../../../README.md#gpu-を使わずに会話とシンクロを使う)を参照する。
 
 ## 変更時チェックリスト
 
@@ -117,7 +117,7 @@ GPU を持たない単一ホストで「キャラクターになる（`sincro`�
     - `agent-server`: `npm test` / `npm run check`（`sincromisor-server/agent-server`）
     - `sincro-rtc`: `go test ./internal/config/... ./internal/signaling/... ./internal/pipeline/client/...`（`sincromisor-server/sincro-rtc`）
     - インフラ・Compose: `npm run test:infra`、`npm run test:infra:compose`
-- **同期する設計文書（実装完了時）**: [AgentServer](agent-server.md)、[Docker Compose](../../infrastructure/compose.md)、[Consul](../../infrastructure/consul.md)、[全体構成](../../architecture/overview.md)、[ログ設計](../../infrastructure/logging.md)、[README.md](../../../../README.md)
+- **変更時に同期する設計文書**: [AgentServer](agent-server.md)、[Docker Compose](../../infrastructure/compose.md)、[Consul](../../infrastructure/consul.md)、[全体構成](../../architecture/overview.md)、[ログ設計](../../infrastructure/logging.md)、[README.md](../../../../README.md)
 
 ## 参照
 
