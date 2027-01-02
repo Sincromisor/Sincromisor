@@ -31,7 +31,7 @@ if (tool === "tar") {
   fs.symlinkSync("../outside.Dockerfile", path.join(source, "dockerfile-link"));
   fs.symlinkSync("Docker/rtc/Dockerfile", path.join(source, "inside-link"));
 }
-if (tool === "docker" && args[0] === "compose") {
+if (tool === "docker" && args[0] === "compose" && args.includes("config")) {
   const source = args[args.indexOf("--project-directory") + 1];
   const services = {
     rtc: {
@@ -108,10 +108,40 @@ if (tool === "docker" && args[2] === "create" && mode === "fail-tag")
   process.exit(1);
 if (tool === "docker" && args[0] === "--config" && mode === "fail-anon")
   process.exit(1);
-if (tool === "docker" && args[0] === "image" && args[1] === "inspect")
-  console.log(
-    JSON.stringify([
-      {
+if (tool === "df") console.log((mode === "low" ? 25 : 100) * 1024 ** 3);
+if (tool === "docker" && args[0] === "context")
+  console.log(args[1] === "show" ? "default" : "unix:///var/run/docker.sock");
+if (tool === "docker" && args[0] === "info")
+  console.log(args[2] === "{{.ID}}" ? "test" : "/var/lib/docker");
+if (tool === "docker" && args[0] === "buildx" && args[1] === "inspect")
+  console.log("Driver: docker");
+if (tool === "docker" && args[0] === "image") {
+  const records = path.join(path.dirname(process.env.CALLS), "images.json");
+  const images = fs.existsSync(records)
+    ? JSON.parse(fs.readFileSync(records))
+    : {};
+  const refs = Object.keys(images);
+  const ref = args.at(-1);
+  const id = (key) =>
+    "sha256:" +
+    require("node:crypto").createHash("sha256").update(key).digest("hex");
+  if (args[1] === "rm") delete images[ref];
+  if (args[1] === "ls" && !args.includes("--filter")) {
+    for (const key of refs)
+      console.log(
+        args.includes("--format")
+          ? id(key) + (mode === "busy" && key.includes("vector:") ? " 1" : " 0")
+          : id(key),
+      );
+  }
+  if (args[1] === "inspect") {
+    if (args[2].startsWith("sha256:"))
+      console.log(JSON.stringify(Object.values(images)));
+    else if (args[2] === "--format") console.log(id(ref));
+    else {
+      images[ref] = {
+        Id: id(ref),
+        RepoTags: [ref],
         Os: "linux",
         Architecture: mode === "bad-arch" ? "arm64" : "amd64",
         Config: {
@@ -120,9 +150,12 @@ if (tool === "docker" && args[0] === "image" && args[1] === "inspect")
               mode === "bad-revision" ? "b".repeat(40) : sha,
           },
         },
-      },
-    ]),
-  );
+      };
+      console.log(JSON.stringify([images[ref]]));
+    }
+  }
+  fs.writeFileSync(records, JSON.stringify(images));
+}
 if (tool === "docker" && args[2] === "inspect")
   console.log(
     JSON.stringify(

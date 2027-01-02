@@ -209,6 +209,7 @@ GHCRへの月次更新は[コンテナイメージの公開](image-publishing.md
 Pythonサービスは公式イメージ `ghcr.io/astral-sh/uv:0.13.15`のバイナリを既存の `.local/bin`へ配置する。
 依存宣言とロックが不整合ならビルドを失敗させる。Pythonはソース配置前に
 `--no-install-workspace`で外部依存だけを導入し、配置後に同じグループのワークスペースを導入する。
+GPU音声認識と翻訳では、文書更新時に巨大な依存層を再生成しないよう、READMEは外部依存の導入後に配置する。
 起動時は `uv run --no-sync`でビルド済み環境を使う。`japanese-analyzer` の `CMD` は Uvicorn へ停止シグナルを直接届けるため `../.venv/bin/python japanese-analyzer/JapaneseAnalyzerProcess.py` で起動する。
 ルートの `.dockerignore`でローカル依存・生成物・実設定・保存領域を除外する。
 Pythonは全メンバーの依存宣言を保持し、ソースは対象サービスと `sincro-config` / `sincro-models`を配置する。認識サービスはモデルに依存しない `sincro-recognizer` も配置する。

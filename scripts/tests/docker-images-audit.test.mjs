@@ -4,9 +4,17 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 import {
+	cacheBudget,
+	GiB,
+	guardedBuild,
+	requiredSpace,
+} from "../docker-capacity.mjs";
+import { eligible } from "../docker-storage.mjs";
+import {
 	buildCachePruneArgs,
 	classifyImages,
 	collectDockerfileBaseImages,
+	collectLocalImages,
 	normalizeImageRef,
 	parseArgs,
 	parseBuildxDuVerbose,
@@ -336,7 +344,7 @@ test("Python 7サービスのDockerfileがuv専用キャッシュマウントと
 		/--mount=type=cache,id=sincro-uv-nemo,target=\$\{SINCRO_USER_DIR\}\/\.cache\/uv,uid=1001,gid=1001/,
 	);
 	assert(
-		!nemo.includes("target=${SINCRO_USER_DIR}/.cache,"),
+		!nemo.includes(`target=\${SINCRO_USER_DIR}/.cache,`),
 		"広域な ~/.cache マウントを残さない",
 	);
 
@@ -358,7 +366,7 @@ test("Python 7サービスのDockerfileがuv専用キャッシュマウントと
 			service,
 		);
 		assert(
-			!content.includes("target=${SINCRO_USER_DIR}/.cache,"),
+			!content.includes(`target=\${SINCRO_USER_DIR}/.cache,`),
 			`${service}: 広域な ~/.cache マウントを残さない`,
 		);
 	}
@@ -382,7 +390,7 @@ test("Python 7サービスのDockerfileがuv専用キャッシュマウントと
 		/--mount=type=cache,id=sincro-uv-translator,target=\$\{SINCRO_USER_DIR\}\/\.cache\/uv,uid=1001,gid=1001/,
 	);
 	assert(
-		!translator.includes("target=${SINCRO_USER_DIR}/.cache,"),
+		!translator.includes(`target=\${SINCRO_USER_DIR}/.cache,`),
 		"speech-translator: 広域な ~/.cache マウントを残さない",
 	);
 });
@@ -427,13 +435,20 @@ test("Python 7サービスがワークスペースのメタデータを外部依
 		);
 		assert.match(content, /^# syntax=docker\/dockerfile:1\n/, service);
 		const metadata = content.match(
-			/^COPY --parents --chown=\S+ sincromisor-server\/\*\/pyproject\.toml sincromisor-server\/\*\/README\.md \S+\/$/m,
+			/^COPY --parents --chown=\S+ sincromisor-server\/\*\/pyproject\.toml(?: sincromisor-server\/\*\/README\.md)? \S+\/$/m,
 		);
 		assert.ok(metadata, service);
 		const externalSync = content.indexOf(
 			"uv sync --locked --no-install-workspace",
 		);
 		assert.ok(externalSync > metadata.index, service);
+		if (["speech-recognizer-nemo", "speech-translator"].includes(service)) {
+			assert.doesNotMatch(content.slice(0, externalSync), /README\.md/);
+			assert.match(
+				content.slice(externalSync),
+				/COPY --parents .* README\.md sincromisor-server\/\*\/README\.md/,
+			);
+		} else assert.match(metadata[0], /README\.md/);
 		assert.match(content.slice(0, metadata.index), /\.python-version/, service);
 		assert.doesNotMatch(
 			content,
@@ -446,4 +461,111 @@ test("Python 7サービスがワークスペースのメタデータを外部依
 			service,
 		);
 	}
+});
+
+test("インデックスとコンテナのIDが異なっても子マニフェストの参照を保護する", () => {
+	const id = "sha256:" + "a".repeat(64);
+	const images = collectLocalImages((_, args) =>
+		args[1] === "inspect"
+			? JSON.stringify([
+					{
+						Id: id,
+						RepoTags: [
+							"ghcr.io/sincromisor/voicevox:old",
+							"local.sincromisor.test/voicevox:test",
+						],
+					},
+				])
+			: id + " 1",
+	);
+	const entries = classifyImages(images, {
+		containerImageIds: new Map([["sha256:other", ["stopped"]]]),
+	});
+	assert.deepEqual(
+		entries.map((e) => e.category),
+		["active", "active"],
+	);
+	assert.deepEqual(selectCleanTargets(entries, "all"), []);
+	assert.throws(() => collectLocalImages(() => id + " N/A"));
+});
+
+test("共有層と実際の不足を加味してキャッシュの回収目標を決める", () => {
+	assert.equal(
+		cacheBudget({ shared: 20 * GiB, privateBytes: 60 * GiB, free: 100 * GiB }),
+		30 * GiB,
+	);
+	assert.equal(
+		cacheBudget({ shared: 0, privateBytes: 40 * GiB, free: 60 * GiB }),
+		20 * GiB,
+	);
+	assert.equal(
+		cacheBudget({ shared: 60 * GiB, privateBytes: 40 * GiB, free: 10 * GiB }),
+		15 * GiB,
+	);
+});
+
+test("容量不足時に実行せず、失敗後の増分も次回の見積もりに使う", () => {
+	const state = { growth: {} };
+	const samples = [19, 49, 60, 25];
+	const storage = { state, free: () => samples.shift() * GiB, save() {} };
+	assert.throws(
+		() => guardedBuild(storage, "test", false, assert.fail),
+		/容量不足/,
+	);
+	assert.throws(
+		() => guardedBuild(storage, "test", true, assert.fail),
+		/容量不足/,
+	);
+	assert.throws(
+		() =>
+			guardedBuild(storage, "test", true, () => {
+				throw new Error("中断");
+			}),
+		/中断/,
+	);
+	assert.equal(requiredSpace(true, state.growth.test), 55 * GiB);
+});
+
+test("公開完了の記録とIDが一致した履歴または確認済みで猶予を過ぎた旧版だけを選ぶ", () => {
+	const tag = "20260101t000000-aaaaaaaaaaaa";
+	const ref = "ghcr.io/sincromisor/rtc:" + tag;
+	const entry = { category: "stale", removable: true, ref, id: "old" };
+	const record = { phase: "published", ids: { [ref]: "old" } };
+	const nextRef = "ghcr.io/sincromisor/rtc:latest";
+	const state = {
+		releases: { [tag]: record },
+		replaced: {},
+		tags: { [nextRef]: "new" },
+	};
+	assert(eligible(entry, state));
+	for (const other of [
+		{ sharedWithActiveId: true },
+		{ id: "new" },
+		{ category: "active" },
+		{ ref: "unrelated:old" },
+	])
+		assert(!eligible({ ...entry, ...other }, state));
+	for (const phase of ["building", "ready", "sending", "kept"]) {
+		record.phase = phase;
+		assert(!eligible(entry, state));
+	}
+	record.phase = "superseded";
+	record.time = 0;
+	assert(!eligible(entry, state, 6 * 86400000));
+	assert(eligible(entry, state, 7 * 86400000));
+	const old = { ...entry, ref: "<none>:<none>", untagged: true };
+	assert(!eligible(old, state));
+	state.replaced.old = {
+		ref: nextRef,
+		nextRef,
+		next: "new",
+		confirmed: false,
+		time: 0,
+	};
+	assert(!eligible(old, state));
+	state.replaced.old.confirmed = true;
+	assert(!eligible(old, state, 6 * 86400000));
+	assert(eligible(old, state, 7 * 86400000));
+	state.tags[nextRef] = "another";
+	assert(!eligible(old, state));
 });

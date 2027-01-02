@@ -16,6 +16,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  docker,
+  guardedBuild,
+  recover,
+  withStorage,
+} from "./docker-capacity.mjs";
+import { collectExpired, maintain } from "./docker-storage.mjs";
 import { registry, targets } from "./image-publish-targets.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -24,9 +31,9 @@ const historyTag = /^\d{8}t\d{6}-[a-f0-9]{12}$/;
 
 const repository = "Sincromisor/Sincromisor";
 const rawArgs = process.argv.slice(2);
-const pruneLocal = rawArgs.includes("--prune-local");
+const keepLocal = rawArgs.includes("--keep-local");
 const [command = "plan", ...names] = rawArgs.filter(
-  (arg) => arg !== "--prune-local",
+  (arg) => !["--prune-local", "--keep-local"].includes(arg),
 );
 const builds = command === "build" || command === "publish";
 const sendsBuilt = command === "release" || command === "push";
@@ -55,56 +62,75 @@ function packages() {
 }
 
 /** 全イメージのビルドを完了してから呼び出し元へ戻す。Compose指定タグはまだ変更しない。 */
-function buildImages(images, release) {
+function buildImages(images, release, storage) {
+  const record = { phase: "building", sha: release.sha, ids: {} };
+  storage.state.releases[release.tag] = record;
+  storage.save();
   for (const { image, build } of images) {
     const args = Object.entries(build.args ?? {}).flatMap(([key, value]) => [
       "--build-arg",
       `${key}=${value}`,
     ]);
     console.log(`ビルド: ${image}:${release.tag}`);
-    run(
-      "docker",
-      [
-        "buildx",
-        "build",
-        "--pull",
-        "--load",
-        "--platform",
-        "linux/amd64",
-        "--label",
-        `org.opencontainers.image.source=https://github.com/${repository}`,
-        "--label",
-        `org.opencontainers.image.revision=${release.sha}`,
-        "--label",
-        `org.opencontainers.image.created=${release.created}`,
-        "-f",
-        build.dockerfile,
-        ...(build.target ? ["--target", build.target] : []),
-        "-t",
-        `${image}:${release.tag}`,
-        ...args,
-        build.context,
-      ],
-      { stdio: "inherit" },
+    guardedBuild(storage, image, true, () =>
+      run(
+        "docker",
+        [
+          "buildx",
+          "build",
+          "--builder",
+          "default",
+          "--pull",
+          "--load",
+          "--platform",
+          "linux/amd64",
+          "--label",
+          `org.opencontainers.image.source=https://github.com/${repository}`,
+          "--label",
+          `org.opencontainers.image.revision=${release.sha}`,
+          "--label",
+          `org.opencontainers.image.created=${release.created}`,
+          "-f",
+          build.dockerfile,
+          ...(build.target ? ["--target", build.target] : []),
+          "-t",
+          `${image}:${release.tag}`,
+          ...args,
+          build.context,
+        ],
+        { stdio: "inherit" },
+      ),
     );
+    const ref = image + ":" + release.tag;
+    record.ids[ref] = docker("image", "inspect", "--format", "{{.Id}}", ref);
+    storage.save();
   }
+  record.phase = "ready";
+  storage.save();
 }
 
 /** 全履歴タグの送信成功後にCompose指定タグを更新し、配布先のダイジェスト一致を確認する。 */
-function publishImages(images, tag) {
+function publishImages(images, tag, storage) {
+  const ids = {};
   // buildで作った全対象が揃うまで送信しない。別コミットや別アーキテクチャの混在も拒否する。
   const sha = run("git", ["rev-parse", "HEAD"]).trim();
   for (const { image } of images) {
     const [local] = JSON.parse(
       run("docker", ["image", "inspect", `${image}:${tag}`]),
     );
+    ids[image + ":" + tag] = local.Id;
     if (
+      !/^sha256:[a-f0-9]{64}$/.test(local.Id) ||
       local.Config.Labels?.["org.opencontainers.image.revision"] !== sha ||
       local.Os !== "linux" ||
       local.Architecture !== "amd64"
     )
       throw new Error(`公開元が不一致: ${image}:${tag}`);
   }
+  // 再送時も途中の失敗でローカル履歴を失わないよう、送信前に保持を確定する。
+  const record = { phase: "sending", ids };
+  storage.state.releases[tag] = record;
+  storage.save();
   for (const { image } of images)
     run("docker", ["push", `${image}:${tag}`], { stdio: "inherit" });
   // GHCRには複数イメージを一括切替する機能がない。失敗時は同じ履歴タグから再実行する。
@@ -138,12 +164,21 @@ function publishImages(images, tag) {
     );
   }
   verifyAnonymous(images);
-  // 全件の公開・匿名取得確認が終わってから、指定時だけローカルの履歴タグを片付ける。
-  if (pruneLocal) {
-    for (const { image } of images) {
-      run("docker", ["image", "rm", `${image}:${tag}`], { stdio: "inherit" });
-      console.log(`ローカル履歴タグ削除: ${image}:${tag}`);
+  // 公開結果と後片付けを分け、途中で止まっても残ったタグだけ再判定できるようにする。
+  record.phase = keepLocal ? "kept" : "published";
+  // 同じコミットの再試行が公開まで完了した場合だけ、未完成だった試行を猶予付きで整理する。
+  // 送信を再開できる一式や明示保持した履歴は残す。
+  for (const previous of Object.values(storage.state.releases)) {
+    if (previous.phase === "building" && previous.sha === sha) {
+      previous.phase = "superseded";
+      previous.time = Date.now();
     }
+  }
+  storage.save();
+  if (!keepLocal) {
+    if (existsSync(tagFile) && readFileSync(tagFile, "utf8").trim() === tag)
+      rmSync(tagFile);
+    collectExpired(storage, true, tag);
   }
 }
 
@@ -217,14 +252,15 @@ function validateArgs() {
     (!builds &&
       !sendsBuilt &&
       !["plan", "inventory", "delete-retired"].includes(command)) ||
-    (pruneLocal && !publishes) ||
+    (keepLocal && rawArgs.includes("--prune-local")) ||
+    ((keepLocal || rawArgs.includes("--prune-local")) && !publishes) ||
     (!sendsBuilt && command !== "delete-retired" && names.length) ||
     (command === "push" && !names.length) ||
     (sendsBuilt &&
       (names.length > 1 || (names.length && !historyTag.test(names[0]))))
   ) {
     throw new Error(
-      "使い方: node scripts/publish-images.mjs plan|build|release|publish|push|inventory|delete-retired [--prune-local] [タグまたは旧パッケージ名...]",
+      "使い方: node scripts/publish-images.mjs plan|build|release|publish|push|inventory|delete-retired [--keep-local] [タグまたは旧パッケージ名...]",
     );
   }
 }
@@ -240,8 +276,7 @@ function builtTag(sha) {
 }
 
 /** 指定操作を実行し、一時展開したソースを成功・失敗の双方で片付ける。 */
-function main() {
-  validateArgs();
+function main(storage) {
   // 再ビルドが途中で失敗したとき、前の成果物を誤って公開しないようにする。
   if (builds) rmSync(tagFile, { force: true });
   const sha = run("git", ["rev-parse", "HEAD"]).trim();
@@ -266,7 +301,14 @@ function main() {
     );
     if (command === "inventory" || command === "delete-retired")
       managePackages(images);
-    if (builds) buildImages(images, { sha, tag, created });
+    if (builds) {
+      if (storage.state.enabled) maintain(storage, true);
+      try {
+        buildImages(images, { sha, tag, created }, storage);
+      } finally {
+        recover(storage.root, storage.state.enabled);
+      }
+    }
     if (command === "build") {
       mkdirSync(join(root, "work"), { recursive: true });
       writeFileSync(tagFile, `${tag}\n`, { flag: "wx" });
@@ -274,14 +316,16 @@ function main() {
         `ビルド完了: ${tag}\n公開するには npm run re:release-container を実行してください。`,
       );
     }
-    if (publishes) publishImages(images, tag);
+    if (publishes) publishImages(images, tag, storage);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
 }
 
 try {
-  main();
+  validateArgs();
+  if (builds || publishes) withStorage(main);
+  else main();
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

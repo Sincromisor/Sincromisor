@@ -41,6 +41,7 @@
 		"format:md:all": "node scripts/tasks/checkMarkdown.mjs --write --all",
 		"preinstall": "node scripts/check-node-version.mjs",
 		"check:runtime": "node scripts/check-node-version.mjs",
+		"images:storage": "node scripts/docker-storage.mjs",
 		"images:audit": "node scripts/docker-images-audit.mjs",
 		"re:build-container": "node scripts/publish-images.mjs build",
 		"re:release-container": "node scripts/publish-images.mjs release",

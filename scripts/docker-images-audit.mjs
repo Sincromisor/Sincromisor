@@ -17,9 +17,12 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
+import { parseSizeBytes, withStorage } from "./docker-capacity.mjs";
+export { parseSizeBytes };
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+// 定期処理は固定したスクリプトを使い、作業ディレクトリのComposeを検査する。
+const root = process.cwd();
 const DEFAULT_REGISTRY = "ghcr.io/sincromisor";
 const EPHEMERAL_PREFIX = "local.sincromisor.test/";
 const RECOGNIZER_LAYOUTS = ["current", "cpu-chat", "cpu-sincro"];
@@ -33,13 +36,13 @@ const LEGACY_EPHEMERAL_PATTERNS = [
 /** Docker参照の暗黙の docker.io / library / :latest を揃えて比較可能にする。 */
 export function normalizeImageRef(ref) {
 	if (!ref || typeof ref !== "string") return "";
-	let value = ref.trim();
+	const value = ref.trim();
 	if (!value || value === "<none>:<none>") return "<none>:<none>";
 
 	// ダイジェスト付き参照（repo:tag@sha256:... または repo@sha256:...）は比較用にリポジトリ部分を正規化する。
 	const atIndex = value.indexOf("@");
 	const digest = atIndex >= 0 ? value.slice(atIndex) : "";
-	let namePart = atIndex >= 0 ? value.slice(0, atIndex) : value;
+	const namePart = atIndex >= 0 ? value.slice(0, atIndex) : value;
 
 	// ポート番号付きレジストリ（例: 127.0.0.1:5000/foo）とタグ区切りを区別する。
 	const lastSlash = namePart.lastIndexOf("/");
@@ -175,7 +178,9 @@ export function classifyImages(images, context) {
 		const labels = image.labels ?? {};
 		const isEphemeralLabel = labels["dev.sincromisor.ephemeral"] === "true";
 		const taskLabel = labels["dev.sincromisor.task"] ?? null;
-		const containers = containerImageIds.get(image.id) ?? [];
+		const containers =
+			containerImageIds.get(image.id) ??
+			(image.containerCount ? ["Docker"] : []);
 		const repoTags = (image.repoTags ?? []).filter(
 			(t) => t && t !== "<none>:<none>",
 		);
@@ -213,8 +218,7 @@ export function classifyImages(images, context) {
 							dockerfileRefs.has(normalizeImageRef(d)),
 					));
 			const reasons = [];
-			if (containers.length)
-				reasons.push(`container:${containers.join(",")}`);
+			if (containers.length) reasons.push(`container:${containers.join(",")}`);
 			if (
 				composeRefs.has(candidate.normalizedRef) ||
 				(candidate.untagged &&
@@ -229,7 +233,7 @@ export function classifyImages(images, context) {
 				reasons.push("dockerfile");
 
 			let category = "unrelated";
-			if (isActiveRef || (candidate.untagged && containers.length > 0)) {
+			if (isActiveRef || containers.length > 0) {
 				category = "active";
 			} else if (
 				isEphemeralLabel ||
@@ -246,12 +250,6 @@ export function classifyImages(images, context) {
 							: "legacy-ephemeral-name",
 				);
 			} else if (
-				containers.length > 0 &&
-				(inManagedRegistry || knownRepos.has(repo))
-			) {
-				// 現行定義から外れていても実コンテナが使用中なら現役保護とする。
-				category = "active";
-			} else if (
 				candidate.untagged &&
 				(repo === "" || repo === "moby-dangling")
 			) {
@@ -265,8 +263,6 @@ export function classifyImages(images, context) {
 				reasons.push(
 					candidate.untagged ? "known-repo-untagged" : "known-repo-old-tag",
 				);
-			} else if (containers.length > 0) {
-				category = "active";
 			} else {
 				reasons.push("external-project");
 			}
@@ -281,6 +277,10 @@ export function classifyImages(images, context) {
 
 			entries.push({
 				category,
+				labels: {
+					"dev.sincromisor.task": taskLabel,
+					"dev.sincromisor.ephemeral": labels["dev.sincromisor.ephemeral"],
+				},
 				id: image.id,
 				shortId: image.id.replace(/^sha256:/, "").slice(0, 12),
 				ref: candidate.rawRef,
@@ -317,6 +317,7 @@ function run(program, args, options = {}) {
 		cwd: root,
 		encoding: "utf8",
 		stdio: ["ignore", "pipe", "pipe"],
+		maxBuffer: 32 * 1024 * 1024,
 		...options,
 	});
 }
@@ -335,7 +336,7 @@ function readEnvRegistryHint(envPath) {
 }
 
 /** Compose構成から現行イメージ参照を網羅的に収集する。 */
-function collectComposeReferences(projectRoot, execFn = run) {
+export function collectComposeReferences(projectRoot, execFn = run) {
 	const refs = new Set();
 	const baseEnv = Object.fromEntries(
 		Object.entries(process.env).filter(
@@ -393,10 +394,19 @@ function collectComposeReferences(projectRoot, execFn = run) {
 	// 運用中の .env があれば、その展開結果も保護対象へ加える（設定値は出力しない）。
 	const localEnv = join(projectRoot, ".env");
 	if (existsSync(localEnv)) {
-		try {
-			loadCompose(localEnv, [rootCompose]);
-		} catch {
-			// .env が分散必須項目未設定などで単独展開できない場合はサンプル集合のみで続行する。
+		// 実際の追加ファイルやプロファイルの保護を欠いたまま削除へ進まない。
+		const config = JSON.parse(
+			execFn("docker", [
+				"compose",
+				"--profile",
+				"*",
+				"config",
+				"--format",
+				"json",
+			]),
+		);
+		for (const service of Object.values(config.services)) {
+			if (service.image) refs.add(normalizeImageRef(service.image));
 		}
 	}
 
@@ -404,12 +414,26 @@ function collectComposeReferences(projectRoot, execFn = run) {
 }
 
 /** 稼働・停止中の全コンテナが参照しているイメージIDを取得する。 */
-function collectContainerImageIds(execFn = run) {
+export function collectContainerImageIds(execFn = run) {
 	const rawIds = execFn("docker", ["ps", "-aq"]).trim();
 	const map = new Map();
 	if (!rawIds) return map;
 	const ids = rawIds.split(/\r?\n/).filter(Boolean);
-	const inspected = JSON.parse(execFn("docker", ["inspect", ...ids]));
+	const inspected = execFn("docker", [
+		"inspect",
+		"--type",
+		"container",
+		"--format",
+		"{{.Image}} {{.Name}}",
+		...ids,
+	])
+		.trim()
+		.split("\n")
+		.map((row) => {
+			const [Image, Name] = row.split(" ");
+			if (!Image || !Name) throw new Error("コンテナ参照を確認できません");
+			return { Image, Name };
+		});
 	for (const container of inspected) {
 		const imageId = container.Image;
 		const name = (container.Name ?? container.Id ?? "").replace(/^\//, "");
@@ -422,59 +446,46 @@ function collectContainerImageIds(execFn = run) {
 }
 
 /** ローカルのトップレベルDockerイメージ一覧とメタデータを取得する。 */
-function collectLocalImages(execFn = run) {
-	// containerd image store環境では既定の image ls が dangling を省くことがあるため両方収集する。
-	const rawDefault = execFn("docker", ["image", "ls", "-q", "--no-trunc"]).trim();
-	const rawDangling = execFn("docker", [
-		"image",
-		"ls",
-		"-q",
-		"--no-trunc",
-		"--filter",
-		"dangling=true",
-	]).trim();
-	const uniqueIds = [
-		...new Set(
-			[...rawDefault.split(/\r?\n/), ...rawDangling.split(/\r?\n/)].filter(
-				Boolean,
-			),
-		),
-	];
+export function collectLocalImages(execFn = run) {
+	// containerdではコンテナの.Imageと一覧のインデックスIDが異なる。
+	// Engineの参照数は子マニフェストを含む。通常一覧で省かれるタグなしも補完する。
+	const counts = new Map();
+	for (const filter of [[], ["--filter", "dangling=true"]]) {
+		const rows = execFn("docker", [
+			"image",
+			"ls",
+			"--no-trunc",
+			"--format",
+			"{{.ID}} {{.Containers}}",
+			...filter,
+		]).trim();
+		for (const row of rows.split("\n").filter(Boolean)) {
+			const [id, count] = row.split(" ");
+			if (!/^sha256:[a-f0-9]{64}$/.test(id) || !/^\d+$/.test(count)) {
+				throw new Error("Dockerのイメージ参照数を確認できません");
+			}
+			counts.set(id, Math.max(counts.get(id) ?? 0, Number(count)));
+		}
+	}
+	const uniqueIds = [...counts.keys()];
 	if (!uniqueIds.length) return [];
 	const inspected = JSON.parse(
 		execFn("docker", ["image", "inspect", ...uniqueIds]),
 	);
+	if (
+		inspected.length !== uniqueIds.length ||
+		inspected.some((item) => !counts.has(item.Id))
+	)
+		throw new Error("イメージ一覧が変わりました");
 	return inspected.map((item) => ({
 		id: item.Id,
+		containerCount: counts.get(item.Id),
 		repoTags: item.RepoTags ?? [],
 		repoDigests: item.RepoDigests ?? [],
 		size: item.Size ?? 0,
 		created: item.Created ?? "",
 		labels: item.Config?.Labels ?? {},
 	}));
-}
-
-/** サイズ文字列（例: "7.862GB", "425.9MB", "4.096kB"）をバイト数へ変換する。 */
-export function parseSizeBytes(sizeText) {
-	if (!sizeText || typeof sizeText !== "string") return 0;
-	const match = sizeText
-		.trim()
-		.match(/^(\d+(?:\.\d+)?)\s*(B|kB|KB|MB|GB|TB|KiB|MiB|GiB|TiB)$/i);
-	if (!match) return 0;
-	const value = Number(match[1]);
-	const unit = match[2].toLowerCase();
-	const factors = {
-		b: 1,
-		kb: 1e3,
-		mb: 1e6,
-		gb: 1e9,
-		tb: 1e12,
-		kib: 1024,
-		mib: 1024 ** 2,
-		gib: 1024 ** 3,
-		tib: 1024 ** 4,
-	};
-	return Math.round(value * (factors[unit] ?? 1));
 }
 
 /**
@@ -582,9 +593,7 @@ function printAuditReport(entries, dfSummary, buildCache) {
 			continue;
 		}
 		for (const item of group) {
-			const note = item.sharedWithActiveId
-				? " [現役ID共有: タグ解除のみ]"
-				: "";
+			const note = item.sharedWithActiveId ? " [現役ID共有: タグ解除のみ]" : "";
 			console.log(
 				`  - ${item.ref} (${item.shortId}, ${formatBytes(item.size)}) [${item.reasons.join(", ")}]${note}`,
 			);
@@ -598,7 +607,9 @@ function printAuditReport(entries, dfSummary, buildCache) {
 		for (const [type, info] of Object.entries(buildCache.byType).sort(
 			(a, b) => b[1].sizeBytes - a[1].sizeBytes,
 		)) {
-			console.log(`  - ${type}: ${info.count}件 (${formatBytes(info.sizeBytes)})`);
+			console.log(
+				`  - ${type}: ${info.count}件 (${formatBytes(info.sizeBytes)})`,
+			);
 		}
 		if (buildCache.cacheMounts.length) {
 			console.log("  [キャッシュマウント上位]");
@@ -629,7 +640,8 @@ export function parseArgs(argv) {
 	for (const arg of argv) {
 		if (arg === "--json") json = true;
 		else if (arg === "--apply") apply = true;
-		else if (arg.startsWith("--target=")) target = arg.slice("--target=".length);
+		else if (arg.startsWith("--target="))
+			target = arg.slice("--target=".length);
 		else if (arg.startsWith("--type=")) cacheType = arg.slice("--type=".length);
 		else if (arg.startsWith("--reserved-space="))
 			reservedSpace = arg.slice("--reserved-space=".length);
@@ -647,10 +659,14 @@ export function parseArgs(argv) {
 		throw new Error(`未対応のコマンド: ${command}`);
 	}
 	if (!["ephemeral", "stale", "all"].includes(target)) {
-		throw new Error(`--target は ephemeral|stale|all を指定してください: ${target}`);
+		throw new Error(
+			`--target は ephemeral|stale|all を指定してください: ${target}`,
+		);
 	}
 	if (!["cachemount", "all"].includes(cacheType)) {
-		throw new Error(`--type は cachemount|all を指定してください: ${cacheType}`);
+		throw new Error(
+			`--type は cachemount|all を指定してください: ${cacheType}`,
+		);
 	}
 	if (
 		reservedSpace !== null &&
@@ -666,10 +682,27 @@ export function parseArgs(argv) {
 	return { command, json, apply, target, cacheType, reservedSpace };
 }
 
-/** CLIの主処理を実行する。 */
-function main() {
-	const options = parseArgs(process.argv.slice(2));
+/** すべての保護対象とローカルのタグを同じ接続先で再取得する。 */
+export function auditImages() {
+	const composeRefs = collectComposeReferences(root);
+	const dockerfileRefs = collectDockerfileBaseImages(root);
+	const containerImageIds = collectContainerImageIds();
+	const registries = new Set([
+		DEFAULT_REGISTRY,
+		...readEnvRegistryHint(join(root, ".env")),
+		...readEnvRegistryHint(join(root, "env/advanced.env")),
+	]);
+	const localImages = collectLocalImages();
+	return classifyImages(localImages, {
+		composeRefs,
+		dockerfileRefs,
+		containerImageIds,
+		registries,
+	});
+}
 
+/** CLIの主処理を実行する。 */
+function main(options, state) {
 	if (options.command === "prune-cache") {
 		const args = buildCachePruneArgs(options);
 		if (!options.apply) {
@@ -689,9 +722,7 @@ function main() {
 				);
 			} else {
 				console.log(`=== Build Cache 整理計画 (dry-run) ===\n  ${commandText}`);
-				console.log(
-					"\n実行するには --apply を付けて再実行してください。",
-				);
+				console.log("\n実行するには --apply を付けて再実行してください。");
 			}
 			return;
 		}
@@ -715,22 +746,7 @@ function main() {
 		return;
 	}
 
-	const composeRefs = collectComposeReferences(root);
-	const dockerfileRefs = collectDockerfileBaseImages(root);
-	const containerImageIds = collectContainerImageIds();
-	const registries = new Set([
-		DEFAULT_REGISTRY,
-		...readEnvRegistryHint(join(root, ".env")),
-		...readEnvRegistryHint(join(root, "env/advanced.env")),
-	]);
-	const localImages = collectLocalImages();
-	const entries = classifyImages(localImages, {
-		composeRefs,
-		dockerfileRefs,
-		containerImageIds,
-		registries,
-	});
-
+	const entries = auditImages();
 	if (options.command === "audit") {
 		let dfSummary = "";
 		let buildCache = null;
@@ -740,7 +756,9 @@ function main() {
 			dfSummary = "";
 		}
 		try {
-			buildCache = parseBuildxDuVerbose(run("docker", ["buildx", "du", "--verbose"]));
+			buildCache = parseBuildxDuVerbose(
+				run("docker", ["buildx", "du", "--verbose"]),
+			);
 		} catch {
 			buildCache = null;
 		}
@@ -752,7 +770,15 @@ function main() {
 		return;
 	}
 
-	const targets = selectCleanTargets(entries, options.target);
+	// 明示的な区分整理でも、公開を再開するための履歴と更新確認待ちの旧版を守る。
+	const protectedIds = new Set(
+		Object.values(state.releases)
+			.filter((record) => record.phase !== "published")
+			.flatMap((record) => Object.values(record.ids)),
+	);
+	const targets = selectCleanTargets(entries, options.target).filter(
+		(entry) => !protectedIds.has(entry.id) && !state.replaced[entry.id],
+	);
 	if (!options.apply) {
 		if (options.json) {
 			console.log(
@@ -792,6 +818,14 @@ function main() {
 	const results = [];
 	for (const item of targets) {
 		try {
+			const fresh = selectCleanTargets(auditImages(), options.target);
+			if (
+				!fresh.some(
+					(e) => e.id === item.id && e.removeTarget === item.removeTarget,
+				)
+			) {
+				throw new Error("参照が変化したため削除を中止しました");
+			}
 			run("docker", ["image", "rm", item.removeTarget]);
 			results.push({ target: item.removeTarget, status: "removed" });
 			if (!options.json) console.log(`削除完了: ${item.removeTarget}`);
@@ -805,7 +839,11 @@ function main() {
 	}
 	if (options.json) {
 		console.log(
-			JSON.stringify({ mode: "apply", target: options.target, results }, null, 2),
+			JSON.stringify(
+				{ mode: "apply", target: options.target, results },
+				null,
+				2,
+			),
 		);
 	}
 	if (results.some((r) => r.status === "failed")) {
@@ -818,7 +856,11 @@ if (
 	import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
 	try {
-		main();
+		const options = parseArgs(process.argv.slice(2));
+		if (options.command === "audit") main(options);
+		else {
+			withStorage(({ state }) => main(options, state));
+		}
 	} catch (error) {
 		console.error(error.message);
 		process.exitCode = 1;

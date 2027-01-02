@@ -29,11 +29,10 @@ COPY --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
     ./pyproject.toml \
     ./uv.lock \
     ./.python-version \
-    ./README.md \
     ${SINCRO_USER_DIR}/
 
-# 全ワークスペースのメタデータを先に配置し、依存の導入層を再利用する。
-COPY --parents --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} sincromisor-server/*/pyproject.toml sincromisor-server/*/README.md ${SINCRO_USER_DIR}/
+# 文書だけの変更でGPU依存を再導入しないよう、依存宣言だけを先に配置する。
+COPY --parents --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} sincromisor-server/*/pyproject.toml ${SINCRO_USER_DIR}/
 
 ARG SINCRO_TRANSLATOR_UV_GROUP=speech-translator-cuda
 
@@ -93,11 +92,13 @@ COPY --link --from=builder --chown=1001:1001 \
 RUN chown 1001:1001 ${SINCRO_USER_DIR}
 
 COPY --from=builder --chown=${SINCRO_USER_ID}:${SINCRO_USER_ID} \
-    ${SINCRO_USER_DIR}/README.md \
     ${SINCRO_USER_DIR}/pyproject.toml \
     ${SINCRO_USER_DIR}/uv.lock \
     ${SINCRO_USER_DIR}/.python-version \
     ${SINCRO_USER_DIR}/
+
+# ワークスペースのパッケージ作成時に参照する説明文は実行段階で配置する。
+COPY --parents --chown=1001:1001 README.md sincromisor-server/*/README.md ${SINCRO_USER_DIR}/
 
 # 対象サービスと共通パッケージだけを配置し、他サービスの変更と依存同期を分離する。
 # builderには全メンバーの依存宣言だけがある。実行段階でもロック検証に使う。

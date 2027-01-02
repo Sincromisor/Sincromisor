@@ -55,10 +55,13 @@ function mockCli(t) {
   for (const file of [
     "package.json",
     "scripts/publish-images.mjs",
+    "scripts/docker-storage.mjs",
+    "scripts/docker-capacity.mjs",
+    "scripts/docker-images-audit.mjs",
     "scripts/image-publish-targets.mjs",
   ])
     copyFileSync(resolve(file), join(project, file));
-  for (const tool of ["git", "docker", "gh", "tar"])
+  for (const tool of ["git", "docker", "gh", "tar", "df"])
     copyFileSync(
       resolve("scripts/tests/fixtures/publish-command.cjs"),
       join(dir, tool),
@@ -66,7 +69,7 @@ function mockCli(t) {
   const callsFile = join(dir, "calls");
   return (args, mode = "") => {
     writeFileSync(callsFile, "");
-    const [program, ...argv] = args[0].startsWith("re:")
+    const [program, ...argv] = args[0].includes(":")
       ? ["npm", "run", args[0], "--", ...args.slice(1)]
       : [process.execPath, "scripts/publish-images.mjs", ...args];
     const result = spawnSync(program, argv, {
@@ -74,6 +77,9 @@ function mockCli(t) {
       env: {
         ...process.env,
         PATH: `${dir}:${process.env.PATH}`,
+        XDG_STATE_HOME: dir,
+        DOCKER_HOST: undefined,
+        BUILDX_BUILDER: undefined,
         CALLS: callsFile,
         MODE: mode,
         NODE_TEST_CONTEXT: undefined,
@@ -280,9 +286,9 @@ test("固定タグを含む現行パッケージと他リポジトリの削除�
   );
 });
 
-test("--prune-local指定時は全件の匿名取得確認後だけローカル履歴タグを削除する", (t) => {
+test("既定で全件の匿名取得確認後だけローカル履歴タグを削除する", (t) => {
   const invoke = mockCli(t);
-  const { result, calls } = invoke(["publish", "--prune-local"]);
+  const { result, calls } = invoke(["publish"]);
   assert.equal(result.status, 0, result.stderr);
   const removals = calls.filter(
     (c) => c[0] === "docker" && c[1] === "image" && c[2] === "rm",
@@ -312,4 +318,43 @@ test("--prune-local指定時は全件の匿名取得確認後だけローカル�
 
   const invalid = invoke(["plan", "--prune-local"]);
   assert.equal(invalid.result.status, 1);
+});
+
+test("保持指定、容量不足、稼働中マニフェストを保護する", (t) => {
+  const invoke = mockCli(t);
+  const kept = invoke(["publish", "--keep-local"]);
+  assert.equal(kept.result.status, 0, kept.result.stderr);
+  assert(!kept.calls.some((c) => c[2] === "rm"));
+  const low = invoke(["build"], "low");
+  assert.equal(low.result.status, 1);
+  assert.match(low.result.stderr, /容量不足/);
+  assert(!low.calls.some((c) => c[2] === "build"));
+  const busy = invoke(["publish"], "busy");
+  assert.equal(busy.result.status, 0, busy.result.stderr);
+  assert.equal(busy.calls.filter((c) => c[2] === "rm").length, 4);
+  assert(!busy.calls.some((c) => c[2] === "rm" && c[3].includes("vector:")));
+});
+
+test("日次回収は許可制で、Composeの取得・ビルドにも容量検査を適用する", (t) => {
+  const invoke = mockCli(t);
+  const denied = invoke(["images:storage", "maintain", "--apply"]);
+  assert.equal(denied.result.status, 1);
+  assert.match(denied.result.stderr, /未許可/);
+  const enabled = invoke(["images:storage", "enable"]);
+  assert.equal(enabled.result.status, 0, enabled.result.stderr);
+  const blocked = invoke(["images:storage", "build", "rtc", "frontend"], "low");
+  assert.equal(blocked.result.status, 1);
+  assert.match(blocked.result.stderr, /容量不足/);
+  assert(!blocked.calls.some((c) => c[2] === "build"));
+  for (const operation of ["build", "pull"]) {
+    const { result, calls } = invoke(["images:storage", operation, "rtc"]);
+    assert.equal(result.status, 0, result.stderr);
+    const index = calls.findIndex(
+      (c) => c[1] === "compose" && c[2] === operation,
+    );
+    assert(index > 0);
+    assert.equal(calls[index].at(-1), "rtc");
+    assert(calls.slice(0, index).some((c) => c[0] === "df"));
+    assert(calls.slice(index + 1).some((c) => c[0] === "df"));
+  }
 });
