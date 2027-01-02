@@ -1,0 +1,13 @@
+id: task-270102182922-agent-server-external-llm-auth
+title: AgentServerに外部OpenAI互換LLMの認証キーと接続検証を追加する
+category: backend
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []

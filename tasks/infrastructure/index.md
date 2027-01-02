@@ -2,7 +2,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## タスク一覧（自動生成 / 全 93 件）
+## タスク一覧（自動生成 / 全 95 件）
+
+### open（未完） — 2 件
+
+| タスク                                                                                                       | タイトル                                                         | 判定 | 依存                                                                                             |
+| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------ |
+| [task-270102182927-compose-llm-engine-separation](./task-270102182927-compose-llm-engine-separation/task.md) | LLM推論エンジンをSINCRO_LLM_ENGINEで同梱llamaと外部APIに分離する | —    | `task-270102182922-agent-server-external-llm-auth`                                               |
+| [task-270102182936-chat-lite-profile](./task-270102182936-chat-lite-profile/task.md)                         | 2GB VPS向けにsincroとchatを併用する軽量構成chat-liteを提供する   | —    | `task-270102182922-recognizer-layout-cpu-all`, `task-270102182927-compose-llm-engine-separation` |
 
 ### done（完了） — 92 件
 

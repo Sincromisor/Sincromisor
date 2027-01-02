@@ -1,0 +1,129 @@
+# バックエンド・インフラ: LLM推論エンジンの分離と軽量チャット構成
+
+## 要約
+
+- 本書は [ADR-270102](../../decisions/ADR-270102-external-llm-separation-and-lite-chat.md) に基づく**実装計画中の目標設計**である。各タスクの実装完了に合わせて [AgentServer](agent-server.md)・[Docker Compose](../../infrastructure/compose.md)・[Consul](../../infrastructure/consul.md)・[全体構成](../../architecture/overview.md) へ反映する。
+- `SINCRO_LLM_ENGINE`（`llama` 既定 / `external`）を導入し、`agent-server` から同梱 `llama-server` への Compose 依存・認証・監視の密結合を解くことで、ローカルの多様な推論エンジンおよび汎用 OpenAI 互換 API へ接続可能にする。
+- TinyASR で `chat` と `sincro` の両モードを提供する認識器レイアウト `cpu-all` と、メモリ 2GB 級 VPS で `sincro` と `chat` を併用できる軽量構成 `chat-lite` を定義する。
+
+## 対象範囲
+
+- **対象**:
+    - `SINCRO_LLM_ENGINE` による同梱 `llama-server` と外部 OpenAI 互換 API の切替構成
+    - `agent-server` の会話用 LLM 認証キー・接続検証・記憶統合 LLM への継承・診断分類
+    - `consul-chat-registrar` と `bandog` の監視対象切替
+    - `SINCRO_RECOGNIZER_LAYOUT=cpu-all` および 2GB 級 VPS 向け `chat-lite` 構成
+- **非対象**:
+    - `worker` バックエンド（`hermes-agent` 等）の既存直結仕様（[家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md) を維持）
+    - 特定クラウド事業者の独自 API / 消費者向けサブスクリプション認証の個別実装
+    - ブラウザー内推論や Python サービスのプロセス統合
+
+## 2軸の責務分離
+
+チャット機能は「エージェント責務（`SINCRO_CHAT_BACKEND`）」と「LLM 推論基盤（`SINCRO_LLM_ENGINE`）」の 2 軸で構成する。
+
+```mermaid
+flowchart LR
+    TP["text-processor"] -->|"specialist / family"| AS["agent-server\n(Mastra / Studio / MCP / 家族記憶)"]
+    TP -->|"worker"| WK["外部自律エージェント\n(hermes-agent 等)"]
+    AS -->|"SINCRO_LLM_ENGINE=llama (既定)"| LL["同梱 llama-server"]
+    AS -->|"SINCRO_LLM_ENGINE=external"| EX["外部 OpenAI 互換 API\n(vLLM / SGLang / Ollama / LM Studio /\nクラウド互換エンドポイント等)"]
+```
+
+| `SINCRO_CHAT_BACKEND`   | `SINCRO_LLM_ENGINE` | `agent-server` | `llama-server` | 主な用途                                                      |
+| ----------------------- | ------------------- | -------------- | -------------- | ------------------------------------------------------------- |
+| `specialist` / `family` | `llama`（既定）     | 起動           | 起動（GPU）    | 単一ホスト既定構成（`docker compose up` でローカル完結）      |
+| `specialist` / `family` | `external`          | 起動           | 起動しない     | 既存 GPU 推論サーバー共有、外部 OpenAI 互換 API、2GB VPS 利用 |
+| `worker`                | 任意（未使用）      | 不要           | 不要           | `hermes-agent` 等の外部自律作業エージェント直結               |
+
+## 設定と Docker Compose 分離
+
+### 環境変数の配置（1 変数 1 ファイル原則）
+
+| 環境変数                   | 既定値                        | 配置テンプレート（正本）                                         | 消費先                                                           | 役割                                                                               |
+| -------------------------- | ----------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `SINCRO_LLM_ENGINE`        | `llama`                       | [examples/compose.env](../../../../examples/compose.env)         | [compose.yml](../../../../compose.yml)・`agent-server`・`bandog` | LLM 配備方式（`llama` / `external`）。起動サービスが変わるためルート `.env` に置く |
+| `SINCRO_AGENT_LLM_URL`     | `http://llama-server:8080/v1` | [examples/env/chat.env](../../../../examples/env/chat.env)       | `agent-server`                                                   | OpenAI 互換 API のベース URL（`external` 時は明示設定を必須とする）                |
+| `SINCRO_AGENT_LLM_MODEL`   | `gemma-4-E2B-it`              | [examples/env/chat.env](../../../../examples/env/chat.env)       | `agent-server`・`llama-server`・`llama-model-initializer`        | 接続先 API へ渡すモデル識別子                                                      |
+| `SINCRO_AGENT_LLM_API_KEY` | 空欄（任意）                  | [examples/env/secrets.env](../../../../examples/env/secrets.env) | `agent-server`                                                   | 会話用 OpenAI 互換 API の Bearer 認証キー（ログ・例外へ出力しない）                |
+
+### Compose モジュール構成
+
+ルート [compose.yml](../../../../compose.yml) の `include.path` へ `compose/llm/${SINCRO_LLM_ENGINE:-llama}.yml` を追加し、既存の `compose/synthesizers/` や `compose/recognizer-layouts/` と同じ `!override` / `!reset` 方式で切り替える。
+
+- [compose/agent-server.yml](../../../../compose/agent-server.yml):
+    - `agent-server` から `llama-server` への `depends_on` を外し、`SINCRO_LLM_ENGINE` と `SINCRO_AGENT_LLM_API_KEY` を環境変数へ追加する。
+    - `consul-chat-registrar` の基本コマンドは `/consul/config/agent-server.json` のみとする。
+- `compose/llm/llama.yml`（既定）:
+    - `agent-server` へ `depends_on: { llama-server: { condition: service_healthy } }` を付与する。
+    - `consul-chat-registrar` のコマンドを `/consul/config/agent-server.json` と `/consul/config/llama-server.json` の 2 件に設定する。
+- `compose/llm/external.yml`:
+    - `llama-server` と `llama-model-initializer` の `profiles` を `!override [llm-disabled]` とし、`chat` プロファイルでの起動・GPU 予約・GGUF ダウンロードを完全に除外する。
+    - 同一ホスト上で動作する推論サーバーへ Linux コンテナから到達できるよう、`agent-server` に `extra_hosts: ["host.docker.internal:host-gateway"]` を設定する。
+
+## AgentServer の OpenAI 互換接続契約
+
+実装対象は [config.ts](../../../../sincromisor-server/agent-server/src/mastra/config.ts)・[application.ts](../../../../sincromisor-server/agent-server/src/mastra/application.ts)・[failureDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/failureDiagnostics.ts)・[runtimeDiagnostics.ts](../../../../sincromisor-server/agent-server/src/mastra/runtimeDiagnostics.ts)。
+
+- **モデル定義**: `OpenAICompatibleConfig` に `providerId`、`modelId`、`url`、`api: "chat"` を設定し、`SINCRO_AGENT_LLM_API_KEY` 指定時のみ `apiKey` を渡す。`/v1/responses` 未対応のローカル互換サーバーや外部 API でも確実に `/v1/chat/completions` を使用する。
+- **起動時検証**:
+    - `SINCRO_LLM_ENGINE` は `llama` / `external` のみを受理し、未知の値を拒否する。
+    - `SINCRO_LLM_ENGINE=external` のとき、`SINCRO_AGENT_LLM_URL` が既定内部先（`http://llama-server:8080/v1`、ホスト `llama-server`）のままの場合は設定漏れとして起動を拒否する。URL に認証情報（`user:pass@`）やフラグメントを含む場合も拒否する。
+    - `SINCRO_AGENT_LLM_API_KEY` に改行や空白のみの値が含まれる場合は拒否し、エラーメッセージにはキー名のみを示す。
+- **家族長期記憶統合へのキー継承**: `resolveMemoryLlmConfig` は記憶統合専用 URL 未指定（会話用 LLM 共用）時、専用キー（`SINCRO_AGENT_MEMORY_LLM_API_KEY`）が空であれば `SINCRO_AGENT_LLM_API_KEY` を引き継ぐ。専用 URL を別指定した場合は会話用キーを誤転送しない。
+- **失敗分類と秘密保護**: HTTP 401 / 403（認証・権限エラー）、429（レート制限）、503（ロード中・過負荷）およびタイムアウト・接続失敗を固定語彙の診断コードへ分類し、API キー・接続先 URL・外部エラー自由文をログおよびクライアント応答へ露出させない。
+
+## Consul と bandog の監視境界
+
+- [Docker/consul/bandog.sh](../../../../Docker/consul/bandog.sh) は `SINCRO_CHAT_BACKEND`・`SINCRO_RECOGNIZER_LAYOUT` に加えて `SINCRO_LLM_ENGINE`（既定 `llama`）を参照する。
+    - `SINCRO_LLM_ENGINE=llama`（かつ `specialist` / `family` かつ `chat` 提供レイアウト）: `AgentServer` と `LlamaServer` を必須監視する（現行どおり）。
+    - `SINCRO_LLM_ENGINE=external`（かつ同上）: `AgentServer` のみを必須監視する。外部 OpenAI 互換 API への定期ヘルスチェックは課金・レート制限・エンドポイント仕様差の原因になるため Consul 登録しない。
+    - 未知の `SINCRO_LLM_ENGINE` 値は異常状態を残して監視を終了する。
+
+## CPU両モードレイアウト（`cpu-all`）と 2GB VPS 向け `chat-lite`
+
+### `SINCRO_RECOGNIZER_LAYOUT=cpu-all`
+
+GPU を持たない単一ホストで「キャラクターになる（`sincro`）」と「キャラクターと話す（`chat`）」を併用するため、認識器レイアウトへ `cpu-all` を追加する。
+
+| 配置         | 起動する認識器 | `chat`  | `sincro` | `bandog` のチャット監視 |
+| ------------ | -------------- | ------- | -------- | ----------------------- |
+| `current`    | NeMo（GPU）    | NeMo    | NeMo     | 対象（`worker` 除く）   |
+| `cpu-chat`   | TinyASR（CPU） | TinyASR | 非提供   | 対象（`worker` 除く）   |
+| `cpu-sincro` | TinyASR（CPU） | 非提供  | TinyASR  | 対象外                  |
+| `cpu-all`    | TinyASR（CPU） | TinyASR | TinyASR  | 対象（`worker` 除く）   |
+
+- Go 側（[recognizer_layout.go](../../../../sincromisor-server/sincro-rtc/internal/config/recognizer_layout.go)）は `cpu-all` で `chat`・`sincro` ともに `SpeechRecognizerCPU` を返し、`/config.json` に両モードを公開する。
+- `compose/recognizer-layouts/cpu-all.yml` は `speech-recognizer` を `recognizer-disabled`、`speech-recognizer-cpu` を `[full, backend]` とする。
+
+### 2GB VPS 向け軽量構成（`chat-lite`）
+
+[sincro-lite](../../infrastructure/compose.md#単一ホストでの軽量シンクロ) の設計を拡張し、`compose/chat-lite.yml`（プロファイル `chat-lite`）と `examples/chat-lite.env` を提供する。
+
+- **起動サービス**: `sincro-lite` の常駐 8 サービス（Consul サーバー・エージェント、フロント、RTC、音声抽出、CPU 認識、テキスト処理、音声合成）＋ `agent-server` の **常駐 9 サービス＋初期化 1 件（`service-initializer`）**。中央ログ基盤・`bandog`・`consul-chat-registrar`・`llama-server`・Redis・SeaweedFS・独立日本語解析は起動しない。
+    - `compose/chat-lite.yml` では `agent-server` の `depends_on` から `consul-chat-registrar` を `!reset null` で除外し、ログドライバーを全対象サービスで `local` へ上書きする。
+    - `agent-server` へ `NODE_OPTIONS=--max-old-space-size=256`（環境変数で上書き可）を与え、2GB 環境でのヒープ肥大による OOM を防ぐ。
+- **初期設定の目安（`examples/chat-lite.env`）**:
+    - `COMPOSE_PROFILES=chat-lite`、`COMPOSE_FILE=compose.yml:compose/chat-lite.yml`
+    - `SINCRO_RECOGNIZER_LAYOUT=cpu-all`、`SINCRO_CPU_RECOGNIZER_THREADS=1`、`SINCRO_CPU_RECOGNIZER_BEAM_SIZE=1`
+    - `SINCRO_SYNTHESIZER_ENGINE=chibi`（2GB VPS の推奨）、`SINCRO_PROCESSOR_SEGMENTATION=punctuation`、`SINCRO_RTC_MAX_SESSIONS=1`、`SINCRO_TRANSLATE_MODE=off`
+    - `SINCRO_LLM_ENGINE=external`、`SINCRO_RECOGNIZER_STORAGE=off`、`SINCRO_SYNTHESIZER_CACHE_POLICY=off`、`SINCRO_LOG_CONVERSATION_ENABLED=false`、`SINCRO_LOG_SYNTHESIS_ENABLED=false`
+- **メモリ予算の見積り**: 既存 `sincro-lite`（`chibi-tts`）の実測最大 785 MiB に対し、`agent-server`（約 200〜300 MiB 見込み）を加えて **合計約 1.0〜1.1 GiB** を想定する。実測検証は [chat-lite 検証タスク](../../../../tasks/performance/task-270102182941-chat-lite-validation/task.md) で行い、制約と目安を [README.md](../../../../README.md) へ反映する。
+
+## 変更時チェックリスト
+
+- **同時確認ファイル**: `compose.yml`、`compose/llm/{llama,external}.yml`、`compose/agent-server.yml`、`compose/chat-lite.yml`、`compose/recognizer-layouts/cpu-all.yml`、`Docker/consul/bandog.sh`、`examples/compose.env`、`examples/chat-lite.env`、`examples/env/{chat,secrets}.env`、`sincromisor-server/agent-server/src/mastra/{config,application,failureDiagnostics,runtimeDiagnostics}.ts`、`sincromisor-server/sincro-rtc/internal/config/{recognizer_layout,flags}.go`、`scripts/docker-images-audit.mjs`
+- **主な確認コマンド**:
+    - `agent-server`: `npm test` / `npm run check`（`sincromisor-server/agent-server`）
+    - `sincro-rtc`: `go test ./internal/config/... ./internal/signaling/... ./internal/pipeline/client/...`（`sincromisor-server/sincro-rtc`）
+    - インフラ・Compose: `npm run test:infra`、`npm run test:infra:compose`
+- **同期する設計文書（実装完了時）**: [AgentServer](agent-server.md)、[Docker Compose](../../infrastructure/compose.md)、[Consul](../../infrastructure/consul.md)、[全体構成](../../architecture/overview.md)、[ログ設計](../../infrastructure/logging.md)、[README.md](../../../../README.md)
+
+## 参照
+
+- [ADR-270102 LLM推論エンジンの分離と2GB VPS向け軽量チャット構成](../../decisions/ADR-270102-external-llm-separation-and-lite-chat.md)
+- [AgentServer](agent-server.md)
+- [家族長期記憶と3種のチャットバックエンド](family-memory-and-chat-backends.md)
+- [Docker Compose](../../infrastructure/compose.md)
+- [Consul](../../infrastructure/consul.md)
+- [軽量シンクロの音声往復とメモリ使用量検証](../../../../tasks/performance/task-270102025522-sincro-lite-validation/task.md)

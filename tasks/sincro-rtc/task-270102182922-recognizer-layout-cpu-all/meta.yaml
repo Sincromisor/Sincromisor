@@ -1,0 +1,13 @@
+id: task-270102182922-recognizer-layout-cpu-all
+title: CPU認識器でchatとsincroを併用するcpu-allレイアウトを追加する
+category: sincro-rtc
+status: open
+depends_on: []
+superseded_by: null
+review: null
+reviewed_sha: null
+verdict: null
+attempts: 0
+created_at: 2027-01-02
+closed_at: null
+legacy_ids: []
