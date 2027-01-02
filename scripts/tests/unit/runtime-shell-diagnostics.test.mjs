@@ -138,7 +138,7 @@ monitor_ip_and_reregister redis 6379 fixture 1`,
 	assert.equal(rows[1].success_count, 2);
 });
 
-test("bandogはworker時だけ同梱のチャット基盤を必須監視から外す", () => {
+test("bandogは会話の提供範囲と推論基盤に合わせて必須監視を切り替える", () => {
 	const dir = mkdtempSync(join(tmpdir(), "bandog-mode-"));
 	try {
 		const script = readFileSync(new URL("Docker/consul/bandog.sh", cwd), "utf8")
@@ -149,31 +149,43 @@ test("bandogはworker時だけ同梱のチャット基盤を必須監視から�
 			'#!/bin/sh\ncase "$2" in AgentServer.*|LlamaServer.*) exit 1;; esac\nexit 0\n',
 			{ mode: 0o755 },
 		);
-		for (const backend of ["specialist", "family", "worker", "unknown"]) {
+		for (const [backend, engine, layout, count] of [
+			["specialist", "llama", "current", 2],
+			["family", "llama", "cpu-all", 2],
+			["family", "external", "cpu-all", 1],
+			["specialist", "external", "cpu-chat", 1],
+			["specialist", "external", "cpu-sincro", 0],
+			["worker", "llama", "cpu-all", 0],
+			["worker", "external", "cpu-all", 0],
+			["unknown", "llama", "current", -1],
+			["specialist", "unknown", "current", -1],
+		]) {
 			const result = spawnSync("sh", ["-c", script], {
 				cwd,
 				encoding: "utf8",
 				env: {
 					PATH: `${dir}:${process.env.PATH}`,
 					SINCRO_CHAT_BACKEND: backend,
+					SINCRO_LLM_ENGINE: engine,
+					SINCRO_RECOGNIZER_LAYOUT: layout,
 					CONSUL_DNS_ADDR: "test",
 				},
 			});
 			const status = readFileSync(join(dir, "services.status"), "utf8").trim();
-			if (backend === "unknown") {
+			if (count < 0) {
 				assert.equal(result.status, 1);
 				assert.equal(status, "1");
 				continue;
 			}
 			assert.equal(result.status, 0, result.stderr);
-			assert.equal(status, backend === "worker" ? "0" : "2");
+			assert.equal(status, String(count));
 			assert.equal(
 				result.stdout.includes('"target_service":"AgentServer"'),
-				backend !== "worker",
+				count > 0,
 			);
 			assert.equal(
 				result.stdout.includes('"target_service":"LlamaServer"'),
-				backend !== "worker",
+				count === 2,
 			);
 		}
 	} finally {
@@ -191,6 +203,7 @@ test("Vectorのトップレベルと入れ子のマスクがAPIキー名を除�
 			"api_key",
 			"apikey",
 			"SINCRO_PROCESSOR_WORKER_API_KEY",
+			"SINCRO_AGENT_LLM_API_KEY",
 			"Authorization",
 			"password",
 		]) {

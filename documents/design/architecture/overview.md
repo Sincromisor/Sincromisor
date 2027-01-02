@@ -6,7 +6,7 @@
 
 Sincromisorは、ブラウザー上の3Dキャラクターと音声対話するためのサービス基盤である。
 
-- ローカル／オンプレミス環境での提供を前提とし、外部サービスのAPIの採用を前提としない。AgentServerと接続先LLMも管理下の環境へ配置する。
+- ローカル／オンプレミス環境での提供を前提とし、外部サービスのAPIの採用を前提としない。既定の `SINCRO_LLM_ENGINE=llama` は AgentServer と同梱 LLM を管理下に置く。任意の [外部推論基盤](../infrastructure/compose.md#チャット用llm)（`external`）では AgentServer を維持し、別途用意した OpenAI 互換 API へ接続する。認証が必要な場合は `SINCRO_AGENT_LLM_API_KEY` を設定し、会話や家族記憶の送信範囲を確認する。
 - フロントエンドはVite MPAとReactでアプリの共通枠組みを構成し、Three.js / VRM 1.0で画面とキャラクターを描画する。
 - サーバーはPion実装の `sincro-rtc` を入口に、`chat` / `sincro` ではGoパイプライン調停器経由でPythonの音声区間抽出、音声認識、テキスト処理、音声合成へ接続し、`translate` では4段パイプラインをバイパスして `speech-translator` へ直結する。
 - 通信契約の正本は `documents/design/contracts/` に置き、サービス設計は契約文書へリンクする。

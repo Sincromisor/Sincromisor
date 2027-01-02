@@ -14,9 +14,16 @@ case "${SINCRO_RECOGNIZER_LAYOUT:-current}" in
     *) echo 1 > /services.status; echo "unknown recognizer layout" >&2; exit 1 ;;
 esac
 
+# 外部の推論先へ定期リクエストを送らず、手元の会話サービスまでを監視する。
+case "${SINCRO_LLM_ENGINE:-llama}" in
+    llama) chat_services="AgentServer LlamaServer" ;;
+    external) chat_services="AgentServer" ;;
+    *) echo 1 > /services.status; echo "unknown LLM engine" >&2; exit 1 ;;
+esac
+
 # worker は外部の作業エージェントを使用するため、同梱の会話用LLM基盤は必須にしない。
 case "${SINCRO_CHAT_BACKEND:-specialist}" in
-    specialist|family) chat_services="AgentServer LlamaServer" ;;
+    specialist|family) : ;;
     worker) chat_services="" ;;
     *) echo 1 > /services.status; echo "unknown chat backend" >&2; exit 1 ;;
 esac

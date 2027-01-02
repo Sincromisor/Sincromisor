@@ -380,6 +380,11 @@ export function collectComposeReferences(projectRoot, execFn = run) {
 			SINCRO_RECOGNIZER_LAYOUT: layout,
 		});
 	}
+	// 既定の同梱構成に加え、外部推論向けの参照も保護する。
+	loadCompose(sampleEnv, [rootCompose], {
+		...sampleExtraEnv,
+		SINCRO_LLM_ENGINE: "external",
+	});
 	// 通常構成で使わない合成器の配布タグも削除対象から除く。
 	for (const engine of ["chibi", "irodori"]) {
 		loadCompose(sampleEnv, [rootCompose], {

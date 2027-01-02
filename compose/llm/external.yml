@@ -1,0 +1,8 @@
+# 外部 API ではモデルの取得と GPU 予約を起動対象から外す。
+services:
+    llama-model-initializer:
+        profiles: !override [llm-disabled]
+    llama-server:
+        profiles: !override [llm-disabled]
+    agent-server:
+        extra_hosts: ["host.docker.internal:host-gateway"]

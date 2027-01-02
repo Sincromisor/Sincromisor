@@ -24,6 +24,8 @@ services:
         environment:
             SINCRO_LOG_CONVERSATION_ENABLED: ${SINCRO_LOG_CONVERSATION_ENABLED-true}
             SINCRO_AGENT_ADMIN_TOKEN: ${SINCRO_AGENT_ADMIN_TOKEN:-}
+            SINCRO_LLM_ENGINE: ${SINCRO_LLM_ENGINE:-llama}
+            SINCRO_AGENT_LLM_API_KEY: ${SINCRO_AGENT_LLM_API_KEY:-}
             SINCRO_AGENT_LLM_URL: ${SINCRO_AGENT_LLM_URL:-http://llama-server:8080/v1}
             SINCRO_AGENT_LLM_MODEL: ${SINCRO_AGENT_LLM_MODEL:-gemma-4-E2B-it}
             SINCRO_AGENT_DB_URL: file:/data/mastra.db
@@ -45,8 +47,6 @@ services:
                 condition: service_healthy
             service-initializer:
                 condition: service_completed_successfully
-            llama-server:
-                condition: service_healthy
         healthcheck:
             # 実行イメージ内のNodeで、認証付きのAPI起動確認を行う。トークンは出力しない。
             test: [CMD, sh, /with-token.sh, node, -e, "fetch('http://localhost:4111/api/agents',{headers:{Authorization:'Bearer '+process.env.SINCRO_AGENT_ADMIN_TOKEN}}).then(r=>{console.log('HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.log('connection_failed');process.exit(1)})"]
@@ -75,14 +75,11 @@ services:
         entrypoint: [sh, /register-files.sh]
         command:
             - /consul/config/agent-server.json
-            - /consul/config/llama-server.json
         environment:
             CONSUL_HTTP_ADDR: http://consul-agent:8500
         volumes:
             - ../Docker/consul/register-files.sh:/register-files.sh:ro
             - ../Docker/agent-server/consul-service.json:/consul/config/agent-server.json:ro
-            # モデルロード中の503も検知し、停止後も登録を保持して復旧を追跡する。
-            - ../Docker/agent-server/consul-llama-service.json:/consul/config/llama-server.json:ro
         networks: [sincromisor-net]
         depends_on:
             consul-agent:

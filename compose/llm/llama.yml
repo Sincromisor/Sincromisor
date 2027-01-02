@@ -1,0 +1,12 @@
+# 同梱モデルが読み込まれてから会話を受け付け、稼働中のモデルも監視する。
+services:
+    agent-server:
+        depends_on:
+            llama-server:
+                condition: service_healthy
+    consul-chat-registrar:
+        command: !override
+            - /consul/config/agent-server.json
+            - /consul/config/llama-server.json
+        volumes:
+            - ../Docker/agent-server/consul-llama-service.json:/consul/config/llama-server.json:ro

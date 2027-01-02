@@ -24,6 +24,10 @@ include:
     # 配置別ファイルはプロファイルを置換し、非選択の認識器をfull/backendから外す。
     - path:
           - compose/initializer.yml
+          # モデル初期化も含めて推論基盤を切り替える。
+          - compose/llama-server.yml
+          - compose/agent-server.yml
+          - compose/llm/${SINCRO_LLM_ENGINE:-llama}.yml
           - compose/s3.yml
           - compose/redis.yml
           - compose/voice-synthesizer.yml
@@ -37,10 +41,6 @@ include:
           - compose/recognizer-layouts/${SINCRO_RECOGNIZER_LAYOUT:-current}.yml
       env_file: *env-files
     - path: compose/text-processor.yml
-      env_file: *env-files
-    - path: compose/llama-server.yml
-      env_file: *env-files
-    - path: compose/agent-server.yml
       env_file: *env-files
     - path: compose/speech-translator.yml
       env_file: *env-files

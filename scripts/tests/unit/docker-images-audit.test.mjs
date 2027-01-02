@@ -595,3 +595,11 @@ test("棚卸しはCPUで両モードを提供する配置のイメージも保�
 	});
 	assert(refs.has("recognizer:cpu-all"));
 });
+
+test("棚卸しは同梱と外部の両推論構成を解決する", () => {
+	const refs = collectComposeReferences(".", (_cmd, _args, options) => {
+		const engine = options?.env.SINCRO_LLM_ENGINE ?? "llama";
+		return JSON.stringify({ services: { agent: { image: `agent:${engine}` } } });
+	});
+	assert.deepEqual(refs, new Set(["agent:llama", "agent:external"]));
+});

@@ -103,10 +103,10 @@ TCP確認を10秒間隔・5秒時間切れで行い、管理者トークンをCo
 停止中はcriticalとして登録を維持し、再起動でpassingへ戻す。共有エージェントの再作成時も永続ボリュームと60秒周期の再登録により登録を維持する。
 TextProcessorの接続先は従来どおり設定URLを使う。
 
-同じ `consul-chat-registrar` が `Docker/agent-server/consul-llama-service.json` から
+`SINCRO_LLM_ENGINE=llama`（既定）では同じ `consul-chat-registrar` が `Docker/agent-server/consul-llama-service.json` から
 `LlamaServer`（ID: `llama-server`、内部アドレス `llama-server:8080`、タグ `compose-internal`）も登録する。
 `http://llama-server:8080/health` を10秒間隔・5秒時間切れで確認し、モデルロード中の503や停止をcriticalとする。
-AgentServerと同様に登録を維持し、復旧後はpassingへ戻す。AgentServerのLLM接続URLは変更しない。
+AgentServerと同様に登録を維持し、復旧後はpassingへ戻す。`external` では AgentServer だけを登録し、外部 API に対して課金やレート制限を伴う定期確認は行わない。以前の登録を解除する方法は[推論基盤の切替](compose.md#チャット用llm)を参照する。
 
 ## bandogによる全体監視
 
@@ -115,7 +115,7 @@ Consul DNS応答を10秒ごとに確認する。未登録・critical・DNS到達
 `/services.status` が0の場合だけDockerの死活確認が成功する。
 これは各サービスのConsul死活確認に基づく判定であり、会話生成そのものの成功を保証しない。
 配置ホストのプロファイルによる監視の省略はしない。`full` / `backend` / `external` 単独でbandogを起動した場合も、
-`SINCRO_CHAT_BACKEND=specialist` / `family` では別配置を含めて `AgentServer` / `LlamaServer` がConsulへ登録されていなければunhealthyとなる。`worker` では両サービスを必須監視から外す。未知のバックエンド設定は異常状態を残して監視を終了する。
+`SINCRO_CHAT_BACKEND=specialist` / `family` では別配置を含めて `AgentServer` を必須とし、同梱時だけ `LlamaServer` も監視する。`worker` では両サービスを必須監視から外す。未知のバックエンドまたは推論基盤の設定は異常状態を残して監視を終了する。
 
 認識器の監視名は `SINCRO_RECOGNIZER_LAYOUT` に従う。`current` はNeMo、`cpu-chat`、`cpu-sincro`、`cpu-all` はCPUを必須とする。`cpu-sincro` ではAgentServerとLlamaServerを監視しない。
 CPU専用ではNeMoの不在を異常に数えず、CPUの不在は異常となる。未知の配置値は異常状態を残して監視を終了する。

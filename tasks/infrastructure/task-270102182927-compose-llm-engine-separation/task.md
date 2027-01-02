@@ -8,12 +8,12 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] [compose.yml](../../../compose.yml) が `compose/llm/${SINCRO_LLM_ENGINE:-llama}.yml` を `include.path` へ組み込み、既定値 `llama` では従来と同一のサービス構成・起動依存・Consul 登録を維持する。
-- [ ] `SINCRO_LLM_ENGINE=external` では `llama-server` と `llama-model-initializer` が `full,chat` / `backend,chat` / `chat` の起動対象から外れ（GPU 予約・GGUF ダウンロードなし）、`agent-server` が `llama-server` へ依存せず起動し、`extra_hosts` に `host.docker.internal:host-gateway` を持つ。
-- [ ] [compose/agent-server.yml](../../../compose/agent-server.yml) が `SINCRO_LLM_ENGINE` と `SINCRO_AGENT_LLM_API_KEY` を `agent-server` へ渡し、`consul-chat-registrar` は `llama` 時のみ `/consul/config/llama-server.json` を登録する。
-- [ ] [bandog.sh](../../../Docker/consul/bandog.sh) と [compose/consul-server.yml](../../../compose/consul-server.yml) が `SINCRO_LLM_ENGINE` を受け取り、`external` 時は `AgentServer` のみを必須監視（`LlamaServer` を除外）、未知の値は異常終了する。
-- [ ] 1 変数 1 ファイル規約（[env-split-compose.test.mjs](../../../scripts/tests/compose/env-split-compose.test.mjs)）を守り、[examples/compose.env](../../../examples/compose.env) に `SINCRO_LLM_ENGINE`、[examples/env/secrets.env](../../../examples/env/secrets.env) に `SINCRO_AGENT_LLM_API_KEY`、[examples/env/chat.env](../../../examples/env/chat.env) に外部接続の説明を反映する。
-- [ ] Compose テスト・`docker-images-audit` 単体テストで `llama` / `external` の双方を検証し、[compose.md](../../../documents/design/infrastructure/compose.md)・[consul.md](../../../documents/design/infrastructure/consul.md)・[overview.md](../../../documents/design/architecture/overview.md) を同期する。
+- [x] [compose.yml](../../../compose.yml) が `compose/llm/${SINCRO_LLM_ENGINE:-llama}.yml` を `include.path` へ組み込み、既定値 `llama` では従来と同一のサービス構成・起動依存・Consul 登録を維持する。
+- [x] `SINCRO_LLM_ENGINE=external` では `llama-server` と `llama-model-initializer` が `full,chat` / `backend,chat` / `chat` の起動対象から外れ（GPU 予約・GGUF ダウンロードなし）、`agent-server` が `llama-server` へ依存せず起動し、`extra_hosts` に `host.docker.internal:host-gateway` を持つ。
+- [x] [compose/agent-server.yml](../../../compose/agent-server.yml) が `SINCRO_LLM_ENGINE` と `SINCRO_AGENT_LLM_API_KEY` を `agent-server` へ渡し、`consul-chat-registrar` は `llama` 時のみ `/consul/config/llama-server.json` を登録する。
+- [x] [bandog.sh](../../../Docker/consul/bandog.sh) と [compose/consul-server.yml](../../../compose/consul-server.yml) が `SINCRO_LLM_ENGINE` を受け取り、`external` 時は `AgentServer` のみを必須監視（`LlamaServer` を除外）、未知の値は異常終了する。
+- [x] 1 変数 1 ファイル規約（[env-split-compose.test.mjs](../../../scripts/tests/compose/env-split-compose.test.mjs)）を守り、[examples/compose.env](../../../examples/compose.env) に `SINCRO_LLM_ENGINE`、[examples/env/secrets.env](../../../examples/env/secrets.env) に `SINCRO_AGENT_LLM_API_KEY`、[examples/env/chat.env](../../../examples/env/chat.env) に外部接続の説明を反映する。
+- [x] Compose テスト・`docker-images-audit` 単体テストで `llama` / `external` の双方を検証し、[compose.md](../../../documents/design/infrastructure/compose.md)・[consul.md](../../../documents/design/infrastructure/consul.md)・[overview.md](../../../documents/design/architecture/overview.md) を同期する。
 
 ## 設計判断
 
@@ -62,3 +62,8 @@ node_modules/.bin/prettier --check documents/design/infrastructure/compose.md do
 ## ドキュメント同期の要否
 
 要。新規環境変数 `SINCRO_LLM_ENGINE`・`SINCRO_AGENT_LLM_API_KEY`、Compose 切替仕様、監視対象の変更、外部 OpenAI 互換 API 選択時の位置付けを [compose.md](../../../documents/design/infrastructure/compose.md)・[consul.md](../../../documents/design/infrastructure/consul.md)・[overview.md](../../../documents/design/architecture/overview.md) へ反映する。
+
+## 確認結果
+
+- インフラ単体 35 件と Compose 27 件が通過した。既定のモデル初期化・起動待ち・2 件の登録を維持し、外部時は `full,chat`、`backend,chat`、`chat` で同梱モデルの取得・推論・登録が外れる。会話キーは AgentServer だけに渡る。
+- 監視対象の分岐と未知値の拒否、イメージ棚卸し、設定例の重複検査、構造検査と文書整形を確認した。外部 API への実接続は後続の軽量構成でローカルモックを使用する。

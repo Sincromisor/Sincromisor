@@ -4,15 +4,14 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 0 件）
+## 進行中タスク（open 2 件 / blocked 0 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
-| カテゴリ                                    | タスク                                                                                                                      | タイトル                                                            | 依存状況                                                 |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------- |
-| [infrastructure](./infrastructure/index.md) | [task-270102182927-compose-llm-engine-separation](./infrastructure/task-270102182927-compose-llm-engine-separation/task.md) | LLM推論エンジンをSINCRO_LLM_ENGINEで同梱llamaと外部APIに分離する    | 解決済み（着手可）                                       |
-| [infrastructure](./infrastructure/index.md) | [task-270102182936-chat-lite-profile](./infrastructure/task-270102182936-chat-lite-profile/task.md)                         | 2GB VPS向けにsincroとchatを併用する軽量構成chat-liteを提供する      | `task-270102182927-compose-llm-engine-separation` (open) |
-| [performance](./performance/index.md)       | [task-270102182941-chat-lite-validation](./performance/task-270102182941-chat-lite-validation/task.md)                      | 2vCPU・2GB相当でchat-liteの会話とシンクロの往復・資源消費を確認する | `task-270102182936-chat-lite-profile` (open)             |
+| カテゴリ                                    | タスク                                                                                                 | タイトル                                                            | 依存状況                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------- |
+| [infrastructure](./infrastructure/index.md) | [task-270102182936-chat-lite-profile](./infrastructure/task-270102182936-chat-lite-profile/task.md)    | 2GB VPS向けにsincroとchatを併用する軽量構成chat-liteを提供する      | 解決済み（着手可）                           |
+| [performance](./performance/index.md)       | [task-270102182941-chat-lite-validation](./performance/task-270102182941-chat-lite-validation/task.md) | 2vCPU・2GB相当でchat-liteの会話とシンクロの往復・資源消費を確認する | `task-270102182936-chat-lite-profile` (open) |
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 1046 件）
 
@@ -32,7 +31,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 7    | 7    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 2    | 0      | 92   | 95   |
+| [infrastructure](./infrastructure/index.md)                                 | 1    | 0      | 93   | 95   |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 1    | 0      | 14   | 18   |

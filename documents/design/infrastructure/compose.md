@@ -131,6 +131,14 @@ NeMoの8003と競合しない。`SINCRO_CPU_RECOGNIZER_HOST/PORT`をサービス
 
 ## チャット用LLM
 
+ルートの `.env` で `SINCRO_LLM_ENGINE` を選ぶ。既定の [llama](../../../compose/llm/llama.yml) は同梱モデルを使う。[external](../../../compose/llm/external.yml) は `chat` から同梱推論サーバーとモデル取得を外し、AgentServer から OpenAI 互換 API の Chat Completions を呼び出す。認識・合成側の GPU 要件は独立している。分散時は監視側も含めて同じ値にする。
+
+`external` では `env/chat.env` の `SINCRO_AGENT_LLM_URL`（例 `http://host.docker.internal:8080/v1`）と `SINCRO_AGENT_LLM_MODEL` を接続先に合わせる。同一ホストの場合はコンテナから到達できるアドレスで待ち受ける。認証が必要なら `env/secrets.env` に `SINCRO_AGENT_LLM_API_KEY` を指定する。会話用キーを渡すコンテナは AgentServer だけである。[記憶統合時の継承条件](../backend/services/agent-server.md)と送信先を確認する。投機的生成、家族記憶の統合、MCP ツール往復で要求数や課金が増え得る。思考過程を生成するモデルは初回返答が遅くなることがある。
+
+同梱から切り替えるときは、設定変更前に `docker compose stop consul-chat-registrar llama-server` で登録の更新と推論を止める。登録を永続化している場合はそのホストで `docker compose exec consul-agent consul services deregister -id=llama-server` を実行し、設定変更後に `docker compose up -d` で再作成する。同梱へ戻すときは URL・モデル名・キーを同梱用に戻す。
+
+### 同梱モデル
+
 `compose/llama-server.yml`は `chat`専用で、`full` / `backend` / `rtc`単独の起動範囲を増やさない。
 `full,chat`を選ぶと既存サービスにLLMとAgentServerを加え、TextProcessorのchat入口がMastraへ接続する。
 内部待受は `0.0.0.0:8080`、OpenAI互換URLは `http://llama-server:8080/v1`、
@@ -159,7 +167,7 @@ llama-serverはその正常終了を待つ。固定リビジョンと保存条�
 
 ## 管理者用Mastra
 
-`agent-server`は `chat`プロファイルでllama-serverを待って起動する。
+`agent-server` は `chat` プロファイルで同梱時だけ llama-server を待って起動する。
 AgentServer・llama-server・`consul-agent`・`consul-chat-registrar`は `restart: unless-stopped`で再起動する。
 登録と死活確認は[Consul設計](consul.md#複数ホストのエージェント)を参照する。
 Mastra APIとStudio Editorを同じ本番コンテナに置き、内部4111をホストの `127.0.0.1:4111`だけへ公開する。

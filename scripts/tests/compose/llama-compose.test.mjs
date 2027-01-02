@@ -47,6 +47,12 @@ test("llama-serverはchat専用でCUDA 13チャネルイメージと読み取り
 			services["agent-server"].depends_on["consul-chat-registrar"].condition,
 			"service_healthy",
 		);
+		assert.equal(services["agent-server"].environment.SINCRO_LLM_ENGINE, "llama");
+		assert.equal(services["agent-server"].depends_on["llama-server"].condition, "service_healthy");
+		assert.deepEqual(services["consul-chat-registrar"].command, [
+			"/consul/config/agent-server.json",
+			"/consul/config/llama-server.json",
+		]);
 		const registration = services["consul-chat-registrar"].volumes.find(
 			(volume) => volume.target === "/consul/config/llama-server.json",
 		);
@@ -328,5 +334,34 @@ test("start-llama.shが不正値を拒否し条件付きフラグを組み立て
 		}
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("外部推論では同梱モデルの取得・起動・登録を省き会話用キーをAgentServerだけに渡す", () => {
+	for (const profile of ["full,chat", "backend,chat", "chat"]) {
+		const { services } = JSON.parse(execFileSync("docker", [
+			"compose", "--env-file", "examples/compose.env", "config", "--format", "json",
+		], {
+			encoding: "utf8",
+			env: {
+				...process.env, SINCRO_ENV_DIR: "examples/env", COMPOSE_PROFILES: profile,
+				SINCRO_LLM_ENGINE: "external", SINCRO_AGENT_LLM_API_KEY: "test-only",
+				SINCRO_AGENT_LLM_URL: "https://example.test/v1",
+			},
+		}));
+		assert(!services["llama-server"] && !services["llama-model-initializer"]);
+		const agent = services["agent-server"];
+		assert(!agent.depends_on["llama-server"]);
+		assert(agent.extra_hosts.includes("host.docker.internal=host-gateway"));
+		assert.equal(agent.environment.SINCRO_LLM_ENGINE, "external");
+		assert.equal(agent.environment.SINCRO_AGENT_LLM_URL, "https://example.test/v1");
+		assert.equal(agent.environment.SINCRO_AGENT_LLM_API_KEY, "test-only");
+		for (const service of Object.values(services)) {
+			if (service !== agent) assert.equal(service.environment?.SINCRO_AGENT_LLM_API_KEY, undefined);
+		}
+		const registrar = services["consul-chat-registrar"];
+		assert.deepEqual(registrar.command, ["/consul/config/agent-server.json"]);
+		assert(!registrar.volumes.some((v) => v.target.endsWith("llama-server.json")));
+		if (profile !== "chat") assert.equal(services.bandog.environment.SINCRO_LLM_ENGINE, "external");
 	}
 });
