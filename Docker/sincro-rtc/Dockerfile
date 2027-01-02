@@ -58,7 +58,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=1 go build -o /out/sincro-rtc ./cmd/sincro-rtc
 
-FROM ubuntu:24.04 AS runner
+FROM ubuntu:26.04 AS runner
 
 LABEL org.opencontainers.image.source=https://github.com/Sincromisor/Sincromisor
 
