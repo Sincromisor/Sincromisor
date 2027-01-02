@@ -4,13 +4,7 @@
 
 ## タスク一覧（自動生成 / 全 101 件）
 
-### open（未完） — 1 件
-
-| タスク                                                                                                         | タイトル                                                     | 判定 | 依存 |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ---- | ---- |
-| [task-270102182922-agent-server-external-llm-auth](./task-270102182922-agent-server-external-llm-auth/task.md) | AgentServerに外部OpenAI互換LLMの認証キーと接続検証を追加する | —    | —    |
-
-### done（完了） — 98 件
+### done（完了） — 99 件
 
 | タスク                                                                                                                                                       | タイトル                                                                                   | 判定    | 依存                                                                                                                                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -112,6 +106,7 @@
 | [task-270102025521-chibi-worker](./task-270102025521-chibi-worker/task.md)                                                                                   | chibi-ttsとchibi-yomiで日本語音声を合成する                                                | ✅ PASS | `task-270102025520-tts-worker-lifecycle`, `task-270102025520-tts-engine-boundary`, `task-270102025521-chibi-assets`                                                                          |
 | [task-270102025521-irodori-worker](./task-270102025521-irodori-worker/task.md)                                                                               | Irodoriの省メモリ合成を常駐ワーカーへ接続する                                              | ✅ PASS | `task-270102025520-tts-worker-lifecycle`, `task-270102025520-tts-engine-boundary`, `task-270102025521-irodori-assets`                                                                        |
 | [task-270102025521-tts-engine-selection](./task-270102025521-tts-engine-selection/task.md)                                                                   | 配備時に合成エンジンを選び音声合成サービスへ接続する                                       | ✅ PASS | `task-270102025521-irodori-worker`, `task-270102025521-chibi-worker`, `task-270102025520-tts-engine-cache`, `task-270102025519-tts-lipsync-selection`, `task-270102025519-tts-segment-telop` |
+| [task-270102182922-agent-server-external-llm-auth](./task-270102182922-agent-server-external-llm-auth/task.md)                                               | AgentServerに外部OpenAI互換LLMの認証キーと接続検証を追加する                               | ✅ PASS | —                                                                                                                                                                                            |
 
 ### superseded（廃止） — 2 件
 

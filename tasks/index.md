@@ -4,14 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 5 件 / blocked 0 件）
+## 進行中タスク（open 4 件 / blocked 0 件）
 
-### open（未完） — 5 件
+### open（未完） — 4 件
 
 | カテゴリ                                    | タスク                                                                                                                      | タイトル                                                            | 依存状況                                                                                                       |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| [backend](./backend/index.md)               | [task-270102182922-agent-server-external-llm-auth](./backend/task-270102182922-agent-server-external-llm-auth/task.md)      | AgentServerに外部OpenAI互換LLMの認証キーと接続検証を追加する        | なし（着手可）                                                                                                 |
-| [infrastructure](./infrastructure/index.md) | [task-270102182927-compose-llm-engine-separation](./infrastructure/task-270102182927-compose-llm-engine-separation/task.md) | LLM推論エンジンをSINCRO_LLM_ENGINEで同梱llamaと外部APIに分離する    | `task-270102182922-agent-server-external-llm-auth` (open)                                                      |
+| [infrastructure](./infrastructure/index.md) | [task-270102182927-compose-llm-engine-separation](./infrastructure/task-270102182927-compose-llm-engine-separation/task.md) | LLM推論エンジンをSINCRO_LLM_ENGINEで同梱llamaと外部APIに分離する    | 解決済み（着手可）                                                                                             |
 | [infrastructure](./infrastructure/index.md) | [task-270102182936-chat-lite-profile](./infrastructure/task-270102182936-chat-lite-profile/task.md)                         | 2GB VPS向けにsincroとchatを併用する軽量構成chat-liteを提供する      | `task-270102182922-recognizer-layout-cpu-all` (open), `task-270102182927-compose-llm-engine-separation` (open) |
 | [performance](./performance/index.md)       | [task-270102182941-chat-lite-validation](./performance/task-270102182941-chat-lite-validation/task.md)                      | 2vCPU・2GB相当でchat-liteの会話とシンクロの往復・資源消費を確認する | `task-270102182936-chat-lite-profile` (open)                                                                   |
 | [sincro-rtc](./sincro-rtc/index.md)         | [task-270102182922-recognizer-layout-cpu-all](./sincro-rtc/task-270102182922-recognizer-layout-cpu-all/task.md)             | CPU認識器でchatとsincroを併用するcpu-allレイアウトを追加する        | なし（着手可）                                                                                                 |
@@ -20,7 +19,7 @@
 
 | カテゴリ                                                                    | 未完 | 停止中 | 完了 | 合計 |
 | --------------------------------------------------------------------------- | ---- | ------ | ---- | ---- |
-| [backend](./backend/index.md)                                               | 1    | 0      | 98   | 101  |
+| [backend](./backend/index.md)                                               | 0    | 0      | 99   | 101  |
 | [bug](./bug/index.md)                                                       | 0    | 0      | 7    | 7    |
 | [character-sincro-motion](./character-sincro-motion/index.md)               | 0    | 0      | 140  | 142  |
 | [dependency-security](./dependency-security/index.md)                       | 0    | 0      | 13   | 13   |
