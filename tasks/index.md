@@ -4,14 +4,13 @@
 
 <!-- AUTOGEN:tasks START — scripts/tasks/genIndex.mjs が再生成します。手で編集しないでください -->
 
-## 進行中タスク（open 3 件 / blocked 0 件）
+## 進行中タスク（open 2 件 / blocked 0 件）
 
-### open（未完） — 3 件
+### open（未完） — 2 件
 
 | カテゴリ                                    | タスク                                                                                                                                  | タイトル                                                                     | 依存状況                                                       |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [infrastructure](./infrastructure/index.md) | [task-270102205019-sincromisor-config-wizard](./infrastructure/task-270102205019-sincromisor-config-wizard/task.md)                     | sincromisor-configの対話設定と環境自動検出・既存設定移行を実装する           | 解決済み（着手可）                                             |
-| [infrastructure](./infrastructure/index.md) | [task-270102205039-sincromisor-config-distributed-join](./infrastructure/task-270102205039-sincromisor-config-distributed-join/task.md) | sincromisor-configの分散参加フロー（親出力・子参加・共通設定同期）を実装する | `task-270102205019-sincromisor-config-wizard` (open)           |
+| [infrastructure](./infrastructure/index.md) | [task-270102205039-sincromisor-config-distributed-join](./infrastructure/task-270102205039-sincromisor-config-distributed-join/task.md) | sincromisor-configの分散参加フロー（親出力・子参加・共通設定同期）を実装する | 解決済み（着手可）                                             |
 | [infrastructure](./infrastructure/index.md) | [task-270102205051-sincromisor-config-release-and-docs](./infrastructure/task-270102205051-sincromisor-config-release-and-docs/task.md) | sincromisor-configの配布ラッパーとghリリース統合・関連文書を整備する         | `task-270102205039-sincromisor-config-distributed-join` (open) |
 
 ## カテゴリ別集計（全 26 カテゴリ / 全 1053 件）
@@ -32,7 +31,7 @@
 | [frontend-maintenance](./frontend-maintenance/index.md)                     | 0    | 0      | 73   | 73   |
 | [frontend-tooling](./frontend-tooling/index.md)                             | 0    | 0      | 7    | 7    |
 | [frontend-ui-guidance](./frontend-ui-guidance/index.md)                     | 0    | 0      | 62   | 62   |
-| [infrastructure](./infrastructure/index.md)                                 | 3    | 0      | 97   | 101  |
+| [infrastructure](./infrastructure/index.md)                                 | 2    | 0      | 98   | 101  |
 | [media-device-selection](./media-device-selection/index.md)                 | 0    | 0      | 8    | 8    |
 | [multimodal-asr](./multimodal-asr/index.md)                                 | 0    | 0      | 26   | 34   |
 | [performance](./performance/index.md)                                       | 0    | 0      | 15   | 18   |

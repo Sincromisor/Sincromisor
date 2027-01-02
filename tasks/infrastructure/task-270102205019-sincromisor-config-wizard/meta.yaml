@@ -1,14 +1,14 @@
 id: task-270102205019-sincromisor-config-wizard
 title: sincromisor-configの対話設定と環境自動検出・既存設定移行を実装する
 category: infrastructure
-status: open
+status: done
 depends_on:
   - task-270102205004-sincromisor-config-core
 superseded_by: null
-review: null
+review: APPROVED
 reviewed_sha: null
-verdict: null
-attempts: 0
+verdict: PASS
+attempts: 2
 created_at: 2027-01-02
-closed_at: null
+closed_at: 2027-01-02
 legacy_ids: []

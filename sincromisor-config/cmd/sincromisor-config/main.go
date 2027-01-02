@@ -11,6 +11,7 @@ import (
 	"sincromisor/config/internal/model"
 	"sincromisor/config/internal/render"
 	"sincromisor/config/internal/validate"
+	"sincromisor/config/internal/wizard"
 )
 
 func main() {
@@ -24,10 +25,14 @@ func main() {
 }
 func run(ctx context.Context, args []string) error {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "help" {
-		fmt.Println("sincromisor-config render [--diff | --dry-run] | validate | doctor")
+		fmt.Println("sincromisor-config render [--diff | --dry-run] | validate | doctor | init | edit [section] | import")
 		return nil
 	}
 	switch args[0] {
+	case "init", "edit":
+		return configure(ctx, args)
+	case "import":
+		return wizard.Import()
 	case "doctor":
 		return diagnose(ctx, args[1:])
 	case "render":

@@ -6,12 +6,12 @@
 
 ## 完了条件（受け入れ条件）
 
-- [ ] `internal/detect/` がホストの NIC IPv4 アドレス候補、GPU 情報（`nvidia-smi` による名称・VRAM・Compute Capability からの BF16 可否判定）、Docker / Docker Compose バージョン、ディスク空き容量・メモリ容量を検出できる（ツール不在・非 GPU 環境でも異常終了せずフォールバックする）。
-- [ ] `init` コマンドが基本モードで最小項目（構成タイプ、アクセス範囲、会話 AI、`nvidia-smi` 検出に基づく GPU 推奨、親ノード時は管理 IP・ノード名・担当機能）だけを質問し、`sincromisor.yaml` と `.env` / `env/*.env`（秘密情報は `env/secrets.env` `0600`）を生成する。
-- [ ] `init` コマンドは `--preset standard|chat-lite|sincro-lite|primary` による簡潔な初期化と、`--advanced` による第 2 層・第 3 層オプションの追加設定に対応する。
-- [ ] `edit [section]` コマンドが機能単位（`llm` / `speech` / `synthesizer` / `access` / `auth` / `storage` / `logging` / `capabilities` / `advanced`）で既存 `sincromisor.yaml` を対話変更し、変更差分と構成切替時の後始末コマンド（不要コンテナ停止・再作成対象等）を表示したうえで再生成できる。
-- [ ] `import` コマンドが既存の `.env` および `env/*.env` から `sincromisor.yaml` を生成でき、既知項目は構造化フィールドへ、未対応・独自項目は `overrides` へ無損失で取り込める（秘密情報の値は `sincromisor.yaml` へ書き出さず `env/secrets.env` を参照する）。
-- [ ] 自動検出のパーサー、`init` / `edit` の非対話・模擬入力フロー、既存サンプル（`examples/compose.env`・`chat-lite.env`・`sincro-lite.env`）からの `import` 往復テストが通過する。
+- [x] `internal/detect/` がホストの NIC IPv4 アドレス候補、GPU 情報（`nvidia-smi` による名称・VRAM・Compute Capability からの BF16 可否判定）、Docker / Docker Compose バージョン、ディスク空き容量・メモリ容量を検出できる（ツール不在・非 GPU 環境でも異常終了せずフォールバックする）。
+- [x] `init` コマンドが基本モードで最小項目（構成タイプ、アクセス範囲、会話 AI、`nvidia-smi` 検出に基づく GPU 推奨、親ノード時は管理 IP・ノード名・担当機能）だけを質問し、`sincromisor.yaml` と `.env` / `env/*.env`（秘密情報は `env/secrets.env` `0600`）を生成する。
+- [x] `init` コマンドは `--preset standard|chat-lite|sincro-lite|primary` による簡潔な初期化と、`--advanced` による第 2 層・第 3 層オプションの追加設定に対応する。
+- [x] `edit [section]` コマンドが機能単位（`llm` / `speech` / `synthesizer` / `access` / `auth` / `storage` / `logging` / `capabilities` / `advanced`）で既存 `sincromisor.yaml` を対話変更し、変更差分と構成切替時の後始末コマンド（不要コンテナ停止・再作成対象等）を表示したうえで再生成できる。
+- [x] `import` コマンドが既存の `.env` および `env/*.env` から `sincromisor.yaml` を生成でき、既知項目は構造化フィールドへ、未対応・独自項目は `overrides` へ無損失で取り込める（秘密情報の値は `sincromisor.yaml` へ書き出さず `env/secrets.env` を参照する）。
+- [x] 自動検出のパーサー、`init` / `edit` の非対話・模擬入力フロー、既存サンプル（`examples/compose.env`・`chat-lite.env`・`sincro-lite.env`）からの `import` 往復テストが通過する。
 
 ## 設計判断
 
@@ -46,3 +46,7 @@ npm run check:structure
 ## ドキュメント同期の要否
 
 不要（全体設計・利用者向けドキュメントはリリース統合タスクでまとめて同期する）。
+
+## 確認結果
+
+Go テスト・vet・構造検査が通過した。機器情報の解析、対話・非対話の初期化と編集、標準と軽量2種の移行、従来の分散親の機能維持を確認した。独立評価で見つかった推論切替・軽量既定値・分散設定の移行を修正し再評価に合格した。表現できない追加の分散設定は既存ファイルを残して移行を拒否する。
